@@ -11,7 +11,7 @@ run_worker_first = true
 [[d1_databases]]
 binding = "DB"
 database_name = "two-cities-archive"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "9fef637b-86ae-4a95-861f-01d3bb1634fe"
 migrations_dir = "migrations"
 
 [observability]
