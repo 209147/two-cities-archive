@@ -1,4 +1,4 @@
-import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-industry1";
+import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-orders4";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js";
 (() => {

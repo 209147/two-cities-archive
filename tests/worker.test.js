@@ -299,3 +299,33 @@ test("industry archives have independent records, editor-only changes, rich text
   assert.equal((await get("industries")).length,0);
   assert.equal((await get("factions")).length,1);
 });
+
+test("archive directory ordering persists independently for factions, industries and events",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  const kinds=["factions","industries","events"];
+  const body=(kind,name)=>kind==="events"?{title:name,time:"2026-12-26"}:{name};
+  async function create(kind,name){
+    const r=await call(env,"/api/"+kind,"POST",body(kind,name),cookie);
+    assert.equal(r.status,201);return (await r.json()).id;
+  }
+  const pairs={};
+  for(const kind of kinds)pairs[kind]=[await create(kind,"甲"),await create(kind,"乙")];
+  for(const kind of kinds){
+    const [a,b]=pairs[kind],other=pairs[kind==="factions"?"industries":"factions"][0];
+    const order=(ids,auth=cookie)=>call(env,"/api/"+kind+"/order","POST",{ids},auth);
+    assert.equal((await order([b,a],null)).status,401);
+    assert.equal((await order([a,a])).status,400);
+    assert.equal((await order([other,b])).status,409);
+    assert.equal((await order([b,a])).status,200);
+    assert.equal((await call(env,"/api/"+kind,"POST",{id:a,...body(kind,"改名")},cookie)).status,200);
+    await create(kind,"新紀錄");
+  }
+  for(const kind of kinds){
+    const [a,b]=pairs[kind];
+    const entries=(await (await call(env,"/api/"+kind)).json()).entries;
+    assert.equal(entries.find(e=>e.id===b).directoryOrder,0);
+    assert.equal(entries.find(e=>e.id===a).directoryOrder,1);
+    assert.equal(entries.find(e=>e.id!==a&&e.id!==b).directoryOrder,undefined);
+  }
+});

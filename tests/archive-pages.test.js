@@ -18,3 +18,14 @@ test("manual character and member order survives renames and appends new entries
   assert.deepEqual(orderCharacters([{id:"a",name:"A",directoryOrder:1},{id:"b",name:"Z",directoryOrder:0},{id:"c",name:"B"}]).map(f=>f.id),["b","a","c"]);
   assert.deepEqual(orderMembers({name:"甲會",memberOrder:["y","x","deleted"]},[{id:"x",name:"A",faction:"甲會"},{id:"y",name:"Z",faction:"甲會"},{id:"n",name:"B",faction:"甲會"},{id:"other",name:"A",faction:"乙會"}]).map(c=>c.id),["y","x","n"]);
 });
+
+test("archive directories use explicit order, keep normal defaults, and append new records",async()=>{
+  const {orderArchiveEntries}=await import("../public/archive-pages.js");
+  const events=[{id:"a",title:"A",time:"2026-01-02"},{id:"b",title:"B",time:"2026-01-01"}];
+  assert.deepEqual(orderArchiveEntries("events",events).map(e=>e.id),["b","a"]);
+  assert.deepEqual(orderArchiveEntries("events",[{...events[0],directoryOrder:0},{...events[1],directoryOrder:1},{id:"c",title:"C",time:"2025-01-01"}]).map(e=>e.id),["a","b","c"]);
+  for(const kind of ["factions","industries"]){
+    const entries=[{id:"a",name:"A",directoryOrder:1},{id:"b",name:"Z",directoryOrder:0},{id:"c",name:"B"}];
+    assert.deepEqual(orderArchiveEntries(kind,entries).map(e=>e.id),["b","a","c"]);
+  }
+});

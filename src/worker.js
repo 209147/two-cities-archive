@@ -315,12 +315,13 @@ async function saveEntry(req,env,kind){
     .bind(id,kind,JSON.stringify(data),now,now).run();
   return json({id},body.id?200:201);
 }
-async function saveFactionOrder(req,env){
+async function saveArchiveOrder(req,env,kind){
   await ensureArchive(env);
   const body=await parseJson(req),ids=body?.ids;
   if(!Array.isArray(ids)||ids.length>1000||ids.some(id=>typeof id!=="string"||!UUID.test(id))||new Set(ids).size!==ids.length)fail(400,"排序資料不正確。");
   const now=new Date().toISOString();
   if(body.factionId!==undefined){
+    if(kind!=="factions")fail(400,"排序資料不正確。");
     await existingEntry(env,"factions",body.factionId);
     const row=await env.DB.prepare("SELECT data FROM archive_entries WHERE id=? AND kind='factions'").bind(body.factionId).first();
     const name=JSON.parse(row.data).name;
@@ -328,9 +329,10 @@ async function saveFactionOrder(req,env){
     if(ids.length!==members.length||ids.some(id=>!members.some(c=>c.id===id)))fail(409,"成員名單已有變動，請重新開啟檔案。");
     await env.DB.prepare("UPDATE archive_entries SET data=json_set(data,'$.memberOrder',json(?)),updated_at=? WHERE id=? AND kind='factions'").bind(JSON.stringify(ids),now,body.factionId).run();
   }else{
-    const factions=await listEntries(env,"factions");
-    if(ids.length!==factions.length||ids.some(id=>!factions.some(f=>f.id===id)))fail(409,"勢力名錄已有變動，請重新載入。");
-    await env.DB.prepare("UPDATE archive_entries SET data=json_set(data,'$.directoryOrder',(SELECT CAST(key AS INTEGER) FROM json_each(?) WHERE value=archive_entries.id)),updated_at=? WHERE kind='factions' AND id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(ids),now,JSON.stringify(ids)).run();
+    const entries=await listEntries(env,kind),known=new Set(entries.map(e=>e.id));
+    if(ids.length!==known.size||ids.some(id=>!known.has(id)))fail(409,"名錄已有變動，請重新載入。");
+    const table=archiveTable(kind),encoded=JSON.stringify(ids);
+    await env.DB.prepare(`UPDATE ${table} SET data=json_set(data,'$.directoryOrder',(SELECT CAST(key AS INTEGER) FROM json_each(?) WHERE value=${table}.id)),updated_at=? WHERE kind=? AND id IN (SELECT value FROM json_each(?))`).bind(encoded,now,kind,encoded).run();
   }
   return json({ok:true});
 }
@@ -361,7 +363,8 @@ async function api(req,env,path){
   if(path==="/api/login"&&method==="POST")return login(req,env);
   if(path==="/api/logout"&&method==="POST")return json({authorized:false},200,{"Set-Cookie":sessionCookie(req,"",0)});
   if(!await validSession(req,env))fail(401,"請先輸入編輯密碼。");
-  if(path==="/api/factions/order"&&method==="POST")return saveFactionOrder(req,env);
+  const orderPath=path.match(/^\/api\/(factions|industries|events)\/order$/);
+  if(orderPath&&method==="POST")return saveArchiveOrder(req,env,orderPath[1]);
   if(entryPath&&!entryPath[2]&&method==="POST")return saveEntry(req,env,entryPath[1]);
   if(entryPath&&entryPath[2]&&method==="DELETE"){
     await ensureArchive(env);await existingEntry(env,entryPath[1],entryPath[2]);

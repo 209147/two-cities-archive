@@ -39,6 +39,11 @@ export function orderCharacters(entries){
   const rank=f=>Number.isInteger(f.directoryOrder)&&f.directoryOrder>=0?f.directoryOrder:Infinity;
   return [...entries].sort((a,b)=>(rank(a)-rank(b))||compareNames(a.name,b.name));
 }
+export function orderArchiveEntries(kind,entries){
+  const rank=e=>Number.isInteger(e.directoryOrder)&&e.directoryOrder>=0?e.directoryOrder:Infinity;
+  const fallback=kind==="events"?compareEvents:(a,b)=>compareNames(a.name,b.name);
+  return [...entries].sort((a,b)=>(rank(a)-rank(b))||fallback(a,b));
+}
 export const orderFactions=orderCharacters;
 export function orderMembers(record,characters){
   const order=new Map((Array.isArray(record.memberOrder)?record.memberOrder:[]).map((id,i)=>[id,i]));
@@ -50,7 +55,7 @@ const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.classNa
 const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
 
 export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,status,onUnauthorized}){
-  const list={factions:null,industries:null,events:null},errors={},pending={};
+  const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={};
   let active="characters",editing=null,editingKind=null,busy=false,baseline="",currentDetail=null,commentBusy=false,commentField=null,commentAuthor=null,detailGeneration=0,orderBusy=false;
   const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:kind==="industries"?INDUSTRY_FIELDS:EVENT_FIELDS;
   const nameOf=(kind,record)=>kind==="events"?record.title:record.name;
@@ -69,7 +74,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   searchButton.id="eventSearchToggle";searchButton.setAttribute("aria-label","搜尋事件");searchButton.setAttribute("aria-expanded","false");
   searchButton.setAttribute("aria-controls","eventSearchPanel");searchButton.append(node("span","magnifier"));searchButton.hidden=true;
   eventSearchPanel.id="eventSearchPanel";eventSearchPanel.hidden=true;searchRow.append(searchBox,resetSearch);eventSearchPanel.append(searchRow);
-  recordHeading.before(titleLine);titleLine.append(recordHeading,searchButton,eventSearchPanel);
+  const directoryOrderButton=btn("調整名錄順序","button button-outline directory-order-button",openDirectoryOrder);
+  directoryOrderButton.id="archiveOrderButton";directoryOrderButton.hidden=true;
+  recordHeading.before(titleLine);titleLine.append(recordHeading,searchButton,directoryOrderButton,eventSearchPanel);
   function syncSearchIndicator(){
     const hasQuery=Boolean(recordSearch.value.trim());
     searchButton.classList.toggle("has-query",hasQuery);
@@ -144,12 +151,29 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     }
     draw();actions.append(cancel,save);panel.append(heading,node("p","record-meta","拖曳或使用箭頭調整順序。"),rows,actions,message);return panel;
   }
+  function directoryOrderLabel(kind){return kind==="events"?"調整事件時間線順序":"調整"+ITEM_NAMES[kind]+"名錄順序";}
+  function openDirectoryOrder(){
+    const kind=active;
+    if(!canEdit()||!list[kind]?.length||directoryDrafts[kind]||pending[kind])return;
+    recordSearch.value="";setEventSearchOpen(false,false);syncSearchIndicator();
+    const items=orderArchiveEntries(kind,list[kind]).map(entry=>({id:entry.id,name:kind==="events"?entry.time+"｜"+entry.title:entry.name}));
+    directoryDrafts[kind]=orderPanel(directoryOrderLabel(kind),items,async ids=>{
+      await api("/api/"+kind+"/order",{method:"POST",body:{ids}});
+      delete directoryDrafts[kind];await refresh(kind);status(ITEM_NAMES[kind]+"順序已儲存。");
+    },()=>{delete directoryDrafts[kind];render();});
+    render();
+  }
   function render(){
+    if(!canEdit())for(const kind of Object.keys(directoryDrafts))delete directoryDrafts[kind];
+    directoryOrderButton.hidden=active==="characters"||!canEdit()||!list[active]||!!errors[active]||!!directoryDrafts[active];
+    directoryOrderButton.disabled=!!pending[active]||!list[active]?.length;
     if(active==="characters")return;
+    directoryOrderButton.textContent=directoryOrderLabel(active);
     const kind=active,root=$("recordList"),label=ITEM_NAMES[kind];
     $("recordHeading").textContent=kind==="events"?"事件時間線":label+"名錄";
     $("recordSearch").placeholder=kind==="factions"?"搜尋勢力名稱或關鍵字":kind==="industries"?"搜尋產業、品牌、集團或所在地":"搜尋事件、時間、人物或地點";
     root.replaceChildren();
+    if(directoryDrafts[kind]){$("recordCount").textContent="共 "+list[kind].length+" 筆"+label;root.append(directoryDrafts[kind]);return;}
     if(errors[kind]){
       $("recordCount").textContent="載入失敗";
       const panel=node("div","group-panel"),empty=node("div","empty",errors[kind]);empty.append(node("p","","請稍後再試。"),btn("重新載入","button button-outline",()=>refresh(kind)));panel.append(empty);root.append(panel);return;
@@ -161,7 +185,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(!entries.length){const message=query?"沒有符合搜尋條件的"+label+"。":canEdit()?"尚無"+label+"，點擊「新增"+label+"」建立第一筆紀錄。":"目前尚無"+label+"紀錄。";root.append(node("div","group-panel empty",message));return;}
     if(kind!=="events"){
       const grid=node("div","faction-grid");
-      for(const entry of [...entries].sort((a,b)=>compareNames(a.name,b.name))){
+      for(const entry of orderArchiveEntries(kind,entries)){
         const card=btn("","faction-card",()=>showEntry(kind,entry));
         card.setAttribute("aria-label","查看"+label+" "+entry.name);
         card.append(node("div","faction-type",entry.type||"類型未設定"),node("h3","faction-name",entry.name));
@@ -176,9 +200,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       }
       root.append(grid);
     }else{
-      entries.sort((a,b)=>compareEvents(a,b,"asc"));
       const timeline=node("div","event-timeline");
-      for(const entry of entries){
+      for(const entry of orderArchiveEntries(kind,entries)){
         const article=node("article","timeline-item"),card=btn("","timeline-card",()=>showEntry(kind,entry));
         card.setAttribute("aria-label","查看事件 "+entry.title);
         card.append(node("div","timeline-time",entry.time),node("h3","timeline-title",entry.title));
