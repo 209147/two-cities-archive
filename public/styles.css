@@ -247,3 +247,13 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .inline-event .comment-form{flex:none}
 .inline-event .comment-form textarea{min-height:90px;max-height:120px;resize:vertical}
 @media(max-width:760px){.inline-event,.inline-event.has-comments{grid-template-columns:1fr;gap:18px}.inline-event .event-comments{border-left:0;border-top:1px solid var(--border);padding:16px 0 0}.inline-entry{padding:16px}}
+
+/* Industry and event forms stay inside the expanded archive entry. */
+.inline-entry-main,.inline-archive-editor{min-width:0}
+.inline-new-editor{border:1px solid var(--border);background:var(--surface);border-radius:6px;padding:20px;margin-bottom:15px}
+.inline-archive-editor .dialog-body{padding:0}
+.inline-editor-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+.inline-editor-header h3{color:var(--gold2);margin:0;font-size:18px}
+.inline-editor-header .button{min-height:32px;padding:5px 11px}
+.inline-archive-editor .form-actions{justify-content:space-between}
+@media(max-width:420px){.inline-archive-editor .form-grid{grid-template-columns:1fr}.inline-new-editor{padding:14px}}

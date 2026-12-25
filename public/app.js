@@ -1,4 +1,4 @@
-import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-comments-private1";
+import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-inline-editor1";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js";
 (() => {
