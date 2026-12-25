@@ -6,9 +6,9 @@ const ITEM_NAMES={factions:"勢力",industries:"產業",events:"事件"};
 const FACTION_FIELDS=[
   ["name","勢力名稱",120,"text",true],["type","勢力類型",120,"text"],
   ["established","成立時間",160,"text"],["base","活動範圍",240,"text"],["leader","現任首領",240,"textarea"],
-  ["intro","勢力介紹",16000,"textarea"],["structure","勢力架構",12000,"textarea"],
-  ["outposts","勢力據點",12000,"textarea"],
-  ["history","勢力經歷",16000,"textarea"]
+  ["intro","勢力介紹",16000,"textarea"],["history","勢力經歷",16000,"textarea"],
+  ["structure","勢力架構",12000,"textarea"],
+  ["outposts","勢力據點",12000,"textarea"]
 ];
 const INDUSTRY_FIELDS=[
   ["name","產業／品牌名稱",120,"text",true],["type","產業類型",120,"text"],
@@ -306,8 +306,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         });
         memberHeading.append(reorder);
       }
-      section(root,"勢力介紹",record.intro);section(root,"勢力架構",record.structure);
-      section(root,"勢力據點",record.outposts);section(root,"勢力經歷",record.history);
+      section(root,"勢力介紹",record.intro);section(root,"勢力經歷",record.history);
+      section(root,"勢力架構",record.structure);section(root,"勢力據點",record.outposts);
     }else if(kind==="industries"){
       meta(root,[["所屬集團／勢力",record.owner],["所在地",record.location]]);
       section(root,"詳細介紹",record.intro);
