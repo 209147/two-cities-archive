@@ -141,7 +141,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   function meta(root,items){
     const grid=node("div","entry-meta");
     for(const [label,value] of items){const box=node("div","entry-meta-item");box.append(node("small","",label),richText(value||"未設定"));grid.append(box);}
-    root.append(grid);
+    root.append(grid);return grid;
   }
   function showEntry(kind,record){
     currentDetail={kind,record};detailGeneration++;const generation=detailGeneration;
@@ -153,11 +153,11 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(kind==="events")heading.append(node("p","entry-type",record.time));
     root.append(heading);
     if(kind==="factions"){
-      meta(root,[["成立時間",record.established],["勢力據點",record.base],["現任首領",record.leader]]);
-      section(root,"勢力介紹",record.intro);section(root,"勢力架構",record.structure);
-      const members=node("section","section-block");members.append(node("h3","","勢力成員"));root.append(members);
+      const basics=meta(root,[["成立時間",record.established],["勢力據點",record.base],["現任首領",record.leader]]);
+      const members=node("div","entry-meta-item");members.append(node("small","","勢力成員"));basics.append(members);
       const linked=characters().filter(c=>c.faction?.trim()===record.name.trim()).sort((a,b)=>compareNames(a.name,b.name));
-      if(linked.length){const group=node("div","linked-members");for(const c of linked)group.append(btn(c.name,"character-mention",()=>showCharacter(c)));members.append(group);}else members.append(node("p","record-meta","尚無已收錄成員。"));
+      if(linked.length){const group=node("div","linked-members");group.style.marginTop="0";for(const c of linked)group.append(btn(c.name,"character-mention",()=>showCharacter(c)));members.append(group);}else members.append(node("p","record-meta","尚無已收錄成員。"));
+      section(root,"勢力介紹",record.intro);section(root,"勢力架構",record.structure);
       section(root,"勢力經歷",record.history);
     }else{
       meta(root,[["地點",record.location],["人物",record.people]]);
