@@ -133,7 +133,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       if(node.type==="text"){root.append(document.createTextNode(node.text));continue;}
       if(node.type==="mention"){
         const character=state.characters.find(c=>c.id===node.ref.id);
-        if(character){const link=button("#"+character.name,"character-mention",()=>{
+        if(character){const link=button(character.name,"character-mention",()=>{
           const target=state.characters.find(c=>c.id===node.ref.id);if(target)showDetail(target);
         });link.setAttribute("aria-label","查看人物 "+character.name);root.append(link);}
         else root.append(document.createTextNode(node.text));
