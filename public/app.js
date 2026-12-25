@@ -87,7 +87,7 @@
     b.append(portrait(c));
     const info=el("div","card-info");
     info.append(el("div","card-role",c.role||"身分未設定"),el("h3","card-name",c.name),el("div","card-meta",[c.city,c.family,c.faction].filter(Boolean).join(" · ")||"所屬未設定"));
-    b.append(info,el("div","card-action",mode()&&state.authorized?"查看／編輯人物":"查看人物檔案"));
+    b.append(info);
     b.addEventListener("click",()=>showDetail(c));return b;
   }
   function render(){
