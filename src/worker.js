@@ -101,13 +101,32 @@ function validatePhoto(photo){
   }catch{fail(400,"圖片格式不正確。");}
   return {id:crypto.randomUUID(),mime:photo.mime,data:photo.data};
 }
+// A safely repeatable, additive schema upgrade for already-deployed D1 archives.
+const framingReady=new WeakSet();
+async function ensureFraming(env){
+  if(!framingReady.has(env.DB)){
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS photo_framing (
+  photo_id TEXT PRIMARY KEY REFERENCES photos(id) ON DELETE CASCADE,
+  x REAL NOT NULL DEFAULT 50 CHECK(x >= 0 AND x <= 100),
+  y REAL NOT NULL DEFAULT 50 CHECK(y >= 0 AND y <= 100)
+);`).run();
+    framingReady.add(env.DB);
+  }
+}
+function cleanFrame(p){
+  if(p.frameX===undefined&&p.frameY===undefined)return null;
+  const valid=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=100;
+  if(!valid(p.frameX)||!valid(p.frameY))fail(400,"封面取景位置不正確。");
+  return {x:p.frameX,y:p.frameY};
+}
 async function listCharacters(env){
+  await ensureFraming(env);
   const results=await env.DB.batch([
     env.DB.prepare("SELECT * FROM characters ORDER BY created_at ASC,id ASC"),
-    env.DB.prepare("SELECT id,character_id,position,mime FROM photos ORDER BY position ASC")
+    env.DB.prepare("SELECT p.id,p.character_id,p.position,p.mime,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY FROM photos p LEFT JOIN photo_framing f ON f.photo_id=p.id ORDER BY p.position ASC")
   ]);
   const entries=results[0].results||[],photos=results[1].results||[],map=new Map();
-  for(const p of photos){if(!map.has(p.character_id))map.set(p.character_id,[]);map.get(p.character_id).push({id:p.id,url:"/api/photos/"+p.id,mime:p.mime});}
+  for(const p of photos){if(!map.has(p.character_id))map.set(p.character_id,[]);map.get(p.character_id).push({id:p.id,url:"/api/photos/"+p.id,mime:p.mime,frameX:p.frameX,frameY:p.frameY});}
   return entries.map(r=>({...r,photos:map.get(r.id)||[]}));
 }
 async function saveCharacter(req,env){
@@ -117,8 +136,9 @@ async function saveCharacter(req,env){
   if(!Array.isArray(photos)||photos.length>LIMIT+1)fail(400,"每位人物最多 12 張一般照片與 1 張 GIF。");
   const parsed=photos.map(p=>{
     if(!p||typeof p!=="object")fail(400,"圖片資料格式不正確。");
-    if(typeof p.stageId==="string"&&UUID.test(p.stageId))return {id:p.stageId,staged:true};
-    if(typeof p.id==="string"&&UUID.test(p.id))return {id:p.id};
+    const frame=cleanFrame(p);
+    if(typeof p.stageId==="string"&&UUID.test(p.stageId))return {id:p.stageId,staged:true,frame};
+    if(typeof p.id==="string"&&UUID.test(p.id))return {id:p.id,frame};
     fail(400,"圖片識別碼不正確。");
   });
   const ids=parsed.map(p=>p.id);
@@ -143,6 +163,7 @@ async function saveCharacter(req,env){
   const gifCount=parsed.filter(p=>mimeById.get(p.id)==="image/gif").length;
   if(gifCount>1||parsed.length-gifCount>LIMIT)fail(400,"每位人物最多 12 張一般照片與 1 張 GIF。");
   parsed.sort((a,b)=>Number(mimeById.get(a.id)==="image/gif")-Number(mimeById.get(b.id)==="image/gif"));
+  await ensureFraming(env);
   const keys=Object.keys(FIELDS),values=keys.map(key=>data[key]);
   const stmts=[env.DB.prepare(`INSERT INTO characters(id,${keys.join(",")},created_at,updated_at) VALUES(?,${keys.map(()=>"?").join(",")},?,?)
     ON CONFLICT(id) DO UPDATE SET ${keys.map(k=>k+"=excluded."+k).join(",")},updated_at=excluded.updated_at`).bind(id,...values,now,now)];
@@ -152,6 +173,7 @@ async function saveCharacter(req,env){
       stmts.push(env.DB.prepare("INSERT INTO photos(id,character_id,position,mime,payload) SELECT id,?,?,mime,payload FROM staged_photos WHERE id=?").bind(id,pos,p.id));
       stmts.push(env.DB.prepare("DELETE FROM staged_photos WHERE id=?").bind(p.id));
     }else stmts.push(env.DB.prepare("UPDATE photos SET position=? WHERE id=? AND character_id=?").bind(pos,p.id,id));
+    if(p.frame&&mimeById.get(p.id)!=="image/gif")stmts.push(env.DB.prepare("INSERT INTO photo_framing(photo_id,x,y) VALUES(?,?,?) ON CONFLICT(photo_id) DO UPDATE SET x=excluded.x,y=excluded.y").bind(p.id,p.frame.x,p.frame.y));
   });
   await env.DB.batch(stmts);
   return json({id},existing?200:201);

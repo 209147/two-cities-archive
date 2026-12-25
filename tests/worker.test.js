@@ -109,3 +109,25 @@ test("persona GIF limit is 100 KiB",async()=>{
   assert.equal((await call(env,"/api/photos/stage","POST",makeGif(102400),cookie)).status,201);
   assert.equal((await call(env,"/api/photos/stage","POST",makeGif(102401),cookie)).status,400);
 });
+
+test("cover framing is non-destructive, persists with a photo through reordering, and defaults to centered",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  const a=await (await call(env,"/api/photos/stage","POST",photo,cookie)).json();
+  const b=await (await call(env,"/api/photos/stage","POST",photo,cookie)).json();
+  const save=await call(env,"/api/characters","POST",{character:person,photos:[{...a,frameX:16,frameY:72},b]},cookie);
+  assert.equal(save.status,201);
+  const get=async()=>(await (await call(env,"/api/characters")).json()).characters[0];
+  let entry=await get();
+  assert.deepEqual(entry.photos.map(p=>[p.frameX,p.frameY]),[[16,72],[50,50]]);
+  const [first,second]=entry.photos;
+  const original=await (await call(env,first.url)).arrayBuffer();
+  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id:entry.id},photos:[{id:second.id},{id:first.id,frameX:90,frameY:15}]},cookie)).status,200);
+  entry=await get();assert.deepEqual(entry.photos.map(p=>[p.frameX,p.frameY]),[[50,50],[90,15]]);
+  assert.deepEqual(await (await call(env,first.url)).arrayBuffer(),original);
+  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id:entry.id},photos:[{id:first.id,frameX:101,frameY:0}]},cookie)).status,400);
+  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id:entry.id},photos:[{id:first.id},{id:second.id}]},cookie)).status,200);
+  assert.deepEqual((await get()).photos.map(p=>[p.frameX,p.frameY]),[[90,15],[50,50]]);
+  assert.equal((await call(env,"/api/characters/"+entry.id,"DELETE",undefined,cookie)).status,200);
+  assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS count FROM photo_framing").get().count,0);
+});

@@ -2,10 +2,11 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const MAX_PHOTOS = 12;
+  const headingControls = $("headingControls");
   const MAX_GIF_BYTES = 102_400;
   const fields = ["name","role","city","family","faction","age","persona","bio","relations"];
   const labels = {city:"城市",family:"家族",faction:"勢力",age:"年齡",persona:"人素",bio:"人物介紹",relations:"人物關係"};
-  const state = {characters:[], authorized:false, editing:null, photos:[], gif:null, loading:true, uploading:false, saving:false, lightbox:[], lightboxIndex:0};
+  const state = {characters:[], authorized:false, editing:null, photos:[], gif:null, loading:true, uploading:false, saving:false, lightbox:[], lightboxIndex:0,frameDraft:null,frameDrag:null};
   function el(tag, className, text){
     const node=document.createElement(tag);
     if(className)node.className=className;
@@ -65,11 +66,20 @@
     const values=[state.characters.length,distinct("family").length,distinct("faction").length];
     [...$("stats").querySelectorAll("b")].forEach((n,i)=>n.textContent=values[i]);
   }
+  const frameValue=value=>typeof value==="number"&&Number.isFinite(value)?Math.min(100,Math.max(0,value)):50;
+  function applyFrame(img,photo){img.style.objectPosition=frameValue(photo?.frameX)+"% "+frameValue(photo?.frameY)+"%";}
+  function photoSource(p){return p?.data?"data:"+(p.mime||"image/webp")+";base64,"+p.data:safePhotoUrl(p?.url);}
+  function groupTitle(name,count,includeControls=false){
+    const title=el("div","group-title"),actions=el("div","group-title-actions");
+    title.append(el("span","",name));actions.append(el("small","",count+" 位人物"));
+    if(includeControls)actions.append(headingControls);
+    title.append(actions);return title;
+  }
   function portrait(c){
     const wrap=el("div","portrait");
     const url=safePhotoUrl(c.photos?.[0]?.url);
     if(url){
-      const img=el("img");img.src=url;img.alt=c.name;img.loading="lazy";img.addEventListener("error",()=>{img.remove();wrap.prepend(placeholder());});wrap.append(img);
+      const img=el("img");img.src=url;img.alt=c.name;img.loading="lazy";applyFrame(img,c.photos[0]);img.addEventListener("error",()=>{img.remove();wrap.prepend(placeholder());});wrap.append(img);
     }else wrap.append(placeholder());
     if(c.photos?.length>1)wrap.append(el("span","photo-number",c.photos.length+" 張照片"));
     return wrap;
@@ -91,19 +101,22 @@
       return !query||query.split(/\s+/).every(term=>haystack.includes(term));
     });
     $("resultCount").textContent="共 "+filtered.length+" 位人物";
+    const group=$("group").value,keepGroupFocus=document.activeElement===$("group");
     const root=$("characters");root.replaceChildren();
     if(!filtered.length){
-      root.append(el("div","empty",state.characters.length?"沒有符合目前篩選條件的人物。":mode()&&state.authorized?"尚無人物檔案，點擊「新增人物」開始建立。":"目前尚無人物檔案。"));return;
+      const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty",state.characters.length?"沒有符合目前篩選條件的人物。":mode()&&state.authorized?"尚無人物檔案，點擊「新增人物」開始建立。":"目前尚無人物檔案。"));root.append(panel);
+      if(keepGroupFocus)$("group").focus({preventScroll:true});return;
     }
-    const group=$("group").value;const groups=new Map();
+    const groups=new Map();
     for(const c of filtered){const key=group?(c[group]||"未分類"):"全部人物";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c);}
     if(group)$("resultCount").textContent="共 "+filtered.length+" 位人物 · "+groups.size+" 個"+labels[group]+"分區";
     const sorted=[...groups.entries()].sort(([a],[b])=>a==="未分類"?1:b==="未分類"?-1:a.localeCompare(b,"zh-Hant"));
-    for(const [name,items] of sorted){
-      const panel=el("section","group-panel"),title=el("div","group-title"),grid=el("div","cards");
-      title.append(el("span","",name),el("small","",items.length+" 位人物"));panel.append(title,grid);
+    sorted.forEach(([name,items],index)=>{
+      const panel=el("section","group-panel"),grid=el("div","cards");
+      panel.append(groupTitle(name,items.length,index===0),grid);
       for(const c of items)grid.append(card(c));root.append(panel);
-    }
+    });
+    if(keepGroupFocus)$("group").focus({preventScroll:true});
   }
   async function refresh(){
     const data=await api("/api/characters");
@@ -114,7 +127,7 @@
     const top=el("div","detail-top"),info=el("div");
     const first=safePhotoUrl(c.photos?.[0]?.url);
     if(first){
-      const b=button("","detail-image-button",()=>openLightbox(c.photos,0)),img=el("img","detail-image");img.alt=c.name;img.src=first;b.append(img);top.append(b);
+      const b=button("","detail-image-button",()=>openLightbox(c.photos,0)),img=el("img","detail-image");img.alt=c.name;img.src=first;applyFrame(img,c.photos[0]);b.append(img);top.append(b);
     }else top.append(portrait(c));
     info.append(el("h3","detail-name",c.name),el("p","detail-role",c.role||"身分未設定"));
     const meta=el("div","detail-meta");
@@ -125,7 +138,7 @@
     if(c.photos?.length){
       const block=el("section","section-block"),gallery=el("div","gallery");
       block.append(el("h3","","人物照片 · "+c.photos.length+" 張"),gallery);
-      c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";b.append(img);gallery.append(b);});root.append(block);
+      c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";if(i===0)applyFrame(img,p);b.append(img);gallery.append(b);});root.append(block);
     }
     for(const f of ["bio","relations"]){const block=el("section","section-block");block.append(el("h3","",labels[f]),el("p","",c[f]||"尚未設定"));root.append(block);}
     $("detailDialog").showModal();
@@ -134,7 +147,7 @@
   function updateLightbox(){const p=state.lightbox[state.lightboxIndex];$("lightboxImage").src=safePhotoUrl(p?.url);$("lightboxTitle").textContent="人物照片 "+(state.lightboxIndex+1)+" / "+state.lightbox.length;$("prevPhoto").disabled=state.lightboxIndex===0;$("nextPhoto").disabled=state.lightboxIndex>=state.lightbox.length-1;}
   function openEditor(c=null){
     if(!state.authorized||!mode())return;
-    state.editing=c?.id||null;state.photos=(c?.photos||[]).filter(p=>p.mime!=="image/gif").map(p=>({id:p.id,url:p.url,mime:p.mime||"image/webp"}));state.gif=(c?.photos||[]).find(p=>p.mime==="image/gif")||null;state.saving=false;
+    state.editing=c?.id||null;state.photos=(c?.photos||[]).filter(p=>p.mime!=="image/gif").map(p=>({id:p.id,url:p.url,mime:p.mime||"image/webp",frameX:frameValue(p.frameX),frameY:frameValue(p.frameY)}));state.gif=(c?.photos||[]).find(p=>p.mime==="image/gif")||null;state.saving=false;
     $("editTitle").textContent=c?"編輯人物":"新增人物";
     for(const f of fields)$("editForm").elements[f].value=c?.[f]||"";
     $("deleteCharacter").hidden=!c;$("photoInput").value="";$("gifInput").value="";formStatus();renderPhotos();renderGif();$("editDialog").showModal();
@@ -142,13 +155,43 @@
   function renderPhotos(){
     const list=$("photoList");list.replaceChildren();$("photoCount").textContent=state.photos.length+" / "+MAX_PHOTOS+" 張";
     state.photos.forEach((p,i)=>{
-      const tile=el("div","photo-tile"),img=el("img");img.src=p.data?"data:image/webp;base64,"+p.data:safePhotoUrl(p.url);img.alt="照片 "+(i+1);tile.append(img);
-      if(i===0)tile.append(el("div","cover-label","封面"));
+      const tile=el("div","photo-tile"),img=el("img");img.src=photoSource(p);img.alt="照片 "+(i+1);tile.append(img);
+      if(i===0){applyFrame(img,p);tile.append(button("封面 · 調整取景","cover-label cover-adjust",()=>openCoverEditor(p)));}
       const tools=el("div","photo-tools");
       const prev=button("←","",()=>movePhoto(i,-1));prev.disabled=i===0;prev.setAttribute("aria-label","向前移動照片");
       const next=button("→","",()=>movePhoto(i,1));next.disabled=i===state.photos.length-1;next.setAttribute("aria-label","向後移動照片");
       tools.append(prev,next,button("移除","",()=>{state.photos.splice(i,1);renderPhotos();}));tile.append(tools);list.append(tile);
     });
+  }
+  function updateCoverPreview(){
+    const frame=state.frameDraft;if(!frame)return;
+    applyFrame($("coverPreviewImage"),frame);
+    $("coverX").value=frame.frameX;$("coverY").value=frame.frameY;
+  }
+  function openCoverEditor(photo){
+    if(state.saving)return;
+    state.frameDraft={photo,frameX:frameValue(photo.frameX),frameY:frameValue(photo.frameY)};
+    state.frameDrag=null;
+    $("coverPreviewImage").src=photoSource(photo);updateCoverPreview();
+    $("coverDialog").showModal();
+  }
+  function startCoverDrag(e){
+    const frame=state.frameDraft,img=$("coverPreviewImage");
+    if(!frame||!img.naturalWidth||e.button!==0||!e.isPrimary)return;
+    const rect=img.getBoundingClientRect(),scale=Math.max(rect.width/img.naturalWidth,rect.height/img.naturalHeight);
+    state.frameDrag={id:e.pointerId,x:e.clientX,y:e.clientY,frameX:frame.frameX,frameY:frame.frameY,overX:Math.max(0,img.naturalWidth*scale-rect.width),overY:Math.max(0,img.naturalHeight*scale-rect.height)};
+    $("coverPreview").setPointerCapture(e.pointerId);$("coverPreview").classList.add("dragging");e.preventDefault();
+  }
+  function moveCoverDrag(e){
+    const drag=state.frameDrag,frame=state.frameDraft;
+    if(!drag||!frame||drag.id!==e.pointerId)return;
+    if(drag.overX>1)frame.frameX=frameValue(drag.frameX-(e.clientX-drag.x)*100/drag.overX);
+    if(drag.overY>1)frame.frameY=frameValue(drag.frameY-(e.clientY-drag.y)*100/drag.overY);
+    updateCoverPreview();
+  }
+  function endCoverDrag(e){
+    if(state.frameDrag?.id!==e.pointerId)return;
+    state.frameDrag=null;$("coverPreview").classList.remove("dragging");
   }
   function renderGif(){
     const list=$("gifList");list.replaceChildren();
@@ -218,10 +261,11 @@
       const orderedPhotos=[...state.photos,...(state.gif?[state.gif]:[])];
       const photos=[];const total=orderedPhotos.filter(p=>!p.id).length;let done=0;
       for(const p of orderedPhotos){
-        if(p.id){photos.push({id:p.id});continue;}
+        const frame=p.mime==="image/gif"?{}:{frameX:frameValue(p.frameX),frameY:frameValue(p.frameY)};
+        if(p.id){photos.push({id:p.id,...frame});continue;}
         formStatus("正在上傳照片 "+(++done)+" / "+total+"…");
         const result=await api("/api/photos/stage",{method:"POST",body:{data:p.data,mime:p.mime}});
-        photos.push({stageId:result.stageId});
+        photos.push({stageId:result.stageId,...frame});
       }
       formStatus("正在儲存人物…");
       await api("/api/characters",{method:"POST",body:{character,photos}});$("editDialog").close();status("人物資料已儲存。");await refresh();
@@ -258,11 +302,18 @@
   $("newCharacter").addEventListener("click",()=>openEditor());
   $("photoInput").addEventListener("change",async e=>{await upload(e.target.files);e.target.value="";});
   $("gifInput").addEventListener("change",async e=>{await uploadGif(e.target.files[0]);e.target.value="";});
+  $("coverPreview").addEventListener("pointerdown",startCoverDrag);
+  $("coverPreview").addEventListener("pointermove",moveCoverDrag);
+  for(const type of ["pointerup","pointercancel","lostpointercapture"])$("coverPreview").addEventListener(type,endCoverDrag);
+  for(const [id,key] of [["coverX","frameX"],["coverY","frameY"]])$(id).addEventListener("input",()=>{if(state.frameDraft){state.frameDraft[key]=Number($(id).value);updateCoverPreview();}});
+  $("centerCover").addEventListener("click",()=>{if(state.frameDraft){state.frameDraft.frameX=50;state.frameDraft.frameY=50;updateCoverPreview();}});
+  $("applyCover").addEventListener("click",()=>{const frame=state.frameDraft;if(frame){frame.photo.frameX=frame.frameX;frame.photo.frameY=frame.frameY;renderPhotos();} $("coverDialog").close();});
+  $("coverDialog").addEventListener("close",()=>{state.frameDraft=null;state.frameDrag=null;$("coverPreview").classList.remove("dragging");$("coverPreviewImage").removeAttribute("src");});
   $("editForm").addEventListener("submit",save);$("deleteCharacter").addEventListener("click",remove);
   document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.close==="editDialog"&&(state.uploading||state.saving))return;$(b.dataset.close).close();}));
   $("editDialog").addEventListener("cancel",e=>{if(state.uploading||state.saving)e.preventDefault();});
   $("prevPhoto").addEventListener("click",()=>{if(state.lightboxIndex>0){state.lightboxIndex--;updateLightbox();}});
   $("nextPhoto").addEventListener("click",()=>{if(state.lightboxIndex<state.lightbox.length-1){state.lightboxIndex++;updateLightbox();}});
   window.addEventListener("hashchange",syncMode);
-  (async()=>{try{await syncMode();await refresh();}catch(e){state.loading=false;status(e.message,true);$("characters").replaceChildren(el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("resultCount").textContent="載入失敗";}})();
+  (async()=>{try{await syncMode();await refresh();}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();
