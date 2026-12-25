@@ -22,14 +22,17 @@ textarea[name="persona"]{height:40px;min-height:40px;line-height:1.4;padding:9px
 /* Both photo uploads use the same compact, horizontal button layout. */
 .upload-area,.gif-upload{min-height:58px;display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;align-items:center;gap:8px;padding:14px 12px}.upload-area .upload-plus,.gif-upload .upload-plus{font-size:20px}
 
-/* Theme scrollbars throughout the page, editor dialogs and text areas. */
-*{scrollbar-width:thin;scrollbar-color:#8e7b5d #121d25}
-::-webkit-scrollbar{width:9px;height:9px}
-::-webkit-scrollbar-track{background:#121d25;border-radius:8px}
-::-webkit-scrollbar-thumb{background:#8e7b5d;border:2px solid #121d25;border-radius:8px}
-::-webkit-scrollbar-thumb:hover{background:#b6a282}
-::-webkit-scrollbar-corner{background:#121d25}
-::-webkit-scrollbar-button{display:none;width:0;height:0}
+/* Quiet slate scrollbars, with no visible track or arrows. */
+*{scrollbar-width:thin;scrollbar-color:#465965 transparent}
+@supports selector(::-webkit-scrollbar){
+ *{scrollbar-width:auto;scrollbar-color:auto}
+ ::-webkit-scrollbar{width:6px;height:6px}
+ ::-webkit-scrollbar-track{background:transparent}
+ ::-webkit-scrollbar-thumb{background:#465965;border-radius:8px}
+ ::-webkit-scrollbar-thumb:hover,::-webkit-scrollbar-thumb:active{background:#647782}
+ ::-webkit-scrollbar-corner{background:transparent}
+ ::-webkit-scrollbar-button{display:none;width:0;height:0}
+}
 
 /* Center the original heraldic artwork in the header and login emblem. */
 .lock-symbol{display:grid;place-items:center;padding:4px;border:0}.lock-symbol img{display:block;width:100%;height:100%;object-fit:contain}
@@ -53,16 +56,14 @@ textarea[name="persona"]{height:40px;min-height:40px;line-height:1.4;padding:9px
 .topbar .nav-actions{position:relative;top:10px}
 @media(max-width:580px){.topbar .nav-actions{top:7px}}
 
-/* Compact, on-demand search beside the grouping control. */
+/* Compact, on-demand search beside the archive title. */
 .heading-controls{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-shrink:0}
 .search-toggle{width:40px;height:40px;padding:0;position:relative;flex-shrink:0}
 .magnifier{width:15px;height:15px;border:1.7px solid currentColor;border-radius:50%;display:block;position:relative;margin:-3px 3px 0 0}
 .magnifier::after{content:"";position:absolute;width:7px;height:1.7px;background:currentColor;border-radius:2px;left:10px;top:11px;transform:rotate(45deg);transform-origin:left center}
 .search-toggle[aria-expanded=true],.search-toggle.has-query{color:var(--gold2);border-color:var(--gold);background:#263843}
 .search-toggle.has-query::after{content:"";position:absolute;top:6px;right:6px;width:4px;height:4px;border-radius:50%;background:var(--gold2)}
-.search-panel{width:min(460px,100%);margin:0 0 13px auto;padding:10px;border:1px solid var(--border);border-radius:6px;background:#192832a8}
-.search-panel .search-row{gap:8px}.search-panel .search input{font-size:13px}.search-panel .search{min-width:0}.search-panel .button{padding-inline:11px}
-@media(max-width:580px){.heading-controls{gap:6px}.search-toggle{width:34px;height:38px;min-height:38px}.section-heading{gap:7px}.search-panel{width:100%;padding:8px}.search-panel .search input{font-size:12px}}
+@media(max-width:580px){.heading-controls{gap:6px}.search-toggle{width:34px;height:38px;min-height:38px}.section-heading{gap:7px}}
 
 /* Same-page view switches are buttons rather than navigation links. */
 .quiet-link{border:0;background:none;padding:0;color:var(--gold);font:inherit;font-size:12px}
@@ -72,5 +73,22 @@ textarea[name="persona"]{height:40px;min-height:40px;line-height:1.4;padding:9px
 .title-line .search-toggle{width:28px;height:28px;min-height:28px;padding:0;background:transparent;border-color:transparent;border-radius:4px;color:var(--gold);box-shadow:none}
 .title-line .search-toggle:hover,.title-line .search-toggle[aria-expanded=true],.title-line .search-toggle.has-query{color:var(--gold2);background:transparent;border-color:transparent}
 .title-line .search-toggle.has-query::after{top:2px;right:2px}
-.search-panel{margin-left:0;margin-right:auto}
 @media(max-width:580px){.title-line{gap:4px}.title-line .search-toggle{width:26px;height:26px;min-height:26px}}
+
+/* Expand the search field immediately to the right of the magnifier. */
+.heading-title{flex:1;min-width:0}
+.title-line{min-height:34px}
+.title-line h2{white-space:nowrap;flex-shrink:0}
+.title-line .search-panel{flex:1 1 390px;max-width:430px;min-width:0;margin:0;padding:0;border:0;background:none}
+.search-panel .search-row{align-items:center;gap:6px}
+.search-panel .search{min-width:0;padding:0 8px}
+.search-panel .search input{font-size:13px;height:32px;min-height:32px;padding:4px 0}
+.search-panel .button{min-height:34px;padding:5px 10px;font-size:12px}
+@media(max-width:680px){
+ .section-heading:has(.search-panel:not([hidden])){flex-wrap:wrap}
+ .section-heading:has(.search-panel:not([hidden])) .heading-title{flex-basis:100%}
+ .section-heading:has(.search-panel:not([hidden])) .heading-controls{margin-left:auto}
+ .search-panel .search input{font-size:12px}
+ .search-panel .button{padding-inline:7px}
+ .search-panel .search-row{gap:4px}
+}
