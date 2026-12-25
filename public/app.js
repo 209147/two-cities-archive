@@ -5,7 +5,7 @@
   const headingControls = $("headingControls");
   const MAX_GIF_BYTES = 102_400;
   const fields = ["name","role","city","family","faction","age","persona","bio","appearance","personality","relations"];
-  const labels = {city:"城市",family:"家族",faction:"勢力",age:"年齡",persona:"人素",bio:"人物介紹",appearance:"人物外貌",personality:"人物個性",relations:"人物關係"};
+  const labels = {city:"城市",family:"家族",faction:"勢力",age:"年齡",persona:"人素",bio:"人物經歷",appearance:"人物外貌",personality:"人物個性",relations:"人物關係"};
   const state = {characters:[], authorized:false, editing:null, photos:[], gif:null, loading:true, uploading:false, saving:false, lightbox:[], lightboxIndex:0,frameDraft:null,frameDrag:null};
   function el(tag, className, text){
     const node=document.createElement(tag);
