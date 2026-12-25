@@ -1,0 +1,69 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {readFileSync} from "node:fs";
+import worker from "../src/worker.js";
+
+class LocalD1 {
+  constructor(){this.db=new DatabaseSync(":memory:");this.db.exec("PRAGMA foreign_keys = ON");this.db.exec(readFileSync(new URL("../migrations/0001_archive.sql",import.meta.url),"utf8"));}
+  prepare(sql){const db=this.db;const build=(params=[])=>({bind:(...ps)=>build(ps),first:async()=>db.prepare(sql).get(...params)??null,all:async()=>({results:db.prepare(sql).all(...params)}),run:async()=>db.prepare(sql).run(...params)});return build();}
+  async batch(stmts){this.db.exec("BEGIN");try{const results=[];for(const stmt of stmts)results.push(await stmt.all());this.db.exec("COMMIT");return results;}catch(e){this.db.exec("ROLLBACK");throw e;}}
+}
+const base="https://archive.example";
+function makeEnv(){return {DB:new LocalD1(),EDIT_PASSWORD:"a-long-preview-password",SESSION_SECRET:"0123456789abcdef0123456789abcdef0123456789abcdef",ASSETS:{fetch:async()=>new Response("static")}};}
+function call(env,path,method="GET",body,cookie,origin=base){
+  const headers={"Origin":origin,"X-Archive-Client":"1","CF-Connecting-IP":"192.0.2.1"};
+  if(body!==undefined)headers["Content-Type"]="application/json";
+  if(cookie)headers.Cookie=cookie;
+  return worker.fetch(new Request(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}),env);
+}
+const person={name:"測試人物",role:"測試",city:"示例城市",persona:"人素測試"};
+const photo={mime:"image/webp",data:btoa("RIFFxxxxWEBPxxxxxxx")};
+test("public can list, but cannot write or delete",async()=>{
+  const env=makeEnv();
+  assert.equal((await call(env,"/api/characters")).status,200);
+  assert.equal((await call(env,"/api/characters","POST",{character:person,photos:[]})).status,401);
+  assert.equal((await call(env,"/api/characters/xxxxxxxx","DELETE")).status,401);
+});
+test("editor login, session, create, list, image, update and delete",async()=>{
+  const env=makeEnv();
+  assert.equal((await call(env,"/api/login","POST",{password:"wrong"})).status,401);
+  const login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  assert.equal(login.status,200);
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  assert.match(login.headers.get("set-cookie"),/HttpOnly.*SameSite=Strict.*Secure/);
+  assert.equal((await (await call(env,"/api/session","GET",undefined,cookie)).json()).authorized,true);
+  const p1=await call(env,"/api/photos/stage","POST",photo,cookie);
+  const p2=await call(env,"/api/photos/stage","POST",photo,cookie);
+  assert.equal(p1.status,201);assert.equal(p2.status,201);
+  const insert=await call(env,"/api/characters","POST",{character:person,photos:[await p1.json(),await p2.json()]},cookie);
+  assert.equal(insert.status,201);
+  const id=(await insert.json()).id;
+  const data=await (await call(env,"/api/characters")).json();assert.equal(data.characters.length,1);
+  const entry=data.characters[0];assert.equal(entry.persona,"人素測試");assert.equal(entry.photos.length,2);
+  assert.equal((await call(env,entry.photos[0].url)).headers.get("content-type"),"image/webp");
+  const update=await call(env,"/api/characters","POST",{character:{...person,id,name:"更新人物"},photos:[{id:entry.photos[1].id}]},cookie);
+  assert.equal(update.status,200);
+  assert.equal((await call(env,entry.photos[0].url)).status,404);
+  const list=await (await call(env,"/api/characters")).json();assert.equal(list.characters[0].name,"更新人物");
+  assert.equal(list.characters[0].photos.length,1);
+  assert.equal((await call(env,"/api/characters/"+id,"DELETE",undefined,cookie)).status,200);
+  assert.equal((await (await call(env,"/api/characters")).json()).characters.length,0);
+  assert.equal((await call(env,entry.photos[1].url)).status,404);
+});
+test("CSRF, wrong password throttle, missing configuration, malformed data",async()=>{
+  const env=makeEnv();
+  assert.equal((await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD},undefined,"https://evil.example")).status,403);
+  for(let i=0;i<8;i++)assert.equal((await call(env,"/api/login","POST",{password:"wrong"})).status,401);
+  assert.equal((await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD})).status,429);
+  const env2=makeEnv();delete env2.EDIT_PASSWORD;
+  assert.equal((await call(env2,"/api/login","POST",{password:"wrong"})).status,503);
+  assert.equal((await (await call(env2,"/api/session")).json()).authorized,false);
+  const env3=makeEnv();
+  const login=await call(env3,"/api/login","POST",{password:env3.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  assert.equal((await call(env3,"/api/characters","POST",{character:{name:""},photos:[]},cookie)).status,400);
+  assert.equal((await call(env3,"/api/characters","POST",{character:person,photos:[{mime:"image/svg+xml",data:"abc"}]},cookie)).status,400);
+  env3.EDIT_PASSWORD="new-long-preview-password";
+  assert.equal((await (await call(env3,"/api/session","GET",undefined,cookie)).json()).authorized,false);
+});

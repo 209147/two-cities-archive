@@ -1,0 +1,234 @@
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const MAX_PHOTOS = 12;
+  const fields = ["name","role","city","family","faction","age","persona","bio","relations"];
+  const labels = {city:"城市",family:"家族",faction:"勢力",age:"年齡",persona:"人素",bio:"人物介紹",relations:"人物關係"};
+  const state = {characters:[], authorized:false, editing:null, photos:[], loading:true, uploading:false, saving:false, lightbox:[], lightboxIndex:0};
+  function el(tag, className, text){
+    const node=document.createElement(tag);
+    if(className)node.className=className;
+    if(text!==undefined)node.textContent=text;
+    return node;
+  }
+  function button(text,cls,click){
+    const b=el("button",cls,text);b.type="button";b.addEventListener("click",click);return b;
+  }
+  function status(text="",error=false){
+    const n=$("notice");n.textContent=text;n.hidden=!text;n.classList.toggle("error",error);
+  }
+  function formStatus(text="",error=false){
+    const n=$("editStatus");n.textContent=text;n.classList.toggle("error",error);
+  }
+  function safePhotoUrl(url){
+    if(typeof url!=="string")return "";
+    if(/^\/api\/photos\/[0-9a-f-]{36}$/i.test(url))return new URL(url,location.origin).href;
+    return "";
+  }
+  async function api(path,options={}){
+    const method=options.method||"GET";
+    const headers={"Accept":"application/json"};
+    if(method!=="GET"){headers["X-Archive-Client"]="1";if(options.body)headers["Content-Type"]="application/json";}
+    const response=await fetch(path,{method,headers,credentials:"same-origin",cache:"no-store",body:options.body?JSON.stringify(options.body):undefined});
+    let data;
+    try{data=await response.json();}catch{throw new Error("無法連接資料庫，請確認網站已完成部署。");}
+    if(!response.ok){const e=new Error(data.error||"操作失敗。");e.status=response.status;throw e;}
+    return data;
+  }
+  function mode(){return location.hash==="#edit";}
+  function archiveLink(edit=false){
+    return location.origin+location.pathname+(edit?"#edit":"");
+  }
+  async function copyLink(edit){
+    try{await navigator.clipboard.writeText(archiveLink(edit));status(edit?"已複製編輯連結。":"已複製唯讀連結。");}
+    catch{window.prompt("請複製連結",archiveLink(edit));}
+  }
+  function nav(){
+    const n=$("navActions");n.replaceChildren();
+    if(mode()&&state.authorized){
+      const read=el("a","button button-outline","唯讀圖鑑");read.href="#";
+      n.append(read,button("登出","button button-outline",async()=>{
+        try{await api("/api/logout",{method:"POST"});state.authorized=false;location.hash="";await syncMode();}
+        catch(e){status(e.message,true);}
+      }));
+    }else{
+      const a=el("a","button button-outline",mode()?"返回唯讀":"資料管理");a.href=mode()?"#":"#edit";n.append(a);
+    }
+  }
+  async function syncMode(){
+    status();
+    if(mode()){
+      try{state.authorized=(await api("/api/session")).authorized;}
+      catch(e){state.authorized=false;status(e.message,true);}
+    }
+    $("gate").hidden=!(mode()&&!state.authorized);
+    $("archive").hidden=mode()&&!state.authorized;
+    $("adminbar").hidden=!(mode()&&state.authorized);
+    nav();render();
+  }
+  function distinct(field){return [...new Set(state.characters.map(c=>c[field]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-Hant"));}
+  function updateFilters(){
+    for(const f of ["city","family","faction"]){
+      const s=$(f),value=s.value;s.replaceChildren(new Option("全部",""));
+      for(const key of distinct(f))s.add(new Option(key,key));
+      if([...s.options].some(x=>x.value===value))s.value=value;
+    }
+  }
+  function updateStats(){
+    const values=[state.characters.length,distinct("family").length,distinct("faction").length];
+    [...$("stats").querySelectorAll("b")].forEach((n,i)=>n.textContent=values[i]);
+  }
+  function portrait(c){
+    const wrap=el("div","portrait");
+    const url=safePhotoUrl(c.photos?.[0]?.url);
+    if(url){
+      const img=el("img");img.src=url;img.alt=c.name;img.loading="lazy";img.addEventListener("error",()=>{img.remove();wrap.prepend(placeholder());});wrap.append(img);
+    }else wrap.append(placeholder());
+    if(c.photos?.length>1)wrap.append(el("span","photo-number",c.photos.length+" 張照片"));
+    return wrap;
+  }
+  function placeholder(){const p=el("div","placeholder");p.append(el("span","person-icon"),el("span","","尚未設定照片"));return p;}
+  function card(c){
+    const b=el("button","card");b.type="button";b.setAttribute("aria-label","查看 "+c.name);
+    b.append(portrait(c));
+    const info=el("div","card-info");
+    info.append(el("div","card-role",c.role||"身分未設定"),el("h3","card-name",c.name),el("div","card-meta",[c.city,c.family,c.faction].filter(Boolean).join(" · ")||"所屬未設定"));
+    b.append(info,el("div","card-action",mode()&&state.authorized?"查看／編輯人物":"查看人物檔案"));
+    b.addEventListener("click",()=>showDetail(c));return b;
+  }
+  function render(){
+    if(state.loading)return;
+    const query=$("search").value.trim().toLowerCase();
+    const filtered=state.characters.filter(c=>{
+      const match=!query||fields.map(f=>c[f]||"").join(" ").toLowerCase().includes(query);
+      return match&&["city","family","faction"].every(f=>!$(f).value||c[f]===$(f).value);
+    });
+    $("resultCount").textContent="共 "+filtered.length+" 位人物";
+    const root=$("characters");root.replaceChildren();
+    if(!filtered.length){
+      root.append(el("div","empty",state.characters.length?"沒有符合目前篩選條件的人物。":mode()&&state.authorized?"尚無人物檔案，點擊「新增人物」開始建立。":"目前尚無人物檔案。"));return;
+    }
+    const group=$("group").value;const groups=new Map();
+    for(const c of filtered){const key=group?(c[group]||"未分類"):"全部人物";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c);}
+    const sorted=[...groups.entries()].sort(([a],[b])=>a==="未分類"?1:b==="未分類"?-1:a.localeCompare(b,"zh-Hant"));
+    for(const [name,items] of sorted){
+      const panel=el("section","group-panel"),title=el("div","group-title"),grid=el("div","cards");
+      title.append(el("span","",name),el("small","",items.length+" 位人物"));panel.append(title,grid);
+      for(const c of items)grid.append(card(c));root.append(panel);
+    }
+  }
+  async function refresh(){
+    const data=await api("/api/characters");
+    state.characters=Array.isArray(data.characters)?data.characters:[];state.loading=false;updateFilters();updateStats();render();
+  }
+  function showDetail(c){
+    const root=$("detailContent");root.replaceChildren();
+    const top=el("div","detail-top"),info=el("div");
+    const first=safePhotoUrl(c.photos?.[0]?.url);
+    if(first){
+      const b=button("","detail-image-button",()=>openLightbox(c.photos,0)),img=el("img","detail-image");img.alt=c.name;img.src=first;b.append(img);top.append(b);
+    }else top.append(portrait(c));
+    info.append(el("h3","detail-name",c.name),el("p","detail-role",c.role||"身分未設定"));
+    const meta=el("div","detail-meta");
+    for(const f of ["city","family","faction","age"]){const d=el("div");d.append(el("small","",labels[f]),el("span","",c[f]||"未設定"));meta.append(d);}
+    info.append(meta);
+    if(mode()&&state.authorized){const actions=el("div","form-actions");actions.append(button("編輯人物","button button-gold",()=>{$("detailDialog").close();openEditor(c);}));info.append(actions);}
+    top.append(info);root.append(top);
+    if(c.photos?.length){
+      const block=el("section","section-block"),gallery=el("div","gallery");
+      block.append(el("h3","","人物照片 · "+c.photos.length+" 張"),gallery);
+      c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";b.append(img);gallery.append(b);});root.append(block);
+    }
+    for(const f of ["persona","bio","relations"]){const block=el("section","section-block");block.append(el("h3","",labels[f]),el("p","",c[f]||"尚未設定"));root.append(block);}
+    $("detailDialog").showModal();
+  }
+  function openLightbox(photos,i){state.lightbox=photos;state.lightboxIndex=i;updateLightbox();$("lightbox").showModal();}
+  function updateLightbox(){const p=state.lightbox[state.lightboxIndex];$("lightboxImage").src=safePhotoUrl(p?.url);$("lightboxTitle").textContent="人物照片 "+(state.lightboxIndex+1)+" / "+state.lightbox.length;$("prevPhoto").disabled=state.lightboxIndex===0;$("nextPhoto").disabled=state.lightboxIndex>=state.lightbox.length-1;}
+  function openEditor(c=null){
+    if(!state.authorized||!mode())return;
+    state.editing=c?.id||null;state.photos=(c?.photos||[]).map(p=>({id:p.id,url:p.url}));state.saving=false;
+    $("editTitle").textContent=c?"編輯人物":"新增人物";
+    for(const f of fields)$("editForm").elements[f].value=c?.[f]||"";
+    $("deleteCharacter").hidden=!c;$("photoInput").value="";formStatus();renderPhotos();$("editDialog").showModal();
+  }
+  function renderPhotos(){
+    const list=$("photoList");list.replaceChildren();$("photoCount").textContent=state.photos.length+" / "+MAX_PHOTOS+" 張";
+    state.photos.forEach((p,i)=>{
+      const tile=el("div","photo-tile"),img=el("img");img.src=p.data?"data:image/webp;base64,"+p.data:safePhotoUrl(p.url);img.alt="照片 "+(i+1);tile.append(img);
+      if(i===0)tile.append(el("div","cover-label","封面"));
+      const tools=el("div","photo-tools");
+      const prev=button("←","",()=>movePhoto(i,-1));prev.disabled=i===0;prev.setAttribute("aria-label","向前移動照片");
+      const next=button("→","",()=>movePhoto(i,1));next.disabled=i===state.photos.length-1;next.setAttribute("aria-label","向後移動照片");
+      tools.append(prev,next,button("移除","",()=>{state.photos.splice(i,1);renderPhotos();}));tile.append(tools);list.append(tile);
+    });
+  }
+  function movePhoto(i,delta){const j=i+delta;if(j<0||j>=state.photos.length)return;[state.photos[i],state.photos[j]]=[state.photos[j],state.photos[i]];renderPhotos();}
+  async function loadImage(file){
+    const url=URL.createObjectURL(file);
+    try{const img=new Image();img.src=url;await img.decode();return img;}
+    finally{URL.revokeObjectURL(url);}
+  }
+  async function compress(file){
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("僅支援 JPG、PNG、WebP。");
+    if(file.size>30_000_000)throw new Error("原圖請小於 30 MB。");
+    const img=await loadImage(file);let max=1600,quality=.85;
+    for(let attempt=0;attempt<9;attempt++){
+      const scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement("canvas");
+      canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const data=canvas.toDataURL("image/webp",quality);
+      if(data.startsWith("data:image/webp;base64,")&&data.length<1_440_000)return {mime:"image/webp",data:data.split(",")[1]};
+      max=Math.floor(max*.82);quality=Math.max(.5,quality-.06);
+    }
+    throw new Error("無法壓縮此圖片，請換一張較小的圖片。");
+  }
+  async function upload(files){
+    if(state.uploading||state.saving)return;
+    const room=MAX_PHOTOS-state.photos.length;if(!room){formStatus("已達照片上限。",true);return;}
+    state.uploading=true;$("saveCharacter").disabled=true;formStatus("正在處理照片…");const errors=[];
+    for(const file of [...files].slice(0,room)){try{state.photos.push(await compress(file));renderPhotos();}catch(e){errors.push(file.name+"："+e.message);}}
+    if(files.length>room)errors.push("已達 12 張照片上限，部分照片未加入。");
+    state.uploading=false;$("saveCharacter").disabled=false;formStatus(errors.length?errors.join("\n"):"照片已準備完成，請儲存人物。",errors.length>0);
+  }
+  async function save(e){
+    e.preventDefault();if(state.uploading||state.saving)return;
+    state.saving=true;$("saveCharacter").disabled=true;formStatus("正在儲存人物與照片…");
+    const character=Object.fromEntries(fields.map(f=>[f,$("editForm").elements[f].value.trim()]));
+    if(state.editing)character.id=state.editing;
+    try{
+      const photos=[];const total=state.photos.filter(p=>!p.id).length;let done=0;
+      for(const p of state.photos){
+        if(p.id){photos.push({id:p.id});continue;}
+        formStatus("正在上傳照片 "+(++done)+" / "+total+"…");
+        const result=await api("/api/photos/stage",{method:"POST",body:{data:p.data,mime:p.mime}});
+        photos.push({stageId:result.stageId});
+      }
+      formStatus("正在儲存人物…");
+      await api("/api/characters",{method:"POST",body:{character,photos}});$("editDialog").close();status("人物資料已儲存。");await refresh();
+    }
+    catch(e){formStatus(e.message,true);if(e.status===401){$("editDialog").close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}}
+    finally{state.saving=false;$("saveCharacter").disabled=false;}
+  }
+  async function remove(){
+    if(!state.editing||state.saving||!confirm("確定刪除此人物及所有照片？此操作無法復原。"))return;
+    try{await api("/api/characters/"+encodeURIComponent(state.editing),{method:"DELETE"});$("editDialog").close();status("人物已刪除。");await refresh();}
+    catch(e){formStatus(e.message,true);}
+  }
+  $("search").addEventListener("input",render);for(const f of ["city","family","faction","group"])$(f).addEventListener("change",render);
+  $("reset").addEventListener("click",()=>{for(const f of ["search","city","family","faction"])$(f).value="";render();});
+  $("loginForm").addEventListener("submit",async e=>{
+    e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;
+    try{await api("/api/login",{method:"POST",body:{password:$("password").value}});$("password").value="";await syncMode();await refresh();}
+    catch(e){status(e.message,true);}finally{b.disabled=false;}
+  });
+  $("newCharacter").addEventListener("click",()=>openEditor());
+  $("copyView").addEventListener("click",()=>copyLink(false));$("copyEdit").addEventListener("click",()=>copyLink(true));
+  $("photoInput").addEventListener("change",async e=>{await upload(e.target.files);e.target.value="";});
+  $("editForm").addEventListener("submit",save);$("deleteCharacter").addEventListener("click",remove);
+  document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.close==="editDialog"&&(state.uploading||state.saving))return;$(b.dataset.close).close();}));
+  $("editDialog").addEventListener("cancel",e=>{if(state.uploading||state.saving)e.preventDefault();});
+  $("prevPhoto").addEventListener("click",()=>{if(state.lightboxIndex>0){state.lightboxIndex--;updateLightbox();}});
+  $("nextPhoto").addEventListener("click",()=>{if(state.lightboxIndex<state.lightbox.length-1){state.lightboxIndex++;updateLightbox();}});
+  window.addEventListener("hashchange",syncMode);
+  (async()=>{try{await syncMode();await refresh();}catch(e){state.loading=false;status(e.message,true);$("characters").replaceChildren(el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("resultCount").textContent="載入失敗";}})();
+})();

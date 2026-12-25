@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#101a21">
+<title>雙城之下｜人物圖鑑</title>
+<link rel="stylesheet" href="./styles.css">
+<script src="./app.js" defer></script>
+</head>
+<body>
+<header class="topbar"><div class="container nav">
+<a class="brand" href="#" aria-label="雙城之下首頁"><span class="brand-mark" aria-hidden="true">✦</span><span>雙城之下<small>WORLD ARCHIVE</small></span></a>
+<div id="navActions" class="nav-actions"><a href="#edit" class="button button-outline">資料管理</a></div>
+</div></header>
+<main class="container">
+<section class="hero">
+<div><p class="eyebrow">THE WORLD ARCHIVE</p><h1>雙城之下 <span>人物圖鑑</span></h1><p class="intro">臨港與京川，家族、勢力與人物的共同世界。</p></div>
+<div class="stats" id="stats"><div><b>—</b><span>人物檔案</span></div><div><b>—</b><span>已收錄家族</span></div><div><b>—</b><span>已收錄勢力</span></div></div>
+</section>
+<div id="notice" class="notice" role="status" hidden></div>
+<section id="gate" class="login-panel" hidden>
+<div class="lock-symbol" aria-hidden="true">✦</div>
+<h2>資料管理</h2><p>輸入編輯密碼以新增、修改或刪除人物檔案。</p>
+<form id="loginForm"><label for="password">編輯密碼</label><input id="password" type="password" required autocomplete="current-password" placeholder="輸入密碼" maxlength="512"><button type="submit" class="button button-gold">進入編輯後台</button></form>
+<a href="#" class="quiet-link">返回唯讀圖鑑</a>
+</section>
+<div id="archive">
+<section id="adminbar" class="adminbar" hidden>
+<div><strong>編輯模式</strong><span>修改儲存後將即時同步至雲端</span></div>
+<div class="action-row"><button id="copyView" class="button button-outline">複製唯讀連結</button><button id="copyEdit" class="button button-outline">複製編輯連結</button><button id="newCharacter" class="button button-gold">＋ 新增人物</button></div>
+</section>
+<section class="filters">
+<div class="search-row"><div class="search"><span aria-hidden="true">⌕</span><input type="search" id="search" aria-label="搜尋人物" placeholder="搜尋人物姓名、身分、人素、家族或勢力"></div><button class="button button-outline reset" id="reset">清除篩選</button></div>
+<div class="filter-grid"><label>城市<select id="city"><option value="">全部</option></select></label><label>家族<select id="family"><option value="">全部</option></select></label><label>勢力<select id="faction"><option value="">全部</option></select></label></div>
+</section>
+<section class="section-heading"><div><h2>人物名錄</h2><p id="resultCount">載入中…</p></div><label class="group">分區方式 <select id="group"><option value="">不分區</option><option value="city">城市</option><option value="family">家族</option><option value="faction">勢力</option></select></label></section>
+<div id="characters" aria-live="polite"><div class="empty">正在載入人物資料…</div></div>
+</div>
+</main>
+<footer class="container footer"><span>雙城之下 · WORLD ARCHIVE</span><span>人物圖鑑</span></footer>
+<dialog id="detailDialog" class="dialog detail-dialog"><header class="dialog-header"><h2>人物檔案</h2><button class="icon-button" data-close="detailDialog" aria-label="關閉">×</button></header><div id="detailContent" class="dialog-body"></div></dialog>
+<dialog id="editDialog" class="dialog"><header class="dialog-header"><h2 id="editTitle">新增人物</h2><button class="icon-button" data-close="editDialog" aria-label="關閉">×</button></header>
+<form id="editForm" class="dialog-body">
+<div class="form-grid">
+<label>姓名 <span class="required">*</span><input name="name" required maxlength="120" placeholder="人物姓名"></label><label>身分／職位<input name="role" maxlength="160" placeholder="例如：家族繼承人"></label>
+<label>城市<input name="city" maxlength="100" placeholder="所屬城市"></label><label>家族<input name="family" maxlength="120" placeholder="所屬家族"></label>
+<label>勢力<input name="faction" maxlength="120" placeholder="所屬勢力"></label><label>年齡<input name="age" maxlength="40" placeholder="年齡"></label>
+</div>
+<label class="block-label">人素<textarea name="persona" rows="3" maxlength="8000" placeholder="輸入人素"></textarea></label>
+<div class="block-label"><div class="label-line"><span>人物照片</span><small id="photoCount">0 / 12 張</small></div><div class="photo-help">第一張為人物封面，可調整順序；支援 JPG、PNG、WebP，多選上傳。</div><div id="photoList" class="photo-list"></div><label class="upload-area" for="photoInput"><span class="upload-plus">＋</span><span>選擇照片</span><small>可一次選取多張，將自動壓縮。</small></label><input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp" multiple hidden></div>
+<label class="block-label">人物介紹<textarea name="bio" rows="4" maxlength="16000" placeholder="人物背景、故事與設定"></textarea></label>
+<label class="block-label">人物關係<textarea name="relations" rows="3" maxlength="12000" placeholder="人物關係與連結"></textarea></label>
+<div class="form-actions"><button id="saveCharacter" type="submit" class="button button-gold">儲存人物</button><button id="deleteCharacter" type="button" class="button button-danger" hidden>刪除人物</button></div>
+<p id="editStatus" class="form-status" role="status"></p><p class="form-note">除姓名外皆可留空。照片與資料儲存至雲端資料庫，不會寫入 GitHub。</p>
+</form></dialog>
+<dialog id="lightbox" class="dialog lightbox"><header class="dialog-header"><h2 id="lightboxTitle">人物照片</h2><button class="icon-button" data-close="lightbox" aria-label="關閉">×</button></header><div class="lightbox-body"><button id="prevPhoto" class="photo-nav" aria-label="上一張">‹</button><img id="lightboxImage" alt="人物照片"><button id="nextPhoto" class="photo-nav" aria-label="下一張">›</button></div></dialog>
+</body>
+</html>

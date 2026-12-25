@@ -1,0 +1,14 @@
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+*.sqlite
+*.sqlite3
+*.db
+characters.json
+characters-*.json
+archive-backup*.json
+photos/
+uploads/

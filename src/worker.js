@@ -1,0 +1,202 @@
+const encoder = new TextEncoder();
+const LIMIT = 12;
+const MAX_IMAGE_B64 = 1_450_000;
+const MAX_BODY = 2_000_000;
+const COOKIE = "archive_editor";
+const SESSION_SECONDS = 8 * 60 * 60;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FIELDS = {name:120,role:160,city:100,family:120,faction:120,age:40,persona:8000,bio:16000,relations:12000};
+
+class HTTPError extends Error {
+  constructor(status,message){super(message);this.status=status;}
+}
+function secureHeaders(extra={}){
+  return {"Cache-Control":"private, no-store, max-age=0","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow, noarchive",...extra};
+}
+function json(data,status=200,headers={}){
+  return new Response(JSON.stringify(data),{status,headers:secureHeaders({"Content-Type":"application/json; charset=utf-8",...headers})});
+}
+function fail(status,msg){throw new HTTPError(status,msg);}
+function base64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
+async function hmac(secret,text){
+  const key=await crypto.subtle.importKey("raw",encoder.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  return base64url(await crypto.subtle.sign("HMAC",key,encoder.encode(text)));
+}
+async function equals(a,b){
+  if(typeof a!=="string"||typeof b!=="string") return false;
+  const [ha,hb]=await Promise.all([crypto.subtle.digest("SHA-256",encoder.encode(a)),crypto.subtle.digest("SHA-256",encoder.encode(b))]);
+  const x=new Uint8Array(ha),y=new Uint8Array(hb);let mismatch=0;
+  for(let i=0;i<x.length;i++)mismatch|=x[i]^y[i];
+  return mismatch===0;
+}
+function configured(env){
+  return typeof env.EDIT_PASSWORD==="string" && env.EDIT_PASSWORD.length>=12 && typeof env.SESSION_SECRET==="string" && env.SESSION_SECRET.length>=32;
+}
+async function validSession(req,env){
+  if(!configured(env))return false;
+  const token=(req.headers.get("Cookie")||"").split(";").map(s=>s.trim()).find(s=>s.startsWith(COOKIE+"="))?.slice(COOKIE.length+1);
+  if(!token)return false;
+  const [exp,nonce,sig,...rest]=token.split(".");
+  if(rest.length||!/^\d{10,12}$/.test(exp||"")||!UUID.test(nonce||"")||!sig||Number(exp)<=Math.floor(Date.now()/1000))return false;
+  return equals(sig,await hmac(env.SESSION_SECRET,"session:"+exp+"."+nonce+":"+await hmac(env.SESSION_SECRET,"password:"+env.EDIT_PASSWORD)));
+}
+function sessionCookie(req,value,age){
+  const secure=new URL(req.url).protocol==="https:"?"; Secure":"";
+  return COOKIE+"="+value+"; Path=/; HttpOnly; SameSite=Strict; Max-Age="+age+secure;
+}
+function checkMutation(req){
+  if(req.headers.get("Origin")!==new URL(req.url).origin||req.headers.get("X-Archive-Client")!=="1")fail(403,"不允許跨站操作。");
+}
+async function parseJson(req){
+  if(!req.headers.get("Content-Type")?.startsWith("application/json"))fail(415,"需要 JSON 格式。");
+  if(Number(req.headers.get("Content-Length")||0)>MAX_BODY)fail(413,"檔案太大。");
+  const reader=req.body?.getReader();if(!reader)fail(400,"沒有資料。");
+  let size=0;const chunks=[];while(true){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_BODY){await reader.cancel();fail(413,"檔案太大。");}chunks.push(value);}
+  const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.byteLength;}
+  try{return JSON.parse(new TextDecoder().decode(bytes));}catch{fail(400,"JSON 格式不正確。");}
+}
+async function login(req,env){
+  if(!configured(env))fail(503,"編輯功能尚未設定，請通知網站管理者。");
+  const body=await parseJson(req);
+  if(typeof body?.password!=="string"||body.password.length>512)fail(400,"請輸入密碼。");
+  const now=Math.floor(Date.now()/1000), start=Math.floor(now/900)*900;
+  const ip=req.headers.get("CF-Connecting-IP")||"local";
+  const fingerprint=await hmac(env.SESSION_SECRET,"rate:"+ip);
+  const rate=await env.DB.prepare(`INSERT INTO login_attempts(fingerprint,window_start,attempts) VALUES(?,?,1)
+    ON CONFLICT(fingerprint) DO UPDATE SET attempts=CASE WHEN window_start=excluded.window_start THEN attempts+1 ELSE 1 END,
+    window_start=excluded.window_start RETURNING attempts`).bind(fingerprint,start).first();
+  if(rate.attempts>8)fail(429,"嘗試次數過多，請稍後再試。");
+  if(!await equals(body.password,env.EDIT_PASSWORD))fail(401,"密碼不正確。");
+  await env.DB.prepare("DELETE FROM login_attempts WHERE fingerprint=? OR window_start<?").bind(fingerprint,start-86400).run();
+  const exp=now+SESSION_SECONDS, nonce=crypto.randomUUID();
+  const sig=await hmac(env.SESSION_SECRET,"session:"+exp+"."+nonce+":"+await hmac(env.SESSION_SECRET,"password:"+env.EDIT_PASSWORD));
+  return json({authorized:true},200,{"Set-Cookie":sessionCookie(req,exp+"."+nonce+"."+sig,SESSION_SECONDS)});
+}
+function cleanFields(data){
+  if(!data||typeof data!=="object"||Array.isArray(data))fail(400,"人物資料格式不正確。");
+  const result={};
+  for(const [key,max] of Object.entries(FIELDS)){
+    let value=data[key]??"";
+    if(typeof value!=="string")fail(400,"欄位格式不正確。");
+    value=value.trim();if(value.length>max)fail(400,"欄位文字超出長度限制。");result[key]=value;
+  }
+  if(!result.name)fail(400,"姓名不得空白。");
+  return result;
+}
+function validatePhoto(photo){
+  if(!photo||typeof photo!=="object")fail(400,"圖片資料格式不正確。");
+  if(photo.id){
+    if(typeof photo.id!=="string"||!UUID.test(photo.id))fail(400,"圖片識別碼不正確。");
+    return {id:photo.id};
+  }
+  if(photo.mime!=="image/webp"||typeof photo.data!=="string"||photo.data.length<24||photo.data.length>MAX_IMAGE_B64||photo.data.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(photo.data))fail(400,"圖片必須為壓縮後的 WebP 格式。");
+  try{
+    const header=atob(photo.data.slice(0,24));
+    if(header.slice(0,4)!=="RIFF"||header.slice(8,12)!=="WEBP")throw new Error();
+  }catch{fail(400,"圖片格式不正確。");}
+  return {id:crypto.randomUUID(),mime:photo.mime,data:photo.data};
+}
+async function listCharacters(env){
+  const results=await env.DB.batch([
+    env.DB.prepare("SELECT * FROM characters ORDER BY created_at ASC,id ASC"),
+    env.DB.prepare("SELECT id,character_id,position FROM photos ORDER BY position ASC")
+  ]);
+  const entries=results[0].results||[],photos=results[1].results||[],map=new Map();
+  for(const p of photos){if(!map.has(p.character_id))map.set(p.character_id,[]);map.get(p.character_id).push({id:p.id,url:"/api/photos/"+p.id});}
+  return entries.map(r=>({...r,photos:map.get(r.id)||[]}));
+}
+async function saveCharacter(req,env){
+  const body=await parseJson(req);
+  const data=cleanFields(body?.character);
+  const photos=body?.photos;
+  if(!Array.isArray(photos)||photos.length>LIMIT)fail(400,"每位人物最多 12 張照片。");
+  const parsed=photos.map(p=>{
+    if(!p||typeof p!=="object")fail(400,"圖片資料格式不正確。");
+    if(typeof p.stageId==="string"&&UUID.test(p.stageId))return {id:p.stageId,staged:true};
+    if(typeof p.id==="string"&&UUID.test(p.id))return {id:p.id};
+    fail(400,"圖片識別碼不正確。");
+  });
+  const ids=parsed.map(p=>p.id);
+  if(new Set(ids).size!==ids.length)fail(400,"照片重複。");
+  const existing=body.character.id;
+  if(existing&&(!UUID.test(existing)||typeof existing!=="string"))fail(400,"人物識別碼不正確。");
+  const id=existing||crypto.randomUUID(),now=new Date().toISOString();
+  if(existing){
+    const row=await env.DB.prepare("SELECT id FROM characters WHERE id=?").bind(id).first();
+    if(!row)fail(404,"人物不存在。");
+  }
+  const old=await env.DB.prepare("SELECT id FROM photos WHERE character_id=?").bind(id).all();
+  const oldIds=new Set((old.results||[]).map(p=>p.id));
+  if(parsed.some(p=>!p.staged&&!oldIds.has(p.id)))fail(400,"圖片並不屬於此人物。");
+  const staged=parsed.filter(p=>p.staged);
+  if(staged.length){
+    const available=await env.DB.prepare("SELECT id FROM staged_photos WHERE id IN ("+staged.map(()=>"?").join(",")+")").bind(...staged.map(p=>p.id)).all();
+    if((available.results||[]).length!==staged.length)fail(400,"暫存圖片已失效，請重新儲存。");
+  }
+  const keys=Object.keys(FIELDS),values=keys.map(key=>data[key]);
+  const stmts=[env.DB.prepare(`INSERT INTO characters(id,${keys.join(",")},created_at,updated_at) VALUES(?,${keys.map(()=>"?").join(",")},?,?)
+    ON CONFLICT(id) DO UPDATE SET ${keys.map(k=>k+"=excluded."+k).join(",")},updated_at=excluded.updated_at`).bind(id,...values,now,now)];
+  for(const oldId of oldIds){if(!ids.includes(oldId))stmts.push(env.DB.prepare("DELETE FROM photos WHERE id=? AND character_id=?").bind(oldId,id));}
+  parsed.forEach((p,pos)=>{
+    if(p.staged){
+      stmts.push(env.DB.prepare("INSERT INTO photos(id,character_id,position,mime,payload) SELECT id,?,?,mime,payload FROM staged_photos WHERE id=?").bind(id,pos,p.id));
+      stmts.push(env.DB.prepare("DELETE FROM staged_photos WHERE id=?").bind(p.id));
+    }else stmts.push(env.DB.prepare("UPDATE photos SET position=? WHERE id=? AND character_id=?").bind(pos,p.id,id));
+  });
+  await env.DB.batch(stmts);
+  return json({id},existing?200:201);
+}
+async function stagePhoto(req,env){
+  const body=await parseJson(req);
+  const p=validatePhoto(body);
+  if(!p.data)fail(400,"缺少圖片。");
+  const now=Math.floor(Date.now()/1000);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM staged_photos WHERE created_at<?").bind(now-86400),
+    env.DB.prepare("INSERT INTO staged_photos(id,mime,payload,created_at) VALUES(?,?,?,?)").bind(p.id,p.mime,p.data,now)
+  ]);
+  return json({stageId:p.id},201);
+}
+async function getPhoto(env,id){
+  if(!UUID.test(id))fail(404,"圖片不存在。");
+  const p=await env.DB.prepare("SELECT mime,payload FROM photos WHERE id=?").bind(id).first();
+  if(!p)fail(404,"圖片不存在。");
+  const raw=atob(p.payload),bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  return new Response(bytes,{headers:secureHeaders({"Content-Type":p.mime,"Content-Disposition":"inline"})});
+}
+async function api(req,env,path){
+  const method=req.method;
+  if(!["GET","HEAD"].includes(method))checkMutation(req);
+  if(path==="/api/characters"&&method==="GET")return json({characters:await listCharacters(env)});
+  if(path.startsWith("/api/photos/")&&method==="GET")return getPhoto(env,path.slice(12));
+  if(path==="/api/session"&&method==="GET")return json({authorized:await validSession(req,env)});
+  if(path==="/api/login"&&method==="POST")return login(req,env);
+  if(path==="/api/logout"&&method==="POST")return json({authorized:false},200,{"Set-Cookie":sessionCookie(req,"",0)});
+  if(!await validSession(req,env))fail(401,"請先輸入編輯密碼。");
+  if(path==="/api/photos/stage"&&method==="POST")return stagePhoto(req,env);
+  if(path==="/api/characters"&&method==="POST")return saveCharacter(req,env);
+  if(path.startsWith("/api/characters/")&&method==="DELETE"){
+    const id=path.slice(16);if(!UUID.test(id))fail(404,"人物不存在。");
+    await env.DB.batch([env.DB.prepare("DELETE FROM photos WHERE character_id=?").bind(id),env.DB.prepare("DELETE FROM characters WHERE id=?").bind(id)]);
+    return json({ok:true});
+  }
+  fail(404,"找不到此功能。");
+}
+export default {
+  async fetch(req,env){
+    const url=new URL(req.url);
+    try{
+      if(url.pathname.startsWith("/api/"))return await api(req,env,url.pathname);
+      const response=await env.ASSETS.fetch(req);
+      const headers=new Headers(response.headers);
+      for(const [k,v] of Object.entries(secureHeaders()))headers.set(k,v);
+      headers.set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+      return new Response(response.body,{status:response.status,headers});
+    }catch(error){
+      if(error instanceof HTTPError)return json({error:error.message},error.status);
+      return json({error:"伺服器暫時無法處理，請稍後再試。"},500);
+    }
+  }
+};
+export {cleanFields,validatePhoto,validSession,sessionCookie,hmac,equals,checkMutation};
