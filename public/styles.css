@@ -42,3 +42,5 @@ textarea[name="persona"]{height:40px;min-height:40px;line-height:1.4;padding:9px
  body :is(input:not([type="button"],[type="submit"]),textarea){cursor:var(--archive-cursor),text}
  body button:disabled{cursor:not-allowed}
 }
+
+.detail-meta .detail-persona{grid-column:1/-1}.detail-meta .detail-persona span{white-space:pre-wrap;overflow-wrap:anywhere}

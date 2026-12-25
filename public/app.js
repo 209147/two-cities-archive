@@ -124,7 +124,7 @@
     }else top.append(portrait(c));
     info.append(el("h3","detail-name",c.name),el("p","detail-role",c.role||"身分未設定"));
     const meta=el("div","detail-meta");
-    for(const f of ["city","family","faction","age"]){const d=el("div");d.append(el("small","",labels[f]),el("span","",c[f]||"未設定"));meta.append(d);}
+    for(const f of ["city","family","faction","age","persona"]){const d=el("div",f==="persona"?"detail-persona":"");d.append(el("small","",labels[f]),el("span","",c[f]||"未設定"));meta.append(d);}
     info.append(meta);
     if(mode()&&state.authorized){const actions=el("div","form-actions");actions.append(button("編輯人物","button button-gold",()=>{$("detailDialog").close();openEditor(c);}));info.append(actions);}
     top.append(info);root.append(top);
@@ -133,7 +133,7 @@
       block.append(el("h3","","人物照片 · "+c.photos.length+" 張"),gallery);
       c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";b.append(img);gallery.append(b);});root.append(block);
     }
-    for(const f of ["persona","bio","relations"]){const block=el("section","section-block");block.append(el("h3","",labels[f]),el("p","",c[f]||"尚未設定"));root.append(block);}
+    for(const f of ["bio","relations"]){const block=el("section","section-block");block.append(el("h3","",labels[f]),el("p","",c[f]||"尚未設定"));root.append(block);}
     $("detailDialog").showModal();
   }
   function openLightbox(photos,i){state.lightbox=photos;state.lightboxIndex=i;updateLightbox();$("lightbox").showModal();}
