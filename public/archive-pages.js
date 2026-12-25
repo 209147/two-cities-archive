@@ -46,11 +46,35 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     return text;
   }
   const tabs=[...document.querySelectorAll("[data-tab]")];
+  const recordSearch=$("recordSearch"),recordControls=recordSearch.parentElement,recordHeading=$("recordHeading");
+  const titleLine=node("div","title-line"),searchButton=btn("","button search-toggle",()=>setEventSearchOpen(eventSearchPanel.hidden));
+  const eventSearchPanel=node("div","search-panel"),searchRow=node("div","search-row"),searchBox=node("div","search");
+  const resetSearch=btn("清除","button button-outline",()=>{recordSearch.value="";syncSearchIndicator();render();recordSearch.focus();});
+  searchButton.id="eventSearchToggle";searchButton.setAttribute("aria-label","搜尋事件");searchButton.setAttribute("aria-expanded","false");
+  searchButton.setAttribute("aria-controls","eventSearchPanel");searchButton.append(node("span","magnifier"));searchButton.hidden=true;
+  eventSearchPanel.id="eventSearchPanel";eventSearchPanel.hidden=true;searchRow.append(searchBox,resetSearch);eventSearchPanel.append(searchRow);
+  recordHeading.before(titleLine);titleLine.append(recordHeading,searchButton,eventSearchPanel);
+  function syncSearchIndicator(){
+    const hasQuery=Boolean(recordSearch.value.trim());
+    searchButton.classList.toggle("has-query",hasQuery);
+    searchButton.setAttribute("aria-label",hasQuery?"搜尋事件（已有搜尋條件）":"搜尋事件");
+  }
+  function setEventSearchOpen(open,focus=true){
+    eventSearchPanel.hidden=!open;searchButton.setAttribute("aria-expanded",String(open));
+    if(focus){if(open)recordSearch.focus();else searchButton.focus();}
+  }
+  function setSearchMode(kind){
+    const event=kind==="events";searchButton.hidden=!event;
+    if(event)searchBox.append(recordSearch);
+    else recordControls.prepend(recordSearch);
+    setEventSearchOpen(false,false);syncSearchIndicator();
+  }
+
   const titleFor=kind=>ITEM_NAMES[kind]+"檔案";
   const formStatus=(message="",error=false)=>{const p=$("entryStatus");p.textContent=message;p.classList.toggle("error",error);};
   function activate(kind,{updateUrl=true,load=true}={}){
     if(!Object.hasOwn(PAGE_NAMES,kind))kind="characters";
-    if(active!==kind){$("recordSearch").value="";active=kind;}
+    if(active!==kind){$("recordSearch").value="";active=kind;setSearchMode(kind);}else if(kind==="events"&&recordSearch.parentElement!==searchBox)setSearchMode(kind);
     tabs.forEach(tab=>{const selected=tab.dataset.tab===kind;tab.setAttribute("aria-selected",String(selected));tab.tabIndex=selected?0:-1;});
     $("characterPanel").hidden=kind!=="characters";$("recordPanel").hidden=kind==="characters";
     $("recordPanel").setAttribute("aria-labelledby",kind==="events"?"tabEvents":"tabFactions");
@@ -236,7 +260,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       activate(tabs[next].dataset.tab);tabs[next].focus();
     });
   });
-  $("recordSearch").addEventListener("input",render);
+  recordSearch.addEventListener("input",()=>{syncSearchIndicator();render();});
+  recordSearch.addEventListener("keydown",e=>{if(active==="events"&&e.key==="Escape"){e.preventDefault();setEventSearchOpen(false);}});
   $("timelineOrder").addEventListener("change",render);
   $("newArchiveEntry").addEventListener("click",()=>{if(active!=="characters")openEditor(active);});
   return {activate,render,mayClose,refresh,initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
