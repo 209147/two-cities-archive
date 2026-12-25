@@ -75,3 +75,11 @@ test("eight-character editor passwords are accepted; shorter passwords fail clos
   env.EDIT_PASSWORD="short77";
   assert.equal((await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD})).status,503);
 });
+
+
+test("configuration errors identify the field without exposing secrets",async()=>{
+  const env=makeEnv();env.EDIT_PASSWORD="short";
+  const a=await call(env,"/api/login","POST",{});assert.match((await a.json()).error,/EDIT_PASSWORD/);
+  env.EDIT_PASSWORD="Q8r!x4mZ";env.SESSION_SECRET="too-short";
+  const b=await call(env,"/api/login","POST",{});assert.match((await b.json()).error,/SESSION_SECRET/);
+});

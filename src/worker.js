@@ -56,7 +56,8 @@ async function parseJson(req){
   try{return JSON.parse(new TextDecoder().decode(bytes));}catch{fail(400,"JSON 格式不正確。");}
 }
 async function login(req,env){
-  if(!configured(env))fail(503,"編輯功能尚未設定，請通知網站管理者。");
+  if(typeof env.EDIT_PASSWORD!=="string" || env.EDIT_PASSWORD.length<8)fail(503,"設定未完成：請確認 EDIT_PASSWORD 已設定，且至少 8 個字元。");
+  if(typeof env.SESSION_SECRET!=="string" || env.SESSION_SECRET.length<32)fail(503,"設定未完成：請確認 SESSION_SECRET 已設定，且至少 32 個字元。");
   const body=await parseJson(req);
   if(typeof body?.password!=="string"||body.password.length>512)fail(400,"請輸入密碼。");
   const now=Math.floor(Date.now()/1000), start=Math.floor(now/900)*900;
