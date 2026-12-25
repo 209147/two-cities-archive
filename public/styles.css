@@ -48,3 +48,7 @@ textarea[name="persona"]{height:40px;min-height:40px;line-height:1.4;padding:9px
 /* Keep the controls without a separate header bar or brand area. */
 .topbar{background:none;border:0}.nav{height:auto;min-height:50px;justify-content:flex-end}.hero{padding-top:24px}
 @media(max-width:580px){.nav{height:auto;min-height:46px;padding-top:8px}.hero{padding-top:18px}}
+
+/* Nudge only the top-right navigation controls downward. */
+.topbar .nav-actions{position:relative;top:10px}
+@media(max-width:580px){.topbar .nav-actions{top:7px}}
