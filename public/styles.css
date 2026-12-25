@@ -16,3 +16,5 @@
 
 /* Compact persona field; existing multiline values remain editable. */
 textarea[name="persona"]{height:40px;min-height:40px;line-height:1.4;padding:9px 12px;resize:vertical}
+
+.gif-section{border-top:1px solid var(--border);padding-top:15px}.gif-upload{min-height:58px;grid-template-columns:auto auto;justify-content:center;align-content:center;gap:8px}.gif-upload .upload-plus{font-size:20px}.gif-section .photo-list:empty{display:none}

@@ -83,3 +83,21 @@ test("configuration errors identify the field without exposing secrets",async()=
   env.EDIT_PASSWORD="Q8r!x4mZ";env.SESSION_SECRET="too-short";
   const b=await call(env,"/api/login","POST",{});assert.match((await b.json()).error,/SESSION_SECRET/);
 });
+
+
+test("GIF retains original bytes and is forced to the last slot; duplicates are rejected",async()=>{
+  const env=makeEnv();const login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  const gif={mime:"image/gif",data:"R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"};
+  const g=await call(env,"/api/photos/stage","POST",gif,cookie),p=await call(env,"/api/photos/stage","POST",photo,cookie);
+  assert.equal(g.status,201);assert.equal(p.status,201);
+  const gref=await g.json(),pref=await p.json();
+  const saved=await call(env,"/api/characters","POST",{character:person,photos:[gref,pref]},cookie);assert.equal(saved.status,201);
+  const list=await (await call(env,"/api/characters")).json(),entry=list.characters[0];
+  assert.equal(entry.photos[0].mime,"image/webp");assert.equal(entry.photos[1].mime,"image/gif");
+  const response=await call(env,entry.photos[1].url);assert.equal(response.headers.get("content-type"),"image/gif");assert.deepEqual(new Uint8Array(await response.arrayBuffer()),Uint8Array.from(atob(gif.data),c=>c.charCodeAt(0)));
+  const second=await (await call(env,"/api/photos/stage","POST",gif,cookie)).json();
+  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id:entry.id},photos:[{id:entry.photos[1].id},second]},cookie)).status,400);
+  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id:entry.id},photos:[{id:entry.photos[1].id},{id:entry.photos[0].id}]},cookie)).status,200);
+  assert.equal((await (await call(env,"/api/characters")).json()).characters[0].photos[1].mime,"image/gif");
+});

@@ -1,5 +1,6 @@
 const encoder = new TextEncoder();
 const LIMIT = 12;
+const MAX_GIF_B64 = 1_740_000;
 const MAX_IMAGE_B64 = 1_450_000;
 const MAX_BODY = 2_000_000;
 const COOKIE = "archive_editor";
@@ -90,27 +91,29 @@ function validatePhoto(photo){
     if(typeof photo.id!=="string"||!UUID.test(photo.id))fail(400,"圖片識別碼不正確。");
     return {id:photo.id};
   }
-  if(photo.mime!=="image/webp"||typeof photo.data!=="string"||photo.data.length<24||photo.data.length>MAX_IMAGE_B64||photo.data.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(photo.data))fail(400,"圖片必須為壓縮後的 WebP 格式。");
+  const gif=photo.mime==="image/gif";
+  if(!["image/webp","image/gif"].includes(photo.mime)||typeof photo.data!=="string"||photo.data.length<(gif?16:24)||photo.data.length>(gif?MAX_GIF_B64:MAX_IMAGE_B64)||photo.data.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(photo.data))fail(400,"圖片必須為 WebP 或 1.3 MB 以內的 GIF。");
   try{
     const header=atob(photo.data.slice(0,24));
-    if(header.slice(0,4)!=="RIFF"||header.slice(8,12)!=="WEBP")throw new Error();
+    if(gif){if(!["GIF87a","GIF89a"].includes(header.slice(0,6)))throw new Error();const n=photo.data.length/4*3-(photo.data.endsWith("==")?2:photo.data.endsWith("=")?1:0);if(n>1_300_000)throw new Error();}
+    else if(header.slice(0,4)!=="RIFF"||header.slice(8,12)!=="WEBP")throw new Error();
   }catch{fail(400,"圖片格式不正確。");}
   return {id:crypto.randomUUID(),mime:photo.mime,data:photo.data};
 }
 async function listCharacters(env){
   const results=await env.DB.batch([
     env.DB.prepare("SELECT * FROM characters ORDER BY created_at ASC,id ASC"),
-    env.DB.prepare("SELECT id,character_id,position FROM photos ORDER BY position ASC")
+    env.DB.prepare("SELECT id,character_id,position,mime FROM photos ORDER BY position ASC")
   ]);
   const entries=results[0].results||[],photos=results[1].results||[],map=new Map();
-  for(const p of photos){if(!map.has(p.character_id))map.set(p.character_id,[]);map.get(p.character_id).push({id:p.id,url:"/api/photos/"+p.id});}
+  for(const p of photos){if(!map.has(p.character_id))map.set(p.character_id,[]);map.get(p.character_id).push({id:p.id,url:"/api/photos/"+p.id,mime:p.mime});}
   return entries.map(r=>({...r,photos:map.get(r.id)||[]}));
 }
 async function saveCharacter(req,env){
   const body=await parseJson(req);
   const data=cleanFields(body?.character);
   const photos=body?.photos;
-  if(!Array.isArray(photos)||photos.length>LIMIT)fail(400,"每位人物最多 12 張照片。");
+  if(!Array.isArray(photos)||photos.length>LIMIT+1)fail(400,"每位人物最多 12 張一般照片與 1 張 GIF。");
   const parsed=photos.map(p=>{
     if(!p||typeof p!=="object")fail(400,"圖片資料格式不正確。");
     if(typeof p.stageId==="string"&&UUID.test(p.stageId))return {id:p.stageId,staged:true};
@@ -126,14 +129,19 @@ async function saveCharacter(req,env){
     const row=await env.DB.prepare("SELECT id FROM characters WHERE id=?").bind(id).first();
     if(!row)fail(404,"人物不存在。");
   }
-  const old=await env.DB.prepare("SELECT id FROM photos WHERE character_id=?").bind(id).all();
+  const old=await env.DB.prepare("SELECT id,mime FROM photos WHERE character_id=?").bind(id).all();
   const oldIds=new Set((old.results||[]).map(p=>p.id));
+  const mimeById=new Map((old.results||[]).map(p=>[p.id,p.mime]));
   if(parsed.some(p=>!p.staged&&!oldIds.has(p.id)))fail(400,"圖片並不屬於此人物。");
   const staged=parsed.filter(p=>p.staged);
   if(staged.length){
-    const available=await env.DB.prepare("SELECT id FROM staged_photos WHERE id IN ("+staged.map(()=>"?").join(",")+")").bind(...staged.map(p=>p.id)).all();
+    const available=await env.DB.prepare("SELECT id,mime FROM staged_photos WHERE id IN ("+staged.map(()=>"?").join(",")+")").bind(...staged.map(p=>p.id)).all();
     if((available.results||[]).length!==staged.length)fail(400,"暫存圖片已失效，請重新儲存。");
+    for(const p of available.results||[])mimeById.set(p.id,p.mime);
   }
+  const gifCount=parsed.filter(p=>mimeById.get(p.id)==="image/gif").length;
+  if(gifCount>1||parsed.length-gifCount>LIMIT)fail(400,"每位人物最多 12 張一般照片與 1 張 GIF。");
+  parsed.sort((a,b)=>Number(mimeById.get(a.id)==="image/gif")-Number(mimeById.get(b.id)==="image/gif"));
   const keys=Object.keys(FIELDS),values=keys.map(key=>data[key]);
   const stmts=[env.DB.prepare(`INSERT INTO characters(id,${keys.join(",")},created_at,updated_at) VALUES(?,${keys.map(()=>"?").join(",")},?,?)
     ON CONFLICT(id) DO UPDATE SET ${keys.map(k=>k+"=excluded."+k).join(",")},updated_at=excluded.updated_at`).bind(id,...values,now,now)];

@@ -2,9 +2,10 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const MAX_PHOTOS = 12;
+  const MAX_GIF_BYTES = 1_300_000;
   const fields = ["name","role","city","family","faction","age","persona","bio","relations"];
   const labels = {city:"城市",family:"家族",faction:"勢力",age:"年齡",persona:"人素",bio:"人物介紹",relations:"人物關係"};
-  const state = {characters:[], authorized:false, editing:null, photos:[], loading:true, uploading:false, saving:false, lightbox:[], lightboxIndex:0};
+  const state = {characters:[], authorized:false, editing:null, photos:[], gif:null, loading:true, uploading:false, saving:false, lightbox:[], lightboxIndex:0};
   function el(tag, className, text){
     const node=document.createElement(tag);
     if(className)node.className=className;
@@ -139,10 +140,10 @@
   function updateLightbox(){const p=state.lightbox[state.lightboxIndex];$("lightboxImage").src=safePhotoUrl(p?.url);$("lightboxTitle").textContent="人物照片 "+(state.lightboxIndex+1)+" / "+state.lightbox.length;$("prevPhoto").disabled=state.lightboxIndex===0;$("nextPhoto").disabled=state.lightboxIndex>=state.lightbox.length-1;}
   function openEditor(c=null){
     if(!state.authorized||!mode())return;
-    state.editing=c?.id||null;state.photos=(c?.photos||[]).map(p=>({id:p.id,url:p.url}));state.saving=false;
+    state.editing=c?.id||null;state.photos=(c?.photos||[]).filter(p=>p.mime!=="image/gif").map(p=>({id:p.id,url:p.url,mime:p.mime||"image/webp"}));state.gif=(c?.photos||[]).find(p=>p.mime==="image/gif")||null;state.saving=false;
     $("editTitle").textContent=c?"編輯人物":"新增人物";
     for(const f of fields)$("editForm").elements[f].value=c?.[f]||"";
-    $("deleteCharacter").hidden=!c;$("photoInput").value="";formStatus();renderPhotos();$("editDialog").showModal();
+    $("deleteCharacter").hidden=!c;$("photoInput").value="";$("gifInput").value="";formStatus();renderPhotos();renderGif();$("editDialog").showModal();
   }
   function renderPhotos(){
     const list=$("photoList");list.replaceChildren();$("photoCount").textContent=state.photos.length+" / "+MAX_PHOTOS+" 張";
@@ -154,6 +155,37 @@
       const next=button("→","",()=>movePhoto(i,1));next.disabled=i===state.photos.length-1;next.setAttribute("aria-label","向後移動照片");
       tools.append(prev,next,button("移除","",()=>{state.photos.splice(i,1);renderPhotos();}));tile.append(tools);list.append(tile);
     });
+  }
+  function renderGif(){
+    const list=$("gifList");list.replaceChildren();
+    $("gifCount").textContent=(state.gif?1:0)+" / 1 張";
+    $("gifUploadText").textContent=state.gif?"更換 GIF":"選擇 GIF";
+    if(!state.gif)return;
+    const p=state.gif,tile=el("div","photo-tile"),img=el("img");
+    img.src=p.data?"data:image/gif;base64,"+p.data:safePhotoUrl(p.url);img.alt="動畫 GIF";tile.append(img,el("div","cover-label","GIF · 固定最後"));
+    const tools=el("div","photo-tools");
+    tools.append(button("移除","",()=>{state.gif=null;renderGif();}));
+    tile.append(tools);list.append(tile);
+  }
+  async function uploadGif(file){
+    if(!file||state.uploading||state.saving)return;
+    if((file.type!=="image/gif"&&!/\.gif$/i.test(file.name))||file.size>MAX_GIF_BYTES){
+      formStatus("請選擇 1.3 MB 以內的 GIF 檔案。",true);return;
+    }
+    state.uploading=true;$("saveCharacter").disabled=true;formStatus("正在處理 GIF…");
+    try{
+      const signature=await file.slice(0,6).text();
+      if(signature!=="GIF87a"&&signature!=="GIF89a")throw new Error("GIF 檔案格式不正確。");
+      const dataUrl=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(String(reader.result));
+        reader.onerror=()=>reject(new Error("無法讀取 GIF 檔案。"));
+        reader.readAsDataURL(file);
+      });
+      state.gif={mime:"image/gif",data:dataUrl.split(",")[1]};
+      renderGif();formStatus("GIF 已準備完成，請儲存人物。");
+    }catch(e){formStatus(e.message,true);}
+    finally{state.uploading=false;$("saveCharacter").disabled=false;}
   }
   function movePhoto(i,delta){const j=i+delta;if(j<0||j>=state.photos.length)return;[state.photos[i],state.photos[j]]=[state.photos[j],state.photos[i]];renderPhotos();}
   async function loadImage(file){
@@ -189,8 +221,9 @@
     const character=Object.fromEntries(fields.map(f=>[f,$("editForm").elements[f].value.trim()]));
     if(state.editing)character.id=state.editing;
     try{
-      const photos=[];const total=state.photos.filter(p=>!p.id).length;let done=0;
-      for(const p of state.photos){
+      const orderedPhotos=[...state.photos,...(state.gif?[state.gif]:[])];
+      const photos=[];const total=orderedPhotos.filter(p=>!p.id).length;let done=0;
+      for(const p of orderedPhotos){
         if(p.id){photos.push({id:p.id});continue;}
         formStatus("正在上傳照片 "+(++done)+" / "+total+"…");
         const result=await api("/api/photos/stage",{method:"POST",body:{data:p.data,mime:p.mime}});
@@ -216,6 +249,7 @@
   });
   $("newCharacter").addEventListener("click",()=>openEditor());
   $("photoInput").addEventListener("change",async e=>{await upload(e.target.files);e.target.value="";});
+  $("gifInput").addEventListener("change",async e=>{await uploadGif(e.target.files[0]);e.target.value="";});
   $("editForm").addEventListener("submit",save);$("deleteCharacter").addEventListener("click",remove);
   document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.close==="editDialog"&&(state.uploading||state.saving))return;$(b.dataset.close).close();}));
   $("editDialog").addEventListener("cancel",e=>{if(state.uploading||state.saving)e.preventDefault();});
