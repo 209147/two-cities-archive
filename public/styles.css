@@ -142,3 +142,17 @@ body .cover-preview.dragging{cursor:grabbing}
 .rich-text blockquote.rich-line{border-left:3px solid var(--gold);padding-left:10px;color:var(--muted)}
 .rich-text .rich-list{padding-left:12px}
 .detail-meta .rich-text,.detail-meta .rich-line{display:block}
+
+/* Cover zoom stays inside each image frame. */
+.photo-crop{overflow:hidden;aspect-ratio:1;position:relative}
+.photo-crop img{width:100%;height:100%;object-fit:cover}
+.detail-image-button{overflow:hidden;border-radius:5px;display:block}
+.cover-zoom{display:grid;gap:5px}
+.cover-zoom output{color:var(--gold2);font-variant-numeric:tabular-nums}
+.zoom-controls{display:flex;align-items:center;gap:8px}
+.zoom-controls input[type=range]{flex:1;min-width:0;min-height:24px;accent-color:var(--gold);padding:0;border:0;background:transparent}
+.zoom-controls button{min-width:36px;padding:4px 9px}
+.rich-text code{font-family:ui-monospace,monospace;background:var(--field);border-radius:3px;padding:1px 4px;color:var(--gold2)}
+::selection{background:transparent;color:#9aa7ae}
+input::selection,textarea::selection{background:transparent;color:#9aa7ae}
+.character-mention::selection,h1::selection,h2::selection,h3::selection,h4::selection,h5::selection{background:transparent;color:#927a55}

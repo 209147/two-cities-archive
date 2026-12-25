@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="./styles.css">
 <script type="module" src="./app.js"></script>
 </head>
-<body>
+<body spellcheck="false">
 <header class="topbar"><div class="container nav">
 <div id="navActions" class="nav-actions"><button type="button" class="button button-outline" id="initialNav">資料管理</button></div>
 </div></header>
@@ -31,7 +31,7 @@
 <div><strong>編輯模式</strong><span>修改儲存後將即時同步至雲端</span></div>
 <div class="action-row"><button id="newCharacter" class="button button-gold">＋ 新增人物</button></div>
 </section>
-<section class="section-heading"><div class="heading-title"><div class="title-line"><h2>人物名錄</h2><button type="button" id="searchToggle" class="button search-toggle" aria-label="搜尋人物" aria-expanded="false" aria-controls="searchPanel"><span class="magnifier" aria-hidden="true"></span></button><div id="searchPanel" class="search-panel" hidden><div class="search-row"><div class="search"><input type="search" id="search" aria-label="搜尋人物姓名、家族、勢力或關鍵字" placeholder="搜尋人物姓名、家族、勢力或關鍵字"></div><button type="button" id="reset" class="button button-outline">清除</button></div></div></div><p id="resultCount">載入中…</p></div></section>
+<section class="section-heading"><div class="heading-title"><div class="title-line"><h2>人物名錄</h2><button type="button" id="searchToggle" class="button search-toggle" aria-label="搜尋人物" aria-expanded="false" aria-controls="searchPanel"><span class="magnifier" aria-hidden="true"></span></button><div id="searchPanel" class="search-panel" hidden><div class="search-row"><div class="search"><input spellcheck="false" type="search" id="search" aria-label="搜尋人物姓名、家族、勢力或關鍵字" placeholder="搜尋人物姓名、家族、勢力或關鍵字"></div><button type="button" id="reset" class="button button-outline">清除</button></div></div></div><p id="resultCount">載入中…</p></div></section>
 <div id="characters" aria-live="polite"><section class="group-panel"><div class="group-title"><span>全部人物</span><div class="group-title-actions"><div id="headingControls" class="heading-controls"><label class="group">分區方式 <select id="group"><option value="">不分區</option><option value="city">城市</option><option value="family">家族</option><option value="faction">勢力</option></select></label></div></div></div><div class="empty">正在載入人物資料…</div></section></div>
 </div>
 </main>
@@ -40,24 +40,25 @@
 <dialog id="editDialog" class="dialog"><header class="dialog-header"><h2 id="editTitle">新增人物</h2><button class="icon-button" data-close="editDialog" aria-label="關閉">×</button></header>
 <form id="editForm" class="dialog-body">
 <div class="form-grid">
-<label>姓名 <span class="required">*</span><input name="name" required maxlength="120" placeholder="人物姓名"></label><label>身分／職位<input name="role" maxlength="160" placeholder="例如：家族繼承人"></label>
-<label>城市<input name="city" maxlength="100" placeholder="所屬城市"></label><label>家族<input name="family" maxlength="120" placeholder="所屬家族"></label>
-<label>勢力<input name="faction" maxlength="120" placeholder="所屬勢力"></label><label>年齡<input name="age" maxlength="40" placeholder="年齡"></label>
+<label>姓名 <span class="required">*</span><input spellcheck="false" name="name" required maxlength="120" placeholder="人物姓名"></label><label>身分／職位<input spellcheck="false" name="role" maxlength="160" placeholder="例如：家族繼承人"></label>
+<label>城市<input spellcheck="false" name="city" maxlength="100" placeholder="所屬城市"></label><label>家族<input spellcheck="false" name="family" maxlength="120" placeholder="所屬家族"></label>
+<label>勢力<input spellcheck="false" name="faction" maxlength="120" placeholder="所屬勢力"></label><label>年齡<input spellcheck="false" name="age" maxlength="40" placeholder="年齡"></label>
 </div>
-<label class="block-label">人素<textarea name="persona" rows="1" maxlength="8000" placeholder="輸入人素名稱"></textarea></label>
+<label class="block-label">人素<textarea spellcheck="false" name="persona" rows="1" maxlength="8000" placeholder="輸入人素名稱"></textarea></label>
 <div class="block-label"><div class="label-line"><span>人物照片</span><small id="photoCount">0 / 12 張</small></div><div class="photo-help">第一張為人物封面，可調整順序與取景；支援 JPG、PNG、WebP，多選上傳並自動壓縮。</div><div id="photoList" class="photo-list"></div><label class="upload-area" for="photoInput"><span class="upload-plus">＋</span><span>選擇照片</span></label><input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp" multiple hidden></div>
 <div class="block-label gif-section"><div class="label-line"><span>人素照片</span><small id="gifCount">0 / 1 張</small></div><div class="photo-help">額外上傳一張人素照片，限定GIF，固定在一般照片之後。檔案上限100KB。</div><div id="gifList" class="photo-list"></div><label class="upload-area gif-upload" for="gifInput"><span class="upload-plus">＋</span><span id="gifUploadText">選擇照片</span></label><input type="file" id="gifInput" accept="image/gif,.gif" hidden></div>
-<label class="block-label">人物外貌<textarea name="appearance" rows="3" maxlength="12000" placeholder="人物的外型、五官、身材與特徵"></textarea></label>
-<label class="block-label">人物個性<textarea name="personality" rows="3" maxlength="12000" placeholder="人物的性格、習慣與行事風格"></textarea></label>
-<label class="block-label">人物經歷<textarea name="bio" rows="4" maxlength="16000" placeholder="人物背景、過往經歷與故事"></textarea></label>
-<label class="block-label">人物關係<textarea name="relations" rows="3" maxlength="12000" placeholder="人物關係與連結"></textarea></label>
+<label class="block-label">人物外貌<textarea spellcheck="false" name="appearance" rows="3" maxlength="12000" placeholder="人物的外型、五官、身材與特徵"></textarea></label>
+<label class="block-label">人物個性<textarea spellcheck="false" name="personality" rows="3" maxlength="12000" placeholder="人物的性格、習慣與行事風格"></textarea></label>
+<label class="block-label">人物經歷<textarea spellcheck="false" name="bio" rows="4" maxlength="16000" placeholder="人物背景、過往經歷與故事"></textarea></label>
+<label class="block-label">人物關係<textarea spellcheck="false" name="relations" rows="3" maxlength="12000" placeholder="人物關係與連結"></textarea></label>
 <div class="form-actions"><button id="saveCharacter" type="submit" class="button button-gold">儲存人物</button><button id="deleteCharacter" type="button" class="button button-danger" hidden>刪除人物</button></div>
 <p id="editStatus" class="form-status" role="status"></p><p class="form-note">除姓名外皆可留空。照片與資料儲存至雲端資料庫，不會寫入 GitHub。</p>
 </form></dialog>
 <dialog id="coverDialog" class="dialog cover-dialog"><header class="dialog-header"><h2>調整封面</h2><button type="button" class="icon-button" data-close="coverDialog" aria-label="取消調整">×</button></header>
-<div class="dialog-body cover-editor"><p class="cover-help">拖曳照片，選擇要展示的範圍。</p><div class="cover-preview" id="coverPreview"><img id="coverPreviewImage" alt="封面取景預覽" draggable="false"></div>
+<div class="dialog-body cover-editor"><p class="cover-help">拖曳照片並調整縮放比例，選擇要展示的範圍。</p><div class="cover-preview" id="coverPreview"><img id="coverPreviewImage" alt="封面取景預覽" draggable="false"></div>
 <div class="cover-sliders"><label for="coverX">水平位置<input id="coverX" type="range" min="0" max="100" step="1" value="50"></label><label for="coverY">垂直位置<input id="coverY" type="range" min="0" max="100" step="1" value="50"></label></div>
-<div class="cover-actions"><button type="button" id="centerCover" class="button button-outline">回到置中</button><button type="button" id="applyCover" class="button button-gold">套用取景</button></div>
+<div class="cover-zoom"><div class="label-line"><label for="coverZoom">縮放比例</label><output id="zoomReadout" for="coverZoom">100%</output></div><div class="zoom-controls"><button type="button" id="zoomOut" class="button button-outline" aria-label="縮小">−</button><input id="coverZoom" type="range" min="100" max="300" step="1" value="100"><button type="button" id="zoomIn" class="button button-outline" aria-label="放大">＋</button></div></div>
+<div class="cover-actions"><button type="button" id="centerCover" class="button button-outline">恢復預設</button><button type="button" id="applyCover" class="button button-gold">套用取景</button></div>
 </div></dialog>
 <dialog id="lightbox" class="dialog lightbox"><header class="dialog-header"><h2 id="lightboxTitle">人物照片</h2><button class="icon-button" data-close="lightbox" aria-label="關閉">×</button></header><div class="lightbox-body"><button id="prevPhoto" class="photo-nav" aria-label="上一張">‹</button><img id="lightboxImage" alt="人物照片"><button id="nextPhoto" class="photo-nav" aria-label="下一張">›</button></div></dialog>
 </body>
