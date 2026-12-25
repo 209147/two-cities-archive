@@ -159,7 +159,7 @@
   function renderGif(){
     const list=$("gifList");list.replaceChildren();
     $("gifCount").textContent=(state.gif?1:0)+" / 1 張";
-    $("gifUploadText").textContent=state.gif?"更換 GIF":"選擇 GIF";
+    $("gifUploadText").textContent=state.gif?"更換照片":"選擇照片";
     if(!state.gif)return;
     const p=state.gif,tile=el("div","photo-tile"),img=el("img");
     img.src=p.data?"data:image/gif;base64,"+p.data:safePhotoUrl(p.url);img.alt="人素照片";tile.append(img,el("div","cover-label","人素照片 · 固定最後"));
