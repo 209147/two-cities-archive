@@ -41,6 +41,13 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     return data;
   }
   function mode(){return location.hash==="#edit";}
+  // Prevent the browser context menu on archive content. Keep editors' input tools usable.
+  document.addEventListener("contextmenu",event=>{
+    const target=event.target;
+    if(target instanceof Element && target.closest("input, textarea, [contenteditable=true]") && (target.closest("#loginForm") || (mode()&&state.authorized)))return;
+    event.preventDefault();
+  },{capture:true});
+
   function nav(){
     const n=$("navActions");n.replaceChildren();
     if(mode()&&state.authorized){
