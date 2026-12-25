@@ -104,6 +104,7 @@
     }
     const group=$("group").value;const groups=new Map();
     for(const c of filtered){const key=group?(c[group]||"未分類"):"全部人物";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c);}
+    if(group)$("resultCount").textContent="共 "+filtered.length+" 位人物 · "+groups.size+" 個"+labels[group]+"分區";
     const sorted=[...groups.entries()].sort(([a],[b])=>a==="未分類"?1:b==="未分類"?-1:a.localeCompare(b,"zh-Hant"));
     for(const [name,items] of sorted){
       const panel=el("section","group-panel"),title=el("div","group-title"),grid=el("div","cards");
@@ -240,7 +241,9 @@
     try{await api("/api/characters/"+encodeURIComponent(state.editing),{method:"DELETE"});$("editDialog").close();status("人物已刪除。");await refresh();}
     catch(e){formStatus(e.message,true);}
   }
-  $("search").addEventListener("input",render);for(const f of ["city","family","faction","group"])$(f).addEventListener("change",render);
+  $("search").addEventListener("input",render);
+  for(const f of ["city","family","faction"])$(f).addEventListener("change",render);
+  $("group").addEventListener("change",()=>{const field=$("group").value;if(["city","family","faction"].includes(field))$(field).value="";render();});
   $("reset").addEventListener("click",()=>{for(const f of ["search","city","family","faction"])$(f).value="";render();});
   $("loginForm").addEventListener("submit",async e=>{
     e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;
