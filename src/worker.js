@@ -7,7 +7,8 @@ const MAX_BODY = 2_000_000;
 const COOKIE = "archive_editor";
 const SESSION_SECONDS = 8 * 60 * 60;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const FIELDS = {name:120,role:160,city:100,family:120,faction:120,age:40,persona:8000,bio:16000,relations:12000};
+const FIELDS = {name:120,role:160,city:100,family:120,faction:120,age:40,persona:8000,bio:16000,relations:12000,appearance:12000,personality:12000};
+const TRAIT_FIELDS = ["appearance","personality"];
 
 class HTTPError extends Error {
   constructor(status,message){super(message);this.status=status;}
@@ -113,6 +114,17 @@ async function ensureFraming(env){
     framingReady.add(env.DB);
   }
 }
+const traitsReady=new WeakSet();
+async function ensureTraits(env){
+  if(!traitsReady.has(env.DB)){
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS character_traits (
+  character_id TEXT PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE,
+  appearance TEXT NOT NULL DEFAULT '',
+  personality TEXT NOT NULL DEFAULT ''
+);`).run();
+    traitsReady.add(env.DB);
+  }
+}
 function cleanFrame(p){
   if(p.frameX===undefined&&p.frameY===undefined)return null;
   const valid=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=100;
@@ -121,8 +133,9 @@ function cleanFrame(p){
 }
 async function listCharacters(env){
   await ensureFraming(env);
+  await ensureTraits(env);
   const results=await env.DB.batch([
-    env.DB.prepare("SELECT * FROM characters ORDER BY created_at ASC,id ASC"),
+    env.DB.prepare("SELECT c.*,COALESCE(t.appearance,'') AS appearance,COALESCE(t.personality,'') AS personality FROM characters c LEFT JOIN character_traits t ON t.character_id=c.id ORDER BY c.created_at ASC,c.id ASC"),
     env.DB.prepare("SELECT p.id,p.character_id,p.position,p.mime,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY FROM photos p LEFT JOIN photo_framing f ON f.photo_id=p.id ORDER BY p.position ASC")
   ]);
   const entries=results[0].results||[],photos=results[1].results||[],map=new Map();
@@ -164,9 +177,15 @@ async function saveCharacter(req,env){
   if(gifCount>1||parsed.length-gifCount>LIMIT)fail(400,"每位人物最多 12 張一般照片與 1 張 GIF。");
   parsed.sort((a,b)=>Number(mimeById.get(a.id)==="image/gif")-Number(mimeById.get(b.id)==="image/gif"));
   await ensureFraming(env);
-  const keys=Object.keys(FIELDS),values=keys.map(key=>data[key]);
+  await ensureTraits(env);
+  const keys=Object.keys(FIELDS).filter(key=>!TRAIT_FIELDS.includes(key)),values=keys.map(key=>data[key]);
   const stmts=[env.DB.prepare(`INSERT INTO characters(id,${keys.join(",")},created_at,updated_at) VALUES(?,${keys.map(()=>"?").join(",")},?,?)
     ON CONFLICT(id) DO UPDATE SET ${keys.map(k=>k+"=excluded."+k).join(",")},updated_at=excluded.updated_at`).bind(id,...values,now,now)];
+  if(TRAIT_FIELDS.some(key=>Object.hasOwn(body.character,key))){
+    stmts.push(env.DB.prepare(`INSERT INTO character_traits(character_id,appearance,personality) VALUES(?,?,?)
+      ON CONFLICT(character_id) DO UPDATE SET appearance=CASE WHEN ? THEN excluded.appearance ELSE character_traits.appearance END,
+      personality=CASE WHEN ? THEN excluded.personality ELSE character_traits.personality END`).bind(id,data.appearance,data.personality,Number(Object.hasOwn(body.character,"appearance")),Number(Object.hasOwn(body.character,"personality"))));
+  }
   for(const oldId of oldIds){if(!ids.includes(oldId))stmts.push(env.DB.prepare("DELETE FROM photos WHERE id=? AND character_id=?").bind(oldId,id));}
   parsed.forEach((p,pos)=>{
     if(p.staged){

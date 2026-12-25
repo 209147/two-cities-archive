@@ -131,3 +131,22 @@ test("cover framing is non-destructive, persists with a photo through reordering
   assert.equal((await call(env,"/api/characters/"+entry.id,"DELETE",undefined,cookie)).status,200);
   assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS count FROM photo_framing").get().count,0);
 });
+
+test("appearance and personality survive edits, are optional for existing records, and can be cleared",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  const created=await call(env,"/api/characters","POST",{character:person,photos:[]},cookie);
+  assert.equal(created.status,201);const id=(await created.json()).id;
+  const get=async()=>(await (await call(env,"/api/characters")).json()).characters[0];
+  let entry=await get();assert.equal(entry.appearance,"");assert.equal(entry.personality,"");
+  const update=await call(env,"/api/characters","POST",{character:{...person,id,appearance:"  測試外貌  ",personality:"測試個性"},photos:[]},cookie);
+  assert.equal(update.status,200);
+  entry=await get();assert.equal(entry.appearance,"測試外貌");assert.equal(entry.personality,"測試個性");
+  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id,name:"更新"},photos:[]},cookie)).status,200);
+  entry=await get();assert.equal(entry.appearance,"測試外貌");assert.equal(entry.personality,"測試個性");
+  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id,appearance:""},photos:[]},cookie)).status,200);
+  entry=await get();assert.equal(entry.appearance,"");assert.equal(entry.personality,"測試個性");
+  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id,personality:123},photos:[]},cookie)).status,400);
+  assert.equal((await call(env,"/api/characters/"+id,"DELETE",undefined,cookie)).status,200);
+  assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS count FROM character_traits").get().count,0);
+});
