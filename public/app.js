@@ -1,3 +1,4 @@
+import {initArchivePages} from "./archive-pages.js";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js";
 (() => {
@@ -61,7 +62,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     $("gate").hidden=!(mode()&&!state.authorized);
     $("archive").hidden=mode()&&!state.authorized;
     $("adminbar").hidden=!(mode()&&state.authorized);
-    nav();render();
+    nav();render();archivePages.render();
   }
   function distinct(field){return [...new Set(state.characters.map(c=>c[field]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-Hant"));}
   function updateStats(){
@@ -125,9 +126,9 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   }
   async function refresh(){
     const data=await api("/api/characters");
-    state.characters=Array.isArray(data.characters)?data.characters:[];state.loading=false;updateStats();render();
+    state.characters=Array.isArray(data.characters)?data.characters:[];state.loading=false;updateStats();render();archivePages.render();
   }
-  const mentionEditors=new Map();
+  const mentionEditors=new WeakMap();let mentionMenuId=0;
   function appendRich(root,nodes){
     for(const node of nodes){
       if(node.type==="text"){root.append(document.createTextNode(node.text));continue;}
@@ -206,7 +207,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   }
   function initMentionEditor(field){
     if(!field||mentionEditors.has(field))return;
-    const menu=el("div","mention-menu");menu.id="mentions-"+field.name;menu.hidden=true;menu.setAttribute("role","listbox");menu.setAttribute("aria-label","搜尋人物");
+    const menu=el("div","mention-menu");menu.id="mentions-"+field.name+"-"+(++mentionMenuId);menu.hidden=true;menu.setAttribute("role","listbox");menu.setAttribute("aria-label","搜尋人物");
     field.after(menu);field.setAttribute("aria-controls",menu.id);field.setAttribute("aria-expanded","false");field.setAttribute("aria-autocomplete","list");
     const editor={field,menu,text:"",refs:[],options:[],active:-1,composing:false};mentionEditors.set(field,editor);
     const changed=()=>{editor.refs=updateRefs(editor.text,field.value,editor.refs);editor.text=field.value;showMentionMenu(editor);};
@@ -430,7 +431,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     return JSON.stringify([fields.map(f=>getMentionValue($("editForm").elements[f])),state.photos.map(p=>[p.id||"new",frameValue(p.frameX),frameValue(p.frameY),zoomValue(p.frameZoom)]),state.gif?.id||(state.gif?"new":null)]);
   }
   function requestClose(dialog){
-    if(!dialog.open)return;
+    if(!dialog.open||!archivePages.mayClose(dialog.id))return;
     if(dialog.id==="editDialog"){
       if(state.uploading||state.saving)return;
       if(editSignature()!==state.editBaseline&&!confirm("尚有未儲存的修改，確定關閉？"))return;
@@ -451,7 +452,9 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   }
   $("prevPhoto").addEventListener("click",()=>{if(state.lightboxIndex>0){state.lightboxIndex--;updateLightbox();}});
   $("nextPhoto").addEventListener("click",()=>{if(state.lightboxIndex<state.lightbox.length-1){state.lightboxIndex++;updateLightbox();}});
+  const archivePages=initArchivePages({api,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   window.addEventListener("hashchange",syncMode);
-  (async()=>{try{await syncMode();await refresh();}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
+  (async()=>{try{await syncMode();await refresh();archivePages.initial();}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();
+
 

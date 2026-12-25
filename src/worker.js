@@ -227,15 +227,106 @@ async function getPhoto(env,id){
   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
   return new Response(bytes,{headers:secureHeaders({"Content-Type":p.mime,"Content-Disposition":"inline"})});
 }
+// Additive tables: existing characters, photos and their IDs are untouched.
+const archiveReady=new WeakSet();
+const ENTRY_FIELDS={
+  factions:{name:120,type:120,established:160,base:240,leader:240,size:160,scope:400,intro:16000,structure:12000,members:12000,history:16000},
+  events:{title:240,time:240,sortTime:32,location:400,people:8000,details:24000}
+};
+async function ensureArchive(env){
+  if(archiveReady.has(env.DB))return;
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS archive_entries (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('factions','events')),
+    data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS event_comments (
+    id TEXT PRIMARY KEY,event_id TEXT NOT NULL REFERENCES archive_entries(id) ON DELETE CASCADE,
+    author TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL
+  )`).run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS archive_kind ON archive_entries(kind)").run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS event_comment_event ON event_comments(event_id,created_at)").run();
+  archiveReady.add(env.DB);
+}
+function archiveText(value,max){
+  if(value===undefined||value===null)return "";
+  if(typeof value!=="string")fail(400,"欄位格式不正確。");
+  value=value.trim();
+  const visible=value.replace(/#\[([^\]\r\n]*)\]\(character:([0-9a-f-]{36})\)/gi,(whole,name,id)=>{
+    if(!UUID.test(id))return whole;
+    try{return "#"+decodeURIComponent(name);}catch{return whole;}
+  });
+  if(visible.length>max)fail(400,"欄位文字超出長度限制。");
+  return value;
+}
+function archiveEntry(kind,body){
+  if(!body||typeof body!=="object"||Array.isArray(body))fail(400,"資料格式不正確。");
+  const data=Object.fromEntries(Object.entries(ENTRY_FIELDS[kind]).map(([key,max])=>[key,archiveText(body[key],max)]));
+  if(kind==="factions"&&!data.name)fail(400,"勢力名稱不得空白。");
+  if(kind==="events"){
+    if(!data.title||!data.time)fail(400,"核心事件與發生時間不得空白。");
+    if(data.sortTime&&!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(data.sortTime))fail(400,"排序時間格式不正確。");
+  }
+  return data;
+}
+async function listEntries(env,kind){
+  await ensureArchive(env);
+  const rows=(await env.DB.prepare("SELECT id,data,created_at,updated_at FROM archive_entries WHERE kind=? ORDER BY created_at,id").bind(kind).all()).results||[];
+  return rows.map(r=>({...JSON.parse(r.data),id:r.id,created_at:r.created_at,updated_at:r.updated_at}));
+}
+async function existingEntry(env,kind,id){
+  if(typeof id!=="string"||!UUID.test(id))fail(404,"檔案不存在。");
+  const row=await env.DB.prepare("SELECT id FROM archive_entries WHERE id=? AND kind=?").bind(id,kind).first();
+  if(!row)fail(404,"檔案不存在。");
+}
+async function saveEntry(req,env,kind){
+  await ensureArchive(env);
+  const body=await parseJson(req),data=archiveEntry(kind,body);
+  if(body.id)await existingEntry(env,kind,body.id);
+  const id=body.id||crypto.randomUUID(),now=new Date().toISOString();
+  await env.DB.prepare(`INSERT INTO archive_entries(id,kind,data,created_at,updated_at) VALUES(?,?,?,?,?)
+    ON CONFLICT(id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at WHERE archive_entries.kind=excluded.kind`)
+    .bind(id,kind,JSON.stringify(data),now,now).run();
+  return json({id},body.id?200:201);
+}
+async function listComments(env,id){
+  await ensureArchive(env);await existingEntry(env,"events",id);
+  const rows=(await env.DB.prepare("SELECT id,author,body,created_at FROM event_comments WHERE event_id=? ORDER BY created_at,id").bind(id).all()).results||[];
+  return json({comments:rows});
+}
+async function addComment(req,env,id){
+  await ensureArchive(env);await existingEntry(env,"events",id);
+  const body=await parseJson(req),author=archiveText(body?.author,100)||"編輯者",content=archiveText(body?.body,8000);
+  if(!content)fail(400,"留言不得空白。");
+  const commentId=crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO event_comments(id,event_id,author,body,created_at) VALUES(?,?,?,?,?)")
+    .bind(commentId,id,author,content,new Date().toISOString()).run();
+  return json({id:commentId},201);
+}
 async function api(req,env,path){
   const method=req.method;
   if(!["GET","HEAD"].includes(method))checkMutation(req);
+  const entryPath=path.match(/^\/api\/(factions|events)(?:\/([0-9a-fA-F-]{36}))?$/);
+  const commentPath=path.match(/^\/api\/events\/([0-9a-fA-F-]{36})\/comments(?:\/([0-9a-fA-F-]{36}))?$/);
+  if(entryPath&&!entryPath[2]&&method==="GET")return json({entries:await listEntries(env,entryPath[1])});
+  if(commentPath&&!commentPath[2]&&method==="GET")return listComments(env,commentPath[1]);
   if(path==="/api/characters"&&method==="GET")return json({characters:await listCharacters(env)});
   if(path.startsWith("/api/photos/")&&method==="GET")return getPhoto(env,path.slice(12));
   if(path==="/api/session"&&method==="GET")return json({authorized:await validSession(req,env)});
   if(path==="/api/login"&&method==="POST")return login(req,env);
   if(path==="/api/logout"&&method==="POST")return json({authorized:false},200,{"Set-Cookie":sessionCookie(req,"",0)});
   if(!await validSession(req,env))fail(401,"請先輸入編輯密碼。");
+  if(entryPath&&!entryPath[2]&&method==="POST")return saveEntry(req,env,entryPath[1]);
+  if(entryPath&&entryPath[2]&&method==="DELETE"){
+    await ensureArchive(env);await existingEntry(env,entryPath[1],entryPath[2]);
+    await env.DB.batch([env.DB.prepare("DELETE FROM event_comments WHERE event_id=?").bind(entryPath[2]),env.DB.prepare("DELETE FROM archive_entries WHERE id=? AND kind=?").bind(entryPath[2],entryPath[1])]);
+    return json({ok:true});
+  }
+  if(commentPath&&!commentPath[2]&&method==="POST")return addComment(req,env,commentPath[1]);
+  if(commentPath&&commentPath[2]&&method==="DELETE"){
+    await ensureArchive(env);await existingEntry(env,"events",commentPath[1]);
+    await env.DB.prepare("DELETE FROM event_comments WHERE event_id=? AND id=?").bind(commentPath[1],commentPath[2]).run();
+    return json({ok:true});
+  }
   if(path==="/api/photos/stage"&&method==="POST")return stagePhoto(req,env);
   if(path==="/api/characters"&&method==="POST")return saveCharacter(req,env);
   if(path.startsWith("/api/characters/")&&method==="DELETE"){
@@ -262,4 +353,5 @@ export default {
   }
 };
 export {cleanFields,validatePhoto,validSession,sessionCookie,hmac,equals,checkMutation};
+
 

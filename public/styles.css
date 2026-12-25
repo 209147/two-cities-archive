@@ -156,3 +156,46 @@ body .cover-preview.dragging{cursor:grabbing}
 ::selection{background:transparent;color:#9aa7ae}
 input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .character-mention::selection,h1::selection,h2::selection,h3::selection,h4::selection,h5::selection{background:transparent;color:#927a55}
+
+
+/* Archive tabs and text-only catalogues. */
+.archive-tabs{display:flex;align-items:stretch;gap:8px;padding:0 0 12px;margin:0 0 18px;border-bottom:1px solid var(--border)}
+.archive-tabs button{flex:0 1 170px;min-height:44px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--muted);font:600 15px system-ui,-apple-system,"Microsoft JhengHei",sans-serif;letter-spacing:.05em;padding:10px 16px;cursor:pointer}
+.archive-tabs button:hover{color:var(--gold2);background:var(--surface)}
+.archive-tabs button[aria-selected=true]{color:var(--gold2);border-color:var(--gold);background:var(--surface2)}
+.archive-section-heading{display:flex;align-items:flex-end;gap:15px;flex-wrap:wrap;justify-content:space-between}
+.record-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.record-controls input{width:min(280px,100%);margin:0}
+.record-controls select{margin:0}
+.faction-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.faction-card,.timeline-card{width:100%;display:block;text-align:left;border:1px solid var(--border);background:var(--surface);border-radius:6px;padding:18px;color:var(--text);cursor:pointer;overflow-wrap:anywhere}
+.faction-card:hover,.timeline-card:hover{border-color:var(--gold);background:var(--surface2)}
+.faction-type,.timeline-time,.entry-type{color:var(--gold);font-size:14px;font-weight:500;letter-spacing:.04em}
+.faction-name,.timeline-title{font-family:"Noto Serif TC","PMingLiU",serif;font-size:23px;line-height:1.45;color:var(--text);margin:7px 0}
+.record-meta{font-size:14px;color:var(--muted);line-height:1.7;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.event-timeline{position:relative;display:grid;gap:14px;padding:4px 0 4px 25px}
+.event-timeline::before{content:"";position:absolute;top:10px;bottom:10px;left:8px;width:1px;background:var(--border)}
+.timeline-item{position:relative;min-width:0}
+.timeline-item::before{content:"";position:absolute;top:23px;left:-21px;width:9px;height:9px;background:var(--gold);border-radius:50%;box-shadow:0 0 0 4px var(--bg)}
+.entry-name{font-family:"Noto Serif TC","PMingLiU",serif;font-size:30px;line-height:1.45;letter-spacing:.05em;margin:0;color:var(--text);overflow-wrap:anywhere}
+.entry-type{margin:6px 0 0}
+.entry-heading{padding-bottom:14px}
+.entry-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-top:16px;border-top:1px solid var(--border)}
+.entry-meta-item{display:grid;gap:4px;min-width:0}
+.entry-meta-item>small{color:var(--muted);font-size:13px}
+.linked-members{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:10px}
+.linked-members p{flex-basis:100%}
+.entry-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.field-help{display:block;font-size:12px;line-height:1.5;color:var(--muted);letter-spacing:0}
+.event-comments{margin-top:24px}
+.comment-list{display:grid;gap:10px}
+.event-comment{border:1px solid var(--border);background:var(--field);padding:12px;border-radius:5px}
+.comment-heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.comment-heading strong{color:var(--gold2);font-size:14px}
+.comment-heading time{font-size:12px}
+.comment-delete{margin-left:auto}
+.comment-form{display:grid;gap:10px;margin-top:16px}
+.comment-form .block-label{margin:0}
+.comment-form .button{justify-self:start}
+@media(max-width:740px){.faction-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.archive-tabs button{flex:1 1 0;padding:10px 5px;font-size:14px;letter-spacing:0}.record-controls{width:100%}.record-controls input{flex:1;min-width:120px}.entry-name{font-size:25px}}
+@media(max-width:420px){.faction-grid{grid-template-columns:1fr}.record-controls{gap:6px}.record-controls input{width:100%;flex-basis:100%}.entry-meta{grid-template-columns:1fr}.faction-card,.timeline-card{padding:14px}}

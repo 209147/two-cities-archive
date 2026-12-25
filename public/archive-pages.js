@@ -1,0 +1,244 @@
+import {compareNames} from "./format.js";
+import {decodeMentions,findMentions} from "./mentions.js";
+
+const PAGE_NAMES={characters:"人物圖鑑",factions:"勢力圖鑑",events:"事件紀錄"};
+const ITEM_NAMES={factions:"勢力",events:"事件"};
+const FACTION_FIELDS=[
+  ["name","勢力名稱",120,"text",true],["type","勢力類型",120,"text"],
+  ["established","成立時間",160,"text"],["base","勢力據點",240,"text"],["leader","現任首領",240,"textarea"],
+  ["size","勢力規模",160,"text"],["scope","主要活動範圍",400,"text"],
+  ["intro","勢力介紹",16000,"textarea"],["structure","勢力架構",12000,"textarea"],
+  ["members","勢力成員",12000,"textarea"],["history","勢力經歷",16000,"textarea"]
+];
+const EVENT_FIELDS=[
+  ["title","核心事件",240,"text",true],["time","發生時間",240,"text",true],
+  ["sortTime","排序時間（選填）",32,"datetime-local"],["location","地點",400,"textarea"],
+  ["people","人物",8000,"textarea"],["details","詳細內容",24000,"textarea"]
+];
+function eventTime(entry){
+  const value=entry.sortTime||entry.time||"";
+  const m=value.match(/^(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})(?:日)?(?:[T\s]+(\d{1,2}):(\d{2}))?\s*$/);
+  if(!m)return null;
+  const year=Number(m[1]),month=Number(m[2]),day=Number(m[3]),hour=Number(m[4]||0),minute=Number(m[5]||0);
+  if(month<1||month>12||day<1||day>31||hour>23||minute>59)return null;
+  return (((year*100+month)*100+day)*100+hour)*100+minute;
+}
+export function compareEvents(a,b,order="asc"){
+  const t1=eventTime(a),t2=eventTime(b);
+  if(t1===null&&t2!==null)return 1;
+  if(t2===null&&t1!==null)return -1;
+  const result=t1!==null?t1-t2:compareNames(a.time,b.time);
+  return (order==="desc"?-1:1)*result||String(a.created_at||"").localeCompare(String(b.created_at||""));
+}
+const $=id=>document.getElementById(id);
+const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
+const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
+
+export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,status,onUnauthorized}){
+  const list={factions:null,events:null},errors={},pending={};
+  let active="characters",editing=null,editingKind=null,busy=false,baseline="",currentDetail=null,commentBusy=false,commentField=null,commentAuthor=null,detailGeneration=0;
+  const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:EVENT_FIELDS;
+  const nameOf=(kind,record)=>kind==="factions"?record.name:record.title;
+  const display=value=>decodeMentions(value||"",characters()).text;
+  function preview(value){
+    const decoded=decodeMentions(value||"",characters()),refs=findMentions(decoded.text,characters(),decoded.refs);
+    let text=decoded.text;
+    for(const ref of [...refs].reverse())if(characters().some(c=>c.id===ref.id))text=text.slice(0,ref.start)+text.slice(ref.start+1);
+    return text;
+  }
+  const tabs=[...document.querySelectorAll("[data-tab]")];
+  const titleFor=kind=>ITEM_NAMES[kind]+"檔案";
+  const formStatus=(message="",error=false)=>{const p=$("entryStatus");p.textContent=message;p.classList.toggle("error",error);};
+  function activate(kind,{updateUrl=true,load=true}={}){
+    if(!Object.hasOwn(PAGE_NAMES,kind))kind="characters";
+    if(active!==kind){$("recordSearch").value="";active=kind;}
+    tabs.forEach(tab=>{const selected=tab.dataset.tab===kind;tab.setAttribute("aria-selected",String(selected));tab.tabIndex=selected?0:-1;});
+    $("characterPanel").hidden=kind!=="characters";$("recordPanel").hidden=kind==="characters";
+    $("recordPanel").setAttribute("aria-labelledby",kind==="events"?"tabEvents":"tabFactions");
+    $("heroTab").textContent=PAGE_NAMES[kind];$("footerTab").textContent=PAGE_NAMES[kind];
+    document.title="雙城之下｜"+PAGE_NAMES[kind];
+    $("newCharacter").hidden=kind!=="characters";$("newArchiveEntry").hidden=kind==="characters";
+    $("newArchiveEntry").textContent=kind==="characters"?"":"＋ 新增"+ITEM_NAMES[kind];
+    $("timelineOrderControl").hidden=kind!=="events";
+    if(updateUrl){const url=new URL(location.href);if(kind==="characters")url.searchParams.delete("tab");else url.searchParams.set("tab",kind);history.replaceState(null,"",url);}
+    render();
+    if(load&&kind!=="characters"&&!pending[kind])refresh(kind);
+  }
+  async function refresh(kind){
+    if(kind==="characters"||pending[kind])return;
+    pending[kind]=true;delete errors[kind];if(active===kind)render();
+    try{const data=await api("/api/"+kind);list[kind]=Array.isArray(data.entries)?data.entries:[];}
+    catch(e){errors[kind]=e.message;}
+    finally{pending[kind]=false;if(active===kind)render();}
+  }
+  function render(){
+    if(active==="characters")return;
+    const kind=active,root=$("recordList"),label=ITEM_NAMES[kind];
+    $("recordHeading").textContent=kind==="factions"?"勢力名錄":"事件時間線";
+    $("recordSearch").placeholder=kind==="factions"?"搜尋勢力名稱或關鍵字":"搜尋事件、時間、人物或地點";
+    root.replaceChildren();
+    if(errors[kind]){
+      $("recordCount").textContent="載入失敗";
+      const panel=node("div","group-panel"),empty=node("div","empty",errors[kind]);empty.append(node("p","","請稍後再試。"),btn("重新載入","button button-outline",()=>refresh(kind)));panel.append(empty);root.append(panel);return;
+    }
+    if(!list[kind]){$("recordCount").textContent="載入中…";root.append(node("div","group-panel empty","正在載入"+label+"資料…"));return;}
+    const query=$("recordSearch").value.trim().toLocaleLowerCase();
+    const entries=list[kind].filter(entry=>!query||fieldsFor(kind).map(([key])=>display(entry[key])).join(" ").toLocaleLowerCase().includes(query));
+    $("recordCount").textContent="共 "+entries.length+" 筆"+label;
+    if(!entries.length){const message=query?"沒有符合搜尋條件的"+label+"。":canEdit()?"尚無"+label+"，點擊「新增"+label+"」建立第一筆紀錄。":"目前尚無"+label+"紀錄。";root.append(node("div","group-panel empty",message));return;}
+    if(kind==="factions"){
+      entries.sort((a,b)=>compareNames(a.name,b.name));
+      const grid=node("div","faction-grid");
+      for(const entry of entries){
+        const card=btn("","faction-card",()=>showEntry(kind,entry));
+        card.setAttribute("aria-label","查看勢力 "+entry.name);
+        card.append(node("div","faction-type",entry.type||"類型未設定"),node("h3","faction-name",entry.name));
+        if(entry.base)card.append(node("p","record-meta",preview(entry.base)));
+        if(entry.leader)card.append(node("p","record-meta","首領："+preview(entry.leader)));
+        grid.append(card);
+      }
+      root.append(grid);
+    }else{
+      entries.sort((a,b)=>compareEvents(a,b,$("timelineOrder").value));
+      const timeline=node("div","event-timeline");
+      for(const entry of entries){
+        const article=node("article","timeline-item"),card=btn("","timeline-card",()=>showEntry(kind,entry));
+        card.setAttribute("aria-label","查看事件 "+entry.title);
+        card.append(node("div","timeline-time",entry.time),node("h3","timeline-title",entry.title));
+        if(entry.location)card.append(node("p","record-meta",preview(entry.location)));
+        if(entry.people)card.append(node("p","record-meta","人物："+preview(entry.people)));
+        article.append(card);timeline.append(article);
+      }
+      root.append(timeline);
+    }
+  }
+  function section(root,title,value){
+    const b=node("section","section-block");b.append(node("h3","",title),richText(value||"尚未設定"));root.append(b);return b;
+  }
+  function meta(root,items){
+    const grid=node("div","entry-meta");
+    for(const [label,value] of items){const box=node("div","entry-meta-item");box.append(node("small","",label),richText(value||"未設定"));grid.append(box);}
+    root.append(grid);
+  }
+  function showEntry(kind,record){
+    currentDetail={kind,record};detailGeneration++;const generation=detailGeneration;
+    commentField=null;commentAuthor=null;commentBusy=false;
+    $("entryDetailTitle").textContent=titleFor(kind);
+    const root=$("entryDetailContent");root.replaceChildren();
+    const heading=node("div","entry-heading");heading.append(node("h3","entry-name",nameOf(kind,record)));
+    if(kind==="factions"&&record.type)heading.append(node("p","entry-type",record.type));
+    if(kind==="events")heading.append(node("p","entry-type",record.time));
+    root.append(heading);
+    if(kind==="factions"){
+      meta(root,[["成立時間",record.established],["勢力據點",record.base],["現任首領",record.leader],["勢力規模",record.size],["主要活動範圍",record.scope]]);
+      section(root,"勢力介紹",record.intro);section(root,"勢力架構",record.structure);
+      const members=section(root,"勢力成員",record.members);
+      const linked=characters().filter(c=>c.faction?.trim()===record.name.trim()).sort((a,b)=>compareNames(a.name,b.name));
+      if(linked.length){const group=node("div","linked-members");group.append(node("p","record-meta","圖鑑已收錄成員"));for(const c of linked)group.append(btn(c.name,"character-mention",()=>showCharacter(c)));members.append(group);}
+      section(root,"勢力經歷",record.history);
+    }else{
+      meta(root,[["地點",record.location],["人物",record.people]]);
+      section(root,"詳細內容",record.details);
+    }
+    if(canEdit()){const actions=node("div","form-actions");actions.append(btn("編輯"+ITEM_NAMES[kind],"button button-gold",()=>{if(!mayClose("entryDetail"))return;$("entryDetail").close();openEditor(kind,record);}));root.append(actions);}
+    if(kind==="events")appendComments(root,record,generation);
+    if(!$("entryDetail").open)$("entryDetail").showModal();else $("entryDetail").scrollTop=0;
+  }
+  async function appendComments(root,record,generation){
+    const block=node("section","section-block event-comments"),heading=node("h3","","留言板"),items=node("div","comment-list");block.append(heading,items);root.append(block);
+    const commentStatus=node("p","form-status");items.textContent="正在載入留言…";
+    async function loadComments(){
+      try{
+        const data=await api("/api/events/"+record.id+"/comments");if(generation!==detailGeneration)return;
+        items.replaceChildren();
+        if(!data.comments?.length){items.append(node("p","record-meta","目前尚無留言。"));return;}
+        for(const c of data.comments){
+          const row=node("article","event-comment"),top=node("div","comment-heading");top.append(node("strong","",c.author),node("time","record-meta",new Date(c.created_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false})));
+          if(canEdit())top.append(btn("刪除","quiet-link comment-delete",async()=>{
+            if(commentBusy||!canEdit()||!confirm("確定刪除這則留言？"))return;
+            commentBusy=true;try{await api("/api/events/"+record.id+"/comments/"+c.id,{method:"DELETE"});await loadComments();}catch(e){commentStatus.textContent=e.message;}finally{commentBusy=false;}
+          }));
+          row.append(top,richText(c.body));items.append(row);
+        }
+      }catch(e){if(generation===detailGeneration)items.textContent=e.message;}
+    }
+    if(canEdit()){
+      const form=node("form","comment-form"),author=node("input"),body=node("textarea"),authorLabel=node("label","block-label","留言者（選填）"),bodyLabel=node("label","block-label","留言");
+      author.name="commentAuthor";author.maxLength=100;author.placeholder="編輯者";author.spellcheck=false;authorLabel.append(author);
+      body.name="commentBody";body.rows=3;body.maxLength=8000;body.required=true;body.spellcheck=false;body.placeholder="輸入留言";bodyLabel.append(body);
+      const submit=node("button","button button-gold","送出留言");submit.type="submit";
+      form.append(authorLabel,bodyLabel,submit,commentStatus);block.append(form);commentField=body;commentAuthor=author;initMentionEditor(body);setMentionValue(body,"");
+      form.addEventListener("submit",async e=>{
+        e.preventDefault();if(commentBusy||!canEdit())return;
+        const value=getMentionValue(body);if(!value)return;
+        commentBusy=true;submit.disabled=true;commentStatus.textContent="正在送出…";
+        try{await api("/api/events/"+record.id+"/comments",{method:"POST",body:{author:author.value.trim(),body:value}});setMentionValue(body,"");commentStatus.textContent="留言已送出。";await loadComments();}
+        catch(err){commentStatus.textContent=err.message;if(err.status===401)onUnauthorized();}
+        finally{commentBusy=false;submit.disabled=false;}
+      });
+    }
+    await loadComments();
+  }
+  function fieldValue(key){return getMentionValue($("entryForm").elements[key]);}
+  function signature(){return JSON.stringify(fieldsFor(editingKind).map(([key])=>fieldValue(key)));}
+  function openEditor(kind,record=null){
+    if(!canEdit())return;
+    editing=record;editingKind=kind;busy=false;formStatus();
+    const root=$("entryFields");root.replaceChildren();
+    $("entryEditorTitle").textContent=(record?"編輯":"新增")+ITEM_NAMES[kind];
+    $("saveEntry").textContent="儲存"+ITEM_NAMES[kind];$("deleteEntry").textContent="刪除"+ITEM_NAMES[kind];$("deleteEntry").hidden=!record;
+    const basic=node("div","form-grid");root.append(basic);
+    for(const [key,label,max,type,required] of fieldsFor(kind)){
+      const field=node(type==="textarea"?"textarea":"input"),wrapper=node("label",type==="textarea"?"block-label":"",label);
+      if(required)wrapper.append(node("span","required"," *"));
+      field.name=key;field.required=Boolean(required);field.spellcheck=false;
+      if(type==="textarea"){field.rows=["leader","location"].includes(key)?2:4;field.maxLength=max;}
+      else{field.type=type;if(type!=="datetime-local")field.maxLength=max;}
+      if(key==="time")field.placeholder="例如：2026-12-26 23:30 或劇情時間";
+      if(key==="sortTime")wrapper.append(node("small","field-help","自訂劇情時間可指定實際排序位置"));
+      if(kind==="factions"&&key==="name"){
+        const suggestions=node("datalist");suggestions.id="existingFactions";
+        for(const value of [...new Set(characters().map(c=>c.faction).filter(Boolean))].sort(compareNames)){const option=node("option");option.value=value;suggestions.append(option);}
+        root.append(suggestions);field.setAttribute("list",suggestions.id);
+      }
+      wrapper.append(field);
+      (type==="textarea"?root:basic).append(wrapper);
+      if(type==="textarea"||["base","scope"].includes(key)){initMentionEditor(field);setMentionValue(field,record?.[key]||"");}else field.value=record?.[key]||"";
+    }
+    baseline=signature();$("entryEditor").showModal();
+  }
+  function mayClose(id){
+    if(id==="entryEditor"){if(busy)return false;if(editingKind&&signature()!==baseline&&!confirm("尚有未儲存的修改，確定關閉？"))return false;}
+    if(id==="entryDetail"){if(commentBusy)return false;if(commentField?.value.trim()&&!confirm("尚有未送出的留言，確定關閉？"))return false;}
+    return true;
+  }
+  $("entryForm").addEventListener("submit",async e=>{
+    e.preventDefault();if(busy||!canEdit()||!editingKind)return;
+    busy=true;$("saveEntry").disabled=true;formStatus("正在儲存…");
+    const kind=editingKind,body=Object.fromEntries(fieldsFor(kind).map(([key])=>[key,fieldValue(key)]));
+    if(editing)body.id=editing.id;
+    try{await api("/api/"+kind,{method:"POST",body});$("entryEditor").close();status(ITEM_NAMES[kind]+"資料已儲存。");await refresh(kind);}
+    catch(err){formStatus(err.message,true);if(err.status===401)onUnauthorized();}
+    finally{busy=false;$("saveEntry").disabled=false;}
+  });
+  $("deleteEntry").addEventListener("click",async()=>{
+    if(!editing||busy||!canEdit()||!confirm("確定刪除此"+ITEM_NAMES[editingKind]+"？"+(editingKind==="events"?"留言也會一併刪除。":"")))return;
+    busy=true;const kind=editingKind;formStatus("正在刪除…");
+    try{await api("/api/"+kind+"/"+editing.id,{method:"DELETE"});$("entryEditor").close();status(ITEM_NAMES[kind]+"已刪除。");await refresh(kind);}
+    catch(err){formStatus(err.message,true);if(err.status===401)onUnauthorized();}
+    finally{busy=false;}
+  });
+  $("entryDetail").addEventListener("close",()=>{detailGeneration++;currentDetail=null;commentField=null;commentAuthor=null;});
+  tabs.forEach((tab,i)=>{
+    tab.addEventListener("click",()=>activate(tab.dataset.tab));
+    tab.addEventListener("keydown",e=>{
+      if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;e.preventDefault();
+      const next=e.key==="Home"?0:e.key==="End"?tabs.length-1:(i+(e.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length;
+      activate(tabs[next].dataset.tab);tabs[next].focus();
+    });
+  });
+  $("recordSearch").addEventListener("input",render);
+  $("timelineOrder").addEventListener("change",render);
+  $("newArchiveEntry").addEventListener("click",()=>{if(active!=="characters")openEditor(active);});
+  return {activate,render,mayClose,refresh,initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
+}
