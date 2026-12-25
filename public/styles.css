@@ -52,3 +52,14 @@ textarea[name="persona"]{height:40px;min-height:40px;line-height:1.4;padding:9px
 /* Nudge only the top-right navigation controls downward. */
 .topbar .nav-actions{position:relative;top:10px}
 @media(max-width:580px){.topbar .nav-actions{top:7px}}
+
+/* Compact, on-demand search beside the grouping control. */
+.heading-controls{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-shrink:0}
+.search-toggle{width:40px;height:40px;padding:0;position:relative;flex-shrink:0}
+.magnifier{width:15px;height:15px;border:1.7px solid currentColor;border-radius:50%;display:block;position:relative;margin:-3px 3px 0 0}
+.magnifier::after{content:"";position:absolute;width:7px;height:1.7px;background:currentColor;border-radius:2px;left:10px;top:11px;transform:rotate(45deg);transform-origin:left center}
+.search-toggle[aria-expanded=true],.search-toggle.has-query{color:var(--gold2);border-color:var(--gold);background:#263843}
+.search-toggle.has-query::after{content:"";position:absolute;top:6px;right:6px;width:4px;height:4px;border-radius:50%;background:var(--gold2)}
+.search-panel{width:min(460px,100%);margin:0 0 13px auto;padding:10px;border:1px solid var(--border);border-radius:6px;background:#192832a8}
+.search-panel .search-row{gap:8px}.search-panel .search input{font-size:13px}.search-panel .search{min-width:0}.search-panel .button{padding-inline:11px}
+@media(max-width:580px){.heading-controls{gap:6px}.search-toggle{width:34px;height:38px;min-height:38px}.section-heading{gap:7px}.search-panel{width:100%;padding:8px}.search-panel .search input{font-size:12px}}

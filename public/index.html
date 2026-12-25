@@ -31,11 +31,8 @@
 <div><strong>編輯模式</strong><span>修改儲存後將即時同步至雲端</span></div>
 <div class="action-row"><button id="newCharacter" class="button button-gold">＋ 新增人物</button></div>
 </section>
-<section class="filters">
-<div class="search-row"><div class="search"><span aria-hidden="true">⌕</span><input type="search" id="search" aria-label="搜尋人物" placeholder="搜尋人物姓名、身分、人素、家族或勢力"></div><button class="button button-outline reset" id="reset">清除篩選</button></div>
-<div class="filter-grid"><label>城市<select id="city"><option value="">全部</option></select></label><label>家族<select id="family"><option value="">全部</option></select></label><label>勢力<select id="faction"><option value="">全部</option></select></label></div>
-</section>
-<section class="section-heading"><div><h2>人物名錄</h2><p id="resultCount">載入中…</p></div><label class="group">分區方式 <select id="group"><option value="">不分區</option><option value="city">城市</option><option value="family">家族</option><option value="faction">勢力</option></select></label></section>
+<section class="section-heading"><div><h2>人物名錄</h2><p id="resultCount">載入中…</p></div><div class="heading-controls"><label class="group">分區方式 <select id="group"><option value="">不分區</option><option value="city">城市</option><option value="family">家族</option><option value="faction">勢力</option></select></label><button type="button" id="searchToggle" class="button button-outline search-toggle" aria-label="搜尋人物" aria-expanded="false" aria-controls="searchPanel"><span class="magnifier" aria-hidden="true"></span></button></div></section>
+<section id="searchPanel" class="search-panel" hidden><div class="search-row"><div class="search"><input type="search" id="search" aria-label="搜尋人物姓名、家族、勢力或關鍵字" placeholder="搜尋人物姓名、家族、勢力或關鍵字"></div><button type="button" id="reset" class="button button-outline">清除</button></div></section>
 <div id="characters" aria-live="polite"><div class="empty">正在載入人物資料…</div></div>
 </div>
 </main>

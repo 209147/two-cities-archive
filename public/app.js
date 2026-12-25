@@ -61,13 +61,6 @@
     nav();render();
   }
   function distinct(field){return [...new Set(state.characters.map(c=>c[field]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-Hant"));}
-  function updateFilters(){
-    for(const f of ["city","family","faction"]){
-      const s=$(f),value=s.value;s.replaceChildren(new Option("全部",""));
-      for(const key of distinct(f))s.add(new Option(key,key));
-      if([...s.options].some(x=>x.value===value))s.value=value;
-    }
-  }
   function updateStats(){
     const values=[state.characters.length,distinct("family").length,distinct("faction").length];
     [...$("stats").querySelectorAll("b")].forEach((n,i)=>n.textContent=values[i]);
@@ -94,8 +87,8 @@
     if(state.loading)return;
     const query=$("search").value.trim().toLowerCase();
     const filtered=state.characters.filter(c=>{
-      const match=!query||fields.map(f=>c[f]||"").join(" ").toLowerCase().includes(query);
-      return match&&["city","family","faction"].every(f=>!$(f).value||c[f]===$(f).value);
+      const haystack=fields.map(f=>c[f]||"").join(" ").toLowerCase();
+      return !query||query.split(/\s+/).every(term=>haystack.includes(term));
     });
     $("resultCount").textContent="共 "+filtered.length+" 位人物";
     const root=$("characters");root.replaceChildren();
@@ -114,7 +107,7 @@
   }
   async function refresh(){
     const data=await api("/api/characters");
-    state.characters=Array.isArray(data.characters)?data.characters:[];state.loading=false;updateFilters();updateStats();render();
+    state.characters=Array.isArray(data.characters)?data.characters:[];state.loading=false;updateStats();render();
   }
   function showDetail(c){
     const root=$("detailContent");root.replaceChildren();
@@ -241,10 +234,20 @@
     try{await api("/api/characters/"+encodeURIComponent(state.editing),{method:"DELETE"});$("editDialog").close();status("人物已刪除。");await refresh();}
     catch(e){formStatus(e.message,true);}
   }
-  $("search").addEventListener("input",render);
-  for(const f of ["city","family","faction"])$(f).addEventListener("change",render);
-  $("group").addEventListener("change",()=>{const field=$("group").value;if(["city","family","faction"].includes(field))$(field).value="";render();});
-  $("reset").addEventListener("click",()=>{for(const f of ["search","city","family","faction"])$(f).value="";render();});
+  function syncSearchIndicator(){
+    const active=Boolean($("search").value.trim()),toggle=$("searchToggle");
+    toggle.classList.toggle("has-query",active);
+    toggle.setAttribute("aria-label",active?"搜尋人物（已有搜尋條件）":"搜尋人物");
+  }
+  function setSearchOpen(open){
+    $("searchPanel").hidden=!open;$("searchToggle").setAttribute("aria-expanded",String(open));
+    if(open)$("search").focus();else $("searchToggle").focus();
+  }
+  $("searchToggle").addEventListener("click",()=>setSearchOpen($("searchPanel").hidden));
+  $("search").addEventListener("input",()=>{syncSearchIndicator();render();});
+  $("search").addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();setSearchOpen(false);}});
+  $("group").addEventListener("change",render);
+  $("reset").addEventListener("click",()=>{$("search").value="";syncSearchIndicator();render();$("search").focus();});
   $("loginForm").addEventListener("submit",async e=>{
     e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;
     try{await api("/api/login",{method:"POST",body:{password:$("password").value}});$("password").value="";await syncMode();await refresh();}
