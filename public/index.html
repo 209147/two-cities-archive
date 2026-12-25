@@ -16,7 +16,7 @@
 </div></header>
 <main class="container">
 <section class="hero">
-<div><p class="eyebrow">THE WORLD ARCHIVE</p><h1>雙城之下 <span>人物圖鑑</span></h1><p class="intro">臨港與京川，家族、勢力與人物的共同世界。</p></div>
+<div><p class="eyebrow">THE WORLD ARCHIVE</p><h1>雙城之下 <span id="heroTab">人物圖鑑</span></h1><p class="intro">臨港與京川，家族、勢力與人物的共同世界。</p></div>
 <div class="stats" id="stats"><div><b>—</b><span>人物檔案</span></div><div><b>—</b><span>已收錄家族</span></div><div><b>—</b><span>已收錄勢力</span></div></div>
 </section>
 <div id="notice" class="notice" role="status" hidden></div>
@@ -27,15 +27,26 @@
 <button type="button" class="quiet-link" id="backToRead">返回唯讀圖鑑</button>
 </section>
 <div id="archive">
+<nav class="archive-tabs" role="tablist" aria-label="圖鑑分頁">
+<button type="button" id="tabCharacters" role="tab" aria-controls="characterPanel" aria-selected="true" data-tab="characters">人物圖鑑</button>
+<button type="button" id="tabFactions" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="factions" tabindex="-1">勢力圖鑑</button>
+<button type="button" id="tabEvents" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="events" tabindex="-1">事件紀錄</button>
+</nav>
 <section id="adminbar" class="adminbar" hidden>
 <div><strong>編輯模式</strong><span>修改儲存後將即時同步至雲端</span></div>
-<div class="action-row"><button id="newCharacter" class="button button-gold">＋ 新增人物</button></div>
+<div class="action-row"><button id="newCharacter" class="button button-gold">＋ 新增人物</button><button id="newArchiveEntry" class="button button-gold" type="button" hidden>＋ 新增紀錄</button></div>
 </section>
-<section class="section-heading"><div class="heading-title"><div class="title-line"><h2>人物名錄</h2><button type="button" id="searchToggle" class="button search-toggle" aria-label="搜尋人物" aria-expanded="false" aria-controls="searchPanel"><span class="magnifier" aria-hidden="true"></span></button><div id="searchPanel" class="search-panel" hidden><div class="search-row"><div class="search"><input spellcheck="false" type="search" id="search" aria-label="搜尋人物姓名、家族、勢力或關鍵字" placeholder="搜尋人物姓名、家族、勢力或關鍵字"></div><button type="button" id="reset" class="button button-outline">清除</button></div></div></div><p id="resultCount">載入中…</p></div></section>
+<div id="characterPanel" role="tabpanel" aria-labelledby="tabCharacters"><section class="section-heading"><div class="heading-title"><div class="title-line"><h2>人物名錄</h2><button type="button" id="searchToggle" class="button search-toggle" aria-label="搜尋人物" aria-expanded="false" aria-controls="searchPanel"><span class="magnifier" aria-hidden="true"></span></button><div id="searchPanel" class="search-panel" hidden><div class="search-row"><div class="search"><input spellcheck="false" type="search" id="search" aria-label="搜尋人物姓名、家族、勢力或關鍵字" placeholder="搜尋人物姓名、家族、勢力或關鍵字"></div><button type="button" id="reset" class="button button-outline">清除</button></div></div></div><p id="resultCount">載入中…</p></div></section>
 <div id="characters" aria-live="polite"><section class="group-panel"><div class="group-title"><span>全部人物</span><div class="group-title-actions"><div id="headingControls" class="heading-controls"><label class="group">分區方式 <select id="group"><option value="">不分區</option><option value="city">城市</option><option value="family">家族</option><option value="faction">勢力</option></select></label></div></div></div><div class="empty">正在載入人物資料…</div></section></div>
 </div>
+<section id="recordPanel" role="tabpanel" aria-labelledby="tabFactions" hidden>
+<div class="section-heading archive-section-heading"><div class="heading-title"><h2 id="recordHeading">勢力名錄</h2><p id="recordCount" aria-live="polite"></p></div>
+<div class="record-controls"><input id="recordSearch" type="search" spellcheck="false" aria-label="搜尋紀錄" placeholder="搜尋名稱或關鍵字"><label id="timelineOrderControl" class="group" hidden>排序 <select id="timelineOrder"><option value="asc">時間正序</option><option value="desc">時間倒序</option></select></label></div></div>
+<div id="recordList" aria-live="polite"></div>
+</section>
+</div>
 </main>
-<footer class="container footer"><span>雙城之下 · WORLD ARCHIVE</span><span>人物圖鑑</span></footer>
+<footer class="container footer"><span>雙城之下 · WORLD ARCHIVE</span><span id="footerTab">人物圖鑑</span></footer>
 <dialog id="detailDialog" class="dialog detail-dialog"><header class="dialog-header"><h2>人物檔案</h2><button class="icon-button" data-close="detailDialog" aria-label="關閉">×</button></header><div id="detailContent" class="dialog-body"></div></dialog>
 <dialog id="editDialog" class="dialog"><header class="dialog-header"><h2 id="editTitle">新增人物</h2><button class="icon-button" data-close="editDialog" aria-label="關閉">×</button></header>
 <form id="editForm" class="dialog-body">
@@ -61,6 +72,9 @@
 <div class="cover-actions"><button type="button" id="centerCover" class="button button-outline">恢復預設</button><button type="button" id="applyCover" class="button button-gold">套用取景</button></div>
 </div></dialog>
 <dialog id="lightbox" class="dialog lightbox"><header class="dialog-header"><h2 id="lightboxTitle">人物照片</h2><button class="icon-button" data-close="lightbox" aria-label="關閉">×</button></header><div class="lightbox-body"><button id="prevPhoto" class="photo-nav" aria-label="上一張">‹</button><img id="lightboxImage" alt="人物照片"><button id="nextPhoto" class="photo-nav" aria-label="下一張">›</button></div></dialog>
+<dialog id="entryDetail" class="dialog detail-dialog"><header class="dialog-header"><h2 id="entryDetailTitle">資料檔案</h2><button class="icon-button" type="button" data-close="entryDetail" aria-label="關閉">×</button></header><div class="dialog-body" id="entryDetailContent"></div></dialog>
+<dialog id="entryEditor" class="dialog"><header class="dialog-header"><h2 id="entryEditorTitle">新增紀錄</h2><button class="icon-button" type="button" data-close="entryEditor" aria-label="關閉">×</button></header><form id="entryForm" class="dialog-body"><div id="entryFields"></div><div class="form-actions"><button id="saveEntry" type="submit" class="button button-gold">儲存</button><button id="deleteEntry" type="button" class="button button-danger" hidden>刪除</button></div><p class="form-status" id="entryStatus" role="status"></p></form></dialog>
 </body>
 </html>
+
 

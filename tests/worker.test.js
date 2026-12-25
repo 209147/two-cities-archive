@@ -168,3 +168,51 @@ test("cover zoom persists independently of old framing clients and preserves the
   assert.equal((await call(env,"/api/characters","POST",{character,photos:[{id,frameZoom:100}]},cookie)).status,200);
   assert.equal((await get()).photos[0].frameZoom,100);
 });
+
+
+test("factions and events have independent persistent records and preserve existing character data",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  const personResult=await call(env,"/api/characters","POST",{character:person,photos:[]},cookie);
+  const personId=(await personResult.json()).id;
+  const link="#[%E6%B8%AC%E8%A9%A6%E4%BA%BA%E7%89%A9](character:"+personId+")";
+  assert.equal((await call(env,"/api/factions","POST",{name:"測試勢力"})).status,401);
+  assert.equal((await call(env,"/api/events","POST",{title:"測試",time:"1日"},undefined)).status,401);
+  assert.equal((await call(env,"/api/factions","POST",{name:""},cookie)).status,400);
+  assert.equal((await call(env,"/api/events","POST",{title:"測試"},cookie)).status,400);
+  const createFaction=await call(env,"/api/factions","POST",{name:"測試勢力",leader:link,members:link,intro:"# 介紹"},cookie);
+  assert.equal(createFaction.status,201);const factionId=(await createFaction.json()).id;
+  const createEvent=await call(env,"/api/events","POST",{title:"測試事件",time:"劇情第一天",sortTime:"2026-12-26T12:30",people:link,details:"**詳情**"},cookie);
+  assert.equal(createEvent.status,201);const eventId=(await createEvent.json()).id;
+  const get=async kind=>(await (await call(env,"/api/"+kind)).json()).entries;
+  assert.equal((await get("factions"))[0].leader,link);
+  assert.equal((await get("events"))[0].people,link);
+  assert.equal((await call(env,"/api/events","POST",{id:factionId,title:"wrong",time:"1"},cookie)).status,404);
+  assert.equal((await call(env,"/api/factions","POST",{id:factionId,name:"改名",intro:"改寫"},cookie)).status,200);
+  assert.equal((await get("factions"))[0].name,"改名");
+  assert.equal((await call(env,"/api/events/"+eventId,"DELETE")).status,401);
+  assert.equal((await call(env,"/api/factions/"+factionId,"DELETE",undefined,cookie)).status,200);
+  assert.equal((await get("factions")).length,0);
+  assert.equal((await get("events")).length,1);
+  assert.equal((await (await call(env,"/api/characters")).json()).characters[0].id,personId);
+});
+test("event comments readable to visitors, writable only by editors, scoped to an event",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  const create=async title=>(await (await call(env,"/api/events","POST",{title,time:"2026-12-26"},cookie)).json()).id;
+  const one=await create("第一件"),two=await create("第二件");
+  const endpoint=id=>"/api/events/"+id+"/comments";
+  assert.equal((await call(env,endpoint(one),"POST",{body:"未授權"})).status,401);
+  assert.equal((await call(env,endpoint(one),"POST",{body:"跨站"},cookie,"https://evil.example")).status,403);
+  assert.equal((await call(env,endpoint(one),"POST",{body:" "},cookie)).status,400);
+  const result=await call(env,endpoint(one),"POST",{author:"作者",body:"**留言**"},cookie);
+  assert.equal(result.status,201);const commentId=(await result.json()).id;
+  const comments=async id=>(await (await call(env,endpoint(id))).json()).comments;
+  assert.equal((await comments(one))[0].body,"**留言**");assert.equal((await comments(two)).length,0);
+  assert.equal((await call(env,endpoint(one)+"/"+commentId,"DELETE")).status,401);
+  await call(env,endpoint(two)+"/"+commentId,"DELETE",undefined,cookie);
+  assert.equal((await comments(one)).length,1);
+  assert.equal((await call(env,"/api/events/"+one,"DELETE",undefined,cookie)).status,200);
+  assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS count FROM event_comments").get().count,0);
+  assert.equal((await call(env,endpoint(one))).status,404);
+});
