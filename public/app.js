@@ -2,7 +2,7 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const MAX_PHOTOS = 12;
-  const MAX_GIF_BYTES = 1_300_000;
+  const MAX_GIF_BYTES = 102_400;
   const fields = ["name","role","city","family","faction","age","persona","bio","relations"];
   const labels = {city:"城市",family:"家族",faction:"勢力",age:"年齡",persona:"人素",bio:"人物介紹",relations:"人物關係"};
   const state = {characters:[], authorized:false, editing:null, photos:[], gif:null, loading:true, uploading:false, saving:false, lightbox:[], lightboxIndex:0};
@@ -162,7 +162,7 @@
     $("gifUploadText").textContent=state.gif?"更換 GIF":"選擇 GIF";
     if(!state.gif)return;
     const p=state.gif,tile=el("div","photo-tile"),img=el("img");
-    img.src=p.data?"data:image/gif;base64,"+p.data:safePhotoUrl(p.url);img.alt="動畫 GIF";tile.append(img,el("div","cover-label","GIF · 固定最後"));
+    img.src=p.data?"data:image/gif;base64,"+p.data:safePhotoUrl(p.url);img.alt="人素照片";tile.append(img,el("div","cover-label","人素照片 · 固定最後"));
     const tools=el("div","photo-tools");
     tools.append(button("移除","",()=>{state.gif=null;renderGif();}));
     tile.append(tools);list.append(tile);
@@ -170,9 +170,9 @@
   async function uploadGif(file){
     if(!file||state.uploading||state.saving)return;
     if((file.type!=="image/gif"&&!/\.gif$/i.test(file.name))||file.size>MAX_GIF_BYTES){
-      formStatus("請選擇 1.3 MB 以內的 GIF 檔案。",true);return;
+      formStatus("請選擇 100KB 以內的 GIF 人素照片。",true);return;
     }
-    state.uploading=true;$("saveCharacter").disabled=true;formStatus("正在處理 GIF…");
+    state.uploading=true;$("saveCharacter").disabled=true;formStatus("正在處理人素照片…");
     try{
       const signature=await file.slice(0,6).text();
       if(signature!=="GIF87a"&&signature!=="GIF89a")throw new Error("GIF 檔案格式不正確。");
@@ -183,7 +183,7 @@
         reader.readAsDataURL(file);
       });
       state.gif={mime:"image/gif",data:dataUrl.split(",")[1]};
-      renderGif();formStatus("GIF 已準備完成，請儲存人物。");
+      renderGif();formStatus("人素照片已準備完成，請儲存人物。");
     }catch(e){formStatus(e.message,true);}
     finally{state.uploading=false;$("saveCharacter").disabled=false;}
   }

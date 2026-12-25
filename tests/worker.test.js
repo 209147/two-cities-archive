@@ -101,3 +101,11 @@ test("GIF retains original bytes and is forced to the last slot; duplicates are 
   assert.equal((await call(env,"/api/characters","POST",{character:{...person,id:entry.id},photos:[{id:entry.photos[1].id},{id:entry.photos[0].id}]},cookie)).status,200);
   assert.equal((await (await call(env,"/api/characters")).json()).characters[0].photos[1].mime,"image/gif");
 });
+
+
+test("persona GIF limit is 100 KiB",async()=>{
+  const env=makeEnv();const login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});const cookie=login.headers.get("set-cookie").split(";")[0];
+  const makeGif=bytes=>({mime:"image/gif",data:btoa("GIF89a"+"x".repeat(bytes-6))});
+  assert.equal((await call(env,"/api/photos/stage","POST",makeGif(102400),cookie)).status,201);
+  assert.equal((await call(env,"/api/photos/stage","POST",makeGif(102401),cookie)).status,400);
+});
