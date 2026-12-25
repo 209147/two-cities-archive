@@ -5,8 +5,9 @@ const PAGE_NAMES={characters:"人物圖鑑",factions:"勢力圖鑑",events:"事�
 const ITEM_NAMES={factions:"勢力",events:"事件"};
 const FACTION_FIELDS=[
   ["name","勢力名稱",120,"text",true],["type","勢力類型",120,"text"],
-  ["established","成立時間",160,"text"],["base","勢力據點",240,"text"],["leader","現任首領",240,"textarea"],
+  ["established","成立時間",160,"text"],["base","活動範圍",240,"text"],["leader","現任首領",240,"textarea"],
   ["intro","勢力介紹",16000,"textarea"],["structure","勢力架構",12000,"textarea"],
+  ["outposts","勢力據點",12000,"textarea"],
   ["history","勢力經歷",16000,"textarea"]
 ];
 const EVENT_FIELDS=[
@@ -153,12 +154,12 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(kind==="events")heading.append(node("p","entry-type",record.time));
     root.append(heading);
     if(kind==="factions"){
-      const basics=meta(root,[["成立時間",record.established],["勢力據點",record.base],["現任首領",record.leader]]);
+      const basics=meta(root,[["成立時間",record.established],["活動範圍",record.base],["現任首領",record.leader]]);
       const members=node("div","entry-meta-item");members.append(node("small","","勢力成員"));basics.append(members);
       const linked=characters().filter(c=>c.faction?.trim()===record.name.trim()).sort((a,b)=>compareNames(a.name,b.name));
       if(linked.length){const group=node("div","linked-members");group.style.marginTop="0";for(const c of linked)group.append(btn(c.name,"character-mention",()=>showCharacter(c)));members.append(group);}else members.append(node("p","record-meta","尚無已收錄成員。"));
       section(root,"勢力介紹",record.intro);section(root,"勢力架構",record.structure);
-      section(root,"勢力經歷",record.history);
+      section(root,"勢力據點",record.outposts);section(root,"勢力經歷",record.history);
     }else{
       meta(root,[["地點",record.location],["人物",record.people]]);
       section(root,"詳細內容",record.details);
