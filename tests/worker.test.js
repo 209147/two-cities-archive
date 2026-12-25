@@ -220,3 +220,30 @@ test("event comments readable to visitors, writable only by editors, scoped to a
   assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS count FROM event_comments").get().count,0);
   assert.equal((await call(env,endpoint(one))).status,404);
 });
+
+test("editor can persist independent faction and member order without changing records",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  const create=async(path,body)=>(await (await call(env,path,"POST",body,cookie)).json()).id;
+  const a=await create("/api/factions",{name:"甲會",base:"臨港市",outposts:"總部"});
+  const b=await create("/api/factions",{name:"乙會"});
+  const x=await create("/api/characters",{character:{...person,name:"甲",faction:"甲會"},photos:[]});
+  const y=await create("/api/characters",{character:{...person,name:"乙",faction:"甲會"},photos:[]});
+  const order=(body,auth=cookie)=>call(env,"/api/factions/order","POST",body,auth);
+  assert.equal((await order({ids:[b,a]},null)).status,401);
+  assert.equal((await order({ids:[a,a]})).status,400);
+  assert.equal((await order({ids:[a]})).status,409);
+  assert.equal((await order({ids:[b,a]})).status,200);
+  assert.equal((await order({factionId:a,ids:[y,x]})).status,200);
+  assert.equal((await order({factionId:a,ids:[x]})).status,409);
+  const get=async()=>(await (await call(env,"/api/factions")).json()).entries;
+  let records=await get();
+  assert.equal(records.find(f=>f.id===a).directoryOrder,1);
+  assert.equal(records.find(f=>f.id===b).directoryOrder,0);
+  assert.deepEqual(records.find(f=>f.id===a).memberOrder,[y,x]);
+  assert.equal(records.find(f=>f.id===a).outposts,"總部");
+  assert.equal((await call(env,"/api/factions","POST",{id:a,name:"甲會",base:"新範圍",outposts:"新總部"},cookie)).status,200);
+  records=await get();
+  assert.deepEqual(records.find(f=>f.id===a).memberOrder,[y,x]);
+  assert.equal(records.find(f=>f.id===a).directoryOrder,1);
+});
