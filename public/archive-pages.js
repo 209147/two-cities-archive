@@ -297,6 +297,42 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   }
   function fieldValue(key){return getMentionValue($("entryForm").elements[key]);}
   function signature(){return JSON.stringify(fieldsFor(editingKind).map(([key])=>fieldValue(key)));}
+  function suggestedInput(field,getNames){
+    const control=node("div","suggestion-control"),inputRow=node("div","suggestion-input"),menu=node("div","suggestion-menu");
+    const menuId="suggestions-"+field.name;
+    menu.id=menuId;menu.hidden=true;menu.setAttribute("role","group");menu.setAttribute("aria-label","既有選項");
+    field.autocomplete="off";
+    const toggle=btn("▾","suggestion-toggle",()=>{if(menu.hidden)show(true);else close();});
+    toggle.setAttribute("aria-label","顯示既有選項");toggle.setAttribute("aria-controls",menuId);toggle.setAttribute("aria-expanded","false");
+    inputRow.append(field,toggle);control.append(inputRow,menu);
+    function names(){return [...new Set(getNames().map(value=>String(value||"").trim()).filter(Boolean))].sort(compareNames);}
+    function updateToggle(){toggle.hidden=!names().length;}
+    function close(){menu.hidden=true;toggle.setAttribute("aria-expanded","false");}
+    function show(all=false){
+      const values=names();updateToggle();
+      if(!values.length){close();return;}
+      const query=field.value.trim().toLocaleLowerCase();
+      const matches=all?values:values.filter(value=>value.toLocaleLowerCase().includes(query));
+      menu.replaceChildren();menu.hidden=false;toggle.setAttribute("aria-expanded","true");
+      for(const value of matches){
+        const option=btn(value,"suggestion-option",()=>{field.value=value;field.dispatchEvent(new Event("input",{bubbles:true}));close();field.focus();});
+        menu.append(option);
+      }
+      if(!matches.length)menu.append(node("p","suggestion-empty","找不到符合的選項，可自行輸入。"));
+    }
+    field.addEventListener("focus",updateToggle);
+    field.addEventListener("input",()=>show(false));
+    field.addEventListener("keydown",e=>{if(e.key==="ArrowDown"){e.preventDefault();if(menu.hidden)show(true);menu.querySelector("button")?.focus();}});
+    control.addEventListener("keydown",e=>{
+      if(e.key==="Escape"&&!menu.hidden){e.preventDefault();e.stopPropagation();close();field.focus();}
+      else if((e.key==="ArrowDown"||e.key==="ArrowUp")&&!menu.hidden&&menu.contains(document.activeElement)){
+        const options=[...menu.querySelectorAll("button")],index=options.indexOf(document.activeElement);
+        if(index>=0){e.preventDefault();options[(index+(e.key==="ArrowDown"?1:-1)+options.length)%options.length]?.focus();}
+      }
+    });
+    control.addEventListener("focusout",e=>{if(!control.contains(e.relatedTarget))close();});
+    updateToggle();return control;
+  }
   function openEditor(kind,record=null){
     if(!canEdit())return;
     editing=record;editingKind=kind;busy=false;formStatus();
@@ -312,13 +348,12 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       else{field.type=type;if(type!=="datetime-local")field.maxLength=max;}
       if(key==="time")field.placeholder="例如：2026-12-26 23:30 或劇情時間";
       if((kind==="factions"&&key==="name")||(kind==="industries"&&key==="owner")){
-        const suggestions=node("datalist");suggestions.id="existingFactions";
-        const names=[...characters().map(c=>c.faction),...(list.factions||[]).map(f=>f.name),...(kind==="industries"?(list.industries||[]).map(i=>i.owner):[])];
-        for(const value of [...new Set(names.filter(Boolean))].sort(compareNames)){const option=node("option");option.value=value;suggestions.append(option);}
-        root.append(suggestions);field.setAttribute("list",suggestions.id);
+        const box=node("div","suggested-field");field.id="entry-field-"+key;wrapper.htmlFor=field.id;
+        const getNames=()=>[...characters().map(c=>c.faction),...(list.factions||[]).map(f=>f.name),...(kind==="industries"?(list.industries||[]).map(i=>i.owner):[])];
+        box.append(wrapper,suggestedInput(field,getNames));basic.append(box);
+      }else{
+        wrapper.append(field);(type==="textarea"?root:basic).append(wrapper);
       }
-      wrapper.append(field);
-      (type==="textarea"?root:basic).append(wrapper);
       if(type==="textarea"||key==="base"||(kind==="industries"&&key==="location")){initMentionEditor(field);setMentionValue(field,record?.[key]||"");}else field.value=record?.[key]||"";
     }
     baseline=signature();$("entryEditor").showModal();

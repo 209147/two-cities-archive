@@ -221,3 +221,15 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 @media(max-width:580px){.title-line{flex-wrap:wrap}.title-line .search-panel{flex-basis:100%;max-width:none}}
 
 @media(max-width:420px){.archive-tabs{gap:4px}.archive-tabs button{min-width:0;font-size:13px;padding:9px 3px}}
+
+/* Editable group suggestions with an explicit, reliable dropdown. */
+.suggested-field{min-width:0}
+.suggestion-control,.suggestion-input{position:relative;min-width:0}
+.suggestion-control{margin-top:6px}.suggestion-input input{display:block;font-size:14px;font-weight:500;letter-spacing:normal}
+.suggestion-input:has(.suggestion-toggle:not([hidden])) input{padding-right:38px}
+.suggestion-toggle{position:absolute;right:5px;top:4px;bottom:4px;width:29px;border:0;border-radius:4px;color:var(--gold2);background:transparent;font-size:18px;cursor:pointer}
+.suggestion-toggle:hover,.suggestion-toggle[aria-expanded=true]{background:var(--surface2)}
+.suggestion-menu{margin-top:4px;padding:4px;max-height:180px;overflow:auto;background:var(--field);border:1px solid var(--border);border-radius:5px}
+.suggestion-option{display:block;width:100%;border:0;background:transparent;text-align:left;color:var(--text);padding:8px 10px;border-radius:3px;overflow-wrap:anywhere;cursor:pointer}
+.suggestion-option:hover,.suggestion-option:focus-visible{background:var(--surface2);color:var(--gold2)}
+.suggestion-empty{padding:6px 8px;color:var(--muted);font-size:12px;margin:0}
