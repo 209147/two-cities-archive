@@ -140,7 +140,7 @@
       block.append(el("h3","","人物照片 · "+c.photos.length+" 張"),gallery);
       c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";if(i===0)applyFrame(img,p);b.append(img);gallery.append(b);});root.append(block);
     }
-    for(const f of ["appearance","personality","bio","relations"]){const block=el("section","section-block");block.append(el("h3","",labels[f]),el("p","",c[f]||"這個人很懶，什麼都沒有留下"));root.append(block);}
+    for(const f of ["appearance","personality","bio","relations"]){const block=el("section","section-block");block.append(el("h3","",labels[f]),el("p","",c[f]||"．．．這個人很懶，什麼都沒有留下(｡ŏ_ŏ)"));root.append(block);}
     $("detailDialog").showModal();
   }
   function openLightbox(photos,i){state.lightbox=photos;state.lightboxIndex=i;updateLightbox();$("lightbox").showModal();}
