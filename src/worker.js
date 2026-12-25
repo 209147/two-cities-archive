@@ -230,7 +230,7 @@ async function getPhoto(env,id){
 // Additive tables: existing characters, photos and their IDs are untouched.
 const archiveReady=new WeakSet();
 const ENTRY_FIELDS={
-  factions:{name:120,type:120,established:160,base:240,leader:240,size:160,scope:400,intro:16000,structure:12000,members:12000,history:16000},
+  factions:{name:120,type:120,established:160,base:240,leader:240,size:160,scope:400,intro:16000,structure:12000,outposts:12000,members:12000,history:16000},
   events:{title:240,time:240,sortTime:32,location:400,people:8000,details:24000}
 };
 async function ensureArchive(env){
