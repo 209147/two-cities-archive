@@ -63,3 +63,6 @@ textarea[name="persona"]{height:40px;min-height:40px;line-height:1.4;padding:9px
 .search-panel{width:min(460px,100%);margin:0 0 13px auto;padding:10px;border:1px solid var(--border);border-radius:6px;background:#192832a8}
 .search-panel .search-row{gap:8px}.search-panel .search input{font-size:13px}.search-panel .search{min-width:0}.search-panel .button{padding-inline:11px}
 @media(max-width:580px){.heading-controls{gap:6px}.search-toggle{width:34px;height:38px;min-height:38px}.section-heading{gap:7px}.search-panel{width:100%;padding:8px}.search-panel .search input{font-size:12px}}
+
+/* Same-page view switches are buttons rather than navigation links. */
+.quiet-link{border:0;background:none;padding:0;color:var(--gold);font:inherit;font-size:12px}

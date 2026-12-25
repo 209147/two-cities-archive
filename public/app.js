@@ -40,13 +40,13 @@
   function nav(){
     const n=$("navActions");n.replaceChildren();
     if(mode()&&state.authorized){
-      const read=el("a","button button-outline","唯讀圖鑑");read.href="#";
+      const read=button("唯讀圖鑑","button button-outline",()=>{location.hash="";});
       n.append(read,button("登出","button button-outline",async()=>{
         try{await api("/api/logout",{method:"POST"});state.authorized=false;location.hash="";await syncMode();}
         catch(e){status(e.message,true);}
       }));
     }else{
-      const a=el("a","button button-outline",mode()?"返回唯讀":"資料管理");a.href=mode()?"#":"#edit";n.append(a);
+      n.append(button(mode()?"返回唯讀":"資料管理","button button-outline",()=>{location.hash=mode()?"":"#edit";}));
     }
   }
   async function syncMode(){
@@ -248,6 +248,8 @@
   $("search").addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();setSearchOpen(false);}});
   $("group").addEventListener("change",render);
   $("reset").addEventListener("click",()=>{$("search").value="";syncSearchIndicator();render();$("search").focus();});
+  $("initialNav")?.addEventListener("click",()=>{location.hash="#edit";});
+  $("backToRead").addEventListener("click",()=>{location.hash="";});
   $("loginForm").addEventListener("submit",async e=>{
     e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;
     try{await api("/api/login",{method:"POST",body:{password:$("password").value}});$("password").value="";await syncMode();await refresh();}

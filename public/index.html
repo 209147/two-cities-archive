@@ -12,7 +12,7 @@
 </head>
 <body>
 <header class="topbar"><div class="container nav">
-<div id="navActions" class="nav-actions"><a href="#edit" class="button button-outline">資料管理</a></div>
+<div id="navActions" class="nav-actions"><button type="button" class="button button-outline" id="initialNav">資料管理</button></div>
 </div></header>
 <main class="container">
 <section class="hero">
@@ -24,7 +24,7 @@
 <div class="lock-symbol" aria-hidden="true"><img src="./badge.png" alt="" width="96" height="96"></div>
 <h2>資料管理</h2><p>輸入編輯密碼以新增、修改或刪除人物檔案。</p>
 <form id="loginForm"><label for="password">編輯密碼</label><input id="password" type="password" required autocomplete="current-password" placeholder="輸入密碼" maxlength="512"><button type="submit" class="button button-gold">進入編輯後台</button></form>
-<a href="#" class="quiet-link">返回唯讀圖鑑</a>
+<button type="button" class="quiet-link" id="backToRead">返回唯讀圖鑑</button>
 </section>
 <div id="archive">
 <section id="adminbar" class="adminbar" hidden>
