@@ -119,3 +119,40 @@ body .cover-preview.dragging{cursor:grabbing}
 .cover-sliders{display:grid;grid-template-columns:1fr 1fr;gap:15px}
 .cover-sliders input[type="range"]{width:100%;min-height:24px;height:24px;padding:0;border:0;background:transparent;accent-color:var(--gold)}
 .cover-actions{display:flex;justify-content:space-between;gap:10px}
+
+
+/* Character mentions – preserve the archive's navy and antique-gold palette. */
+.character-mention{display:inline;padding:0;border:0;background:transparent;color:var(--gold2);font:inherit;font-weight:600;cursor:pointer;vertical-align:baseline;overflow-wrap:anywhere}
+.character-mention:hover,.character-mention:focus-visible{text-decoration:underline;text-underline-offset:3px;color:var(--gold2)}
+.mention-menu{background:var(--field);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 26px #0005;max-height:250px;overflow:auto;padding:4px;display:grid;gap:2px;position:relative;z-index:2;margin-top:5px}
+.mention-menu[hidden]{display:none}
+.mention-option{width:100%;display:flex;gap:9px;align-items:center;text-align:left;background:transparent;border:1px solid transparent;border-radius:5px;color:var(--text);padding:6px 8px;cursor:pointer;min-width:0;font:inherit}
+.mention-option:hover,.mention-option[aria-selected=true]{background:var(--surface2);border-color:var(--gold)}
+.mention-avatar{width:32px;height:32px;flex:0 0 32px;display:grid;place-items:center;border:1px solid var(--border);border-radius:50%;overflow:hidden;background:var(--surface);color:var(--gold2)}
+.mention-avatar img{width:100%;height:100%;object-fit:cover}
+.mention-name{color:var(--gold2);font-weight:600;overflow-wrap:anywhere}
+.mention-role{color:var(--muted);font-size:12px;margin-left:auto;text-align:right;overflow-wrap:anywhere}
+.rich-text{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;color:#d0d9dd;line-height:1.85}
+.rich-text .rich-line{margin:0;min-height:1em}
+.rich-text h3.rich-line,.rich-text h4.rich-line,.rich-text h5.rich-line{color:var(--gold2);font-weight:700;letter-spacing:normal;margin:.3em 0;line-height:1.5}
+.rich-text h3.rich-line{font-size:1.6em}
+.rich-text h4.rich-line{font-size:1.35em}
+.rich-text h5.rich-line{font-size:1.15em}
+.rich-text .rich-subtext{font-size:.84em;color:var(--muted)}
+.rich-text blockquote.rich-line{border-left:3px solid var(--gold);padding-left:10px;color:var(--muted)}
+.rich-text .rich-list{padding-left:12px}
+.detail-meta .rich-text,.detail-meta .rich-line{display:block}
+
+/* Cover zoom stays inside each image frame. */
+.photo-crop{overflow:hidden;aspect-ratio:1;position:relative}
+.photo-crop img{width:100%;height:100%;object-fit:cover}
+.detail-image-button{overflow:hidden;border-radius:5px;display:block}
+.cover-zoom{display:grid;gap:5px}
+.cover-zoom output{color:var(--gold2);font-variant-numeric:tabular-nums}
+.zoom-controls{display:flex;align-items:center;gap:8px}
+.zoom-controls input[type=range]{flex:1;min-width:0;min-height:24px;accent-color:var(--gold);padding:0;border:0;background:transparent}
+.zoom-controls button{min-width:36px;padding:4px 9px}
+.rich-text code{font-family:ui-monospace,monospace;background:var(--field);border-radius:3px;padding:1px 4px;color:var(--gold2)}
+::selection{background:transparent;color:#9aa7ae}
+input::selection,textarea::selection{background:transparent;color:#9aa7ae}
+.character-mention::selection,h1::selection,h2::selection,h3::selection,h4::selection,h5::selection{background:transparent;color:#927a55}

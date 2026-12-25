@@ -150,3 +150,21 @@ test("appearance and personality survive edits, are optional for existing record
   assert.equal((await call(env,"/api/characters/"+id,"DELETE",undefined,cookie)).status,200);
   assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS count FROM character_traits").get().count,0);
 });
+
+
+test("cover zoom persists independently of old framing clients and preserves the original image",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  const image=await (await call(env,"/api/photos/stage","POST",photo,cookie)).json();
+  assert.equal((await call(env,"/api/characters","POST",{character:person,photos:[{...image,frameX:15,frameY:80,frameZoom:215}]},cookie)).status,201);
+  const get=async()=>(await (await call(env,"/api/characters")).json()).characters[0];
+  let entry=await get();assert.equal(entry.photos[0].frameZoom,215);
+  const id=entry.photos[0].id,character={...person,id:entry.id};
+  const bytes=await (await call(env,entry.photos[0].url)).arrayBuffer();
+  assert.equal((await call(env,"/api/characters","POST",{character,photos:[{id,frameX:40,frameY:60}]},cookie)).status,200);
+  entry=await get();assert.equal(entry.photos[0].frameZoom,215);
+  assert.deepEqual(await (await call(env,entry.photos[0].url)).arrayBuffer(),bytes);
+  assert.equal((await call(env,"/api/characters","POST",{character,photos:[{id,frameZoom:301}]},cookie)).status,400);
+  assert.equal((await call(env,"/api/characters","POST",{character,photos:[{id,frameZoom:100}]},cookie)).status,200);
+  assert.equal((await get()).photos[0].frameZoom,100);
+});

@@ -1,3 +1,5 @@
+import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
+import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js";
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
@@ -6,7 +8,7 @@
   const MAX_GIF_BYTES = 102_400;
   const fields = ["name","role","city","family","faction","age","persona","bio","appearance","personality","relations"];
   const labels = {city:"城市",family:"家族",faction:"勢力",age:"年齡",persona:"人素",bio:"人物經歷",appearance:"人物外貌",personality:"人物個性",relations:"人物關係"};
-  const state = {characters:[], authorized:false, editing:null, photos:[], gif:null, loading:true, uploading:false, saving:false, lightbox:[], lightboxIndex:0,frameDraft:null,frameDrag:null};
+  const state = {characters:[], authorized:false, editing:null, photos:[], gif:null, loading:true, uploading:false, saving:false, lightbox:[], lightboxIndex:0,frameDraft:null,frameDrag:null,editBaseline:null};
   function el(tag, className, text){
     const node=document.createElement(tag);
     if(className)node.className=className;
@@ -67,7 +69,10 @@
     [...$("stats").querySelectorAll("b")].forEach((n,i)=>n.textContent=values[i]);
   }
   const frameValue=value=>typeof value==="number"&&Number.isFinite(value)?Math.min(100,Math.max(0,value)):50;
-  function applyFrame(img,photo){img.style.objectPosition=frameValue(photo?.frameX)+"% "+frameValue(photo?.frameY)+"%";}
+  function applyFrame(img,photo){
+    const pos=frameValue(photo?.frameX)+"% "+frameValue(photo?.frameY)+"%";
+    img.style.objectPosition=pos;img.style.transformOrigin=pos;img.style.transform="scale("+(zoomValue(photo?.frameZoom)/100)+")";
+  }
   function photoSource(p){return p?.data?"data:"+(p.mime||"image/webp")+";base64,"+p.data:safePhotoUrl(p?.url);}
   function groupTitle(name,count,includeControls=false){
     const title=el("div","group-title"),actions=el("div","group-title-actions");
@@ -97,7 +102,7 @@
     if(state.loading)return;
     const query=$("search").value.trim().toLowerCase();
     const filtered=state.characters.filter(c=>{
-      const haystack=fields.map(f=>c[f]||"").join(" ").toLowerCase();
+      const haystack=fields.map(f=>decodeMentions(c[f]||"",state.characters).text).join(" ").toLowerCase();
       return !query||query.split(/\s+/).every(term=>haystack.includes(term));
     });
     $("resultCount").textContent="共 "+filtered.length+" 位人物";
@@ -114,13 +119,119 @@
     sorted.forEach(([name,items],index)=>{
       const panel=el("section","group-panel"),grid=el("div","cards");
       panel.append(groupTitle(name,items.length,index===0),grid);
-      for(const c of items)grid.append(card(c));root.append(panel);
+      for(const c of items.sort((a,b)=>compareNames(a.name,b.name)))grid.append(card(c));root.append(panel);
     });
     if(keepGroupFocus)$("group").focus({preventScroll:true});
   }
   async function refresh(){
     const data=await api("/api/characters");
     state.characters=Array.isArray(data.characters)?data.characters:[];state.loading=false;updateStats();render();
+  }
+  const mentionEditors=new Map();
+  function appendRich(root,nodes){
+    for(const node of nodes){
+      if(node.type==="text"){root.append(document.createTextNode(node.text));continue;}
+      if(node.type==="mention"){
+        const character=state.characters.find(c=>c.id===node.ref.id);
+        if(character){const link=button("#"+character.name,"character-mention",()=>{
+          const target=state.characters.find(c=>c.id===node.ref.id);if(target)showDetail(target);
+        });link.setAttribute("aria-label","查看人物 "+character.name);root.append(link);}
+        else root.append(document.createTextNode(node.text));
+        continue;
+      }
+      const tag=node.type==="strong-em"?"strong":node.type;
+      const child=el(tag);
+      if(node.type==="strong-em"){const em=el("em");appendRich(em,node.children);child.append(em);}
+      else appendRich(child,node.children);
+      root.append(child);
+    }
+  }
+  function richText(value){
+    const root=el("div","rich-text"),decoded=decodeMentions(value,state.characters);
+    const refs=findMentions(decoded.text,state.characters,decoded.refs);
+    let offset=0;
+    for(const line of decoded.text.split("\n")){
+      const match=line.match(/^(#{1,3}|-#|>|-) +/);
+      const type=match?.[1],prefix=match?.[0].length||0;
+      const tag=type==="#"?"h3":type==="##"?"h4":type==="###"?"h5":type===">"?"blockquote":"div";
+      const row=el(tag,"rich-line"+(type==="-#"?" rich-subtext":type==="-"?" rich-list":""));
+      if(type==="-")row.append(document.createTextNode("• "));
+      appendRich(row,parseInline(line.slice(prefix),refs,offset+prefix));
+      if(!line)row.append(el("br"));
+      root.append(row);offset+=line.length+1;
+    }
+    return root;
+  }
+  function closeMentionMenu(editor){editor.menu.hidden=true;editor.active=-1;editor.options=[];editor.field.setAttribute("aria-expanded","false");editor.field.removeAttribute("aria-activedescendant");}
+  function selectMention(editor,character){
+    const field=editor.field,q=editor.query;if(!q)return;
+    const text=field.value,insert="#"+character.name;
+    // Replace the query, preserving the surrounding text and its linked IDs.
+    const next=text.slice(0,q.start)+insert+text.slice(q.end);
+    if(field.maxLength>0&&next.length>field.maxLength)return;
+    editor.refs=updateRefs(editor.text,next,editor.refs).filter(r=>r.end<=q.start||r.start>=q.start+insert.length);
+    editor.refs.push({start:q.start,end:q.start+insert.length,id:character.id,name:character.name});
+    editor.text=next;field.value=next;closeMentionMenu(editor);
+    field.focus();field.setSelectionRange(q.start+insert.length,q.start+insert.length);
+  }
+  function highlightMention(editor,index){
+    const count=editor.options.length;if(!count)return;
+    editor.active=(index+count)%count;
+    [...editor.menu.children].forEach((node,i)=>node.setAttribute("aria-selected",String(i===editor.active)));
+    const selected=editor.menu.children[editor.active];
+    if(selected){editor.field.setAttribute("aria-activedescendant",selected.id);selected.scrollIntoView({block:"nearest"});}
+  }
+  function showMentionMenu(editor){
+    const field=editor.field;
+    if(document.activeElement!==field||editor.composing||field.selectionStart!==field.selectionEnd){closeMentionMenu(editor);return;}
+    const q=suggestionQuery(field.value,field.selectionStart);
+    if(!q||editor.refs.some(r=>q.start===r.start&&q.end===r.end)){closeMentionMenu(editor);return;}
+    const query=q.query.toLocaleLowerCase();
+    const options=state.characters.filter(c=>c.name?.toLocaleLowerCase().includes(query)).sort((a,b)=>Number(!a.name.toLocaleLowerCase().startsWith(query))-Number(!b.name.toLocaleLowerCase().startsWith(query))||compareNames(a.name,b.name)).slice(0,12);
+    if(!options.length){closeMentionMenu(editor);return;}
+    editor.query=q;editor.options=options;editor.active=0;editor.menu.replaceChildren();
+    options.forEach((c,i)=>{
+      const b=button("","mention-option",()=>selectMention(editor,c));
+      b.id=editor.menu.id+"-"+i;b.setAttribute("role","option");b.setAttribute("aria-selected",String(i===0));b.tabIndex=-1;
+      const avatar=el("span","mention-avatar"),url=safePhotoUrl(c.photos?.[0]?.url);
+      if(url){const img=el("img");img.src=url;img.alt="";img.addEventListener("error",()=>{img.remove();avatar.textContent=c.name.slice(0,1);});avatar.append(img);}
+      else avatar.textContent=c.name.slice(0,1);
+      b.append(avatar,el("span","mention-name",c.name));
+      if(c.role)b.append(el("span","mention-role",c.role));
+      b.addEventListener("pointerdown",e=>e.preventDefault());
+      editor.menu.append(b);
+    });
+    editor.menu.hidden=false;field.setAttribute("aria-expanded","true");
+    field.setAttribute("aria-activedescendant",editor.menu.children[0].id);
+  }
+  function initMentionEditor(field){
+    if(!field||mentionEditors.has(field))return;
+    const menu=el("div","mention-menu");menu.id="mentions-"+field.name;menu.hidden=true;menu.setAttribute("role","listbox");menu.setAttribute("aria-label","搜尋人物");
+    field.after(menu);field.setAttribute("aria-controls",menu.id);field.setAttribute("aria-expanded","false");field.setAttribute("aria-autocomplete","list");
+    const editor={field,menu,text:"",refs:[],options:[],active:-1,composing:false};mentionEditors.set(field,editor);
+    const changed=()=>{editor.refs=updateRefs(editor.text,field.value,editor.refs);editor.text=field.value;showMentionMenu(editor);};
+    field.addEventListener("input",changed);
+    field.addEventListener("compositionstart",()=>{editor.composing=true;closeMentionMenu(editor);});
+    field.addEventListener("compositionend",()=>{editor.composing=false;changed();});
+    field.addEventListener("click",()=>showMentionMenu(editor));
+    field.addEventListener("blur",()=>closeMentionMenu(editor));
+    field.addEventListener("keydown",e=>{
+      if(editor.composing||e.isComposing||editor.menu.hidden)return;
+      if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();highlightMention(editor,editor.active+(e.key==="ArrowDown"?1:-1));}
+      else if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();selectMention(editor,editor.options[editor.active]);}
+      else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();closeMentionMenu(editor);}
+    });
+  }
+  function setMentionValue(field,value){
+    const editor=mentionEditors.get(field);
+    if(!editor){field.value=value;return;}
+    const decoded=decodeMentions(value,state.characters);editor.text=decoded.text;editor.refs=decoded.refs;field.value=decoded.text;closeMentionMenu(editor);
+  }
+  function getMentionValue(field){
+    const editor=mentionEditors.get(field),text=field.value;
+    if(!editor)return text.trim();
+    const refs=updateRefs(editor.text,text,editor.refs);
+    return encodeMentions(text,state.characters,refs).trim();
   }
   function showDetail(c){
     const root=$("detailContent");root.replaceChildren();
@@ -131,7 +242,7 @@
     }else top.append(portrait(c));
     info.append(el("h3","detail-name",c.name),el("p","detail-role",c.role||"身分未設定"));
     const meta=el("div","detail-meta");
-    for(const f of ["city","family","faction","age","persona"]){const d=el("div",f==="persona"?"detail-persona":"");d.append(el("small","",labels[f]),el("span","",c[f]||"未設定"));meta.append(d);}
+    for(const f of ["city","family","faction","age","persona"]){const d=el("div",f==="persona"?"detail-persona":"");d.append(el("small","",labels[f]),(f==="persona"?richText(c[f]||"未設定"):el("span","",c[f]||"未設定")));meta.append(d);}
     info.append(meta);
     if(mode()&&state.authorized){const actions=el("div","form-actions");actions.append(button("編輯人物","button button-gold",()=>{$("detailDialog").close();openEditor(c);}));info.append(actions);}
     top.append(info);root.append(top);
@@ -140,22 +251,22 @@
       block.append(el("h3","","人物照片 · "+c.photos.length+" 張"),gallery);
       c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";if(i===0)applyFrame(img,p);b.append(img);gallery.append(b);});root.append(block);
     }
-    for(const f of ["appearance","personality","bio","relations"]){const block=el("section","section-block");block.append(el("h3","",labels[f]),el("p","",c[f]||"．．．這個人很懶，什麼都沒有留下 (｡ŏ_ŏ)"));root.append(block);}
-    $("detailDialog").showModal();
+    for(const f of ["appearance","personality","bio","relations"]){const block=el("section","section-block");block.append(el("h3","",labels[f]),richText(c[f]||"．．．這個人很懶，什麼都沒有留下 (｡ŏ_ŏ)"));root.append(block);}
+    if(!$("detailDialog").open)$("detailDialog").showModal();else $("detailDialog").scrollTop=0;
   }
   function openLightbox(photos,i){state.lightbox=photos;state.lightboxIndex=i;updateLightbox();$("lightbox").showModal();}
   function updateLightbox(){const p=state.lightbox[state.lightboxIndex];$("lightboxImage").src=safePhotoUrl(p?.url);$("lightboxTitle").textContent="人物照片 "+(state.lightboxIndex+1)+" / "+state.lightbox.length;$("prevPhoto").disabled=state.lightboxIndex===0;$("nextPhoto").disabled=state.lightboxIndex>=state.lightbox.length-1;}
   function openEditor(c=null){
     if(!state.authorized||!mode())return;
-    state.editing=c?.id||null;state.photos=(c?.photos||[]).filter(p=>p.mime!=="image/gif").map(p=>({id:p.id,url:p.url,mime:p.mime||"image/webp",frameX:frameValue(p.frameX),frameY:frameValue(p.frameY)}));state.gif=(c?.photos||[]).find(p=>p.mime==="image/gif")||null;state.saving=false;
+    state.editing=c?.id||null;state.photos=(c?.photos||[]).filter(p=>p.mime!=="image/gif").map(p=>({id:p.id,url:p.url,mime:p.mime||"image/webp",frameX:frameValue(p.frameX),frameY:frameValue(p.frameY),frameZoom:zoomValue(p.frameZoom)}));state.gif=(c?.photos||[]).find(p=>p.mime==="image/gif")||null;state.saving=false;
     $("editTitle").textContent=c?"編輯人物":"新增人物";
-    for(const f of fields)$("editForm").elements[f].value=c?.[f]||"";
-    $("deleteCharacter").hidden=!c;$("photoInput").value="";$("gifInput").value="";formStatus();renderPhotos();renderGif();$("editDialog").showModal();
+    for(const f of fields)setMentionValue($("editForm").elements[f],c?.[f]||"");
+    $("deleteCharacter").hidden=!c;$("photoInput").value="";$("gifInput").value="";formStatus();renderPhotos();renderGif();state.editBaseline=editSignature();$("editDialog").showModal();
   }
   function renderPhotos(){
     const list=$("photoList");list.replaceChildren();$("photoCount").textContent=state.photos.length+" / "+MAX_PHOTOS+" 張";
     state.photos.forEach((p,i)=>{
-      const tile=el("div","photo-tile"),img=el("img");img.src=photoSource(p);img.alt="照片 "+(i+1);tile.append(img);
+      const tile=el("div","photo-tile"),img=el("img"),crop=el("div","photo-crop");img.src=photoSource(p);img.alt="照片 "+(i+1);crop.append(img);tile.append(crop);
       if(i===0){applyFrame(img,p);tile.append(button("封面 · 調整取景","cover-label cover-adjust",()=>openCoverEditor(p)));}
       const tools=el("div","photo-tools");
       const prev=button("←","",()=>movePhoto(i,-1));prev.disabled=i===0;prev.setAttribute("aria-label","向前移動照片");
@@ -166,11 +277,11 @@
   function updateCoverPreview(){
     const frame=state.frameDraft;if(!frame)return;
     applyFrame($("coverPreviewImage"),frame);
-    $("coverX").value=frame.frameX;$("coverY").value=frame.frameY;
+    $("coverX").value=frame.frameX;$("coverY").value=frame.frameY;$("coverZoom").value=frame.frameZoom;$("zoomReadout").textContent=Math.round(frame.frameZoom)+"%";$("zoomOut").disabled=frame.frameZoom<=100;$("zoomIn").disabled=frame.frameZoom>=300;
   }
   function openCoverEditor(photo){
     if(state.saving)return;
-    state.frameDraft={photo,frameX:frameValue(photo.frameX),frameY:frameValue(photo.frameY)};
+    state.frameDraft={photo,frameX:frameValue(photo.frameX),frameY:frameValue(photo.frameY),frameZoom:zoomValue(photo.frameZoom)};
     state.frameDrag=null;
     $("coverPreviewImage").src=photoSource(photo);updateCoverPreview();
     $("coverDialog").showModal();
@@ -178,8 +289,8 @@
   function startCoverDrag(e){
     const frame=state.frameDraft,img=$("coverPreviewImage");
     if(!frame||!img.naturalWidth||e.button!==0||!e.isPrimary)return;
-    const rect=img.getBoundingClientRect(),scale=Math.max(rect.width/img.naturalWidth,rect.height/img.naturalHeight);
-    state.frameDrag={id:e.pointerId,x:e.clientX,y:e.clientY,frameX:frame.frameX,frameY:frame.frameY,overX:Math.max(0,img.naturalWidth*scale-rect.width),overY:Math.max(0,img.naturalHeight*scale-rect.height)};
+    const geometry=coverGeometry(img.clientWidth,img.clientHeight,img.naturalWidth,img.naturalHeight,frame.frameZoom);
+    state.frameDrag={id:e.pointerId,x:e.clientX,y:e.clientY,frameX:frame.frameX,frameY:frame.frameY,...geometry};
     $("coverPreview").setPointerCapture(e.pointerId);$("coverPreview").classList.add("dragging");e.preventDefault();
   }
   function moveCoverDrag(e){
@@ -255,13 +366,13 @@
   async function save(e){
     e.preventDefault();if(state.uploading||state.saving)return;
     state.saving=true;$("saveCharacter").disabled=true;formStatus("正在儲存人物與照片…");
-    const character=Object.fromEntries(fields.map(f=>[f,$("editForm").elements[f].value.trim()]));
+    const character=Object.fromEntries(fields.map(f=>[f,getMentionValue($("editForm").elements[f])]));
     if(state.editing)character.id=state.editing;
     try{
       const orderedPhotos=[...state.photos,...(state.gif?[state.gif]:[])];
       const photos=[];const total=orderedPhotos.filter(p=>!p.id).length;let done=0;
       for(const p of orderedPhotos){
-        const frame=p.mime==="image/gif"?{}:{frameX:frameValue(p.frameX),frameY:frameValue(p.frameY)};
+        const frame=p.mime==="image/gif"?{}:{frameX:frameValue(p.frameX),frameY:frameValue(p.frameY),frameZoom:zoomValue(p.frameZoom)};
         if(p.id){photos.push({id:p.id,...frame});continue;}
         formStatus("正在上傳照片 "+(++done)+" / "+total+"…");
         const result=await api("/api/photos/stage",{method:"POST",body:{data:p.data,mime:p.mime}});
@@ -299,21 +410,48 @@
     try{await api("/api/login",{method:"POST",body:{password:$("password").value}});$("password").value="";await syncMode();await refresh();}
     catch(e){status(e.message,true);}finally{b.disabled=false;}
   });
+  for(const f of ["persona","appearance","personality","bio","relations"])initMentionEditor($("editForm").elements[f]);
   $("newCharacter").addEventListener("click",()=>openEditor());
   $("photoInput").addEventListener("change",async e=>{await upload(e.target.files);e.target.value="";});
   $("gifInput").addEventListener("change",async e=>{await uploadGif(e.target.files[0]);e.target.value="";});
   $("coverPreview").addEventListener("pointerdown",startCoverDrag);
   $("coverPreview").addEventListener("pointermove",moveCoverDrag);
   for(const type of ["pointerup","pointercancel","lostpointercapture"])$("coverPreview").addEventListener(type,endCoverDrag);
-  for(const [id,key] of [["coverX","frameX"],["coverY","frameY"]])$(id).addEventListener("input",()=>{if(state.frameDraft){state.frameDraft[key]=Number($(id).value);updateCoverPreview();}});
-  $("centerCover").addEventListener("click",()=>{if(state.frameDraft){state.frameDraft.frameX=50;state.frameDraft.frameY=50;updateCoverPreview();}});
-  $("applyCover").addEventListener("click",()=>{const frame=state.frameDraft;if(frame){frame.photo.frameX=frame.frameX;frame.photo.frameY=frame.frameY;renderPhotos();} $("coverDialog").close();});
+  for(const [id,key] of [["coverX","frameX"],["coverY","frameY"],["coverZoom","frameZoom"]])$(id).addEventListener("input",()=>{if(state.frameDraft){state.frameDraft[key]=Number($(id).value);updateCoverPreview();}});
+  function adjustZoom(delta){if(state.frameDraft){state.frameDraft.frameZoom=zoomValue(state.frameDraft.frameZoom+delta);updateCoverPreview();}}
+  $("zoomOut").addEventListener("click",()=>adjustZoom(-10));
+  $("zoomIn").addEventListener("click",()=>adjustZoom(10));
+  $("coverPreview").addEventListener("wheel",e=>{if(state.frameDraft){e.preventDefault();adjustZoom(e.deltaY<0?5:-5);}}, {passive:false});
+  $("centerCover").addEventListener("click",()=>{if(state.frameDraft){state.frameDraft.frameX=50;state.frameDraft.frameY=50;state.frameDraft.frameZoom=100;updateCoverPreview();}});
+  $("applyCover").addEventListener("click",()=>{const frame=state.frameDraft;if(frame){frame.photo.frameX=frame.frameX;frame.photo.frameY=frame.frameY;frame.photo.frameZoom=frame.frameZoom;renderPhotos();} $("coverDialog").close();});
   $("coverDialog").addEventListener("close",()=>{state.frameDraft=null;state.frameDrag=null;$("coverPreview").classList.remove("dragging");$("coverPreviewImage").removeAttribute("src");});
   $("editForm").addEventListener("submit",save);$("deleteCharacter").addEventListener("click",remove);
-  document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.close==="editDialog"&&(state.uploading||state.saving))return;$(b.dataset.close).close();}));
-  $("editDialog").addEventListener("cancel",e=>{if(state.uploading||state.saving)e.preventDefault();});
+  function editSignature(){
+    return JSON.stringify([fields.map(f=>getMentionValue($("editForm").elements[f])),state.photos.map(p=>[p.id||"new",frameValue(p.frameX),frameValue(p.frameY),zoomValue(p.frameZoom)]),state.gif?.id||(state.gif?"new":null)]);
+  }
+  function requestClose(dialog){
+    if(!dialog.open)return;
+    if(dialog.id==="editDialog"){
+      if(state.uploading||state.saving)return;
+      if(editSignature()!==state.editBaseline&&!confirm("尚有未儲存的修改，確定關閉？"))return;
+    }
+    if(dialog.id==="coverDialog"&&state.frameDraft){
+      const f=state.frameDraft,p=f.photo;
+      if((f.frameX!==frameValue(p.frameX)||f.frameY!==frameValue(p.frameY)||f.frameZoom!==zoomValue(p.frameZoom))&&!confirm("尚未套用取景，確定關閉？"))return;
+    }
+    dialog.close();
+  }
+  document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>requestClose($(b.dataset.close))));
+  for(const dialog of document.querySelectorAll("dialog")){
+    let outsideDown=false;
+    const outside=e=>{const r=dialog.getBoundingClientRect();return e.target===dialog&&(e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom);};
+    dialog.addEventListener("pointerdown",e=>{outsideDown=outside(e);});
+    dialog.addEventListener("click",e=>{if(outsideDown&&outside(e))requestClose(dialog);outsideDown=false;});
+    dialog.addEventListener("cancel",e=>{e.preventDefault();requestClose(dialog);});
+  }
   $("prevPhoto").addEventListener("click",()=>{if(state.lightboxIndex>0){state.lightboxIndex--;updateLightbox();}});
   $("nextPhoto").addEventListener("click",()=>{if(state.lightboxIndex<state.lightbox.length-1){state.lightboxIndex++;updateLightbox();}});
   window.addEventListener("hashchange",syncMode);
   (async()=>{try{await syncMode();await refresh();}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();
+

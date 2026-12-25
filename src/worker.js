@@ -82,7 +82,12 @@ function cleanFields(data){
   for(const [key,max] of Object.entries(FIELDS)){
     let value=data[key]??"";
     if(typeof value!=="string")fail(400,"欄位格式不正確。");
-    value=value.trim();if(value.length>max)fail(400,"欄位文字超出長度限制。");result[key]=value;
+    value=value.trim();
+    const visible=["persona","bio","relations","appearance","personality"].includes(key)?value.replace(/#\[([^\]\r\n]*)\]\(character:([0-9a-f-]{36})\)/gi,(whole,name,id)=>{
+      if(!UUID.test(id))return whole;
+      try{return "#"+decodeURIComponent(name);}catch{return whole;}
+    }):value;
+    if(visible.length>max)fail(400,"欄位文字超出長度限制。");result[key]=value;
   }
   if(!result.name)fail(400,"姓名不得空白。");
   return result;
@@ -111,6 +116,10 @@ async function ensureFraming(env){
   x REAL NOT NULL DEFAULT 50 CHECK(x >= 0 AND x <= 100),
   y REAL NOT NULL DEFAULT 50 CHECK(y >= 0 AND y <= 100)
 );`).run();
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS photo_zoom (
+  photo_id TEXT PRIMARY KEY REFERENCES photos(id) ON DELETE CASCADE,
+  zoom REAL NOT NULL DEFAULT 100 CHECK(zoom >= 100 AND zoom <= 300)
+);`).run();
     framingReady.add(env.DB);
   }
 }
@@ -126,20 +135,21 @@ async function ensureTraits(env){
   }
 }
 function cleanFrame(p){
-  if(p.frameX===undefined&&p.frameY===undefined)return null;
+  if(p.frameX===undefined&&p.frameY===undefined&&p.frameZoom===undefined)return null;
   const valid=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=100;
-  if(!valid(p.frameX)||!valid(p.frameY))fail(400,"封面取景位置不正確。");
-  return {x:p.frameX,y:p.frameY};
+  if((p.frameX!==undefined||p.frameY!==undefined)&&(!valid(p.frameX)||!valid(p.frameY)))fail(400,"封面取景位置不正確。");
+  if(p.frameZoom!==undefined&&(typeof p.frameZoom!=="number"||!Number.isFinite(p.frameZoom)||p.frameZoom<100||p.frameZoom>300))fail(400,"封面縮放比例不正確。");
+  return {x:p.frameX,y:p.frameY,zoom:p.frameZoom};
 }
 async function listCharacters(env){
   await ensureFraming(env);
   await ensureTraits(env);
   const results=await env.DB.batch([
     env.DB.prepare("SELECT c.*,COALESCE(t.appearance,'') AS appearance,COALESCE(t.personality,'') AS personality FROM characters c LEFT JOIN character_traits t ON t.character_id=c.id ORDER BY c.created_at ASC,c.id ASC"),
-    env.DB.prepare("SELECT p.id,p.character_id,p.position,p.mime,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY FROM photos p LEFT JOIN photo_framing f ON f.photo_id=p.id ORDER BY p.position ASC")
+    env.DB.prepare("SELECT p.id,p.character_id,p.position,p.mime,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY,COALESCE(z.zoom,100) AS frameZoom FROM photos p LEFT JOIN photo_framing f ON f.photo_id=p.id LEFT JOIN photo_zoom z ON z.photo_id=p.id ORDER BY p.position ASC")
   ]);
   const entries=results[0].results||[],photos=results[1].results||[],map=new Map();
-  for(const p of photos){if(!map.has(p.character_id))map.set(p.character_id,[]);map.get(p.character_id).push({id:p.id,url:"/api/photos/"+p.id,mime:p.mime,frameX:p.frameX,frameY:p.frameY});}
+  for(const p of photos){if(!map.has(p.character_id))map.set(p.character_id,[]);map.get(p.character_id).push({id:p.id,url:"/api/photos/"+p.id,mime:p.mime,frameX:p.frameX,frameY:p.frameY,frameZoom:p.frameZoom});}
   return entries.map(r=>({...r,photos:map.get(r.id)||[]}));
 }
 async function saveCharacter(req,env){
@@ -192,7 +202,8 @@ async function saveCharacter(req,env){
       stmts.push(env.DB.prepare("INSERT INTO photos(id,character_id,position,mime,payload) SELECT id,?,?,mime,payload FROM staged_photos WHERE id=?").bind(id,pos,p.id));
       stmts.push(env.DB.prepare("DELETE FROM staged_photos WHERE id=?").bind(p.id));
     }else stmts.push(env.DB.prepare("UPDATE photos SET position=? WHERE id=? AND character_id=?").bind(pos,p.id,id));
-    if(p.frame&&mimeById.get(p.id)!=="image/gif")stmts.push(env.DB.prepare("INSERT INTO photo_framing(photo_id,x,y) VALUES(?,?,?) ON CONFLICT(photo_id) DO UPDATE SET x=excluded.x,y=excluded.y").bind(p.id,p.frame.x,p.frame.y));
+    if(p.frame?.x!==undefined&&mimeById.get(p.id)!=="image/gif")stmts.push(env.DB.prepare("INSERT INTO photo_framing(photo_id,x,y) VALUES(?,?,?) ON CONFLICT(photo_id) DO UPDATE SET x=excluded.x,y=excluded.y").bind(p.id,p.frame.x,p.frame.y));
+    if(p.frame?.zoom!==undefined&&mimeById.get(p.id)!=="image/gif")stmts.push(env.DB.prepare("INSERT INTO photo_zoom(photo_id,zoom) VALUES(?,?) ON CONFLICT(photo_id) DO UPDATE SET zoom=excluded.zoom").bind(p.id,p.frame.zoom));
   });
   await env.DB.batch(stmts);
   return json({id},existing?200:201);
@@ -251,3 +262,4 @@ export default {
   }
 };
 export {cleanFields,validatePhoto,validSession,sessionCookie,hmac,equals,checkMutation};
+
