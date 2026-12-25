@@ -36,13 +36,6 @@
     return data;
   }
   function mode(){return location.hash==="#edit";}
-  function archiveLink(edit=false){
-    return location.origin+location.pathname+(edit?"#edit":"");
-  }
-  async function copyLink(edit){
-    try{await navigator.clipboard.writeText(archiveLink(edit));status(edit?"已複製編輯連結。":"已複製唯讀連結。");}
-    catch{window.prompt("請複製連結",archiveLink(edit));}
-  }
   function nav(){
     const n=$("navActions");n.replaceChildren();
     if(mode()&&state.authorized){
@@ -222,7 +215,6 @@
     catch(e){status(e.message,true);}finally{b.disabled=false;}
   });
   $("newCharacter").addEventListener("click",()=>openEditor());
-  $("copyView").addEventListener("click",()=>copyLink(false));$("copyEdit").addEventListener("click",()=>copyLink(true));
   $("photoInput").addEventListener("change",async e=>{await upload(e.target.files);e.target.value="";});
   $("editForm").addEventListener("submit",save);$("deleteCharacter").addEventListener("click",remove);
   document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.close==="editDialog"&&(state.uploading||state.saving))return;$(b.dataset.close).close();}));
