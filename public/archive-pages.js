@@ -1,14 +1,19 @@
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions} from "./mentions.js";
 
-const PAGE_NAMES={characters:"人物圖鑑",factions:"勢力圖鑑",events:"事件紀錄"};
-const ITEM_NAMES={factions:"勢力",events:"事件"};
+const PAGE_NAMES={characters:"人物圖鑑",factions:"勢力圖鑑",industries:"產業圖鑑",events:"事件紀錄"};
+const ITEM_NAMES={factions:"勢力",industries:"產業",events:"事件"};
 const FACTION_FIELDS=[
   ["name","勢力名稱",120,"text",true],["type","勢力類型",120,"text"],
   ["established","成立時間",160,"text"],["base","活動範圍",240,"text"],["leader","現任首領",240,"textarea"],
   ["intro","勢力介紹",16000,"textarea"],["structure","勢力架構",12000,"textarea"],
   ["outposts","勢力據點",12000,"textarea"],
   ["history","勢力經歷",16000,"textarea"]
+];
+const INDUSTRY_FIELDS=[
+  ["name","產業／品牌名稱",120,"text",true],["type","產業類型",120,"text"],
+  ["owner","所屬集團／勢力",240,"text"],["location","所在地",400,"text"],
+  ["intro","詳細介紹",24000,"textarea"]
 ];
 const EVENT_FIELDS=[
   ["title","核心事件",240,"text",true],["time","發生時間",240,"text",true],
@@ -45,10 +50,10 @@ const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.classNa
 const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
 
 export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,status,onUnauthorized}){
-  const list={factions:null,events:null},errors={},pending={};
+  const list={factions:null,industries:null,events:null},errors={},pending={};
   let active="characters",editing=null,editingKind=null,busy=false,baseline="",currentDetail=null,commentBusy=false,commentField=null,commentAuthor=null,detailGeneration=0,orderBusy=false;
-  const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:EVENT_FIELDS;
-  const nameOf=(kind,record)=>kind==="factions"?record.name:record.title;
+  const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:kind==="industries"?INDUSTRY_FIELDS:EVENT_FIELDS;
+  const nameOf=(kind,record)=>kind==="events"?record.title:record.name;
   const display=value=>decodeMentions(value||"",characters()).text;
   function preview(value){
     const decoded=decodeMentions(value||"",characters()),refs=findMentions(decoded.text,characters(),decoded.refs);
@@ -68,7 +73,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   function syncSearchIndicator(){
     const hasQuery=Boolean(recordSearch.value.trim());
     searchButton.classList.toggle("has-query",hasQuery);
-    const label=active==="factions"?"搜尋勢力":"搜尋事件";
+    const label="搜尋"+(ITEM_NAMES[active]||"事件");
     searchButton.setAttribute("aria-label",hasQuery?label+"（已有搜尋條件）":label);
   }
   function setEventSearchOpen(open,focus=true){
@@ -88,7 +93,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(active!==kind){$("recordSearch").value="";active=kind;setSearchMode(kind);}else if(kind!=="characters"&&recordSearch.parentElement!==searchBox)setSearchMode(kind);
     tabs.forEach(tab=>{const selected=tab.dataset.tab===kind;tab.setAttribute("aria-selected",String(selected));tab.tabIndex=selected?0:-1;});
     $("characterPanel").hidden=kind!=="characters";$("recordPanel").hidden=kind==="characters";
-    $("recordPanel").setAttribute("aria-labelledby",kind==="events"?"tabEvents":"tabFactions");
+    $("recordPanel").setAttribute("aria-labelledby",kind==="events"?"tabEvents":kind==="industries"?"tabIndustries":"tabFactions");
     $("heroTab").textContent=PAGE_NAMES[kind];$("footerTab").textContent=PAGE_NAMES[kind];
     document.title="雙城之下｜"+PAGE_NAMES[kind];
     $("newCharacter").hidden=kind!=="characters";$("newArchiveEntry").hidden=kind==="characters";
@@ -97,6 +102,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(updateUrl){const url=new URL(location.href);if(kind==="characters")url.searchParams.delete("tab");else url.searchParams.set("tab",kind);history.replaceState(null,"",url);}
     render();
     if(load&&kind!=="characters"&&!pending[kind])refresh(kind);
+    if(load&&kind==="industries"&&!list.factions&&!pending.factions)refresh("factions");
   }
   async function refresh(kind){
     if(kind==="characters"||pending[kind])return;
@@ -141,8 +147,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   function render(){
     if(active==="characters")return;
     const kind=active,root=$("recordList"),label=ITEM_NAMES[kind];
-    $("recordHeading").textContent=kind==="factions"?"勢力名錄":"事件時間線";
-    $("recordSearch").placeholder=kind==="factions"?"搜尋勢力名稱或關鍵字":"搜尋事件、時間、人物或地點";
+    $("recordHeading").textContent=kind==="events"?"事件時間線":label+"名錄";
+    $("recordSearch").placeholder=kind==="factions"?"搜尋勢力名稱或關鍵字":kind==="industries"?"搜尋產業、品牌、集團或所在地":"搜尋事件、時間、人物或地點";
     root.replaceChildren();
     if(errors[kind]){
       $("recordCount").textContent="載入失敗";
@@ -153,14 +159,19 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     const entries=list[kind].filter(entry=>!query||fieldsFor(kind).map(([key])=>display(entry[key])).join(" ").toLocaleLowerCase().includes(query));
     $("recordCount").textContent="共 "+entries.length+" 筆"+label;
     if(!entries.length){const message=query?"沒有符合搜尋條件的"+label+"。":canEdit()?"尚無"+label+"，點擊「新增"+label+"」建立第一筆紀錄。":"目前尚無"+label+"紀錄。";root.append(node("div","group-panel empty",message));return;}
-    if(kind==="factions"){
+    if(kind!=="events"){
       const grid=node("div","faction-grid");
       for(const entry of [...entries].sort((a,b)=>compareNames(a.name,b.name))){
         const card=btn("","faction-card",()=>showEntry(kind,entry));
-        card.setAttribute("aria-label","查看勢力 "+entry.name);
+        card.setAttribute("aria-label","查看"+label+" "+entry.name);
         card.append(node("div","faction-type",entry.type||"類型未設定"),node("h3","faction-name",entry.name));
-        if(entry.base)card.append(node("p","record-meta",preview(entry.base)));
-        if(entry.leader)card.append(node("p","record-meta","首領："+preview(entry.leader)));
+        if(kind==="factions"){
+          if(entry.base)card.append(node("p","record-meta",preview(entry.base)));
+          if(entry.leader)card.append(node("p","record-meta","首領："+preview(entry.leader)));
+        }else{
+          if(entry.owner)card.append(node("p","record-meta",preview(entry.owner)));
+          if(entry.location)card.append(node("p","record-meta",preview(entry.location)));
+        }
         grid.append(card);
       }
       root.append(grid);
@@ -192,7 +203,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     $("entryDetailTitle").textContent=titleFor(kind);
     const root=$("entryDetailContent");root.replaceChildren();
     const heading=node("div","entry-heading");heading.append(node("h3","entry-name",nameOf(kind,record)));
-    if(kind==="factions"&&record.type)heading.append(node("p","entry-type",record.type));
+    if(kind!=="events"&&record.type)heading.append(node("p","entry-type",record.type));
     if(kind==="events")heading.append(node("p","entry-type",record.time));
     root.append(heading);
     if(kind==="factions"){
@@ -215,6 +226,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       }
       section(root,"勢力介紹",record.intro);section(root,"勢力架構",record.structure);
       section(root,"勢力據點",record.outposts);section(root,"勢力經歷",record.history);
+    }else if(kind==="industries"){
+      meta(root,[["所屬集團／勢力",record.owner],["所在地",record.location]]);
+      section(root,"詳細介紹",record.intro);
     }else{
       meta(root,[["地點",record.location],["人物",record.people]]);
       section(root,"詳細內容",record.details);
@@ -274,14 +288,15 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(type==="textarea"){field.rows=["leader","location"].includes(key)?2:4;field.maxLength=max;}
       else{field.type=type;if(type!=="datetime-local")field.maxLength=max;}
       if(key==="time")field.placeholder="例如：2026-12-26 23:30 或劇情時間";
-      if(kind==="factions"&&key==="name"){
+      if((kind==="factions"&&key==="name")||(kind==="industries"&&key==="owner")){
         const suggestions=node("datalist");suggestions.id="existingFactions";
-        for(const value of [...new Set(characters().map(c=>c.faction).filter(Boolean))].sort(compareNames)){const option=node("option");option.value=value;suggestions.append(option);}
+        const names=[...characters().map(c=>c.faction),...(list.factions||[]).map(f=>f.name),...(kind==="industries"?(list.industries||[]).map(i=>i.owner):[])];
+        for(const value of [...new Set(names.filter(Boolean))].sort(compareNames)){const option=node("option");option.value=value;suggestions.append(option);}
         root.append(suggestions);field.setAttribute("list",suggestions.id);
       }
       wrapper.append(field);
       (type==="textarea"?root:basic).append(wrapper);
-      if(type==="textarea"||key==="base"){initMentionEditor(field);setMentionValue(field,record?.[key]||"");}else field.value=record?.[key]||"";
+      if(type==="textarea"||key==="base"||(kind==="industries"&&key==="location")){initMentionEditor(field);setMentionValue(field,record?.[key]||"");}else field.value=record?.[key]||"";
     }
     baseline=signature();$("entryEditor").showModal();
   }

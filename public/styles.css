@@ -219,3 +219,5 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .member-order-heading small{color:var(--muted);font-size:13px}
 .member-order-heading .button{min-height:29px;padding:4px 9px;font-size:11px}
 @media(max-width:580px){.title-line{flex-wrap:wrap}.title-line .search-panel{flex-basis:100%;max-width:none}}
+
+@media(max-width:420px){.archive-tabs{gap:4px}.archive-tabs button{min-width:0;font-size:13px;padding:9px 3px}}

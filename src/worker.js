@@ -250,12 +250,17 @@ async function getPhoto(env,id){
 const archiveReady=new WeakSet();
 const ENTRY_FIELDS={
   factions:{name:120,type:120,established:160,base:240,leader:240,size:160,scope:400,intro:16000,structure:12000,outposts:12000,members:12000,history:16000},
+  industries:{name:120,type:120,owner:240,location:400,intro:24000},
   events:{title:240,time:240,sortTime:32,location:400,people:8000,details:24000}
 };
 async function ensureArchive(env){
   if(archiveReady.has(env.DB))return;
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS archive_entries (
     id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('factions','events')),
+    data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS industry_entries (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind='industries'),
     data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
   )`).run();
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS event_comments (
@@ -281,20 +286,22 @@ function archiveEntry(kind,body){
   if(!body||typeof body!=="object"||Array.isArray(body))fail(400,"資料格式不正確。");
   const data=Object.fromEntries(Object.entries(ENTRY_FIELDS[kind]).map(([key,max])=>[key,archiveText(body[key],max)]));
   if(kind==="factions"&&!data.name)fail(400,"勢力名稱不得空白。");
+  if(kind==="industries"&&!data.name)fail(400,"產業名稱不得空白。");
   if(kind==="events"){
     if(!data.title||!data.time)fail(400,"核心事件與發生時間不得空白。");
     if(data.sortTime&&!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(data.sortTime))fail(400,"排序時間格式不正確。");
   }
   return data;
 }
+const archiveTable=kind=>kind==="industries"?"industry_entries":"archive_entries";
 async function listEntries(env,kind){
   await ensureArchive(env);
-  const rows=(await env.DB.prepare("SELECT id,data,created_at,updated_at FROM archive_entries WHERE kind=? ORDER BY created_at,id").bind(kind).all()).results||[];
+  const rows=(await env.DB.prepare(`SELECT id,data,created_at,updated_at FROM ${archiveTable(kind)} WHERE kind=? ORDER BY created_at,id`).bind(kind).all()).results||[];
   return rows.map(r=>({...JSON.parse(r.data),id:r.id,created_at:r.created_at,updated_at:r.updated_at}));
 }
 async function existingEntry(env,kind,id){
   if(typeof id!=="string"||!UUID.test(id))fail(404,"檔案不存在。");
-  const row=await env.DB.prepare("SELECT id FROM archive_entries WHERE id=? AND kind=?").bind(id,kind).first();
+  const row=await env.DB.prepare(`SELECT id FROM ${archiveTable(kind)} WHERE id=? AND kind=?`).bind(id,kind).first();
   if(!row)fail(404,"檔案不存在。");
 }
 async function saveEntry(req,env,kind){
@@ -302,8 +309,9 @@ async function saveEntry(req,env,kind){
   const body=await parseJson(req),data=archiveEntry(kind,body);
   if(body.id)await existingEntry(env,kind,body.id);
   const id=body.id||crypto.randomUUID(),now=new Date().toISOString();
-  await env.DB.prepare(`INSERT INTO archive_entries(id,kind,data,created_at,updated_at) VALUES(?,?,?,?,?)
-    ON CONFLICT(id) DO UPDATE SET data=json_patch(archive_entries.data,excluded.data),updated_at=excluded.updated_at WHERE archive_entries.kind=excluded.kind`)
+  const table=archiveTable(kind);
+  await env.DB.prepare(`INSERT INTO ${table}(id,kind,data,created_at,updated_at) VALUES(?,?,?,?,?)
+    ON CONFLICT(id) DO UPDATE SET data=json_patch(${table}.data,excluded.data),updated_at=excluded.updated_at WHERE ${table}.kind=excluded.kind`)
     .bind(id,kind,JSON.stringify(data),now,now).run();
   return json({id},body.id?200:201);
 }
@@ -343,7 +351,7 @@ async function addComment(req,env,id){
 async function api(req,env,path){
   const method=req.method;
   if(!["GET","HEAD"].includes(method))checkMutation(req);
-  const entryPath=path.match(/^\/api\/(factions|events)(?:\/([0-9a-fA-F-]{36}))?$/);
+  const entryPath=path.match(/^\/api\/(factions|industries|events)(?:\/([0-9a-fA-F-]{36}))?$/);
   const commentPath=path.match(/^\/api\/events\/([0-9a-fA-F-]{36})\/comments(?:\/([0-9a-fA-F-]{36}))?$/);
   if(entryPath&&!entryPath[2]&&method==="GET")return json({entries:await listEntries(env,entryPath[1])});
   if(commentPath&&!commentPath[2]&&method==="GET")return listComments(env,commentPath[1]);
@@ -357,7 +365,9 @@ async function api(req,env,path){
   if(entryPath&&!entryPath[2]&&method==="POST")return saveEntry(req,env,entryPath[1]);
   if(entryPath&&entryPath[2]&&method==="DELETE"){
     await ensureArchive(env);await existingEntry(env,entryPath[1],entryPath[2]);
-    await env.DB.batch([env.DB.prepare("DELETE FROM event_comments WHERE event_id=?").bind(entryPath[2]),env.DB.prepare("DELETE FROM archive_entries WHERE id=? AND kind=?").bind(entryPath[2],entryPath[1])]);
+    const remove=env.DB.prepare(`DELETE FROM ${archiveTable(entryPath[1])} WHERE id=? AND kind=?`).bind(entryPath[2],entryPath[1]);
+    if(entryPath[1]==="events")await env.DB.batch([env.DB.prepare("DELETE FROM event_comments WHERE event_id=?").bind(entryPath[2]),remove]);
+    else await remove.run();
     return json({ok:true});
   }
   if(commentPath&&!commentPath[2]&&method==="POST")return addComment(req,env,commentPath[1]);

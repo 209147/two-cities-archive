@@ -269,3 +269,33 @@ test("manual character directory order is editor-only, survives character edits 
   assert.equal(records.find(p=>p.id===a).directoryOrder,1);
   assert.equal(records.find(p=>p.id===c).directoryOrder,undefined);
 });
+
+test("industry archives have independent records, editor-only changes, rich text, and no event comments",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  assert.equal((await call(env,"/api/industries")).status,200);
+  assert.equal((await call(env,"/api/industries","POST",{name:"測試品牌"})).status,401);
+  assert.equal((await call(env,"/api/industries","POST",{name:""},cookie)).status,400);
+  const faction=await call(env,"/api/factions","POST",{name:"測試集團"},cookie);
+  const factionId=(await faction.json()).id;
+  const p=await call(env,"/api/characters","POST",{character:person,photos:[]},cookie);
+  const personId=(await p.json()).id;
+  const intro="## 品牌介紹\n#[%E6%B8%AC%E8%A9%A6%E4%BA%BA%E7%89%A9](character:"+personId+")";
+  const created=await call(env,"/api/industries","POST",{name:"測試品牌",type:"酒店",owner:"測試集團",location:"臨港市",intro},cookie);
+  assert.equal(created.status,201);
+  const id=(await created.json()).id;
+  const get=async kind=>(await (await call(env,"/api/"+kind)).json()).entries;
+  let industries=await get("industries");
+  assert.equal(industries[0].intro,intro);assert.equal(industries[0].owner,"測試集團");
+  assert.equal(industries[0].location,"臨港市");
+  assert.equal((await get("factions"))[0].name,"測試集團");
+  assert.equal((await get("events")).length,0);
+  assert.equal((await call(env,"/api/industries","POST",{id:factionId,name:"不應修改"},cookie)).status,404);
+  assert.equal((await call(env,"/api/events/"+id+"/comments")).status,404);
+  assert.equal((await call(env,"/api/industries","POST",{id,name:"改名品牌",type:"酒店",owner:"測試集團",location:"京川",intro},cookie)).status,200);
+  industries=await get("industries");assert.equal(industries[0].id,id);assert.equal(industries[0].location,"京川");
+  assert.equal((await call(env,"/api/industries/"+id,"DELETE",undefined)).status,401);
+  assert.equal((await call(env,"/api/industries/"+id,"DELETE",undefined,cookie)).status,200);
+  assert.equal((await get("industries")).length,0);
+  assert.equal((await get("factions")).length,1);
+});
