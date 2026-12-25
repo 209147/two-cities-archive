@@ -200,18 +200,19 @@ test("factions and events have independent persistent records and preserve exist
   assert.equal((await get("events")).length,1);
   assert.equal((await (await call(env,"/api/characters")).json()).characters[0].id,personId);
 });
-test("event comments readable to visitors, writable only by editors, scoped to an event",async()=>{
+test("event comments readable and writable only by editors, scoped to an event",async()=>{
   const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
   const cookie=login.headers.get("set-cookie").split(";")[0];
   const create=async title=>(await (await call(env,"/api/events","POST",{title,time:"2026-12-26"},cookie)).json()).id;
   const one=await create("第一件"),two=await create("第二件");
   const endpoint=id=>"/api/events/"+id+"/comments";
+  assert.equal((await call(env,endpoint(one))).status,401);
   assert.equal((await call(env,endpoint(one),"POST",{body:"未授權"})).status,401);
   assert.equal((await call(env,endpoint(one),"POST",{body:"跨站"},cookie,"https://evil.example")).status,403);
   assert.equal((await call(env,endpoint(one),"POST",{body:" "},cookie)).status,400);
   const result=await call(env,endpoint(one),"POST",{author:"作者",body:"**留言**"},cookie);
   assert.equal(result.status,201);const commentId=(await result.json()).id;
-  const comments=async id=>(await (await call(env,endpoint(id))).json()).comments;
+  const comments=async id=>(await (await call(env,endpoint(id),"GET",undefined,cookie)).json()).comments;
   assert.equal((await comments(one))[0].body,"**留言**");assert.equal((await comments(two)).length,0);
   assert.equal((await call(env,endpoint(one)+"/"+commentId,"DELETE")).status,401);
   await call(env,endpoint(two)+"/"+commentId,"DELETE",undefined,cookie);
@@ -223,7 +224,7 @@ test("event comments readable to visitors, writable only by editors, scoped to a
   assert.equal((await call(env,"/api/events/"+two,"DELETE",undefined,cookie)).status,200);
   assert.equal((await call(env,"/api/events/"+one,"DELETE",undefined,cookie)).status,200);
   assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS count FROM event_comments").get().count,0);
-  assert.equal((await call(env,endpoint(one))).status,404);
+  assert.equal((await call(env,endpoint(one),"GET",undefined,cookie)).status,404);
 });
 
 test("editor can persist independent faction and member order without changing records",async()=>{
@@ -296,7 +297,7 @@ test("industry archives have independent records, editor-only changes, rich text
   assert.equal((await get("factions"))[0].name,"測試集團");
   assert.equal((await get("events")).length,0);
   assert.equal((await call(env,"/api/industries","POST",{id:factionId,name:"不應修改"},cookie)).status,404);
-  assert.equal((await call(env,"/api/events/"+id+"/comments")).status,404);
+  assert.equal((await call(env,"/api/events/"+id+"/comments","GET",undefined,cookie)).status,404);
   assert.equal((await call(env,"/api/industries","POST",{id,name:"改名品牌",type:"酒店",owner:"測試集團",location:"京川",intro},cookie)).status,200);
   industries=await get("industries");assert.equal(industries[0].id,id);assert.equal(industries[0].location,"京川");
   assert.equal((await call(env,"/api/industries/"+id,"DELETE",undefined)).status,401);

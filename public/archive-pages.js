@@ -195,7 +195,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(expanded.panel&&expanded.record===record&&expanded.editable===canEdit())return expanded.panel;
     if(expanded.panel&&commentBusy&&expanded.editable===canEdit())return expanded.panel;
     const draft=canEdit()&&commentField?getMentionValue(commentField):"";
-    const panel=node("section","inline-entry "+(kind==="events"?"inline-event":"inline-industry"));
+    const panel=node("section","inline-entry "+(kind==="events"?"inline-event"+(canEdit()?" has-comments":""):"inline-industry"));
     panel.id="inline-"+kind+"-"+record.id;panel.setAttribute("aria-label",nameOf(kind,record)+"詳細內容");
     expanded.panel=panel;expanded.record=record;expanded.editable=canEdit();
     renderEntry(kind,record,panel,true);
@@ -316,10 +316,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       section(root,"詳細內容",record.details);
     }
     if(canEdit()){const actions=node("div","form-actions");actions.append(btn("編輯"+ITEM_NAMES[kind],"button button-gold",()=>{if(inline){if(commentBusy)return;}else{if(!mayClose("entryDetail"))return;$("entryDetail").close();}openEditor(kind,record);}));root.append(actions);}
-    if(kind==="events")appendComments(container,record,generation);
+    if(kind==="events"&&canEdit())appendComments(container,record,generation);
   }
   async function appendComments(root,record,generation){
-    const block=node("section","section-block event-comments"),heading=node("h3","","留言板"),items=node("div","comment-list");block.append(heading,items);root.append(block);
+    const block=node("section","section-block event-comments"),heading=node("h3","","留言版"),items=node("div","comment-list");block.append(heading,items);root.append(block);
     const commentStatus=node("p","form-status");items.textContent="正在載入留言…";
     async function loadComments(){
       try{
@@ -327,14 +327,14 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         items.replaceChildren();
         if(!data.comments?.length){items.append(node("p","record-meta","目前尚無留言。"));return;}
         for(const c of data.comments){
-          const row=node("article","event-comment"),top=node("div","comment-heading");top.append(node("strong","",c.author),node("time","record-meta",new Date(c.created_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false})));
+          const row=node("article","event-comment"),top=node("div","comment-heading");top.append(node("time","record-meta",new Date(c.created_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false})));
           if(canEdit())top.append(btn("刪除","quiet-link comment-delete",async()=>{
             if(commentBusy||!canEdit()||!confirm("確定刪除這則留言？"))return;
-            commentBusy=true;try{await api("/api/events/"+record.id+"/comments/"+c.id,{method:"DELETE"});await loadComments();}catch(e){commentStatus.textContent=e.message;}finally{if(generation===detailGeneration)commentBusy=false;}
+            commentBusy=true;try{await api("/api/events/"+record.id+"/comments/"+c.id,{method:"DELETE"});await loadComments();}catch(e){commentStatus.textContent=e.message;if(e.status===401&&generation===detailGeneration)onUnauthorized();}finally{if(generation===detailGeneration)commentBusy=false;}
           }));
           row.append(top,richText(c.body));items.append(row);
         }
-      }catch(e){if(generation===detailGeneration)items.textContent=e.message;}
+      }catch(e){if(generation===detailGeneration){items.textContent=e.message;if(e.status===401)onUnauthorized();}}
     }
     if(canEdit()){
       const form=node("form","comment-form"),body=node("textarea"),bodyLabel=node("label","block-label","留言");

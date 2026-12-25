@@ -356,13 +356,13 @@ async function api(req,env,path){
   const entryPath=path.match(/^\/api\/(factions|industries|events)(?:\/([0-9a-fA-F-]{36}))?$/);
   const commentPath=path.match(/^\/api\/events\/([0-9a-fA-F-]{36})\/comments(?:\/([0-9a-fA-F-]{36}))?$/);
   if(entryPath&&!entryPath[2]&&method==="GET")return json({entries:await listEntries(env,entryPath[1])});
-  if(commentPath&&!commentPath[2]&&method==="GET")return listComments(env,commentPath[1]);
   if(path==="/api/characters"&&method==="GET")return json({characters:await listCharacters(env)});
   if(path.startsWith("/api/photos/")&&method==="GET")return getPhoto(env,path.slice(12));
   if(path==="/api/session"&&method==="GET")return json({authorized:await validSession(req,env)});
   if(path==="/api/login"&&method==="POST")return login(req,env);
   if(path==="/api/logout"&&method==="POST")return json({authorized:false},200,{"Set-Cookie":sessionCookie(req,"",0)});
   if(!await validSession(req,env))fail(401,"請先輸入編輯密碼。");
+  if(commentPath&&!commentPath[2]&&method==="GET")return listComments(env,commentPath[1]);
   const orderPath=path.match(/^\/api\/(factions|industries|events)\/order$/);
   if(orderPath&&method==="POST")return saveArchiveOrder(req,env,orderPath[1]);
   if(entryPath&&!entryPath[2]&&method==="POST")return saveEntry(req,env,entryPath[1]);
