@@ -6,9 +6,8 @@ const ITEM_NAMES={factions:"勢力",events:"事件"};
 const FACTION_FIELDS=[
   ["name","勢力名稱",120,"text",true],["type","勢力類型",120,"text"],
   ["established","成立時間",160,"text"],["base","勢力據點",240,"text"],["leader","現任首領",240,"textarea"],
-  ["size","勢力規模",160,"text"],["scope","主要活動範圍",400,"text"],
   ["intro","勢力介紹",16000,"textarea"],["structure","勢力架構",12000,"textarea"],
-  ["members","勢力成員",12000,"textarea"],["history","勢力經歷",16000,"textarea"]
+  ["history","勢力經歷",16000,"textarea"]
 ];
 const EVENT_FIELDS=[
   ["title","核心事件",240,"text",true],["time","發生時間",240,"text",true],
@@ -130,11 +129,11 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(kind==="events")heading.append(node("p","entry-type",record.time));
     root.append(heading);
     if(kind==="factions"){
-      meta(root,[["成立時間",record.established],["勢力據點",record.base],["現任首領",record.leader],["勢力規模",record.size],["主要活動範圍",record.scope]]);
+      meta(root,[["成立時間",record.established],["勢力據點",record.base],["現任首領",record.leader]]);
       section(root,"勢力介紹",record.intro);section(root,"勢力架構",record.structure);
-      const members=section(root,"勢力成員",record.members);
+      const members=node("section","section-block");members.append(node("h3","","勢力成員"));root.append(members);
       const linked=characters().filter(c=>c.faction?.trim()===record.name.trim()).sort((a,b)=>compareNames(a.name,b.name));
-      if(linked.length){const group=node("div","linked-members");group.append(node("p","record-meta","圖鑑已收錄成員"));for(const c of linked)group.append(btn(c.name,"character-mention",()=>showCharacter(c)));members.append(group);}
+      if(linked.length){const group=node("div","linked-members");for(const c of linked)group.append(btn(c.name,"character-mention",()=>showCharacter(c)));members.append(group);}else members.append(node("p","record-meta","尚無已收錄成員。"));
       section(root,"勢力經歷",record.history);
     }else{
       meta(root,[["地點",record.location],["人物",record.people]]);
@@ -203,7 +202,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       }
       wrapper.append(field);
       (type==="textarea"?root:basic).append(wrapper);
-      if(type==="textarea"||["base","scope"].includes(key)){initMentionEditor(field);setMentionValue(field,record?.[key]||"");}else field.value=record?.[key]||"";
+      if(type==="textarea"||key==="base"){initMentionEditor(field);setMentionValue(field,record?.[key]||"");}else field.value=record?.[key]||"";
     }
     baseline=signature();$("entryEditor").showModal();
   }
@@ -216,7 +215,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     e.preventDefault();if(busy||!canEdit()||!editingKind)return;
     busy=true;$("saveEntry").disabled=true;formStatus("正在儲存…");
     const kind=editingKind,body=Object.fromEntries(fieldsFor(kind).map(([key])=>[key,fieldValue(key)]));
-    if(editing)body.id=editing.id;
+    if(editing){body.id=editing.id;if(kind==="factions")for(const key of ["size","scope","members"])if(Object.hasOwn(editing,key))body[key]=editing[key];}
     try{await api("/api/"+kind,{method:"POST",body});$("entryEditor").close();status(ITEM_NAMES[kind]+"資料已儲存。");await refresh(kind);}
     catch(err){formStatus(err.message,true);if(err.status===401)onUnauthorized();}
     finally{busy=false;$("saveEntry").disabled=false;}
