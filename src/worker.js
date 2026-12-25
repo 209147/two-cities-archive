@@ -30,7 +30,7 @@ async function equals(a,b){
   return mismatch===0;
 }
 function configured(env){
-  return typeof env.EDIT_PASSWORD==="string" && env.EDIT_PASSWORD.length>=12 && typeof env.SESSION_SECRET==="string" && env.SESSION_SECRET.length>=32;
+  return typeof env.EDIT_PASSWORD==="string" && env.EDIT_PASSWORD.length>=8 && typeof env.SESSION_SECRET==="string" && env.SESSION_SECRET.length>=32;
 }
 async function validSession(req,env){
   if(!configured(env))return false;

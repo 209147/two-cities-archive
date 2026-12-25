@@ -67,3 +67,11 @@ test("CSRF, wrong password throttle, missing configuration, malformed data",asyn
   env3.EDIT_PASSWORD="new-long-preview-password";
   assert.equal((await (await call(env3,"/api/session","GET",undefined,cookie)).json()).authorized,false);
 });
+
+
+test("eight-character editor passwords are accepted; shorter passwords fail closed",async()=>{
+  const env=makeEnv();env.EDIT_PASSWORD="Q8r!x4mZ";
+  assert.equal((await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD})).status,200);
+  env.EDIT_PASSWORD="short77";
+  assert.equal((await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD})).status,503);
+});
