@@ -199,3 +199,16 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .comment-form .button{justify-self:start}
 @media(max-width:740px){.faction-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.archive-tabs button{flex:1 1 0;padding:10px 5px;font-size:14px;letter-spacing:0}.record-controls{width:100%}.record-controls input{flex:1;min-width:120px}.entry-name{font-size:25px}}
 @media(max-width:420px){.faction-grid{grid-template-columns:1fr}.record-controls{gap:6px}.record-controls input{width:100%;flex-basis:100%}.entry-meta{grid-template-columns:1fr}.faction-card,.timeline-card{padding:14px}}
+
+/* Editor-only manual ordering controls */
+.order-toolbar{display:flex;justify-content:flex-end;margin:0 0 12px}
+.order-panel{padding:14px;margin:12px 0;color:var(--text)}
+.order-panel h3{margin:0 0 6px;color:var(--gold2);font-size:15px}
+.order-list{display:grid;gap:5px;margin-top:12px}
+.order-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:5px;background:var(--surface);cursor:grab}
+.order-row:active{cursor:grabbing}
+.order-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.order-handle{color:var(--muted);font-size:18px;letter-spacing:-3px;padding-right:4px}
+.order-arrow{min-height:32px;min-width:34px;padding:4px 8px}
+.order-arrow:disabled{opacity:.35;cursor:default}
+.entry-meta-item>.button{justify-self:start;margin-top:8px;min-height:29px;padding:4px 9px;font-size:11px}
