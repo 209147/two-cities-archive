@@ -141,16 +141,35 @@ function cleanFrame(p){
   if(p.frameZoom!==undefined&&(typeof p.frameZoom!=="number"||!Number.isFinite(p.frameZoom)||p.frameZoom<100||p.frameZoom>300))fail(400,"封面縮放比例不正確。");
   return {x:p.frameX,y:p.frameY,zoom:p.frameZoom};
 }
+const characterOrderReady=new WeakSet();
+async function ensureCharacterOrder(env){
+  if(characterOrderReady.has(env.DB))return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS character_directory_order (id INTEGER PRIMARY KEY CHECK(id=1), ids TEXT NOT NULL)").run();
+  characterOrderReady.add(env.DB);
+}
+async function saveCharacterOrder(req,env){
+  await ensureCharacterOrder(env);
+  const body=await parseJson(req),ids=body?.ids;
+  if(!Array.isArray(ids)||ids.length>10000||ids.some(id=>typeof id!=="string"||!UUID.test(id))||new Set(ids).size!==ids.length)fail(400,"排序資料不正確。");
+  const current=(await env.DB.prepare("SELECT id FROM characters").all()).results||[];
+  const known=new Set(current.map(c=>c.id));
+  if(ids.length!==known.size||ids.some(id=>!known.has(id)))fail(409,"人物名錄已有變動，請重新載入。");
+  await env.DB.prepare("INSERT INTO character_directory_order(id,ids) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET ids=excluded.ids").bind(JSON.stringify(ids)).run();
+  return json({ok:true});
+}
 async function listCharacters(env){
   await ensureFraming(env);
   await ensureTraits(env);
+  await ensureCharacterOrder(env);
   const results=await env.DB.batch([
     env.DB.prepare("SELECT c.*,COALESCE(t.appearance,'') AS appearance,COALESCE(t.personality,'') AS personality FROM characters c LEFT JOIN character_traits t ON t.character_id=c.id ORDER BY c.created_at ASC,c.id ASC"),
     env.DB.prepare("SELECT p.id,p.character_id,p.position,p.mime,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY,COALESCE(z.zoom,100) AS frameZoom FROM photos p LEFT JOIN photo_framing f ON f.photo_id=p.id LEFT JOIN photo_zoom z ON z.photo_id=p.id ORDER BY p.position ASC")
   ]);
   const entries=results[0].results||[],photos=results[1].results||[],map=new Map();
   for(const p of photos){if(!map.has(p.character_id))map.set(p.character_id,[]);map.get(p.character_id).push({id:p.id,url:"/api/photos/"+p.id,mime:p.mime,frameX:p.frameX,frameY:p.frameY,frameZoom:p.frameZoom});}
-  return entries.map(r=>({...r,photos:map.get(r.id)||[]}));
+  const orderRow=await env.DB.prepare("SELECT ids FROM character_directory_order WHERE id=1").first();
+  const order=new Map((orderRow?JSON.parse(orderRow.ids):[]).map((id,index)=>[id,index]));
+  return entries.map(r=>({...r,directoryOrder:order.get(r.id),photos:map.get(r.id)||[]}));
 }
 async function saveCharacter(req,env){
   const body=await parseJson(req);
@@ -348,6 +367,7 @@ async function api(req,env,path){
     return json({ok:true});
   }
   if(path==="/api/photos/stage"&&method==="POST")return stagePhoto(req,env);
+  if(path==="/api/characters/order"&&method==="POST")return saveCharacterOrder(req,env);
   if(path==="/api/characters"&&method==="POST")return saveCharacter(req,env);
   if(path.startsWith("/api/characters/")&&method==="DELETE"){
     const id=path.slice(16);if(!UUID.test(id))fail(404,"人物不存在。");

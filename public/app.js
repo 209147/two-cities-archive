@@ -1,4 +1,4 @@
-import {initArchivePages} from "./archive-pages.js";
+import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-sort3";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js";
 (() => {
@@ -41,13 +41,6 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     return data;
   }
   function mode(){return location.hash==="#edit";}
-  // Prevent the browser context menu on archive content. Keep editors' input tools usable.
-  document.addEventListener("contextmenu",event=>{
-    const target=event.target;
-    if(target instanceof Element && target.closest("input, textarea, [contenteditable=true]") && (target.closest("#loginForm") || (mode()&&state.authorized)))return;
-    event.preventDefault();
-  },{capture:true});
-
   function nav(){
     const n=$("navActions");n.replaceChildren();
     if(mode()&&state.authorized){
@@ -106,8 +99,25 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     b.append(info);
     b.addEventListener("click",()=>showDetail(c));return b;
   }
+  let characterOrderDraft=null;
+  function closeCharacterOrder(){
+    characterOrderDraft?.remove();characterOrderDraft=null;$("characters").hidden=false;
+  }
+  function openCharacterOrder(){
+    if(!mode()||!state.authorized||!state.characters.length||characterOrderDraft)return;
+    $("search").value="";syncSearchIndicator();setSearchOpen(false);
+    characterOrderDraft=archivePages.orderPanel("調整人物名錄順序",orderCharacters(state.characters),async ids=>{
+      await api("/api/characters/order",{method:"POST",body:{ids}});closeCharacterOrder();await refresh();status("人物名錄順序已儲存。");
+    },()=>{closeCharacterOrder();render();});
+    $("characters").before(characterOrderDraft);render();
+  }
   function render(){
     if(state.loading)return;
+    const allowed=mode()&&state.authorized;
+    if(!allowed&&characterOrderDraft)closeCharacterOrder();
+    $("characterOrderButton").hidden=!allowed||!state.characters.length||!!characterOrderDraft;
+    $("characters").hidden=!!characterOrderDraft;
+    if(characterOrderDraft){$("resultCount").textContent="共 "+state.characters.length+" 位人物";return;}
     const query=$("search").value.trim().toLowerCase();
     const filtered=state.characters.filter(c=>{
       const haystack=fields.map(f=>decodeMentions(c[f]||"",state.characters).text).join(" ").toLowerCase();
@@ -127,7 +137,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     sorted.forEach(([name,items],index)=>{
       const panel=el("section","group-panel"),grid=el("div","cards");
       panel.append(groupTitle(name,items.length,index===0),grid);
-      for(const c of items.sort((a,b)=>compareNames(a.name,b.name)))grid.append(card(c));root.append(panel);
+      for(const c of orderCharacters(items))grid.append(card(c));root.append(panel);
     });
     if(keepGroupFocus)$("group").focus({preventScroll:true});
   }
@@ -406,6 +416,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     $("searchPanel").hidden=!open;$("searchToggle").setAttribute("aria-expanded",String(open));
     if(open)$("search").focus();else $("searchToggle").focus();
   }
+  $("characterOrderButton").addEventListener("click",openCharacterOrder);
   $("searchToggle").addEventListener("click",()=>setSearchOpen($("searchPanel").hidden));
   $("search").addEventListener("input",()=>{syncSearchIndicator();render();});
   $("search").addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();setSearchOpen(false);}});

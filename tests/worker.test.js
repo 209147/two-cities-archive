@@ -247,3 +247,25 @@ test("editor can persist independent faction and member order without changing r
   assert.deepEqual(records.find(f=>f.id===a).memberOrder,[y,x]);
   assert.equal(records.find(f=>f.id===a).directoryOrder,1);
 });
+
+test("manual character directory order is editor-only, survives character edits and excludes new characters",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  const create=async(name)=>(await (await call(env,"/api/characters","POST",{character:{...person,name},photos:[]},cookie)).json()).id;
+  const a=await create("甲"),b=await create("乙");
+  const order=(ids,auth=cookie)=>call(env,"/api/characters/order","POST",{ids},auth);
+  assert.equal((await order([b,a],null)).status,401);
+  assert.equal((await order([a,a])).status,400);
+  assert.equal((await order([a])).status,409);
+  assert.equal((await order([b,a])).status,200);
+  const get=async()=>(await (await call(env,"/api/characters")).json()).characters;
+  let records=await get();
+  assert.equal(records.find(c=>c.id===b).directoryOrder,0);
+  assert.equal(records.find(c=>c.id===a).directoryOrder,1);
+  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id:a,name:"改名"},photos:[]},cookie)).status,200);
+  const c=await create("新人物");
+  records=await get();
+  assert.equal(records.find(p=>p.id===b).directoryOrder,0);
+  assert.equal(records.find(p=>p.id===a).directoryOrder,1);
+  assert.equal(records.find(p=>p.id===c).directoryOrder,undefined);
+});

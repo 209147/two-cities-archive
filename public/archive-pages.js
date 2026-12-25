@@ -12,11 +12,11 @@ const FACTION_FIELDS=[
 ];
 const EVENT_FIELDS=[
   ["title","核心事件",240,"text",true],["time","發生時間",240,"text",true],
-  ["sortTime","排序時間（選填）",32,"datetime-local"],["location","地點",400,"textarea"],
+  ["location","地點",400,"textarea"],
   ["people","人物",8000,"textarea"],["details","詳細內容",24000,"textarea"]
 ];
 function eventTime(entry){
-  const value=entry.sortTime||entry.time||"";
+  const value=entry.time||"";
   const m=value.match(/^(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})(?:日)?(?:[T\s]+(\d{1,2}):(\d{2}))?\s*$/);
   if(!m)return null;
   const year=Number(m[1]),month=Number(m[2]),day=Number(m[3]),hour=Number(m[4]||0),minute=Number(m[5]||0);
@@ -30,10 +30,11 @@ export function compareEvents(a,b,order="asc"){
   const result=t1!==null?t1-t2:compareNames(a.time,b.time);
   return (order==="desc"?-1:1)*result||String(a.created_at||"").localeCompare(String(b.created_at||""));
 }
-export function orderFactions(entries){
+export function orderCharacters(entries){
   const rank=f=>Number.isInteger(f.directoryOrder)&&f.directoryOrder>=0?f.directoryOrder:Infinity;
   return [...entries].sort((a,b)=>(rank(a)-rank(b))||compareNames(a.name,b.name));
 }
+export const orderFactions=orderCharacters;
 export function orderMembers(record,characters){
   const order=new Map((Array.isArray(record.memberOrder)?record.memberOrder:[]).map((id,i)=>[id,i]));
   const rank=c=>order.get(c.id)??Infinity;
@@ -45,7 +46,7 @@ const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addE
 
 export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,status,onUnauthorized}){
   const list={factions:null,events:null},errors={},pending={};
-  let active="characters",editing=null,editingKind=null,busy=false,baseline="",currentDetail=null,commentBusy=false,commentField=null,commentAuthor=null,detailGeneration=0,directoryDraft=null,orderBusy=false;
+  let active="characters",editing=null,editingKind=null,busy=false,baseline="",currentDetail=null,commentBusy=false,commentField=null,commentAuthor=null,detailGeneration=0,orderBusy=false;
   const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:EVENT_FIELDS;
   const nameOf=(kind,record)=>kind==="factions"?record.name:record.title;
   const display=value=>decodeMentions(value||"",characters()).text;
@@ -84,7 +85,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   const formStatus=(message="",error=false)=>{const p=$("entryStatus");p.textContent=message;p.classList.toggle("error",error);};
   function activate(kind,{updateUrl=true,load=true}={}){
     if(!Object.hasOwn(PAGE_NAMES,kind))kind="characters";
-    if(active!==kind){directoryDraft=null;$("recordSearch").value="";active=kind;setSearchMode(kind);}else if(kind!=="characters"&&recordSearch.parentElement!==searchBox)setSearchMode(kind);
+    if(active!==kind){$("recordSearch").value="";active=kind;setSearchMode(kind);}else if(kind!=="characters"&&recordSearch.parentElement!==searchBox)setSearchMode(kind);
     tabs.forEach(tab=>{const selected=tab.dataset.tab===kind;tab.setAttribute("aria-selected",String(selected));tab.tabIndex=selected?0:-1;});
     $("characterPanel").hidden=kind!=="characters";$("recordPanel").hidden=kind==="characters";
     $("recordPanel").setAttribute("aria-labelledby",kind==="events"?"tabEvents":"tabFactions");
@@ -143,8 +144,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     $("recordHeading").textContent=kind==="factions"?"勢力名錄":"事件時間線";
     $("recordSearch").placeholder=kind==="factions"?"搜尋勢力名稱或關鍵字":"搜尋事件、時間、人物或地點";
     root.replaceChildren();
-    if(!canEdit())directoryDraft=null;
-    if(directoryDraft&&kind==="factions"){$("recordCount").textContent="共 "+list.factions.length+" 筆勢力";root.append(directoryDraft);return;}
     if(errors[kind]){
       $("recordCount").textContent="載入失敗";
       const panel=node("div","group-panel"),empty=node("div","empty",errors[kind]);empty.append(node("p","","請稍後再試。"),btn("重新載入","button button-outline",()=>refresh(kind)));panel.append(empty);root.append(panel);return;
@@ -155,19 +154,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     $("recordCount").textContent="共 "+entries.length+" 筆"+label;
     if(!entries.length){const message=query?"沒有符合搜尋條件的"+label+"。":canEdit()?"尚無"+label+"，點擊「新增"+label+"」建立第一筆紀錄。":"目前尚無"+label+"紀錄。";root.append(node("div","group-panel empty",message));return;}
     if(kind==="factions"){
-      if(canEdit()&&list.factions.length){
-        const tools=node("div","order-toolbar");
-        tools.append(btn("調整名錄順序","button button-outline",()=>{
-          recordSearch.value="";setEventSearchOpen(false,false);syncSearchIndicator();
-          directoryDraft=orderPanel("調整名錄順序",orderFactions(list.factions),async ids=>{
-            await api("/api/factions/order",{method:"POST",body:{ids}});directoryDraft=null;await refresh("factions");status("勢力名錄順序已儲存。");
-          },()=>{directoryDraft=null;render();});
-          render();
-        }));
-        root.append(tools);
-      }
       const grid=node("div","faction-grid");
-      for(const entry of orderFactions(entries)){
+      for(const entry of [...entries].sort((a,b)=>compareNames(a.name,b.name))){
         const card=btn("","faction-card",()=>showEntry(kind,entry));
         card.setAttribute("aria-label","查看勢力 "+entry.name);
         card.append(node("div","faction-type",entry.type||"類型未設定"),node("h3","faction-name",entry.name));
@@ -209,10 +197,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     root.append(heading);
     if(kind==="factions"){
       const basics=meta(root,[["成立時間",record.established],["活動範圍",record.base],["現任首領",record.leader]]);
-      const members=node("div","entry-meta-item");members.append(node("small","","勢力成員"));basics.append(members);
+      const members=node("div","entry-meta-item"),memberHeading=node("div","member-order-heading");memberHeading.append(node("small","","勢力成員"));members.append(memberHeading);basics.append(members);
       const linked=orderMembers(record,characters());
       if(linked.length){const group=node("div","linked-members");group.style.marginTop="0";for(const c of linked)group.append(btn(c.name,"character-mention",()=>showCharacter(c)));members.append(group);}else members.append(node("p","record-meta","尚無已收錄成員。"));
-      if(canEdit()&&linked.length>1){
+      if(canEdit()&&linked.length){
         const reorder=btn("調整成員順序","button button-outline",()=>{
           reorder.hidden=true;
           const panel=orderPanel("調整成員順序",linked,async ids=>{
@@ -223,7 +211,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
           },()=>{panel.remove();reorder.hidden=false;});
           basics.after(panel);
         });
-        members.append(reorder);
+        memberHeading.append(reorder);
       }
       section(root,"勢力介紹",record.intro);section(root,"勢力架構",record.structure);
       section(root,"勢力據點",record.outposts);section(root,"勢力經歷",record.history);
@@ -286,7 +274,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(type==="textarea"){field.rows=["leader","location"].includes(key)?2:4;field.maxLength=max;}
       else{field.type=type;if(type!=="datetime-local")field.maxLength=max;}
       if(key==="time")field.placeholder="例如：2026-12-26 23:30 或劇情時間";
-      if(key==="sortTime")wrapper.append(node("small","field-help","自訂劇情時間可指定實際排序位置"));
       if(kind==="factions"&&key==="name"){
         const suggestions=node("datalist");suggestions.id="existingFactions";
         for(const value of [...new Set(characters().map(c=>c.faction).filter(Boolean))].sort(compareNames)){const option=node("option");option.value=value;suggestions.append(option);}
@@ -307,7 +294,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     e.preventDefault();if(busy||!canEdit()||!editingKind)return;
     busy=true;$("saveEntry").disabled=true;formStatus("正在儲存…");
     const kind=editingKind,body=Object.fromEntries(fieldsFor(kind).map(([key])=>[key,fieldValue(key)]));
-    if(editing){body.id=editing.id;if(kind==="factions")for(const key of ["size","scope","members"])if(Object.hasOwn(editing,key))body[key]=editing[key];}
+    if(editing){body.id=editing.id;if(kind==="events"&&editing.sortTime)body.sortTime=editing.sortTime;if(kind==="factions")for(const key of ["size","scope","members"])if(Object.hasOwn(editing,key))body[key]=editing[key];}
     try{await api("/api/"+kind,{method:"POST",body});$("entryEditor").close();status(ITEM_NAMES[kind]+"資料已儲存。");await refresh(kind);}
     catch(err){formStatus(err.message,true);if(err.status===401)onUnauthorized();}
     finally{busy=false;$("saveEntry").disabled=false;}
@@ -331,6 +318,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   recordSearch.addEventListener("input",()=>{syncSearchIndicator();render();});
   recordSearch.addEventListener("keydown",e=>{if(active!=="characters"&&e.key==="Escape"){e.preventDefault();setEventSearchOpen(false);}});
   $("newArchiveEntry").addEventListener("click",()=>{if(active!=="characters")openEditor(active);});
-  return {activate,render,mayClose,refresh,initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
+  return {activate,render,mayClose,refresh,orderPanel,initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
 }
 
