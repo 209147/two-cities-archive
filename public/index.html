@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#101a21">
 <title>雙城之下｜人物圖鑑</title>
-<link rel="stylesheet" href="./styles.css?v=20261226-picker1">
-<script type="module" src="./app.js?v=20261226-picker1"></script>
+<link rel="stylesheet" href="./styles.css?v=20261226-order-right1">
+<script type="module" src="./app.js?v=20261226-order-right1"></script>
 </head>
 <body spellcheck="false">
 <header class="topbar"><div class="container nav">
@@ -37,7 +37,7 @@
 <div><strong>編輯模式</strong><span>修改儲存後將即時同步至雲端</span></div>
 <div class="action-row"><button id="newCharacter" class="button button-gold">＋ 新增人物</button><button id="newArchiveEntry" class="button button-gold" type="button" hidden>＋ 新增紀錄</button></div>
 </section>
-<div id="characterPanel" role="tabpanel" aria-labelledby="tabCharacters"><section class="section-heading"><div class="heading-title"><div class="title-line"><h2>人物名錄</h2><button type="button" id="searchToggle" class="button search-toggle" aria-label="搜尋人物" aria-expanded="false" aria-controls="searchPanel"><span class="magnifier" aria-hidden="true"></span></button><button id="characterOrderButton" type="button" class="button button-outline directory-order-button" hidden>調整人物名錄順序</button><div id="searchPanel" class="search-panel" hidden><div class="search-row"><div class="search"><input spellcheck="false" type="search" id="search" aria-label="搜尋人物姓名、家族、勢力或關鍵字" placeholder="搜尋人物姓名、家族、勢力或關鍵字"></div><button type="button" id="reset" class="button button-outline">清除</button></div></div></div><p id="resultCount">載入中…</p></div></section>
+<div id="characterPanel" role="tabpanel" aria-labelledby="tabCharacters"><section class="section-heading"><div class="heading-title"><div class="title-line"><h2>人物名錄</h2><button type="button" id="searchToggle" class="button search-toggle" aria-label="搜尋人物" aria-expanded="false" aria-controls="searchPanel"><span class="magnifier" aria-hidden="true"></span></button><div id="searchPanel" class="search-panel" hidden><div class="search-row"><div class="search"><input spellcheck="false" type="search" id="search" aria-label="搜尋人物姓名、家族、勢力或關鍵字" placeholder="搜尋人物姓名、家族、勢力或關鍵字"></div><button type="button" id="reset" class="button button-outline">清除</button></div></div></div><p id="resultCount">載入中…</p></div><button id="characterOrderButton" type="button" class="button button-outline directory-order-button" hidden>調整人物名錄順序</button></section>
 <div id="characters" aria-live="polite"><section class="group-panel"><div class="group-title"><span>全部人物</span><div class="group-title-actions"><div id="headingControls" class="heading-controls"><label class="group">分區方式 <select id="group"><option value="">不分區</option><option value="city">城市</option><option value="family">家族</option><option value="faction">勢力</option></select></label></div></div></div><div class="empty">正在載入人物資料…</div></section></div>
 </div>
 <section id="recordPanel" role="tabpanel" aria-labelledby="tabFactions" hidden>

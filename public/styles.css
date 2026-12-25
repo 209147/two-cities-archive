@@ -214,7 +214,7 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .entry-meta-item>.button{justify-self:start;margin-top:8px;min-height:29px;padding:4px 9px;font-size:11px}
 
 /* Keep edit-only ordering actions next to the corresponding headings. */
-.title-line .directory-order-button{font-size:12px;padding:4px 10px;min-height:30px;flex-shrink:0}
+.section-heading .directory-order-button{font-size:12px;padding:4px 10px;min-height:30px;flex-shrink:0;align-self:flex-start;margin:2px 0 0 auto}
 .member-order-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .member-order-heading small{color:var(--muted);font-size:13px}
 .member-order-heading .button{min-height:29px;padding:4px 9px;font-size:11px}

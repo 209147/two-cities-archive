@@ -76,7 +76,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   eventSearchPanel.id="eventSearchPanel";eventSearchPanel.hidden=true;searchRow.append(searchBox,resetSearch);eventSearchPanel.append(searchRow);
   const directoryOrderButton=btn("調整名錄順序","button button-outline directory-order-button",openDirectoryOrder);
   directoryOrderButton.id="archiveOrderButton";directoryOrderButton.hidden=true;
-  recordHeading.before(titleLine);titleLine.append(recordHeading,searchButton,directoryOrderButton,eventSearchPanel);
+  recordHeading.before(titleLine);titleLine.append(recordHeading,searchButton,eventSearchPanel);recordHeading.closest(".section-heading").append(directoryOrderButton);
   function syncSearchIndicator(){
     const hasQuery=Boolean(recordSearch.value.trim());
     searchButton.classList.toggle("has-query",hasQuery);
