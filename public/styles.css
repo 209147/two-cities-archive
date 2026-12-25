@@ -66,3 +66,11 @@ textarea[name="persona"]{height:40px;min-height:40px;line-height:1.4;padding:9px
 
 /* Same-page view switches are buttons rather than navigation links. */
 .quiet-link{border:0;background:none;padding:0;color:var(--gold);font:inherit;font-size:12px}
+
+/* Align the unobtrusive magnifier with the archive heading. */
+.title-line{display:flex;align-items:center;gap:7px}.title-line h2{margin:0}.heading-title #resultCount{margin-top:5px}
+.title-line .search-toggle{width:28px;height:28px;min-height:28px;padding:0;background:transparent;border-color:transparent;border-radius:4px;color:var(--gold);box-shadow:none}
+.title-line .search-toggle:hover,.title-line .search-toggle[aria-expanded=true],.title-line .search-toggle.has-query{color:var(--gold2);background:transparent;border-color:transparent}
+.title-line .search-toggle.has-query::after{top:2px;right:2px}
+.search-panel{margin-left:0;margin-right:auto}
+@media(max-width:580px){.title-line{gap:4px}.title-line .search-toggle{width:26px;height:26px;min-height:26px}}
