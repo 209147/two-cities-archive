@@ -30,13 +30,22 @@ export function compareEvents(a,b,order="asc"){
   const result=t1!==null?t1-t2:compareNames(a.time,b.time);
   return (order==="desc"?-1:1)*result||String(a.created_at||"").localeCompare(String(b.created_at||""));
 }
+export function orderFactions(entries){
+  const rank=f=>Number.isInteger(f.directoryOrder)&&f.directoryOrder>=0?f.directoryOrder:Infinity;
+  return [...entries].sort((a,b)=>(rank(a)-rank(b))||compareNames(a.name,b.name));
+}
+export function orderMembers(record,characters){
+  const order=new Map((Array.isArray(record.memberOrder)?record.memberOrder:[]).map((id,i)=>[id,i]));
+  const rank=c=>order.get(c.id)??Infinity;
+  return characters.filter(c=>c.faction?.trim()===record.name.trim()).sort((a,b)=>(rank(a)-rank(b))||compareNames(a.name,b.name));
+}
 const $=id=>document.getElementById(id);
 const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
 
 export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,status,onUnauthorized}){
   const list={factions:null,events:null},errors={},pending={};
-  let active="characters",editing=null,editingKind=null,busy=false,baseline="",currentDetail=null,commentBusy=false,commentField=null,commentAuthor=null,detailGeneration=0;
+  let active="characters",editing=null,editingKind=null,busy=false,baseline="",currentDetail=null,commentBusy=false,commentField=null,commentAuthor=null,detailGeneration=0,directoryDraft=null,orderBusy=false;
   const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:EVENT_FIELDS;
   const nameOf=(kind,record)=>kind==="factions"?record.name:record.title;
   const display=value=>decodeMentions(value||"",characters()).text;
@@ -75,7 +84,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   const formStatus=(message="",error=false)=>{const p=$("entryStatus");p.textContent=message;p.classList.toggle("error",error);};
   function activate(kind,{updateUrl=true,load=true}={}){
     if(!Object.hasOwn(PAGE_NAMES,kind))kind="characters";
-    if(active!==kind){$("recordSearch").value="";active=kind;setSearchMode(kind);}else if(kind!=="characters"&&recordSearch.parentElement!==searchBox)setSearchMode(kind);
+    if(active!==kind){directoryDraft=null;$("recordSearch").value="";active=kind;setSearchMode(kind);}else if(kind!=="characters"&&recordSearch.parentElement!==searchBox)setSearchMode(kind);
     tabs.forEach(tab=>{const selected=tab.dataset.tab===kind;tab.setAttribute("aria-selected",String(selected));tab.tabIndex=selected?0:-1;});
     $("characterPanel").hidden=kind!=="characters";$("recordPanel").hidden=kind==="characters";
     $("recordPanel").setAttribute("aria-labelledby",kind==="events"?"tabEvents":"tabFactions");
@@ -95,12 +104,47 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     catch(e){errors[kind]=e.message;}
     finally{pending[kind]=false;if(active===kind)render();}
   }
+  function orderPanel(title,items,onSave,onCancel){
+    const panel=node("div","group-panel order-panel"),heading=node("h3","",title),rows=node("div","order-list"),actions=node("div","form-actions"),message=node("p","form-status");
+    let saving=false,dragId=null;
+    const draft=[...items];
+    const save=btn("儲存順序","button button-gold",async()=>{
+      if(saving||orderBusy||!canEdit())return;
+      saving=orderBusy=true;save.disabled=cancel.disabled=true;draw();message.textContent="正在儲存…";
+      try{await onSave(draft.map(item=>item.id));}
+      catch(e){message.textContent=e.message;message.classList.add("error");if(e.status===401)onUnauthorized();}
+      finally{saving=orderBusy=false;save.disabled=cancel.disabled=false;draw();}
+    });
+    const cancel=btn("取消","button button-outline",()=>{if(!saving)onCancel();});
+    function move(from,to){
+      if(saving||from===to||from<0||to<0||to>=draft.length)return;
+      const [item]=draft.splice(from,1);draft.splice(to,0,item);draw();
+    }
+    function draw(){
+      rows.replaceChildren();
+      draft.forEach((item,i)=>{
+        const row=node("div","order-row"),name=node("span","order-name",item.name),handle=node("span","order-handle","⋮⋮");
+        handle.setAttribute("aria-hidden","true");row.draggable=!saving;
+        row.addEventListener("dragstart",e=>{dragId=item.id;e.dataTransfer.setData("text/plain",item.id);e.dataTransfer.effectAllowed="move";});
+        row.addEventListener("dragend",()=>{dragId=null;});
+        row.addEventListener("dragover",e=>{if(dragId&&!saving)e.preventDefault();});
+        row.addEventListener("drop",e=>{if(!dragId)return;e.preventDefault();move(draft.findIndex(x=>x.id===dragId),i);dragId=null;});
+        const up=btn("↑","button button-outline order-arrow",()=>move(i,i-1)),down=btn("↓","button button-outline order-arrow",()=>move(i,i+1));
+        up.setAttribute("aria-label","將"+item.name+"上移");down.setAttribute("aria-label","將"+item.name+"下移");
+        up.disabled=saving||i===0;down.disabled=saving||i===draft.length-1;
+        row.append(handle,name,up,down);rows.append(row);
+      });
+    }
+    draw();actions.append(cancel,save);panel.append(heading,node("p","record-meta","拖曳或使用箭頭調整順序。"),rows,actions,message);return panel;
+  }
   function render(){
     if(active==="characters")return;
     const kind=active,root=$("recordList"),label=ITEM_NAMES[kind];
     $("recordHeading").textContent=kind==="factions"?"勢力名錄":"事件時間線";
     $("recordSearch").placeholder=kind==="factions"?"搜尋勢力名稱或關鍵字":"搜尋事件、時間、人物或地點";
     root.replaceChildren();
+    if(!canEdit())directoryDraft=null;
+    if(directoryDraft&&kind==="factions"){$("recordCount").textContent="共 "+list.factions.length+" 筆勢力";root.append(directoryDraft);return;}
     if(errors[kind]){
       $("recordCount").textContent="載入失敗";
       const panel=node("div","group-panel"),empty=node("div","empty",errors[kind]);empty.append(node("p","","請稍後再試。"),btn("重新載入","button button-outline",()=>refresh(kind)));panel.append(empty);root.append(panel);return;
@@ -111,9 +155,19 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     $("recordCount").textContent="共 "+entries.length+" 筆"+label;
     if(!entries.length){const message=query?"沒有符合搜尋條件的"+label+"。":canEdit()?"尚無"+label+"，點擊「新增"+label+"」建立第一筆紀錄。":"目前尚無"+label+"紀錄。";root.append(node("div","group-panel empty",message));return;}
     if(kind==="factions"){
-      entries.sort((a,b)=>compareNames(a.name,b.name));
+      if(canEdit()&&list.factions.length){
+        const tools=node("div","order-toolbar");
+        tools.append(btn("調整名錄順序","button button-outline",()=>{
+          recordSearch.value="";setEventSearchOpen(false,false);syncSearchIndicator();
+          directoryDraft=orderPanel("調整名錄順序",orderFactions(list.factions),async ids=>{
+            await api("/api/factions/order",{method:"POST",body:{ids}});directoryDraft=null;await refresh("factions");status("勢力名錄順序已儲存。");
+          },()=>{directoryDraft=null;render();});
+          render();
+        }));
+        root.append(tools);
+      }
       const grid=node("div","faction-grid");
-      for(const entry of entries){
+      for(const entry of orderFactions(entries)){
         const card=btn("","faction-card",()=>showEntry(kind,entry));
         card.setAttribute("aria-label","查看勢力 "+entry.name);
         card.append(node("div","faction-type",entry.type||"類型未設定"),node("h3","faction-name",entry.name));
@@ -156,8 +210,21 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(kind==="factions"){
       const basics=meta(root,[["成立時間",record.established],["活動範圍",record.base],["現任首領",record.leader]]);
       const members=node("div","entry-meta-item");members.append(node("small","","勢力成員"));basics.append(members);
-      const linked=characters().filter(c=>c.faction?.trim()===record.name.trim()).sort((a,b)=>compareNames(a.name,b.name));
+      const linked=orderMembers(record,characters());
       if(linked.length){const group=node("div","linked-members");group.style.marginTop="0";for(const c of linked)group.append(btn(c.name,"character-mention",()=>showCharacter(c)));members.append(group);}else members.append(node("p","record-meta","尚無已收錄成員。"));
+      if(canEdit()&&linked.length>1){
+        const reorder=btn("調整成員順序","button button-outline",()=>{
+          reorder.hidden=true;
+          const panel=orderPanel("調整成員順序",linked,async ids=>{
+            await api("/api/factions/order",{method:"POST",body:{factionId:record.id,ids}});
+            const updated={...record,memberOrder:ids};
+            if(list.factions)list.factions=list.factions.map(f=>f.id===record.id?{...f,memberOrder:ids}:f);
+            showEntry(kind,updated);status("成員順序已儲存。");
+          },()=>{panel.remove();reorder.hidden=false;});
+          basics.after(panel);
+        });
+        members.append(reorder);
+      }
       section(root,"勢力介紹",record.intro);section(root,"勢力架構",record.structure);
       section(root,"勢力據點",record.outposts);section(root,"勢力經歷",record.history);
     }else{
@@ -233,7 +300,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   }
   function mayClose(id){
     if(id==="entryEditor"){if(busy)return false;if(editingKind&&signature()!==baseline&&!confirm("尚有未儲存的修改，確定關閉？"))return false;}
-    if(id==="entryDetail"){if(commentBusy)return false;if(commentField?.value.trim()&&!confirm("尚有未送出的留言，確定關閉？"))return false;}
+    if(id==="entryDetail"){if(commentBusy||orderBusy)return false;if(commentField?.value.trim()&&!confirm("尚有未送出的留言，確定關閉？"))return false;}
     return true;
   }
   $("entryForm").addEventListener("submit",async e=>{
@@ -266,3 +333,4 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   $("newArchiveEntry").addEventListener("click",()=>{if(active!=="characters")openEditor(active);});
   return {activate,render,mayClose,refresh,initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
 }
+
