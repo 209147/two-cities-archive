@@ -82,7 +82,12 @@ function cleanFields(data){
   for(const [key,max] of Object.entries(FIELDS)){
     let value=data[key]??"";
     if(typeof value!=="string")fail(400,"欄位格式不正確。");
-    value=value.trim();if(value.length>max)fail(400,"欄位文字超出長度限制。");result[key]=value;
+    value=value.trim();
+    const visible=["persona","bio","relations","appearance","personality"].includes(key)?value.replace(/#\[([^\]\r\n]*)\]\(character:([0-9a-f-]{36})\)/gi,(whole,name,id)=>{
+      if(!UUID.test(id))return whole;
+      try{return "#"+decodeURIComponent(name);}catch{return whole;}
+    }):value;
+    if(visible.length>max)fail(400,"欄位文字超出長度限制。");result[key]=value;
   }
   if(!result.name)fail(400,"姓名不得空白。");
   return result;
@@ -251,3 +256,4 @@ export default {
   }
 };
 export {cleanFields,validatePhoto,validSession,sessionCookie,hmac,equals,checkMutation};
+
