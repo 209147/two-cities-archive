@@ -29,3 +29,12 @@ test("archive directories use explicit order, keep normal defaults, and append n
     assert.deepEqual(orderArchiveEntries(kind,entries).map(e=>e.id),["b","a","c"]);
   }
 });
+
+test("industry detail expands after the selected card's responsive row",async()=>{
+  const {expandedRowEnd}=await import("../public/archive-pages.js");
+  assert.equal(expandedRowEnd(0,7,3),2);
+  assert.equal(expandedRowEnd(4,7,3),5);
+  assert.equal(expandedRowEnd(6,7,3),6);
+  assert.equal(expandedRowEnd(2,5,2),3);
+  assert.equal(expandedRowEnd(3,5,1),3);
+});

@@ -216,6 +216,11 @@ test("event comments readable to visitors, writable only by editors, scoped to a
   assert.equal((await call(env,endpoint(one)+"/"+commentId,"DELETE")).status,401);
   await call(env,endpoint(two)+"/"+commentId,"DELETE",undefined,cookie);
   assert.equal((await comments(one)).length,1);
+  const anonymous=await call(env,endpoint(two),"POST",{body:"不填姓名"},cookie);
+  assert.equal(anonymous.status,201);
+  assert.equal((await comments(two))[0].author,"編輯者");
+  assert.equal((await comments(two))[0].body,"不填姓名");
+  assert.equal((await call(env,"/api/events/"+two,"DELETE",undefined,cookie)).status,200);
   assert.equal((await call(env,"/api/events/"+one,"DELETE",undefined,cookie)).status,200);
   assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS count FROM event_comments").get().count,0);
   assert.equal((await call(env,endpoint(one))).status,404);
