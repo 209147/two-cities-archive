@@ -4,9 +4,9 @@ import {openEditorAtTop} from "./editor-position.js?v=20261226-editor-top";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261226-profile-stack2";
 import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
-import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261226-editor-top";
+import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261227-cross-archive";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
-import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js";
+import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
@@ -131,7 +131,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     if(characterOrderDraft){$("resultCount").textContent="共 "+state.characters.length+" 位人物";return;}
     const query=$("search").value.trim().toLowerCase();
     const filtered=state.characters.filter(c=>{
-      const haystack=fields.map(f=>decodeMentions(c[f]||"",state.characters).text).join(" ").toLowerCase();
+      const haystack=fields.map(f=>decodeMentions(c[f]||"",mentionTargets()).text).join(" ").toLowerCase();
       return !query||query.split(/\s+/).every(term=>haystack.includes(term));
     });
     const select=$("group"),keepGroupFocus=groupMenu.hasFocus(),options=characterCategoryOptions(state.characters);
@@ -163,15 +163,18 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     const data=await api("/api/characters");
     state.characters=Array.isArray(data.characters)?data.characters:[];state.loading=false;updateStats();render();archivePages.render();archivePages.refreshMembers();
   }
+  const mentionTargets=()=>archivePages.targets();
+  const mentionLabel=kind=>({character:"人物",faction:"勢力",industry:"產業",event:"事件"})[kind||"character"];
   const mentionEditors=new WeakMap();let mentionMenuId=0;
   function appendRich(root,nodes){
     for(const node of nodes){
       if(node.type==="text"){root.append(document.createTextNode(node.text));continue;}
       if(node.type==="mention"){
-        const character=state.characters.find(c=>c.id===node.ref.id);
-        if(character){const link=button(character.name,"character-mention",()=>{
-          const target=state.characters.find(c=>c.id===node.ref.id);if(target)showDetail(target);
-        });link.setAttribute("aria-label","查看人物 "+character.name);root.append(link);}
+        const target=mentionTargets().find(c=>c.id===node.ref.id&&(c.kind||"character")===(node.ref.kind||"character"));
+        if(target){const link=button(target.name,"character-mention",()=>{
+          if(!target.kind||target.kind==="character"){const person=state.characters.find(c=>c.id===target.id);if(person)showDetail(person);}
+          else archivePages.openTarget(target);
+        });link.setAttribute("aria-label","查看"+mentionLabel(target.kind)+" "+target.name);root.append(link);}
         else root.append(document.createTextNode(node.text));
         continue;
       }
@@ -183,8 +186,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     }
   }
   function richText(value){
-    const root=el("div","rich-text"),decoded=decodeMentions(value,state.characters);
-    const refs=findMentions(decoded.text,state.characters,decoded.refs);
+    const root=el("div","rich-text"),decoded=decodeMentions(value,mentionTargets());
+    const refs=findMentions(decoded.text,mentionTargets(),decoded.refs);
     let offset=0;
     for(const line of decoded.text.split("\n")){
       const match=line.match(/^(#{1,3}|-#|>|-) +/);
@@ -206,7 +209,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     const next=text.slice(0,q.start)+insert+text.slice(q.end);
     if(field.maxLength>0&&next.length>field.maxLength)return;
     editor.refs=updateRefs(editor.text,next,editor.refs).filter(r=>r.end<=q.start||r.start>=q.start+insert.length);
-    editor.refs.push({start:q.start,end:q.start+insert.length,id:character.id,name:character.name});
+    editor.refs.push({start:q.start,end:q.start+insert.length,id:character.id,name:character.name,...(character.kind?{kind:character.kind}:{})});
     editor.text=next;field.value=next;closeMentionMenu(editor);
     field.focus();field.setSelectionRange(q.start+insert.length,q.start+insert.length);
   }
@@ -223,7 +226,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     const q=suggestionQuery(field.value,field.selectionStart);
     if(!q||editor.refs.some(r=>q.start===r.start&&q.end===r.end)){closeMentionMenu(editor);return;}
     const query=q.query.toLocaleLowerCase();
-    const options=state.characters.filter(c=>c.name?.toLocaleLowerCase().includes(query)).sort((a,b)=>Number(!a.name.toLocaleLowerCase().startsWith(query))-Number(!b.name.toLocaleLowerCase().startsWith(query))||compareNames(a.name,b.name)).slice(0,12);
+    const options=mentionTargets().filter(c=>c.name?.toLocaleLowerCase().includes(query)).sort((a,b)=>Number(!a.name.toLocaleLowerCase().startsWith(query))-Number(!b.name.toLocaleLowerCase().startsWith(query))||compareNames(a.name,b.name)).slice(0,12);
     if(!options.length){closeMentionMenu(editor);return;}
     editor.query=q;editor.options=options;editor.active=0;editor.menu.replaceChildren();
     options.forEach((c,i)=>{
@@ -233,7 +236,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       if(url){const img=el("img");img.src=url;img.alt="";img.addEventListener("error",()=>{img.remove();avatar.textContent=c.name.slice(0,1);});avatar.append(img);}
       else avatar.textContent=c.name.slice(0,1);
       b.append(avatar,el("span","mention-name",c.name));
-      if(c.role)b.append(el("span","mention-role",c.role));
+      b.append(el("span","mention-role",mentionLabel(c.kind)+(c.role?" · "+c.role:"")));
       b.addEventListener("pointerdown",e=>e.preventDefault());
       editor.menu.append(b);
     });
@@ -242,7 +245,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   }
   function initMentionEditor(field){
     if(!field||mentionEditors.has(field))return;
-    const menu=el("div","mention-menu");menu.id="mentions-"+field.name+"-"+(++mentionMenuId);menu.hidden=true;menu.setAttribute("role","listbox");menu.setAttribute("aria-label","搜尋人物");
+    const menu=el("div","mention-menu");menu.id="mentions-"+field.name+"-"+(++mentionMenuId);menu.hidden=true;menu.setAttribute("role","listbox");menu.setAttribute("aria-label","搜尋人物、勢力、產業、事件");
     field.after(menu);field.setAttribute("aria-controls",menu.id);field.setAttribute("aria-expanded","false");field.setAttribute("aria-autocomplete","list");
     const editor={field,menu,text:"",refs:[],options:[],active:-1,composing:false};mentionEditors.set(field,editor);
     const changed=()=>{editor.refs=updateRefs(editor.text,field.value,editor.refs);editor.text=field.value;showMentionMenu(editor);};
@@ -261,13 +264,13 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   function setMentionValue(field,value){
     const editor=mentionEditors.get(field);
     if(!editor){field.value=value;return;}
-    const decoded=decodeMentions(value,state.characters);editor.text=decoded.text;editor.refs=decoded.refs;field.value=decoded.text;closeMentionMenu(editor);
+    const decoded=decodeMentions(value,mentionTargets());editor.text=decoded.text;editor.refs=decoded.refs;field.value=decoded.text;closeMentionMenu(editor);
   }
   function getMentionValue(field){
     const editor=mentionEditors.get(field),text=field.value;
     if(!editor)return text.trim();
     const refs=updateRefs(editor.text,text,editor.refs);
-    return encodeMentions(text,state.characters,refs).trim();
+    return encodeMentions(text,mentionTargets(),refs).trim();
   }
   function showDetail(c){
     const dialogs=[$("detailDialog"),$("detailDialog2")],open=profileStack.active();
@@ -303,8 +306,39 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";if(i===0)applyFrame(img,p);b.append(img);gallery.append(b);});root.append(block);
     }
     for(const f of ["appearance","personality","bio","relations"]){const block=el("section","section-block");block.append(el("h3","",labels[f]),richText(c[f]||"．．．這個人很懶，什麼都沒有留下 (｡ŏ_ŏ)"));root.append(block);}
+    const eventBlock=el("section","section-block"),events=el("div","person-event-list");
+    eventBlock.append(el("h3","","涉及事件"),events);root.append(eventBlock);
+    events.append(el("p","record-meta","正在載入事件…"));
+    archivePages.relatedEvents(c).then(records=>{
+      if(!events.isConnected)return;events.replaceChildren();
+      if(!records.length){events.append(el("p","record-meta","尚無已收錄事件。"));return;}
+      for(const record of records){
+        const link=button("","person-event-link",()=>archivePages.showEntry("events",record));
+        link.append(el("span","",record.title),el("small","",record.time||""));events.append(link);
+      }
+    }).catch(()=>{if(events.isConnected)events.replaceChildren(el("p","record-meta","事件暫時無法載入。"));});
+
   }
   const photoWheel=createWheelPager(stepLightbox);
+  const lightbox=$("lightbox"),lightboxStage=$("lightboxStage"),fullscreenButton=$("fullscreenPhoto");
+  function syncFullscreen(){
+    const expanded=document.fullscreenElement===lightboxStage||lightbox.classList.contains("is-expanded");
+    fullscreenButton.textContent=expanded?"退出全螢幕":"⛶ 全螢幕";fullscreenButton.setAttribute("aria-pressed",String(expanded));
+  }
+  async function leaveFullscreen(){
+    lightbox.classList.remove("is-expanded");
+    if(document.fullscreenElement===lightboxStage)try{await document.exitFullscreen();}catch{}
+    syncFullscreen();
+  }
+  async function toggleFullscreen(){
+    if(document.fullscreenElement===lightboxStage||lightbox.classList.contains("is-expanded")){await leaveFullscreen();return;}
+    try{if(!lightboxStage.requestFullscreen)throw Error("unavailable");await lightboxStage.requestFullscreen();}
+    catch{if(lightbox.open)lightbox.classList.add("is-expanded");}
+    syncFullscreen();
+  }
+  fullscreenButton.addEventListener("click",toggleFullscreen);
+  document.addEventListener("fullscreenchange",syncFullscreen);
+  lightbox.addEventListener("close",leaveFullscreen);
   function openLightbox(photos,i){if(!photos.length)return;state.lightbox=photos;state.lightboxIndex=i;photoWheel.reset();updateLightbox();$("lightbox").showModal();}
   function stepLightbox(step){if(state.lightbox.length<2)return;state.lightboxIndex=wrapPhotoIndex(state.lightboxIndex,step,state.lightbox.length);updateLightbox();}
   function updateLightbox(){const p=state.lightbox[state.lightboxIndex];$("lightboxImage").src=safePhotoUrl(p?.url);$("lightboxTitle").textContent="人物照片 "+(state.lightboxIndex+1)+" / "+state.lightbox.length;$("prevPhoto").disabled=$("nextPhoto").disabled=state.lightbox.length<2;}
@@ -511,16 +545,16 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     const outside=e=>{const r=dialog.getBoundingClientRect();return e.target===dialog&&(e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom);};
     dialog.addEventListener("pointerdown",e=>{outsideDown=outside(e);});
     dialog.addEventListener("click",e=>{if(outsideDown&&outside(e))requestClose(dialog);outsideDown=false;});
-    dialog.addEventListener("cancel",e=>{e.preventDefault();requestClose(dialog);});
+    dialog.addEventListener("cancel",e=>{e.preventDefault();if(dialog===lightbox&&(lightbox.classList.contains("is-expanded")||document.fullscreenElement===lightboxStage)){leaveFullscreen();return;}requestClose(dialog);});
   }
   $("prevPhoto").addEventListener("click",()=>stepLightbox(-1));
   $("nextPhoto").addEventListener("click",()=>stepLightbox(1));
   $("lightbox").addEventListener("wheel",event=>photoWheel.handle(event),{passive:false});
   $("lightbox").addEventListener("keydown",event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();stepLightbox(event.key==="ArrowLeft"?-1:1);}});
-  const archivePages=initArchivePages({api,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,openProfile:(dialog,render)=>profileStack.open(dialog,render),renderCharacterCard:card,cancelCharacterOrder:()=>{if(characterOrderDraft){closeCharacterOrder();render();}},resetCharacterSearch:()=>{$("search").value="";syncSearchIndicator();setSearchOpen(false,false);render();},onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
+  const archivePages=initArchivePages({api,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,openProfile:(dialog,render)=>profileStack.open(dialog,render),activeProfiles:()=>profileStack.active(),renderCharacterCard:card,cancelCharacterOrder:()=>{if(characterOrderDraft){closeCharacterOrder();render();}},resetCharacterSearch:()=>{$("search").value="";syncSearchIndicator();setSearchOpen(false,false);render();},onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail","entryDetail2"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   initBackToTop($("backToTop"));
   window.addEventListener("hashchange",syncMode);
-  (async()=>{try{await syncMode();await refresh();archivePages.initial();archivePages.refresh("factions");archivePages.refresh("industries");}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
+  (async()=>{try{await syncMode();await Promise.all(["factions","industries","events"].map(kind=>archivePages.refresh(kind)));await refresh();archivePages.initial();}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();
 
 

@@ -83,7 +83,7 @@ function cleanFields(data){
     let value=data[key]??"";
     if(typeof value!=="string")fail(400,"欄位格式不正確。");
     value=value.trim();
-    const visible=["persona","bio","relations","appearance","personality"].includes(key)?value.replace(/#\[([^\]\r\n]*)\]\(character:([0-9a-f-]{36})\)/gi,(whole,name,id)=>{
+    const visible=["persona","bio","relations","appearance","personality"].includes(key)?value.replace(/#\[([^\]\r\n]*)\]\((?:character|faction|industry|event):([0-9a-f-]{36})\)/gi,(whole,name,id)=>{
       if(!UUID.test(id))return whole;
       try{return "#"+decodeURIComponent(name);}catch{return whole;}
     }):value;
@@ -275,7 +275,7 @@ function archiveText(value,max){
   if(value===undefined||value===null)return "";
   if(typeof value!=="string")fail(400,"欄位格式不正確。");
   value=value.trim();
-  const visible=value.replace(/#\[([^\]\r\n]*)\]\(character:([0-9a-f-]{36})\)/gi,(whole,name,id)=>{
+  const visible=value.replace(/#\[([^\]\r\n]*)\]\((?:character|faction|industry|event):([0-9a-f-]{36})\)/gi,(whole,name,id)=>{
     if(!UUID.test(id))return whole;
     try{return "#"+decodeURIComponent(name);}catch{return whole;}
   });

@@ -136,3 +136,20 @@ test("character category menu reflects actual city, family and faction values an
   assert.deepEqual(filterCharacterCategory(people,"city:").entries.map(e=>e.id),["5"]);
   assert.equal(characterCategoryOptions([...people,{city:"新城市"}]).some(o=>o.label==="新城市"),true);
 });
+test("character involvement uses only named or pinned people, not unrelated descriptions or other archive types",async()=>{
+  const {eventsForCharacter}=await import("../public/archive-pages.js");
+  const {encodeMentions}=await import("../public/mentions.js");
+  const a={id:"11111111-1111-4111-8111-111111111111",name:"傅敬年"};
+  const b={id:"22222222-2222-4222-8222-222222222222",name:"傅敬"};
+  const faction={id:"33333333-3333-4333-8333-333333333333",name:a.name,kind:"faction"};
+  const tagged=encodeMentions("#傅敬年",[a,b]);
+  const entries=[
+    {id:"one",title:"一",time:"2026-12-01",people:"傅敬年、傅敬"},
+    {id:"two",title:"二",time:"2026-12-02",people:tagged},
+    {id:"three",title:"三",time:"2026-12-03",people:"傅敬",details:"傅敬年"},
+    {id:"four",title:"四",time:"2026-12-04",people:encodeMentions("#傅敬年",[faction])}
+  ];
+  assert.deepEqual(eventsForCharacter(entries,a,[a,b],[a,b,faction]).map(e=>e.id),["one","two"]);
+  const renamed={...a,name:"傅先生"};
+  assert.deepEqual(eventsForCharacter(entries,renamed,[renamed,b],[renamed,b,faction]).map(e=>e.id),["two"]);
+});

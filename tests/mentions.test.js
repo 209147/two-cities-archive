@@ -43,3 +43,16 @@ test('edited name removes obsolete pinned reference',()=>{
   assert.equal(refs.length,0);
   assert.match(encodeMentions('#徐晏',[a,b],refs),new RegExp(b.id));
 });
+test('four archive types preserve typed IDs, disambiguate identical names, and survive rename',()=>{
+  const faction={...a,kind:'faction'},industry={...b,kind:'industry',name:'瀾庭'},event={id:'33333333-3333-4333-8333-333333333333',kind:'event',name:'會議'};
+  const targets=[a,faction,industry,event];
+  assert.equal(encodeMentions('#徐晏兮',targets),'#徐晏兮');
+  const pinned=[{start:0,end:4,id:faction.id,kind:'faction',name:faction.name}];
+  const s=encodeMentions('#徐晏兮、#瀾庭、#會議',targets,pinned);
+  assert.match(s,/\(faction:/);assert.match(s,/\(industry:/);assert.match(s,/\(event:/);
+  const decoded=decodeMentions(s,[a,{...faction,name:'新勢力'},industry,event]);
+  assert.equal(decoded.text,'#新勢力、#瀾庭、#會議');
+  assert.deepEqual(decoded.refs.map(r=>r.kind),['faction','industry','event']);
+  assert.equal(encodeMentions(decoded.text,[a,{...faction,name:'新勢力'},industry,event],decoded.refs).includes('(faction:'),true);
+  assert.equal(decodeMentions(encodeMentions('#徐晏兮',[a]),[a,faction]).refs[0].kind,undefined);
+});

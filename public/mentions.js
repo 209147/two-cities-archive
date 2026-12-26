@@ -1,18 +1,19 @@
-const tokenPattern = /#\[([^\]\r\n]*)\]\(character:([0-9a-f-]{36})\)/gi;
+const tokenPattern = /#\[([^\]\r\n]*)\]\((character|faction|industry|event):([0-9a-f-]{36})\)/gi;
 const validId = id => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-const lookup = (characters,id) => characters.find(c=>c.id===id);
-const token = (name,id) => '#['+encodeURIComponent(name)+'](character:'+id+')';
+const kindOf = target => target.kind || "character";
+const lookup = (characters,id,kind) => characters.find(c=>c.id===id&&kindOf(c)===kind);
+const token = (name,id,kind='character') => '#['+encodeURIComponent(name)+']('+kind+':'+id+')';
 
 export function decodeMentions(value,characters){
   let text='',cursor=0;const refs=[];
   for(const m of String(value||'').matchAll(tokenPattern)){
-    if(!validId(m[2]))continue;
+    if(!validId(m[3]))continue;
     let oldName;try{oldName=decodeURIComponent(m[1]);}catch{continue;}
     if(!oldName)continue;
     text+=value.slice(cursor,m.index);
-    const name=lookup(characters,m[2])?.name||oldName,start=text.length;
+    const name=lookup(characters,m[3],m[2].toLowerCase())?.name||oldName,start=text.length;
     text+='#'+name;
-    refs.push({start,end:text.length,id:m[2],name});
+    refs.push({start,end:text.length,id:m[3],name,...(m[2].toLowerCase()==="character"?{}:{kind:m[2].toLowerCase()})});
     cursor=m.index+m[0].length;
   }
   text+=String(value||'').slice(cursor);
@@ -42,7 +43,7 @@ export function findMentions(text,characters,refs=[]){
     // Avoid treating an English name as a partial match of a longer English word.
     const end=i+1+match.name.length;
     if(/[A-Za-z0-9_]$/.test(match.name)&&/[A-Za-z0-9_]/.test(text[end]||''))continue;
-    matches.push({start:i,end,id:match.id,name:match.name});i=end-1;
+    matches.push({start:i,end,id:match.id,name:match.name,...(kindOf(match)==="character"?{}:{kind:kindOf(match)})});i=end-1;
   }
   return matches;
 }
@@ -50,7 +51,7 @@ export function findMentions(text,characters,refs=[]){
 export function encodeMentions(text,characters,refs=[]){
   let result='',cursor=0;
   for(const r of findMentions(text,characters,refs)){
-    result+=text.slice(cursor,r.start)+token(r.name,r.id);cursor=r.end;
+    result+=text.slice(cursor,r.start)+token(r.name,r.id,r.kind);cursor=r.end;
   }
   return result+text.slice(cursor);
 }
