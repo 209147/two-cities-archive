@@ -30,15 +30,6 @@ test("archive directories use explicit order, keep normal defaults, and append n
   }
 });
 
-test("industry detail expands after the selected card's responsive row",async()=>{
-  const {expandedRowEnd}=await import("../public/archive-pages.js");
-  assert.equal(expandedRowEnd(0,7,3),2);
-  assert.equal(expandedRowEnd(4,7,3),5);
-  assert.equal(expandedRowEnd(6,7,3),6);
-  assert.equal(expandedRowEnd(2,5,2),3);
-  assert.equal(expandedRowEnd(3,5,1),3);
-});
-
 test("members match either faction or family once and update as affiliations change",async()=>{
   const {orderMembers,findNamedEntry}=await import("../public/archive-pages.js");
   const faction={id:"f",name:"盛方會",memberOrder:["b","a"]};
@@ -115,14 +106,6 @@ test("card reorder moves a full record without mutating the original draft order
   assert.equal(moveOrderItem(items,4,0),items);
 });
 
-test("mobile expanded industry replaces its own card rather than moving to the end of the row",async()=>{
-  const {industryDetailAnchor}=await import("../public/archive-pages.js");
-  assert.equal(industryDetailAnchor(0,5,true),0);
-  assert.equal(industryDetailAnchor(1,5,true),1);
-  assert.equal(industryDetailAnchor(0,5,false),2);
-  assert.equal(industryDetailAnchor(3,5,false),4);
-});
-
 test("character category menu reflects actual city, family and faction values and filters exact matches",async()=>{
   const {characterCategoryOptions,filterCharacterCategory}=await import("../public/archive-pages.js");
   const people=[{id:"1",city:"臨港市",family:"霍家",faction:"盛方會"},{id:"2",city:"京川市",family:"霍家",faction:"世鼎會"},{id:"3",city:" 臨港市 ",family:"無家族",faction:"中立"},{id:"4",city:"京川市",family:"傅家",faction:"霍家"},{id:"5"}];
@@ -167,4 +150,15 @@ test("industry owner resolves exact faction names and documented group alias wit
   assert.equal(resolveIndustryFaction([sheng,exact],"盛方集團"),exact);
   assert.equal(resolveIndustryFaction([sheng,exact,{...exact,id:"dup"}],"盛方集團"),undefined);
   assert.equal(resolveIndustryFaction([sheng],""),undefined);
+});
+
+test("industry menu supports grouped views and exact value filters; manual order determines group and row order",async()=>{
+  const {industryCategoryOptions,archiveCategoryGroups}=await import("../public/archive-pages.js");
+  const records=[{id:"1",name:"A",owner:"甲集團",location:"京川市",directoryOrder:3},{id:"2",name:"B",owner:"乙集團",location:"臨港市",directoryOrder:0},{id:"3",name:"C",owner:"甲集團",location:"京川市",directoryOrder:1},{id:"4",name:"D",directoryOrder:2}];
+  assert.deepEqual(industryCategoryOptions(records).slice(0,3).map(o=>o.value),["owner","location",""]);
+  const groups=archiveCategoryGroups("industries",records,"owner");
+  assert.deepEqual(groups.map(g=>g.name),["乙集團","甲集團","未分類"]);
+  assert.deepEqual(groups[1].entries.map(e=>e.id),["3","1"]);
+  assert.deepEqual(archiveCategoryGroups("industries",records,"")[0].entries.map(e=>e.id),["2","3","4","1"]);
+  assert.deepEqual(archiveCategoryGroups("industries",records,"location:京川市")[0].entries.map(e=>e.id),["3","1"]);
 });

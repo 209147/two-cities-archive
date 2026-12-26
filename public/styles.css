@@ -394,3 +394,29 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 @media(prefers-reduced-motion:reduce){.welcome-page,.archive-menu{animation:none}.welcome-links button{transition:none}}
 
 html{scrollbar-gutter:stable}
+
+/* Compact industry rows, shared by the directory and its editable reorder view. */
+.industry-list{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:12px 14px}
+.industry-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 20px;align-items:center;gap:12px;min-height:72px;padding:11px 16px}
+.industry-row-main,.industry-row-meta{min-width:0}
+.industry-row .faction-name{font-size:20px;line-height:1.35;margin:0 0 3px}
+.industry-row .faction-type{font-size:12px;line-height:1.5;margin:0;letter-spacing:0}
+.industry-row-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+.industry-row-meta .record-meta{margin:0;font-size:12px;white-space:normal}
+.industry-chevron{justify-self:end;width:8px;height:8px;transform:rotate(45deg);border-right:1px solid var(--gold);border-bottom:1px solid var(--gold);transition:transform .15s}
+.industry-row[aria-expanded=true] .industry-chevron{transform:rotate(225deg)}
+.industry-drag-handle{justify-self:end;width:14px;height:14px;background:radial-gradient(circle,var(--gold) 1px,transparent 1.5px) 0 0/5px 5px}
+.industry-list .inline-industry{margin:0 0 4px}
+.order-panel .industry-row{height:auto}
+.order-panel .industry-row .faction-name{font-size:20px;margin:0 0 3px}
+@media(max-width:740px){
+  .industry-list{padding:8px;gap:7px}
+  .industry-row{grid-template-columns:minmax(0,1fr) 14px;gap:4px 12px;min-height:65px;padding:10px 12px}
+  .industry-row-main,.industry-row-meta{grid-column:1}
+  .industry-row .faction-name,.order-panel .industry-row .faction-name{font-size:18px}
+  .industry-row .faction-type,.industry-row-meta .record-meta{font-size:11px}
+  .industry-row-meta:empty{display:none}
+  .industry-chevron,.industry-drag-handle{grid-column:2;grid-row:1/3}
+  .industry-row[aria-expanded=true]{display:none}
+}
+@media(prefers-reduced-motion:reduce){.industry-chevron{transition:none}}

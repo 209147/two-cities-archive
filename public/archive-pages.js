@@ -71,7 +71,7 @@ export function filterCharacterCategory(entries,selection){
   return {name:value||"未設定"+category[1],entries:entries.filter(c=>categoryValue(c[field])===value)};
 }
 export function industryCategoryOptions(entries,format=value=>value){
-  const options=[{value:"",label:"不分區"}];
+  const options=[{value:"owner",label:"依集團／勢力"},{value:"location",label:"依所在地"},{value:"",label:"不分區"}];
   for(const [field,group] of [["owner","所屬集團／勢力"],["location","所在地"]]){
     const values=[...new Set(entries.map(e=>categoryValue(format(e[field]||""))))];
     for(const value of values.filter(Boolean).sort(compareNames))options.push({value:field+":"+value,label:value,group});
@@ -101,13 +101,8 @@ export function archiveCategoryGroups(kind,entries,selection,format=value=>value
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push(entry);
   }
-  return [...groups].sort(([a],[b])=>a===b?0:!a?1:!b?-1:compareNames(a,b)).map(([name,entries])=>({name:name||"未分類",entries}));
-}
-export function expandedRowEnd(index,count,columns){
-  return Math.min(count-1,(Math.floor(index/columns)+1)*columns-1);
-}
-export function industryDetailAnchor(index,count,mobile){
-  return mobile?index:expandedRowEnd(index,count,3);
+  const manualOrder=sorted.some(e=>Number.isInteger(e.directoryOrder)&&e.directoryOrder>=0);
+  return [...groups].sort(([a],[b])=>a===b?0:!a?1:!b?-1:manualOrder?0:compareNames(a,b)).map(([name,entries])=>({name:name||"未分類",entries}));
 }
 export function orderMembers(record,characters){
   const order=new Map((Array.isArray(record.memberOrder)?record.memberOrder:[]).map((id,i)=>[id,i]));
@@ -162,8 +157,8 @@ const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.classNa
 const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
 
 export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,openProfile,activeProfiles,renderCharacterCard,cancelCharacterOrder,resetCharacterSearch,onCounts,status,onUnauthorized}){
-  const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={factions:"",industries:""};
-  let active="characters",editing=null,editingKind=null,busy=false,baseline="",commentBusy=false,commentField=null,detailGeneration=0,orderBusy=false,expanded=null,industryLayout=null,inlineEditing=null;
+  const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={factions:"",industries:"owner"};
+  let active="characters",editing=null,editingKind=null,busy=false,baseline="",commentBusy=false,commentField=null,detailGeneration=0,orderBusy=false,expanded=null,inlineEditing=null;
   const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:kind==="industries"?INDUSTRY_FIELDS:EVENT_FIELDS;
   const nameOf=(kind,record)=>kind==="events"?record.title:record.name;
   const targets=()=>[...characters(),...["factions","industries","events"].flatMap(kind=>(list[kind]||[]).map(record=>({id:record.id,name:nameOf(kind,record),kind:({factions:"faction",industries:"industry",events:"event"})[kind]})))];
@@ -306,7 +301,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     return eventsForCharacter(list.events,character,characters(),targets());
   }
   function orderPanel(title,items,onSave,onCancel,{kind="characters"}={}){
-    const panel=node("section","group-panel order-panel"),heading=node("h3","",title),rows=node("div",kind==="characters"?"cards order-card-grid":"faction-grid order-card-grid"),actions=node("div","order-actions"),message=node("p","form-status"),toolbar=node("div","order-toolbar"),intro=node("div","order-intro");
+    const panel=node("section","group-panel order-panel"),heading=node("h3","",title),rows=node("div",kind==="characters"?"cards order-card-grid":kind==="industries"?"industry-list order-card-grid":"faction-grid order-card-grid"),actions=node("div","order-actions"),message=node("p","form-status"),toolbar=node("div","order-toolbar"),intro=node("div","order-intro");
     let saving=false,dragId=null,selectedId=null,draft=[...items];
     panel.tabIndex=-1;panel.setAttribute("aria-label",title);
     message.setAttribute("role","status");
@@ -400,7 +395,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   }
   function clearExpanded(){
     if(!expanded)return;
-    expanded.panel?.remove();expanded=null;industryLayout=null;
+    expanded.panel?.remove();expanded=null;
     detailGeneration++;commentField=null;commentBusy=false;
   }
   const isMobileDisclosure=()=>window.matchMedia("(max-width:740px)").matches;
@@ -442,35 +437,31 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(draft&&commentField)setMentionValue(commentField,draft);
     return mountInlineEditor(panel,kind,record);
   }
-  function placeIndustryDetail(){
-    if(!industryLayout?.grid.isConnected)return;
-    const {cards,index,panel}=industryLayout;
-    const after=cards[industryDetailAnchor(index,cards.length,isMobileDisclosure())];
-    if(after&&after.nextElementSibling!==panel)after.after(panel);
-  }
-  window.addEventListener("resize",placeIndustryDetail);
-  function archiveCard(kind,entry,onClick){
-    const card=node("button",kind==="events"?"timeline-card":"faction-card");card.type="button";
+  function archiveCard(kind,entry,onClick,{hideOwner=false,hideLocation=false}={}){
+    const card=node("button",kind==="events"?"timeline-card":kind==="industries"?"faction-card industry-row":"faction-card");card.type="button";
     card.setAttribute("aria-label","查看"+ITEM_NAMES[kind]+" "+nameOf(kind,entry));
     if(onClick)card.addEventListener("click",onClick);
     if(kind==="events"){
       card.append(node("div","timeline-time",entry.time),node("h3","timeline-title",entry.title));
       if(entry.location)card.append(node("p","record-meta",preview(entry.location)));
       if(entry.people)card.append(node("p","record-meta","涉及人物："+preview(entry.people)));
+    }else if(kind==="industries"){
+      const main=node("div","industry-row-main"),metadata=node("div","industry-row-meta");
+      main.append(node("h3","faction-name",entry.name));
+      if(entry.type)main.append(node("p","faction-type",entry.type));
+      const values=[!hideOwner&&entry.owner?preview(entry.owner):"",!hideLocation&&entry.location?preview(entry.location):""].filter(Boolean);
+      for(const value of values)metadata.append(node("span","record-meta",value));
+      const arrow=node("span",onClick?"industry-chevron":"industry-drag-handle");
+      arrow.setAttribute("aria-hidden","true");
+      card.append(main,metadata,arrow);
     }else{
       card.append(node("div","faction-type",entry.type||"類型未設定"),node("h3","faction-name",entry.name));
-      if(kind==="factions"){
-        if(entry.base)card.append(node("p","record-meta",preview(entry.base)));
-        if(entry.leader)card.append(node("p","record-meta","首領："+preview(autoLeaderMentions(entry.leader,characters()))));
-      }else{
-        if(entry.owner)card.append(node("p","record-meta",preview(entry.owner)));
-        if(entry.location)card.append(node("p","record-meta",preview(entry.location)));
-      }
+      if(entry.base)card.append(node("p","record-meta",preview(entry.base)));
+      if(entry.leader)card.append(node("p","record-meta","首領："+preview(autoLeaderMentions(entry.leader,characters()))));
     }
     return card;
   }
   function render(){
-    industryLayout=null;
     if(!canEdit()){closeInlineEditor(false);for(const kind of Object.keys(directoryDrafts))delete directoryDrafts[kind];}
     searchButton.disabled=!!inlineEditing;
     directoryOrderButton.hidden=active==="characters"||!canEdit()||!list[active]||!!errors[active]||!!directoryDrafts[active];
@@ -506,15 +497,16 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       for(const [index,group] of groups.entries()){
         if(!group.entries.length)continue;
         const panel=categoryPanel(root,group.name,group.entries.length,index===0);
-        const grid=node("div","faction-grid"),cards=[];let selected=null;
+        const industry=kind==="industries",selection=categorySelections[kind];
+        const grid=node("div",industry?"industry-list":"faction-grid");panel.append(grid);
         for(const entry of group.entries){
-          const card=archiveCard(kind,entry,()=>kind==="industries"?toggleInline(kind,entry):showEntry(kind,entry));
-          if(kind==="industries"&&prepareInlineCard(card,kind,entry))selected={entry,index:cards.length};
-          cards.push(card);
+          const card=archiveCard(kind,entry,()=>industry?toggleInline(kind,entry):showEntry(kind,entry),{
+            hideOwner:industry&&(selection==="owner"||selection.startsWith("owner:")),
+            hideLocation:industry&&(selection==="location"||selection.startsWith("location:"))
+          });
           grid.append(card);
+          if(industry&&prepareInlineCard(card,kind,entry))grid.append(inlineDetail(kind,entry));
         }
-        panel.append(grid);
-        if(selected){industryLayout={grid,cards,index:selected.index,panel:inlineDetail(kind,selected.entry)};placeIndustryDetail();}
       }
       if(keepCategoryFocus)categoryMenu.focus();
     }else{
@@ -783,7 +775,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(!list[kind]?.some(e=>e.id===record.id))list[kind]=[...(list[kind]||[]),record];
       finishEditor();
       if(kind==="factions"&&active==="factions"&&categorySelections.factions)categorySelections.factions="type:"+categoryValue(updated.type);
-      if(kind==="industries"&&categorySelections.industries){const field=categorySelections.industries.split(":")[0];if(["owner","location"].includes(field))categorySelections.industries=field+":"+categoryValue(preview(updated[field]||""));}
+      if(kind==="industries"&&categorySelections.industries.includes(":")){const field=categorySelections.industries.split(":")[0];if(["owner","location"].includes(field))categorySelections.industries=field+":"+categoryValue(preview(updated[field]||""));}
       if(inline){
         recordSearch.value="";syncSearchIndicator();
         if(expanded?.id!==record.id){clearExpanded();expanded={kind,id:record.id,panel:null,record:null,editable:null};}
