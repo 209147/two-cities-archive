@@ -298,3 +298,14 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .archive-select-option[aria-selected=true],.archive-select-option.is-active,.archive-select-option:hover{color:var(--gold2);background:transparent;font-weight:650}
 .archive-select-group{font-size:10px;color:var(--muted);padding:7px 10px 3px;border-top:1px solid var(--border)}
 @media(max-width:580px){.archive-select{width:90px}.archive-category-control .archive-select{width:112px}.archive-select-trigger{font-size:12px;min-height:32px;padding:5px 8px}.archive-select-option{font-size:12px}}
+
+/* Small screens show the full record in place of its summary card. */
+.mobile-inline-collapse{display:none}
+@media(max-width:740px){
+  .faction-card[aria-expanded=true],.timeline-card[aria-expanded=true]{display:none}
+  .inline-event{margin-top:0}
+  .inline-entry-main>.entry-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px 12px}
+  .inline-entry-main>.entry-heading>.entry-name{min-width:0}
+  .inline-entry-main>.entry-heading>.entry-type{grid-column:1/-1;margin-top:2px}
+  .mobile-inline-collapse{display:inline-flex;align-self:start;min-height:32px;padding:4px 10px;font-size:12px;margin-top:2px}
+}

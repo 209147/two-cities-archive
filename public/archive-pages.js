@@ -1,4 +1,4 @@
-import {enhanceSelect} from "./select-menu.js?v=20261226-card-order2";
+import {enhanceSelect} from "./select-menu.js?v=20261226-mobile-detail1";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js";
 
@@ -87,6 +87,9 @@ export function archiveCategoryGroups(kind,entries,selection,format=value=>value
 }
 export function expandedRowEnd(index,count,columns){
   return Math.min(count-1,(Math.floor(index/columns)+1)*columns-1);
+}
+export function industryDetailAnchor(index,count,mobile){
+  return mobile?index:expandedRowEnd(index,count,3);
 }
 export function orderMembers(record,characters){
   const order=new Map((Array.isArray(record.memberOrder)?record.memberOrder:[]).map((id,i)=>[id,i]));
@@ -332,6 +335,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     expanded.panel?.remove();expanded=null;industryLayout=null;
     detailGeneration++;commentField=null;commentBusy=false;
   }
+  const isMobileDisclosure=()=>window.matchMedia("(max-width:740px)").matches;
   function toggleInline(kind,record,{clearSearch=false}={}){
     const same=expanded?.kind===kind&&expanded.id===record.id;
     if(inlineEditing&&!mayClose("entryEditor"))return;
@@ -340,7 +344,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(clearSearch){recordSearch.value="";syncSearchIndicator();}
     if(!same)expanded={kind,id:record.id,panel:null,record:null,editable:null};
     render();
-    $("recordList").querySelector('[data-entry-id="'+record.id+'"]')?.focus({preventScroll:true});
+    const summary=$("recordList").querySelector('[data-entry-id="'+record.id+'"]');
+    const focusTarget=!same&&isMobileDisclosure()?expanded?.panel?.querySelector(".mobile-inline-collapse"):summary;
+    focusTarget?.focus({preventScroll:true});
     if(!same&&expanded?.panel&&expanded.panel.getBoundingClientRect().top>window.innerHeight-100)expanded.panel.scrollIntoView({block:"start",behavior:"smooth"});
   }
   function prepareInlineCard(card,kind,record){
@@ -371,8 +377,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   function placeIndustryDetail(){
     if(!industryLayout?.grid.isConnected)return;
     const {cards,index,panel}=industryLayout;
-    const columns=window.matchMedia("(max-width:420px)").matches?1:window.matchMedia("(max-width:740px)").matches?2:3;
-    const after=cards[expandedRowEnd(index,cards.length,columns)];
+    const after=cards[industryDetailAnchor(index,cards.length,isMobileDisclosure())];
     if(after&&after.nextElementSibling!==panel)after.after(panel);
   }
   window.addEventListener("resize",placeIndustryDetail);
@@ -476,6 +481,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     const root=inline?node("div","inline-entry-main"+(kind==="events"?" inline-event-main":"")):container;
     if(root!==container)container.append(root);
     const heading=node("div","entry-heading");heading.append(node("h3","entry-name",nameOf(kind,record)));
+    if(inline){
+      const collapse=btn("收合","button button-outline mobile-inline-collapse",()=>toggleInline(kind,record));
+      collapse.setAttribute("aria-label","收合"+ITEM_NAMES[kind]+" "+nameOf(kind,record));heading.append(collapse);
+    }
     if(kind!=="events"&&record.type)heading.append(node("p","entry-type",record.type));
     if(kind==="events")heading.append(node("p","entry-type",record.time));
     root.append(heading);

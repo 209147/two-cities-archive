@@ -1,5 +1,5 @@
-import {enhanceSelect} from "./select-menu.js?v=20261226-card-order2";
-import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-card-order2";
+import {enhanceSelect} from "./select-menu.js?v=20261226-mobile-detail1";
+import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-mobile-detail1";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js";
 (() => {

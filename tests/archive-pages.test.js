@@ -114,3 +114,11 @@ test("card reorder moves a full record without mutating the original draft order
   assert.equal(moveOrderItem(items,0,-1),items);
   assert.equal(moveOrderItem(items,4,0),items);
 });
+
+test("mobile expanded industry replaces its own card rather than moving to the end of the row",async()=>{
+  const {industryDetailAnchor}=await import("../public/archive-pages.js");
+  assert.equal(industryDetailAnchor(0,5,true),0);
+  assert.equal(industryDetailAnchor(1,5,true),1);
+  assert.equal(industryDetailAnchor(0,5,false),2);
+  assert.equal(industryDetailAnchor(3,5,false),4);
+});
