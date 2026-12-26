@@ -1,4 +1,5 @@
-import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-card-order1";
+import {enhanceSelect} from "./select-menu.js?v=20261226-card-order2";
+import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-card-order2";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js";
 (() => {
@@ -6,6 +7,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   const $ = id => document.getElementById(id);
   const MAX_PHOTOS = 12;
   const headingControls = $("headingControls");
+  const groupMenu=enhanceSelect($("group"));
   const MAX_GIF_BYTES = 102_400;
   const fields = ["name","role","city","family","faction","age","persona","bio","appearance","personality","relations"];
   const labels = {city:"城市",family:"家族",faction:"勢力",age:"年齡",persona:"人素",bio:"人物經歷",appearance:"人物外貌",personality:"人物個性",relations:"人物關係"};
@@ -64,9 +66,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     $("adminbar").hidden=!(mode()&&state.authorized);
     nav();render();archivePages.render();
   }
-  function distinct(field){return [...new Set(state.characters.map(c=>c[field]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-Hant"));}
   function updateStats(){
-    const values=[state.characters.length,distinct("family").length,distinct("faction").length];
+    const values=[state.loading?"—":state.characters.length,archivePages.count("factions"),archivePages.count("industries")];
     [...$("stats").querySelectorAll("b")].forEach((n,i)=>n.textContent=values[i]);
   }
   const frameValue=value=>typeof value==="number"&&Number.isFinite(value)?Math.min(100,Math.max(0,value)):50;
@@ -124,11 +125,11 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       return !query||query.split(/\s+/).every(term=>haystack.includes(term));
     });
     $("resultCount").textContent="共 "+filtered.length+" 位人物";
-    const group=$("group").value,keepGroupFocus=document.activeElement===$("group");
+    const group=$("group").value,keepGroupFocus=groupMenu.hasFocus();
     const root=$("characters");root.replaceChildren();
     if(!filtered.length){
       const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty",state.characters.length?"沒有符合目前篩選條件的人物。":mode()&&state.authorized?"尚無人物檔案，點擊「新增人物」開始建立。":"目前尚無人物檔案。"));root.append(panel);
-      if(keepGroupFocus)$("group").focus({preventScroll:true});return;
+      if(keepGroupFocus)groupMenu.focus();return;
     }
     const groups=new Map();
     for(const c of filtered){const key=group?(c[group]||"未分類"):"全部人物";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c);}
@@ -139,7 +140,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       panel.append(groupTitle(name,items.length,index===0),grid);
       for(const c of orderCharacters(items))grid.append(card(c));root.append(panel);
     });
-    if(keepGroupFocus)$("group").focus({preventScroll:true});
+    if(keepGroupFocus)groupMenu.focus();
   }
   async function refresh(){
     const data=await api("/api/characters");
@@ -489,9 +490,9 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   }
   $("prevPhoto").addEventListener("click",()=>{if(state.lightboxIndex>0){state.lightboxIndex--;updateLightbox();}});
   $("nextPhoto").addEventListener("click",()=>{if(state.lightboxIndex<state.lightbox.length-1){state.lightboxIndex++;updateLightbox();}});
-  const archivePages=initArchivePages({api,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,renderCharacterCard:card,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
+  const archivePages=initArchivePages({api,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,renderCharacterCard:card,onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   window.addEventListener("hashchange",syncMode);
-  (async()=>{try{await syncMode();await refresh();archivePages.initial();archivePages.refresh("factions");}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
+  (async()=>{try{await syncMode();await refresh();archivePages.initial();archivePages.refresh("factions");archivePages.refresh("industries");}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();
 
 

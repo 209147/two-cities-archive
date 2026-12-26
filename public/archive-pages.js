@@ -1,3 +1,4 @@
+import {enhanceSelect} from "./select-menu.js?v=20261226-card-order2";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js";
 
@@ -117,7 +118,7 @@ const $=id=>document.getElementById(id);
 const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
 
-export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,renderCharacterCard,status,onUnauthorized}){
+export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,renderCharacterCard,onCounts,status,onUnauthorized}){
   const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={factions:"",industries:""};
   let active="characters",editing=null,editingKind=null,busy=false,baseline="",currentDetail=null,commentBusy=false,commentField=null,detailGeneration=0,orderBusy=false,expanded=null,industryLayout=null,inlineEditing=null;
   const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:kind==="industries"?INDUSTRY_FIELDS:EVENT_FIELDS;
@@ -142,6 +143,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   recordHeading.before(titleLine);titleLine.append(recordHeading,searchButton,eventSearchPanel);recordHeading.closest(".section-heading").append(directoryOrderButton);
   const categoryControl=node("label","group archive-category-control","分區方式"),categorySelect=node("select");
   categorySelect.id="archiveCategory";categorySelect.setAttribute("aria-label","分區方式");categoryControl.append(categorySelect);
+  const categoryMenu=enhanceSelect(categorySelect);
   function categoryOptions(kind){
     return kind==="factions"?factionCategoryOptions(list.factions||[]):industryCategoryOptions(list.industries||[],preview);
   }
@@ -156,11 +158,11 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(!groups.has(o.group)){const group=node("optgroup");group.label=o.group;groups.set(o.group,group);categorySelect.append(group);}
       groups.get(o.group).append(option);
     }
-    categorySelect.value=categorySelections[kind];categorySelect.disabled=!!inlineEditing;
+    categorySelect.value=categorySelections[kind];categorySelect.disabled=!!inlineEditing;categoryMenu.sync();
   }
   categorySelect.addEventListener("change",()=>{
-    if(inlineEditing||busy){categorySelect.value=categorySelections[active];return;}
-    categorySelections[active]=categorySelect.value;render();categorySelect.focus({preventScroll:true});
+    if(inlineEditing||busy){categorySelect.value=categorySelections[active];categoryMenu.sync();return;}
+    categorySelections[active]=categorySelect.value;render();categoryMenu.focus();
   });
   function categoryPanel(root,name,count,first){
     const panel=node("section","group-panel archive-category-panel"),heading=node("div","group-title"),left=node("span","",name),right=node("div","group-title-actions");
@@ -209,7 +211,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     pending[kind]=(async()=>{
       try{const data=await api("/api/"+kind);list[kind]=Array.isArray(data.entries)?data.entries:[];}
       catch(e){if(keepCachedOnError&&list[kind])status(ITEM_NAMES[kind]+"已儲存，但名錄重新載入失敗："+e.message,true);else errors[kind]=e.message;}
-      finally{pending[kind]=false;if(active===kind)render();}
+      finally{pending[kind]=false;if(active===kind)render();onCounts?.();}
     })();
     if(active===kind)render();return pending[kind];
   }
@@ -406,7 +408,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(expanded?.kind===kind&&list[kind]&&!list[kind].some(e=>e.id===expanded.id))clearExpanded();
     $("recordHeading").textContent=kind==="events"?"事件時間線":label+"名錄";
     $("recordSearch").placeholder=kind==="factions"?"搜尋勢力名稱或關鍵字":kind==="industries"?"搜尋產業、品牌、集團或所在地":"搜尋事件、時間、涉及人物或地點";
-    const keepCategoryFocus=document.activeElement===categorySelect;
+    const keepCategoryFocus=categoryMenu.hasFocus();
     root.replaceChildren();
     if(inlineEditing?.kind===kind&&(!inlineEditing.id||!list[kind]?.some(e=>e.id===inlineEditing.id)||errors[kind]))root.append(inlineEditing.host);
     if(directoryDrafts[kind]){$("recordCount").textContent="共 "+list[kind].length+" 筆"+label;root.append(directoryDrafts[kind]);return;}
@@ -440,7 +442,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         panel.append(grid);
         if(selected){industryLayout={grid,cards,index:selected.index,panel:inlineDetail(kind,selected.entry)};placeIndustryDetail();}
       }
-      if(keepCategoryFocus)categorySelect.focus({preventScroll:true});
+      if(keepCategoryFocus)categoryMenu.focus();
     }else{
       $("recordCount").textContent="共 "+entries.length+" 筆"+label;
       if(!entries.length){const message=query?"沒有符合搜尋條件的"+label+"。":canEdit()?"尚無"+label+"，點擊「新增"+label+"」建立第一筆紀錄。":"目前尚無"+label+"紀錄。";root.append(node("div","group-panel empty",message));return;}
@@ -701,6 +703,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   recordSearch.addEventListener("input",()=>{syncSearchIndicator();render();});
   recordSearch.addEventListener("keydown",e=>{if(active!=="characters"&&e.key==="Escape"){e.preventDefault();setEventSearchOpen(false);}});
   $("newArchiveEntry").addEventListener("click",()=>{if(active!=="characters")openEditor(active);});
-  return {activate,render,mayClose,refresh,orderPanel,lookupFaction,openFaction,refreshMembers,initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
+  return {activate,render,mayClose,refresh,orderPanel,lookupFaction,openFaction,refreshMembers,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
 }
 

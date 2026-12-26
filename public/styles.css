@@ -284,3 +284,17 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .order-panel>.form-status{padding:0 14px 12px;margin:0}
 .order-panel>.form-status:empty{display:none}
 @media(max-width:580px){.order-panel .order-toolbar{flex-wrap:wrap;padding:10px 12px;gap:8px}.order-panel .order-actions{margin-left:auto}.order-panel .order-card .card-info h3,.order-panel .order-card .faction-name,.order-panel .order-card .timeline-title{font-size:20px}.order-panel>.faction-grid{padding:8px;gap:8px}}
+
+/* Theme-controlled select menus: no operating-system blue selection. */
+.archive-select{position:relative;display:inline-block;width:115px;min-width:0;white-space:normal}
+.archive-category-control .archive-select{width:145px;max-width:42vw}
+.archive-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:34px;border:1px solid #475963;border-radius:5px;background:var(--field);color:var(--text);font-size:13px;font-weight:500;padding:6px 10px;text-align:left}
+.archive-select-trigger[aria-expanded=true]{border-color:var(--gold);outline:1px solid var(--gold);outline-offset:2px}
+.archive-select-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.archive-select-arrow{width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);flex-shrink:0;margin:-3px 2px 0 0}
+.archive-select-menu{position:absolute;top:calc(100% + 5px);right:0;z-index:15;min-width:100%;width:max-content;max-width:min(280px,80vw);max-height:280px;overflow:auto;padding:4px;background:var(--field);border:1px solid var(--border);border-radius:5px;box-shadow:0 10px 24px #0008}
+.group-panel:has(.archive-select-trigger[aria-expanded=true]){overflow:visible;position:relative;z-index:4}
+.archive-select-option{display:block;width:100%;border:0;background:transparent;border-radius:3px;text-align:left;color:var(--text);font-size:13px;font-weight:500;padding:7px 10px;overflow-wrap:anywhere}
+.archive-select-option[aria-selected=true],.archive-select-option.is-active,.archive-select-option:hover{color:var(--gold2);background:transparent;font-weight:650}
+.archive-select-group{font-size:10px;color:var(--muted);padding:7px 10px 3px;border-top:1px solid var(--border)}
+@media(max-width:580px){.archive-select{width:90px}.archive-category-control .archive-select{width:112px}.archive-select-trigger{font-size:12px;min-height:32px;padding:5px 8px}.archive-select-option{font-size:12px}}
