@@ -1,3 +1,4 @@
+import {defaultMapZoom,installMapZoom} from "./map-zoom.js?v=20261227-map-reading";
 // Coordinates are relative to the user's original 1536 × 983 map, not real-world geography.
 const WIDTH=1536,HEIGHT=983;
 const cities=[
@@ -63,7 +64,7 @@ const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className
 const button=(text,cls,fn)=>{const b=el("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
 export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionEditor,setMentionValue,getMentionValue,status}){
   const panel=document.getElementById("mapPanel");
-  let saved=[],loaded=false,pending=null,error="",city="",selected=null,editing=null,busy=false,signature="";
+  let saved=[],loaded=false,pending=null,error="",city="",selected=null,editing=null,busy=false,signature="",mapZoom=defaultMapZoom();
   const directory=()=>mapDirectory(saved,data().characters);
   const field=(name,label,required=false,textarea=false)=>{
     const wrap=el("label","block-label",label),input=el(textarea?"textarea":"input");input.name=name;input.required=required;input.maxLength=textarea?16000:120;if(textarea)input.rows=5;wrap.append(input);return [wrap,input];
@@ -81,7 +82,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
   }
   function selectCity(name){
     if(!mayLeave())return;
-    city=name;selected=name?placeKey({name}):null;render();
+    city=name;mapZoom=defaultMapZoom();selected=name?placeKey({name}):null;render();
   }
   const scrollBehavior=()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth";
   function scrollToMap(){
@@ -94,10 +95,10 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     if(!mayLeave())return;
     const key=placeKey(place);
     // Selecting a hotspot opens an inline detail without changing the current map view.
-    selected=toggle&&selected===key?null:key;render();
+    selected=toggle&&selected===key?null:key;mapZoom=defaultMapZoom();render();
     if(selected&&scroll){
       const detail=panel.querySelector(".map-place-detail");
-      detail?.focus({preventScroll:true});detail?.scrollIntoView({block:"start",behavior:scrollBehavior()});
+      requestAnimationFrame(()=>{const current=panel.querySelector(".map-place-detail");if(panel.hidden||!current||current.id!==detail?.id||selected!==key)return;current.focus({preventScroll:true});current.scrollIntoView({block:"start",behavior:scrollBehavior()});});
     }
   }
   function closeDetail(){if(!mayLeave())return;selected=null;render();scrollToMap();}
@@ -136,16 +137,19 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     const bounds=current?.bounds||[0,0,WIDTH,HEIGHT];
     const [x,y,w,h]=bounds;
     const frame=el("div","map-image-frame");frame.style.aspectRatio=w+" / "+h;
+    const scene=el("div","map-zoom-scene");frame.append(scene);
     const image=el("img","map-image");image.src="./world-map.webp";image.alt="雙城夜景地圖：京川市與臨港市";image.draggable=false;
     image.style.width=(WIDTH/w*100)+"%";image.style.height=(HEIGHT/h*100)+"%";image.style.left=(-x/w*100)+"%";image.style.top=(-y/h*100)+"%";
-    frame.append(image);
+    scene.append(image);
     for(const p of places.filter(p=>p.x!==undefined&&(!current||p.city===current.name))){
       const hot=button(p.name,"map-hotspot"+(p.city?"":" map-city-hotspot")+(selected===placeKey(p)?" is-selected":""),()=>selectPlace(p,{toggle:true}));
       hot.style.left=((p.x-x)/w*100)+"%";hot.style.top=((p.y-y)/h*100)+"%";
       hot.style.width=((p.city?106:170)/w*100)+"%";hot.style.height=((p.city?42:56)/h*100)+"%";
-      hot.setAttribute("aria-label","查看"+(p.city?p.city+"・":"")+p.name);hot.setAttribute("aria-expanded",String(selected===placeKey(p)));if(selected===placeKey(p))hot.setAttribute("aria-controls","mapPlaceDetail");hot.title=p.name;frame.append(hot);
+      hot.setAttribute("aria-label","查看"+(p.city?p.city+"・":"")+p.name);hot.setAttribute("aria-expanded",String(selected===placeKey(p)));if(selected===placeKey(p))hot.setAttribute("aria-controls","mapPlaceDetail");hot.title=p.name;scene.append(hot);
     }
     root.append(frame);
+    // The frame is attached below; initialize after layout, including preserved zoom.
+    requestAnimationFrame(()=>{if(frame.isConnected)installMapZoom(frame,scene,{initial:mapZoom,onChange:view=>{mapZoom=view;}});});
   }
   function render(){
     if(panel.hidden)return;
@@ -160,8 +164,9 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     if(canEdit()&&loaded)nav.append(button("＋ 新增城市","button button-gold",()=>beginEdit(null,true)));
     panel.append(nav);
     if(error){const warning=el("div","notice",error);warning.append(button("重新載入","button button-outline",refresh));panel.append(warning);}
-    if(!loaded&&!error)panel.append(el("p","record-meta","正在載入地點設定…"));
+
     const map=el("section","map-board");
+    if(!loaded&&!error){const loading=el("p","map-loading","正在載入地點設定…");loading.setAttribute("role","status");map.append(loading);}
     if(!current||current.bounds)mapImage(map,places,current);
     else map.append(el("div","map-unmapped","尚未配置 "+current.name+" 的地圖"));
     if(current){

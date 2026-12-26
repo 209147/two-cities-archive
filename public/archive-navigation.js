@@ -22,15 +22,15 @@ export function initArchiveNavigation({activate},doc=document,win=window){
   const top=()=>win.scrollTo({top:0,behavior:"instant"});
   const closeMenu=(focus=false)=>{
     menu.hidden=true;toggle.setAttribute("aria-expanded","false");
-    if(focus)toggle.focus();
+    if(focus)toggle.focus({preventScroll:true});
   };
   const openMenu=()=>{
     menu.hidden=false;toggle.setAttribute("aria-expanded","true");
-    (tabs.find(t=>t.getAttribute("aria-selected")==="true")||tabs[0]).focus();
+    (tabs.find(t=>t.getAttribute("aria-selected")==="true")||tabs[0]).focus({preventScroll:true});
   };
   async function fade(node,enter){
     if(reduced()||!node.animate)return;
-    await node.animate(enter?[{opacity:0,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}]:[{opacity:1},{opacity:0}],{duration:enter?320:180,easing:"ease-in-out",fill:enter?"none":"forwards"}).finished.catch(()=>{});
+    await node.animate(enter?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],{duration:enter?320:180,easing:"ease-in-out",fill:enter?"none":"forwards"}).finished.catch(()=>{});
   }
   function resetFade(node){node.getAnimations?.().forEach(a=>a.cancel());}
   async function select(kind){
@@ -41,9 +41,10 @@ export function initArchiveNavigation({activate},doc=document,win=window){
     try{
       closeMenu();
       await fade(from,false);
-      if(activate(kind)===false){resetFade(from);toggle.focus();return;}
-      current=kind;welcome.hidden=true;shell.hidden=false;resetFade(from);
-      top();await fade(shell,true);toggle.focus({preventScroll:true});
+      if(activate(kind)===false){resetFade(from);toggle.focus({preventScroll:true});return;}
+      current=kind;welcome.hidden=true;shell.hidden=false;
+      top();toggle.focus({preventScroll:true});
+      resetFade(from);await fade(shell,true);
     }finally{busy=false;}
   }
   if(current){welcome.hidden=true;shell.hidden=false;activate(current,{updateUrl:false,load:false});}

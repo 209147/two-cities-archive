@@ -333,8 +333,12 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 /* Fictional world map: retain the supplied artwork and layer accessible hit areas. */
 .map-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .map-nav button[aria-pressed=true],.map-area-grid button[aria-pressed=true]{border-color:var(--gold);color:var(--gold2);background:var(--surface2)}
-.map-board{border:1px solid var(--border);border-radius:7px;overflow:hidden;background:#09151d}
-.map-image-frame{position:relative;width:100%;overflow:hidden;isolation:isolate}
+.map-board{position:relative;border:1px solid var(--border);border-radius:7px;overflow:hidden;background:#09151d}
+.map-image-frame{position:relative;width:100%;overflow:hidden;isolation:isolate;touch-action:pan-y}
+.map-image-frame.map-is-zoomed{touch-action:none}
+.map-zoom-scene{position:absolute;inset:0;transform-origin:0 0;user-select:none}
+.map-loading{position:absolute;z-index:2;top:8px;right:8px;pointer-events:none;margin:0;padding:4px 8px;background:#10181ed9;color:var(--muted);font-size:11px;border-radius:4px}
+#mapPanel{overflow-anchor:none}
 .map-image{position:absolute;display:block;max-width:none;object-fit:fill;pointer-events:none;user-select:none}
 .map-hotspot{position:absolute;transform:translate(-50%,-50%);z-index:1;min-width:24px;min-height:22px;background:transparent;color:transparent;border:1px solid transparent;border-radius:5px;cursor:pointer;padding:0;font-size:0;line-height:1}
 .map-hotspot:hover,.map-hotspot:focus-visible,.map-hotspot.is-selected{outline:2px solid var(--gold2);outline-offset:1px;background:#d5b67c29;box-shadow:0 0 12px #e3c38c44}
@@ -376,7 +380,7 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .welcome-links button{position:relative;min-height:60px;width:100%;border:1px solid #52616a;background:#17252fbc;border-radius:5px;text-align:center;color:var(--gold2);font:600 19px "Noto Serif TC","PMingLiU","Songti TC",serif;letter-spacing:.16em;transition:background .22s,border-color .22s,transform .22s}
 .welcome-links button span{position:absolute;right:20px;top:50%;transform:translateY(-50%);font:26px Georgia,serif;color:var(--gold)}
 .welcome-links button:hover,.welcome-links button:focus-visible{background:#263943;border-color:var(--gold);transform:translateY(-2px)}
-@keyframes welcome-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes welcome-in{from{opacity:0}to{opacity:1}}
 #archiveShell .nav{justify-content:space-between;gap:12px;align-items:center;padding-top:16px;min-height:58px}
 #archiveShell .topbar .nav-actions{top:0}
 .archive-navigation{position:relative;z-index:10;flex-shrink:0}
@@ -388,3 +392,5 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .archive-menu .archive-tabs button{width:100%;min-height:43px;text-align:left;padding:10px 13px;font-size:14px;letter-spacing:.06em;border-radius:4px}
 @media(max-width:580px){.welcome-page{padding:36px 24px}.welcome-links button{min-height:56px;font-size:18px}.welcome-rule{margin:20px auto 28px}.archive-menu-toggle{font-size:12px;min-height:36px;padding:7px 11px}#archiveShell .nav{padding-top:10px;min-height:48px}}
 @media(prefers-reduced-motion:reduce){.welcome-page,.archive-menu{animation:none}.welcome-links button{transition:none}}
+
+html{scrollbar-gutter:stable}
