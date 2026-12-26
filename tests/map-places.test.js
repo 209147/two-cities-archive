@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {MAP_SEEDS,mapDirectory,placeKey,placeRelations,mapBusinessRelations} from "../public/map-places.js";
+import {MAP_SEEDS,mapDirectory,placeKey,placeRelations,mapBusinessRelations,QINGLING_DISTRICTS} from "../public/map-places.js";
 test("map preserves supplied city and district names, and custom descriptions do not replace map coordinates",()=>{
   const saved=[{name:"月灣",city:"臨港市",intro:"港灣娛樂區",saved:true},{name:"北門",city:"青陵市",saved:true}];
   const entries=mapDirectory(saved,[{city:"青陵市"},{city:"京川市"},{city:"海外"}]);
@@ -53,4 +53,20 @@ test("map business index shows only geographically matched factions and industri
   assert.deepEqual(result.factions.map(r=>r.id),["f"]);
   assert.deepEqual(result.industries.map(r=>r.id),["i"]);
   assert.deepEqual(mapBusinessRelations(city,directory,data).factions.map(r=>r.id),["f","g"]);
+});
+
+test("Qingling has eight editable district descriptions without premature image coordinates",()=>{
+  const expected=["陵央","蒼梧","辭寧","茗香","棲霧","文祥","久駒","落啼"];
+  const directory=mapDirectory();
+  assert.deepEqual(QINGLING_DISTRICTS.map(p=>p.name),expected);
+  assert.deepEqual(directory.filter(p=>p.city==="青陵市").map(p=>p.name),expected);
+  for(const district of directory.filter(p=>p.city==="青陵市")){
+    assert.ok(district.seed&&district.intro&&district.details);
+    assert.equal(district.x,undefined);
+  }
+  const revised=mapDirectory([{name:"陵央",city:"青陵市",intro:"自訂介紹",saved:true}]);
+  const central=revised.find(p=>p.name==="陵央");
+  assert.equal(central.intro,"自訂介紹");
+  assert.equal(central.seed,true);
+  assert.ok(central.details.includes("市政府"));
 });

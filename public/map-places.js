@@ -15,6 +15,17 @@ const districts=[
   ["臨港市","遠津",525,753],["臨港市","南埠",713,756]
 ].map(([city,name,x,y])=>({city,name,x,y}));
 export const MAP_SEEDS=[...cities,...districts];
+// Qingling's district records are available before its map artwork is approved.
+export const QINGLING_DISTRICTS=[
+  ["陵央","市政府、行政機關、金融機構、企業辦公大樓、商業中心、高級酒店。","青陵的現代化市中心，聚集地方企業、政府機關及主要商業設施，雖不及京川繁華，卻是青陵主要的經濟與行政核心。"],
+  ["蒼梧","山麓莊園、百年祖宅、宗族祠堂、私人山林、古老世家。","位於青陵北部山區，環境清幽，土地多由歷史悠久的家族世代持有，青陵最具底蘊的幾個世家皆在此設有祖宅。\n外地富商即使擁有雄厚財力，也未必能在此取得土地。"],
+  ["辭寧","歷史老街、百年商號、傳統茶樓、古董店、舊式宅院。","青陵最早發展的城區，保留大量傳統建築與歷史街道，也是昔日江湖勢力及地方商會的發源地。\n老一輩居民至今仍習慣以家族姓氏與商號辨認彼此的身分。"],
+  ["茗香","茶園、山林、農業莊園、天然水源、傳統製茶產業。","青陵重要的傳統產業區，以高山茶葉、林業及特色農產品聞名，不少百年世家最早皆由此類產業起家。"],
+  ["棲霧","溫泉酒店、山間度假村、私人別墅、療養中心、高級休閒場所。","依山而建的高端渡假區，遠離市中心，環境私密清幽，京川與臨港的豪門人士經常前往此處度假或休養。"],
+  ["文祥","書院、博物館、古籍收藏館、文化研究機構、傳統工藝。","青陵的文化與教育核心，保留多所歷史悠久的書院及私人藏書樓，聚集學者、藝術家與傳統工藝世家。"],
+  ["久駒","一般住宅、學校、醫院、公園、傳統市場、社區商圈。","青陵居民主要生活區域，生活節奏緩慢，具有濃厚的地方人情味。"],
+  ["落啼","傳統製造業、農產品加工、木材加工、物流園區、現代工業。","青陵的主要實業發展區，兼具傳統產業與現代化製造業，是地方經濟的重要支柱。"]
+].map(([name,details,intro])=>({name,city:"青陵市",intro,details}));
 const CITY_ORDER=["京川市","臨港市","青陵市"];
 const HIDDEN_CITY="海外";
 export function mapCityOptions(places){
@@ -25,6 +36,7 @@ export const placeKey=place=>JSON.stringify([place.city||"",place.name]);
 export function mapDirectory(saved=[],characters=[]){
   const all=new Map(MAP_SEEDS.map(p=>[placeKey(p),{...p,seed:true}]));
   all.set(placeKey({name:"青陵市"}),{name:"青陵市",city:"",discovered:true});
+  for(const district of QINGLING_DISTRICTS)all.set(placeKey(district),{...district,seed:true});
   for(const person of characters){
     const name=String(person.city||"").trim();
     if(name&&name!==HIDDEN_CITY&&!all.has(placeKey({name})))all.set(placeKey({name}),{name,city:"",discovered:true});
