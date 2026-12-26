@@ -1,10 +1,11 @@
+import {hasArchiveValue,showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {installCardCarousel} from "./card-carousel.js?v=20261227-gif-carousel-background";
 import {initBackToTop} from "./back-to-top.js?v=20261226-editor-top-return";
 import {openEditorAtTop} from "./editor-position.js?v=20261226-editor-top";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261226-profile-stack2";
 import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
-import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261227-industry-group-count";
+import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261227-refined-archive";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261227-map-reading";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -107,7 +108,10 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       installCardCarousel(b,picture,photos,{prepareImage:applyFrame});
     }
     const info=el("div","card-info");
-    info.append(el("div","card-role",c.role||"身分未設定"),el("h3","card-name",c.name),el("div","card-meta",[c.city,c.family,c.faction].filter(Boolean).join(" · ")||"所屬未設定"));
+    const editable=mode()&&state.authorized,affiliation=[c.city,c.family,c.faction].filter(hasArchiveValue).join(" · ");
+    if(showArchiveField(c.role,editable))info.append(el("div","card-role",c.role||"身分未設定"));
+    info.append(el("h3","card-name",c.name));
+    if(showArchiveField(affiliation,editable))info.append(el("div","card-meta",affiliation||"所屬未設定"));
     b.append(info);
     if(!reorder)b.addEventListener("click",()=>showDetail(c));return b;
   }
@@ -287,9 +291,12 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     if(first){
       const b=button("","detail-image-button",()=>openLightbox(c.photos,0)),img=el("img","detail-image");img.alt=c.name;img.src=first;applyFrame(img,c.photos[0]);b.append(img);top.append(b);
     }else top.append(portrait(c));
-    info.append(el("h3","detail-name",c.name),el("p","detail-role",c.role||"身分未設定"));
+    const editable=mode()&&state.authorized;
+    info.append(el("h3","detail-name",c.name));
+    if(showArchiveField(c.role,editable))info.append(el("p","detail-role",c.role||"身分未設定"));
     const meta=el("div","detail-meta");
     for(const f of ["city","family","faction","age","persona"]){
+      if(!showArchiveField(c[f],editable))continue;
       const d=el("div",f==="persona"?"detail-persona":""),value=f==="persona"?richText(c[f]||"未設定"):el("span","",c[f]||"未設定");
       d.append(el("small","",labels[f]),value);meta.append(d);
       if((f==="faction"||f==="family")&&c[f])archivePages.lookupFaction(c[f]).then(record=>{
@@ -298,7 +305,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
         link.setAttribute("aria-label","查看勢力 "+record.name);value.replaceWith(link);
       });
     }
-    info.append(meta);
+    if(meta.childElementCount)info.append(meta);
     if(mode()&&state.authorized){const actions=el("div","form-actions");actions.append(button("編輯人物","button button-gold",()=>{dialog.close();openEditor(c);}));info.append(actions);}
     top.append(info);root.append(top);
     const eventBlock=el("section","section-block detail-events"),events=el("div","person-event-list");
@@ -306,7 +313,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     events.append(el("p","record-meta","正在載入事件…"));
     archivePages.relatedEvents(c).then(records=>{
       if(!events.isConnected)return;events.replaceChildren();
-      if(!records.length){events.append(el("p","record-meta","尚無已收錄事件。"));return;}
+      if(!records.length){if(editable)events.append(el("p","record-meta","尚無已收錄事件。"));else eventBlock.remove();return;}
       for(const record of records){
         const link=button("","person-event-link",()=>archivePages.showEntry("events",record));
         link.append(el("span","",record.title),el("small","",record.time||""));events.append(link);
@@ -317,7 +324,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       block.append(el("h3","","人物照片 · "+c.photos.length+" 張"),gallery);
       c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";if(i===0)applyFrame(img,p);b.append(img);gallery.append(b);});root.append(block);
     }
-    for(const f of ["appearance","personality","bio","relations"]){const block=el("section","section-block");block.append(el("h3","",labels[f]),richText(c[f]||"．．．這個人很懶，什麼都沒有留下 (｡ŏ_ŏ)"));root.append(block);}
+    for(const f of ["appearance","personality","bio","relations"]){if(!showArchiveField(c[f],editable))continue;const block=el("section","section-block");block.append(el("h3","",labels[f]),richText(c[f]||"．．．這個人很懶，什麼都沒有留下 (｡ŏ_ŏ)"));root.append(block);}
 
 
   }

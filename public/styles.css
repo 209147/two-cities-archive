@@ -420,3 +420,19 @@ html{scrollbar-gutter:stable}
   .industry-row[aria-expanded=true]{display:none}
 }
 @media(prefers-reduced-motion:reduce){.industry-chevron{transition:none}}
+
+/* Keep the world overview on the welcome page and the archive itself compact. */
+.welcome-intro{font-size:12px;line-height:1.7;margin:12px 0 0}
+.welcome-inner .stats{justify-content:center;margin:23px auto 0}
+.welcome-inner .stats div{min-width:0;padding:2px 15px}
+.welcome-inner .stats div:first-child{border-left:0}
+.welcome-inner .stats b{font-size:25px}
+#archiveShell .hero{padding:14px 0 18px;margin-bottom:16px}
+#archiveShell .hero h1{font-size:clamp(28px,4vw,42px);letter-spacing:.14em}
+.industry-group-toggle{width:32px;min-height:32px;padding:0;border-color:var(--border);flex-shrink:0}
+.industry-group-toggle:hover{border-color:var(--gold);background:var(--surface)}
+.industry-group-chevron{display:block;width:8px;height:8px;transform:rotate(45deg);border-right:1px solid var(--gold2);border-bottom:1px solid var(--gold2);transition:transform .15s}
+.industry-group-toggle[aria-expanded=true] .industry-group-chevron{transform:rotate(225deg)}
+.archive-category-panel:has(.industry-list[hidden])>.group-title{border-bottom:0}
+@media(max-width:580px){.welcome-inner .stats div{padding:2px 12px}.welcome-inner .stats b{font-size:23px}.welcome-intro{font-size:11px}.welcome-inner .welcome-rule{margin:16px auto 22px}.archive-category-panel .group-title-actions{gap:6px}.industry-group-toggle{width:30px}}
+@media(prefers-reduced-motion:reduce){.industry-group-chevron{transition:none}}

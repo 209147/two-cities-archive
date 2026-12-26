@@ -1,3 +1,4 @@
+import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {defaultMapZoom,installMapZoom} from "./map-zoom.js?v=20261227-map-reading";
 // Coordinates are relative to the user's original 1536 × 983 map, not real-world geography.
 const WIDTH=1536,HEIGHT=983;
@@ -191,17 +192,19 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     detailActions.append(button("回到地圖","button button-outline",scrollToMap),button("收合","button button-outline",closeDetail));heading.append(detailActions);
     detail.append(heading);
     for(const [label,value] of [[place.city?"區域介紹":"城市介紹",place.intro],["地理環境／重要地標",place.details]]){
+      if(!showArchiveField(value,canEdit()))continue;
       const section=el("section","section-block");section.append(el("h3","",label),richText(value||"尚未設定"));detail.append(section);
     }
     const relations=placeRelations(place,places,data()),grid=el("div","map-relations");
     const labels={characters:"所在人物",factions:"所在勢力",industries:"所在產業",events:"相關事件"};
     for(const [kind,records] of Object.entries(relations)){
+      if(!records.length&&!canEdit())continue;
       const section=el("section","section-block");section.append(el("h3","",labels[kind]));
       if(!records.length)section.append(el("p","record-meta",kind==="characters"&&place.city?"人物檔案目前僅收錄城市。":"尚無已收錄資料。"));
       else{const links=el("div","map-related-links");for(const record of records)links.append(button(record.name||record.title,"character-mention",()=>openRecord(kind,record)));section.append(links);}
       grid.append(section);
     }
-    detail.append(grid);panel.append(detail);
+    if(grid.childElementCount)detail.append(grid);panel.append(detail);
   }
   return {render,refresh,mayLeave};
 }
