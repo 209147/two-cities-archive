@@ -5,7 +5,7 @@ import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-phot
 import {createProfileStack} from "./profile-stack.js?v=20261226-profile-stack2";
 import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
 import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261227-welcome-navigation";
-import {initArchiveNavigation} from "./archive-navigation.js?v=20261227-welcome-navigation";
+import {initArchiveNavigation} from "./archive-navigation.js?v=20261227-menu-no-return";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
 (() => {
@@ -536,7 +536,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   $("lightbox").addEventListener("keydown",event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();stepLightbox(event.key==="ArrowLeft"?-1:1);}});
   const archivePages=initArchivePages({api,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,openProfile:(dialog,render)=>profileStack.open(dialog,render),activeProfiles:()=>profileStack.active(),renderCharacterCard:card,cancelCharacterOrder:()=>{if(characterOrderDraft){closeCharacterOrder();render();}},resetCharacterSearch:()=>{$("search").value="";syncSearchIndicator();setSearchOpen(false,false);render();},onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail","entryDetail2"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   initBackToTop($("backToTop"));
-  initArchiveNavigation({activate:archivePages.activate,mayLeave:archivePages.leaveForWelcome});
+  initArchiveNavigation({activate:archivePages.activate});
   window.addEventListener("hashchange",syncMode);
   (async()=>{try{await syncMode();await Promise.all(["factions","industries","events"].map(kind=>archivePages.refresh(kind)));await refresh();}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();

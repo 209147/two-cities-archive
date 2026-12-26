@@ -5,7 +5,7 @@ export function initialArchiveView(url){
   return KINDS.includes(tab)?tab:parsed.hash==="#edit"?"characters":null;
 }
 
-export function initArchiveNavigation({activate,mayLeave},doc=document,win=window){
+export function initArchiveNavigation({activate},doc=document,win=window){
   const $=id=>doc.getElementById(id);
   const welcome=$("welcome"),shell=$("archiveShell"),menu=$("archiveMenu"),toggle=$("archiveMenuToggle");
   const tabs=[...$("archiveTabs").querySelectorAll("[data-tab]")];
@@ -38,21 +38,9 @@ export function initArchiveNavigation({activate,mayLeave},doc=document,win=windo
       top();await fade(shell,true);toggle.focus({preventScroll:true});
     }finally{busy=false;}
   }
-  async function home(){
-    if(busy||!current||!mayLeave())return;
-    busy=true;
-    try{
-      closeMenu();await fade(shell,false);
-      current=null;shell.hidden=true;welcome.hidden=false;resetFade(shell);
-      const url=new URL(win.location.href);url.searchParams.delete("tab");win.history.replaceState(null,"",url);
-      doc.title="雙城之下｜世界圖鑑";top();await fade(welcome,true);
-      welcome.querySelector("button").focus({preventScroll:true});
-    }finally{busy=false;}
-  }
   if(current){welcome.hidden=true;shell.hidden=false;activate(current,{updateUrl:false,load:false});}
   else{welcome.hidden=false;shell.hidden=true;}
   toggle.addEventListener("click",()=>menu.hidden?openMenu():closeMenu(true));
-  $("returnWelcome").addEventListener("click",home);
   welcome.querySelectorAll("[data-enter]").forEach(button=>button.addEventListener("click",()=>select(button.dataset.enter)));
   tabs.forEach((tab,i)=>{
     // All menu choices remain directly accessible by keyboard.

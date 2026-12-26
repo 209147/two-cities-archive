@@ -384,9 +384,7 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .hamburger{display:block;width:17px;height:12px;border-top:1px solid currentColor;border-bottom:1px solid currentColor;position:relative}
 .hamburger::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid currentColor}
 .archive-menu{position:absolute;left:0;top:calc(100% + 9px);width:205px;background:#14222b;border:1px solid var(--border);border-radius:6px;box-shadow:0 12px 35px #0007;padding:8px;animation:welcome-in .18s ease both}
-.archive-menu .archive-tabs{display:grid;gap:3px;padding:0 0 7px;margin:0 0 7px;border-bottom:1px solid var(--border)}
-.archive-menu .archive-tabs button,.archive-home{width:100%;min-height:43px;text-align:left;padding:10px 13px;font-size:14px;letter-spacing:.06em;border-radius:4px}
-.archive-home{border:1px solid transparent;color:var(--muted);background:transparent}
-.archive-home:hover{color:var(--gold2);background:var(--surface2)}
+.archive-menu .archive-tabs{display:grid;gap:3px;padding:0;margin:0;border:0}
+.archive-menu .archive-tabs button{width:100%;min-height:43px;text-align:left;padding:10px 13px;font-size:14px;letter-spacing:.06em;border-radius:4px}
 @media(max-width:580px){.welcome-page{padding:36px 24px}.welcome-links button{min-height:56px;font-size:18px}.welcome-rule{margin:20px auto 28px}.archive-menu-toggle{font-size:12px;min-height:36px;padding:7px 11px}#archiveShell .nav{padding-top:10px;min-height:48px}}
 @media(prefers-reduced-motion:reduce){.welcome-page,.archive-menu{animation:none}.welcome-links button{transition:none}}
