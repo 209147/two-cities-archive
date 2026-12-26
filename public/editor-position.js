@@ -1,0 +1,15 @@
+// Dialogs retain their scroll position between opens. Reset after native
+// autofocus so each new editing session starts at the first fields.
+export function openEditorAtTop(dialog){
+  dialog.showModal();
+  dialog.querySelector(".dialog-header button")?.focus({preventScroll:true});
+  dialog.scrollTop=0;
+}
+
+// Inline editors scroll the page to the editing section, not the whole page.
+// Focus its header rather than a field so mobile keyboards don't obscure it.
+export function scrollInlineEditorToTop(host,header){
+  header.tabIndex=-1;
+  header.focus({preventScroll:true});
+  host.scrollIntoView({block:"start",behavior:"instant"});
+}

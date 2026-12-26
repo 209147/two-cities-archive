@@ -1,7 +1,9 @@
+import {initBackToTop} from "./back-to-top.js?v=20261226-editor-top-return";
+import {openEditorAtTop} from "./editor-position.js?v=20261226-editor-top";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261226-profile-stack2";
 import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
-import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261226-profile-stack2";
+import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261226-editor-top";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js";
 (() => {
@@ -306,7 +308,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     state.editing=c?.id||null;state.photos=(c?.photos||[]).filter(p=>p.mime!=="image/gif").map(p=>({id:p.id,url:p.url,mime:p.mime||"image/webp",frameX:frameValue(p.frameX),frameY:frameValue(p.frameY),frameZoom:zoomValue(p.frameZoom)}));state.gif=(c?.photos||[]).find(p=>p.mime==="image/gif")||null;state.saving=false;
     $("editTitle").textContent=c?"編輯人物":"新增人物";
     for(const f of fields)setMentionValue($("editForm").elements[f],c?.[f]||"");
-    $("deleteCharacter").hidden=!c;$("photoInput").value="";$("gifInput").value="";formStatus();renderPhotos();renderGif();state.editBaseline=editSignature();$("editDialog").showModal();
+    $("deleteCharacter").hidden=!c;$("photoInput").value="";$("gifInput").value="";formStatus();renderPhotos();renderGif();state.editBaseline=editSignature();
+    openEditorAtTop($("editDialog"));
   }
   function renderPhotos(){
     const list=$("photoList");list.replaceChildren();$("photoCount").textContent=state.photos.length+" / "+MAX_PHOTOS+" 張";
@@ -510,6 +513,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   $("lightbox").addEventListener("wheel",event=>photoWheel.handle(event),{passive:false});
   $("lightbox").addEventListener("keydown",event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();stepLightbox(event.key==="ArrowLeft"?-1:1);}});
   const archivePages=initArchivePages({api,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,openProfile:(dialog,render)=>profileStack.open(dialog,render),renderCharacterCard:card,cancelCharacterOrder:()=>{if(characterOrderDraft){closeCharacterOrder();render();}},resetCharacterSearch:()=>{$("search").value="";syncSearchIndicator();setSearchOpen(false,false);render();},onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
+  initBackToTop($("backToTop"));
   window.addEventListener("hashchange",syncMode);
   (async()=>{try{await syncMode();await refresh();archivePages.initial();archivePages.refresh("factions");archivePages.refresh("industries");}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();

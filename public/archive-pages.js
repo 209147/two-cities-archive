@@ -1,3 +1,4 @@
+import {openEditorAtTop,scrollInlineEditorToTop} from "./editor-position.js?v=20261226-editor-top";
 import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js";
@@ -668,7 +669,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if((type==="textarea"&&key!=="relatedEvents")||key==="base"||(kind==="industries"&&key==="location")){initMentionEditor(field);setMentionValue(field,record?.[key]||"");}else field.value=record?.[key]||"";
     }
     baseline=signature();
-    if(!inline){entryDialog.showModal();return;}
+    if(!inline){openEditorAtTop(entryDialog);return;}
     const host=node("section","inline-archive-editor"+(record?"":" inline-new-editor")),header=node("div","inline-editor-header");
     const label=(record?"編輯":"新增")+ITEM_NAMES[kind];
     header.append(node("h3","",label),btn("取消","button button-outline",()=>{if(mayClose("entryEditor"))closeInlineEditor();}));
@@ -677,7 +678,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     recordSearch.value="";setEventSearchOpen(false,false);syncSearchIndicator();
     if(record&&(!expanded||expanded.kind!==kind||expanded.id!==record.id))expanded={kind,id:record.id,panel:null,record:null,editable:null};
     render();
-    host.scrollIntoView({block:"nearest",behavior:"smooth"});entryForm.querySelector("input,textarea")?.focus({preventScroll:true});
+    scrollInlineEditorToTop(host,header);
   }
   function mayClose(id){
     if(id==="entryEditor"){if(busy)return false;if(editingKind&&signature()!==baseline&&!confirm("尚有未儲存的修改，確定關閉？"))return false;}

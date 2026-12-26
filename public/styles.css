@@ -309,3 +309,7 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
   .inline-entry-main>.entry-heading>.entry-type{grid-column:1/-1;margin-top:2px}
   .mobile-inline-collapse{display:inline-flex;align-self:start;min-height:32px;padding:4px 10px;font-size:12px;margin-top:2px}
 }
+
+.back-to-top{position:fixed;z-index:8;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:8px 13px;border:1px solid var(--gold);border-radius:6px;background:#192832;color:var(--gold2);font-size:12px;font-weight:650;box-shadow:0 5px 16px #0005}
+.back-to-top span{font-size:18px;line-height:1}.back-to-top:hover{background:#2b3c46;color:#f0dfc0}
+@media(max-width:580px){.back-to-top{right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));min-height:44px}}
