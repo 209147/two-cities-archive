@@ -1,6 +1,6 @@
 import {hasArchiveValue,showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {installCardCarousel} from "./card-carousel.js?v=20261227-gif-carousel-background";
-import {initBackToTop} from "./back-to-top.js?v=20261226-editor-top-return";
+import {initBackToTop} from "./back-to-top.js?v=20261227-compact-top";
 import {openEditorAtTop} from "./editor-position.js?v=20261226-editor-top";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261226-profile-stack2";

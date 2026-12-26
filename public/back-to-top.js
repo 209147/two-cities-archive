@@ -1,11 +1,15 @@
 export function shouldShowBackToTop(scrollTop,scrollHeight,viewportHeight){
-  return scrollTop>1&&scrollHeight>viewportHeight+1;
+  const distance=scrollHeight-viewportHeight;
+  return distance>1&&scrollTop>=Math.min(240,Math.max(2,distance/2));
 }
 
 export function initBackToTop(button,win=window,doc=document){
   const update=()=>{
     const page=doc.scrollingElement||doc.documentElement;
-    button.hidden=!shouldShowBackToTop(win.scrollY,page.scrollHeight,win.innerHeight);
+    const visible=shouldShowBackToTop(win.scrollY,page.scrollHeight,win.innerHeight);
+    button.classList.toggle("is-visible",visible);
+    button.setAttribute("aria-hidden",String(!visible));
+    button.tabIndex=visible?0:-1;
   };
   button.addEventListener("click",()=>{
     const reduced=win.matchMedia("(prefers-reduced-motion: reduce)").matches;
