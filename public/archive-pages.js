@@ -1,9 +1,10 @@
+import {initMapPlaces} from "./map-places.js?v=20261227-world-map";
 import {openEditorAtTop,scrollInlineEditorToTop} from "./editor-position.js?v=20261226-editor-top";
 import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261227-cross-archive";
 
-const PAGE_NAMES={characters:"人物圖鑑",factions:"勢力圖鑑",industries:"產業圖鑑",events:"事件紀錄"};
+const PAGE_NAMES={characters:"人物圖鑑",factions:"勢力圖鑑",industries:"產業圖鑑",events:"事件紀錄",map:"地圖圖鑑"};
 const ITEM_NAMES={factions:"勢力",industries:"產業",events:"事件"};
 const FACTION_FIELDS=[
   ["name","勢力名稱",120,"text",true],["type","勢力類型",120,"text"],
@@ -189,6 +190,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   const categoryControl=node("label","group archive-category-control","分區方式"),categorySelect=node("select");
   categorySelect.id="archiveCategory";categorySelect.setAttribute("aria-label","分區方式");categoryControl.append(categorySelect);
   const categoryMenu=enhanceSelect(categorySelect);
+  const map=initMapPlaces({api,canEdit,data:()=>({characters:characters(),factions:list.factions||[],industries:list.industries||[],events:list.events||[]}),openRecord:(kind,record)=>kind==="characters"?showCharacter(record):showEntry(kind,record),richText,initMentionEditor,setMentionValue,getMentionValue,status});
+
   function categoryOptions(kind){
     return kind==="factions"?factionCategoryOptions(list.factions||[]):industryCategoryOptions(list.industries||[],preview);
   }
@@ -237,23 +240,25 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(!Object.hasOwn(PAGE_NAMES,kind))kind="characters";
     if(active!==kind){
       if(orderBusy)return;
+      if(active==="map"&&!map.mayLeave())return;
       if(inlineEditing&&!mayClose("entryEditor"))return;
       if(expanded&&!canCloseExpanded())return;
       if(active==="characters"){cancelCharacterOrder?.();resetCharacterSearch?.();}
       else if(directoryDrafts[active]){directoryDrafts[active].remove();delete directoryDrafts[active];}
       closeInlineEditor(false);clearExpanded();$("recordSearch").value="";active=kind;setSearchMode(kind);
-    }else if(kind!=="characters"&&recordSearch.parentElement!==searchBox)setSearchMode(kind);
+    }else if(kind!=="characters"&&kind!=="map"&&recordSearch.parentElement!==searchBox)setSearchMode(kind);
     tabs.forEach(tab=>{const selected=tab.dataset.tab===kind;tab.setAttribute("aria-selected",String(selected));tab.tabIndex=selected?0:-1;});
-    $("characterPanel").hidden=kind!=="characters";$("recordPanel").hidden=kind==="characters";
+    $("characterPanel").hidden=kind!=="characters";$("recordPanel").hidden=kind==="characters"||kind==="map";$("mapPanel").hidden=kind!=="map";
     $("recordPanel").setAttribute("aria-labelledby",kind==="events"?"tabEvents":kind==="industries"?"tabIndustries":"tabFactions");
     $("heroTab").textContent=PAGE_NAMES[kind];$("footerTab").textContent=PAGE_NAMES[kind];
     document.title="雙城之下｜"+PAGE_NAMES[kind];
-    $("newCharacter").hidden=kind!=="characters";$("newArchiveEntry").hidden=kind==="characters";
-    $("newArchiveEntry").textContent=kind==="characters"?"":"＋ 新增"+ITEM_NAMES[kind];
+    $("newCharacter").hidden=kind!=="characters";$("newArchiveEntry").hidden=kind==="characters"||kind==="map";
+    $("newArchiveEntry").textContent=kind==="characters"||kind==="map"?"":"＋ 新增"+ITEM_NAMES[kind];
     $("timelineOrderControl").hidden=true;
     if(updateUrl){const url=new URL(location.href);if(kind==="characters")url.searchParams.delete("tab");else url.searchParams.set("tab",kind);history.replaceState(null,"",url);}
     render();
-    if(load&&kind!=="characters"&&!pending[kind])refresh(kind);
+    if(kind==="map")map.refresh();
+    else if(load&&kind!=="characters"&&!pending[kind])refresh(kind);
     if(load&&kind==="industries"&&!list.factions&&!pending.factions)refresh("factions");
   }
   function refresh(kind,{keepCachedOnError=false}={}){
@@ -460,6 +465,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     searchButton.disabled=!!inlineEditing;
     directoryOrderButton.hidden=active==="characters"||!canEdit()||!list[active]||!!errors[active]||!!directoryDrafts[active];
     directoryOrderButton.disabled=!!inlineEditing||!!pending[active]||!list[active]?.length;
+    if(active==="map"){map.render();return;}
     if(active==="characters")return;
     directoryOrderButton.textContent=directoryOrderLabel(active);
     const kind=active,root=$("recordList"),label=ITEM_NAMES[kind];
@@ -798,7 +804,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   });
   recordSearch.addEventListener("input",()=>{syncSearchIndicator();render();});
   recordSearch.addEventListener("keydown",e=>{if(active!=="characters"&&e.key==="Escape"){e.preventDefault();setEventSearchOpen(false);}});
-  $("newArchiveEntry").addEventListener("click",()=>{if(active!=="characters")openEditor(active);});
+  $("newArchiveEntry").addEventListener("click",()=>{if(active!=="characters"&&active!=="map")openEditor(active);});
   return {activate,render,mayClose,refresh,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
 }
 

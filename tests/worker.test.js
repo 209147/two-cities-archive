@@ -352,3 +352,21 @@ test("event additional fields persist across repeated edits and legacy payloads"
   assert.equal((await call(env,"/api/events","POST",{...original,id,background:""},cookie)).status,200);
   assert.equal((await (await call(env,"/api/events")).json()).entries[0].background,"");
 });
+
+test("world-map place customizations persist, are editor-only and do not alter other archives",async()=>{
+  const env=makeEnv();
+  assert.deepEqual((await (await call(env,"/api/map-places")).json()).places,[]);
+  const place={name:"月灣",city:"臨港市",type:"港灣",intro:"介紹",details:"地標"};
+  assert.equal((await call(env,"/api/map-places","POST",place)).status,401);
+  const login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  assert.equal((await call(env,"/api/map-places","POST",place,cookie)).status,200);
+  assert.equal((await call(env,"/api/map-places","POST",{...place,intro:"更新"},cookie)).status,200);
+  assert.equal((await call(env,"/api/map-places","POST",{...place,city:"青陵市",intro:"不同城市"},cookie)).status,200);
+  const result=(await (await call(env,"/api/map-places")).json()).places;
+  assert.equal(result.length,2);assert.equal(result.find(p=>p.city==="臨港市").intro,"更新");
+  assert.equal((await call(env,"/api/map-places","POST",{name:"\n"},cookie)).status,400);
+  assert.equal((await call(env,"/api/map-places","DELETE",place)).status,401);
+  assert.equal((await call(env,"/api/map-places","DELETE",place,cookie)).status,200);
+  assert.equal((await (await call(env,"/api/map-places")).json()).places.length,1);
+  assert.deepEqual((await (await call(env,"/api/characters")).json()).characters,[]);
+});

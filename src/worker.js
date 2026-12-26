@@ -269,6 +269,10 @@ async function ensureArchive(env){
   )`).run();
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS archive_kind ON archive_entries(kind)").run();
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS event_comment_event ON event_comments(event_id,created_at)").run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS map_places (
+    city TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL,
+    updated_at TEXT NOT NULL, PRIMARY KEY(city,name)
+  )`).run();
   archiveReady.add(env.DB);
 }
 function archiveText(value,max){
@@ -351,18 +355,41 @@ async function addComment(req,env,id){
     .bind(commentId,id,author,content,new Date().toISOString()).run();
   return json({id:commentId},201);
 }
+async function listMapPlaces(env){
+  await ensureArchive(env);
+  const rows=(await env.DB.prepare("SELECT city,name,data FROM map_places ORDER BY city,name").all()).results||[];
+  return json({places:rows.map(row=>({...JSON.parse(row.data),city:row.city,name:row.name,saved:true}))});
+}
+async function writeMapPlace(req,env,remove=false){
+  await ensureArchive(env);
+  const input=await parseJson(req);
+  if(!input||typeof input!=="object"||Array.isArray(input))fail(400,"地點資料格式不正確。");
+  const name=archiveText(input.name,120),city=archiveText(input.city,120);
+  if(!name||name===city||/[\r\n]/.test(name+city))fail(400,"地點名稱不正確。");
+  if(remove){
+    // Delete only the custom data, never existing map artwork or other archive records.
+    await env.DB.prepare("DELETE FROM map_places WHERE city=? AND name=?").bind(city,name).run();
+  }else{
+    const data={type:archiveText(input.type,120),intro:archiveText(input.intro,16000),details:archiveText(input.details,16000)};
+    await env.DB.prepare(`INSERT INTO map_places(city,name,data,updated_at) VALUES(?,?,?,?)
+       ON CONFLICT(city,name) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`).bind(city,name,JSON.stringify(data),new Date().toISOString()).run();
+  }
+  return json({ok:true});
+}
 async function api(req,env,path){
   const method=req.method;
   if(!["GET","HEAD"].includes(method))checkMutation(req);
   const entryPath=path.match(/^\/api\/(factions|industries|events)(?:\/([0-9a-fA-F-]{36}))?$/);
   const commentPath=path.match(/^\/api\/events\/([0-9a-fA-F-]{36})\/comments(?:\/([0-9a-fA-F-]{36}))?$/);
   if(entryPath&&!entryPath[2]&&method==="GET")return json({entries:await listEntries(env,entryPath[1])});
+  if(path==="/api/map-places"&&method==="GET")return listMapPlaces(env);
   if(path==="/api/characters"&&method==="GET")return json({characters:await listCharacters(env)});
   if(path.startsWith("/api/photos/")&&method==="GET")return getPhoto(env,path.slice(12));
   if(path==="/api/session"&&method==="GET")return json({authorized:await validSession(req,env)});
   if(path==="/api/login"&&method==="POST")return login(req,env);
   if(path==="/api/logout"&&method==="POST")return json({authorized:false},200,{"Set-Cookie":sessionCookie(req,"",0)});
   if(!await validSession(req,env))fail(401,"請先輸入編輯密碼。");
+  if(path==="/api/map-places"&&["POST","DELETE"].includes(method))return writeMapPlace(req,env,method==="DELETE");
   if(commentPath&&!commentPath[2]&&method==="GET")return listComments(env,commentPath[1]);
   const orderPath=path.match(/^\/api\/(factions|industries|events)\/order$/);
   if(orderPath&&method==="POST")return saveArchiveOrder(req,env,orderPath[1]);

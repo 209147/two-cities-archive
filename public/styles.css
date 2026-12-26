@@ -329,3 +329,31 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .detail-events .record-meta{margin:0}
 
 .detail-dialog .comment-list{max-height:45vh;overflow-y:auto;overscroll-behavior:contain}
+
+/* Fictional world map: retain the supplied artwork and layer accessible hit areas. */
+.map-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.map-nav button[aria-pressed=true],.map-area-grid button[aria-pressed=true]{border-color:var(--gold);color:var(--gold2);background:var(--surface2)}
+.map-board{border:1px solid var(--border);border-radius:7px;overflow:hidden;background:#09151d}
+.map-image-frame{position:relative;width:100%;overflow:hidden;isolation:isolate}
+.map-image{position:absolute;display:block;max-width:none;object-fit:fill;pointer-events:none;user-select:none}
+.map-hotspot{position:absolute;transform:translate(-50%,-50%);z-index:1;min-width:24px;min-height:22px;background:transparent;color:transparent;border:1px solid transparent;border-radius:5px;cursor:pointer;padding:0;font-size:0;line-height:1}
+.map-hotspot:hover,.map-hotspot:focus-visible,.map-hotspot.is-selected{outline:2px solid var(--gold2);outline-offset:1px;background:#d5b67c29;box-shadow:0 0 12px #e3c38c44}
+.map-unmapped{padding:60px 20px;text-align:center;color:var(--muted)}
+.map-area-selector{margin-top:16px}
+.map-area-grid{display:flex;gap:8px;flex-wrap:wrap;padding:14px}
+.map-place-detail,.map-place-form{margin-top:16px}
+.map-detail-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.map-detail-heading .entry-name{margin:0}
+.map-relations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
+.map-related-links{display:flex;flex-wrap:wrap;gap:8px 12px}
+.map-place-form{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:20px}
+.map-place-form h3{color:var(--gold2);margin:0 0 15px}
+#mapPanel .section-heading{margin-bottom:12px}
+@media(max-width:580px){
+  .archive-tabs button{font-size:12px;letter-spacing:0;padding:8px 2px}
+  .map-hotspot{min-width:20px;min-height:16px}
+  .map-nav{gap:5px}
+  .map-nav .button,.map-area-grid .button{font-size:12px;padding:7px 10px}
+  .map-relations{grid-template-columns:1fr}
+  .map-place-form{padding:14px}
+}

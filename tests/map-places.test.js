@@ -1,0 +1,32 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {MAP_SEEDS,mapDirectory,placeKey,placeRelations} from "../public/map-places.js";
+test("map preserves supplied city and district names, and custom descriptions do not replace map coordinates",()=>{
+  const saved=[{name:"月灣",city:"臨港市",intro:"港灣娛樂區",saved:true},{name:"北門",city:"青陵市",saved:true}];
+  const entries=mapDirectory(saved,[{city:"青陵市"},{city:"京川市"},{city:"海外"}]);
+  const bay=entries.find(p=>p.name==="月灣");
+  assert.equal(bay.intro,"港灣娛樂區");assert.equal(bay.x,850);assert.equal(bay.seed,true);
+  assert.equal(entries.filter(p=>p.name==="京川市").length,1);
+  assert.ok(entries.some(p=>p.name==="青陵市"&&!p.city&&!p.bounds));
+  assert.ok(entries.some(p=>p.name==="北門"&&p.city==="青陵市"));
+  assert.equal(MAP_SEEDS.length,18);
+  for(const district of MAP_SEEDS.filter(p=>p.city)){
+    const [x,y,w,h]=MAP_SEEDS.find(p=>p.name===district.city).bounds;
+    assert.ok(district.x>=x&&district.x<=x+w&&district.y>=y&&district.y<=y+h);
+  }
+});
+test("automatic relations distinguish city-level characters, area locations, and ambiguous district names",()=>{
+  const directory=mapDirectory([{name:"月灣",city:"青陵市"}]);
+  const bay=directory.find(p=>p.name==="月灣"&&p.city==="臨港市");
+  const city=directory.find(p=>p.name==="臨港市"&&!p.city);
+  const data={characters:[{id:"p",city:"臨港市"},{id:"q",city:"京川市"}],
+    factions:[{id:"f",base:"京川市",outposts:"臨港市・月灣\n京川市・中城區"}],
+    industries:[{id:"i",location:"臨港市・月灣"},{id:"j",location:"青陵市・月灣"},{id:"k",location:"月灣"}],
+    events:[{id:"e",location:"臨港市・月灣"}]};
+  const r=placeRelations(bay,directory,data);
+  assert.deepEqual(r.characters,[]);assert.deepEqual(r.factions.map(e=>e.id),["f"]);
+  assert.deepEqual(r.industries.map(e=>e.id),["i"]);assert.deepEqual(r.events.map(e=>e.id),["e"]);
+  assert.deepEqual(placeRelations(city,directory,data).characters.map(e=>e.id),["p"]);
+  assert.deepEqual(placeRelations(city,directory,data).industries.map(e=>e.id),["i"]);
+  assert.notEqual(placeKey(bay),placeKey({city:"青陵市",name:"月灣"}));
+});

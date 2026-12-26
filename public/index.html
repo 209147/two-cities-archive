@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#101a21">
 <title>雙城之下｜人物圖鑑</title>
-<link rel="stylesheet" href="./styles.css?v=20261227-gif-carousel-background">
-<script type="module" src="./app.js?v=20261227-gif-carousel-background"></script>
+<link rel="stylesheet" href="./styles.css?v=20261227-world-map">
+<script type="module" src="./app.js?v=20261227-world-map"></script>
 </head>
 <body spellcheck="false">
 <header class="topbar"><div class="container nav">
@@ -31,6 +31,7 @@
 <button type="button" id="tabFactions" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="factions" tabindex="-1">勢力圖鑑</button>
 <button type="button" id="tabIndustries" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="industries" tabindex="-1">產業圖鑑</button>
 <button type="button" id="tabEvents" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="events" tabindex="-1">事件紀錄</button>
+<button type="button" id="tabMap" role="tab" aria-controls="mapPanel" aria-selected="false" data-tab="map" tabindex="-1">地圖圖鑑</button>
 </nav>
 <section id="adminbar" class="adminbar" hidden>
 <div><strong>編輯模式</strong><span>修改儲存後將即時同步至雲端</span></div>
@@ -44,6 +45,7 @@
 <div class="record-controls"><input id="recordSearch" type="search" spellcheck="false" aria-label="搜尋紀錄" placeholder="搜尋名稱或關鍵字"><label id="timelineOrderControl" class="group" hidden>排序 <select id="timelineOrder"><option value="asc">時間正序</option><option value="desc">時間倒序</option></select></label></div></div>
 <div id="recordList" aria-live="polite"></div>
 </section>
+<section id="mapPanel" role="tabpanel" aria-labelledby="tabMap" hidden></section>
 </div>
 </main>
 <footer class="container footer"><span>雙城之下 · WORLD ARCHIVE</span><span id="footerTab">人物圖鑑</span></footer>
