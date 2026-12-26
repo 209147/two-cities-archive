@@ -10,3 +10,9 @@ test("root opens welcome, while explicit links and edit mode preserve direct acc
   assert.equal(initialArchiveView(root+"?tab=map#edit"),"map");
   assert.equal(initialArchiveView(root+"?tab=invalid"),null);
 });
+
+test("refresh always returns to welcome, including direct archive URLs and edit mode",()=>{
+  for(const url of ["https://example.com/","https://example.com/?tab=map","https://example.com/?tab=characters#edit","https://example.com/#edit"])
+    assert.equal(initialArchiveView(url,"reload"),null);
+  assert.equal(initialArchiveView("https://example.com/?tab=map","navigate"),"map");
+});

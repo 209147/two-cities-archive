@@ -1,5 +1,6 @@
 const KINDS=["characters","map","factions","industries","events"];
-export function initialArchiveView(url){
+export function initialArchiveView(url,navigationType){
+  if(navigationType==="reload")return null;
   const parsed=new URL(url);
   const tab=parsed.searchParams.get("tab");
   return KINDS.includes(tab)?tab:parsed.hash==="#edit"?"characters":null;
@@ -9,7 +10,14 @@ export function initArchiveNavigation({activate},doc=document,win=window){
   const $=id=>doc.getElementById(id);
   const welcome=$("welcome"),shell=$("archiveShell"),menu=$("archiveMenu"),toggle=$("archiveMenuToggle");
   const tabs=[...$("archiveTabs").querySelectorAll("[data-tab]")];
-  let current=initialArchiveView(win.location.href),busy=false;
+  const navigationType=win.performance?.getEntriesByType?.("navigation")?.[0]?.type;
+  let current=initialArchiveView(win.location.href,navigationType),busy=false;
+  if(navigationType==="reload"){
+    const url=new URL(win.location.href);
+    url.searchParams.delete("tab");
+    if(url.hash==="#edit")url.hash="";
+    win.history.replaceState(null,"",url);
+  }
   const reduced=()=>win.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const top=()=>win.scrollTo({top:0,behavior:"instant"});
   const closeMenu=(focus=false)=>{
