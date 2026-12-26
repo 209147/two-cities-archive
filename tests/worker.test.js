@@ -234,7 +234,7 @@ test("editor can persist independent faction and member order without changing r
   const a=await create("/api/factions",{name:"甲會",base:"臨港市",outposts:"總部"});
   const b=await create("/api/factions",{name:"乙會"});
   const x=await create("/api/characters",{character:{...person,name:"甲",faction:"甲會"},photos:[]});
-  const y=await create("/api/characters",{character:{...person,name:"乙",faction:"甲會"},photos:[]});
+  const y=await create("/api/characters",{character:{...person,name:"乙",faction:"",family:"甲會"},photos:[]});
   const order=(body,auth=cookie)=>call(env,"/api/factions/order","POST",body,auth);
   assert.equal((await order({ids:[b,a]},null)).status,401);
   assert.equal((await order({ids:[a,a]})).status,400);
@@ -334,4 +334,21 @@ test("archive directory ordering persists independently for factions, industries
     assert.equal(entries.find(e=>e.id===a).directoryOrder,1);
     assert.equal(entries.find(e=>e.id!==a&&e.id!==b).directoryOrder,undefined);
   }
+});
+
+test("event additional fields persist across repeated edits and legacy payloads",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  const original={title:"核心",time:"劇情第一天",people:"涉及人物",details:"內容",relatedEvents:"其他事件\n未建立",background:"背景",otherRelated:"其他相關"};
+  const created=await call(env,"/api/events","POST",original,cookie);
+  assert.equal(created.status,201);
+  const {id}=await created.json();
+  assert.equal((await call(env,"/api/events","POST",{id,title:original.title,time:original.time,people:original.people,details:"更新內容"},cookie)).status,200);
+  const {entries}=await (await call(env,"/api/events")).json();
+  assert.equal(entries.length,1);
+  assert.equal(entries[0].id,id);
+  for(const key of ["people","relatedEvents","background","otherRelated"])assert.equal(entries[0][key],original[key]);
+  assert.equal(entries[0].details,"更新內容");
+  assert.equal((await call(env,"/api/events","POST",{...original,id,background:""},cookie)).status,200);
+  assert.equal((await (await call(env,"/api/events")).json()).entries[0].background,"");
 });

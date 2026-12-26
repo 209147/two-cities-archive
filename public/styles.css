@@ -257,3 +257,6 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .inline-editor-header .button{min-height:32px;padding:5px 11px}
 .inline-archive-editor .form-actions{justify-content:space-between}
 @media(max-width:420px){.inline-archive-editor .form-grid{grid-template-columns:1fr}.inline-new-editor{padding:14px}}
+
+.related-event-list{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75}
+.detail-meta .character-mention{justify-self:start;text-align:left}

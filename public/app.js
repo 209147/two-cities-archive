@@ -1,4 +1,4 @@
-import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-inline-editor1";
+import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-five1";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js";
 (() => {
@@ -143,7 +143,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   }
   async function refresh(){
     const data=await api("/api/characters");
-    state.characters=Array.isArray(data.characters)?data.characters:[];state.loading=false;updateStats();render();archivePages.render();
+    state.characters=Array.isArray(data.characters)?data.characters:[];state.loading=false;updateStats();render();archivePages.render();archivePages.refreshMembers();
   }
   const mentionEditors=new WeakMap();let mentionMenuId=0;
   function appendRich(root,nodes){
@@ -260,7 +260,15 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     }else top.append(portrait(c));
     info.append(el("h3","detail-name",c.name),el("p","detail-role",c.role||"身分未設定"));
     const meta=el("div","detail-meta");
-    for(const f of ["city","family","faction","age","persona"]){const d=el("div",f==="persona"?"detail-persona":"");d.append(el("small","",labels[f]),(f==="persona"?richText(c[f]||"未設定"):el("span","",c[f]||"未設定")));meta.append(d);}
+    for(const f of ["city","family","faction","age","persona"]){
+      const d=el("div",f==="persona"?"detail-persona":""),value=f==="persona"?richText(c[f]||"未設定"):el("span","",c[f]||"未設定");
+      d.append(el("small","",labels[f]),value);meta.append(d);
+      if((f==="faction"||f==="family")&&c[f])archivePages.lookupFaction(c[f]).then(record=>{
+        if(!record||!value.isConnected)return;
+        const link=button(c[f],"character-mention",()=>archivePages.openFaction(record,()=>$("detailDialog").close()));
+        link.setAttribute("aria-label","查看勢力 "+record.name);value.replaceWith(link);
+      });
+    }
     info.append(meta);
     if(mode()&&state.authorized){const actions=el("div","form-actions");actions.append(button("編輯人物","button button-gold",()=>{$("detailDialog").close();openEditor(c);}));info.append(actions);}
     top.append(info);root.append(top);
@@ -384,6 +392,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   async function save(e){
     e.preventDefault();if(state.uploading||state.saving)return;
     state.saving=true;$("saveCharacter").disabled=true;formStatus("正在儲存人物與照片…");
+    const controls=[...$("editForm").querySelectorAll("input,textarea,button")].filter(el=>!el.disabled);controls.forEach(el=>el.disabled=true);
     const character=Object.fromEntries(fields.map(f=>[f,getMentionValue($("editForm").elements[f])]));
     if(state.editing)character.id=state.editing;
     try{
@@ -397,10 +406,17 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
         photos.push({stageId:result.stageId,...frame});
       }
       formStatus("正在儲存人物…");
-      await api("/api/characters",{method:"POST",body:{character,photos}});$("editDialog").close();status("人物資料已儲存。");await refresh();
+      const result=await api("/api/characters",{method:"POST",body:{character,photos}});
+      state.editing=result.id;
+      const saved=orderedPhotos.map((p,i)=>{const id=photos[i].id||photos[i].stageId;return {id,url:"/api/photos/"+id,mime:p.mime,...(p.mime==="image/gif"?{}:{frameX:photos[i].frameX,frameY:photos[i].frameY,frameZoom:photos[i].frameZoom})};});
+      state.photos=saved.filter(p=>p.mime!=="image/gif");state.gif=saved.find(p=>p.mime==="image/gif")||null;
+      $("editTitle").textContent="編輯人物";$("deleteCharacter").hidden=false;renderPhotos();renderGif();
+      state.editBaseline=JSON.stringify([fields.map(f=>character[f]),state.photos.map(p=>[p.id,frameValue(p.frameX),frameValue(p.frameY),zoomValue(p.frameZoom)]),state.gif?.id||null]);
+      formStatus("人物資料已儲存。");status("人物資料已儲存。");
+      try{await refresh();}catch(err){formStatus("人物已儲存，但名錄重新載入失敗："+err.message,true);}
     }
     catch(e){formStatus(e.message,true);if(e.status===401){$("editDialog").close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}}
-    finally{state.saving=false;$("saveCharacter").disabled=false;}
+    finally{controls.forEach(el=>el.disabled=false);state.saving=false;$("saveCharacter").disabled=false;}
   }
   async function remove(){
     if(!state.editing||state.saving||!confirm("確定刪除此人物及所有照片？此操作無法復原。"))return;
@@ -472,7 +488,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   $("nextPhoto").addEventListener("click",()=>{if(state.lightboxIndex<state.lightbox.length-1){state.lightboxIndex++;updateLightbox();}});
   const archivePages=initArchivePages({api,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   window.addEventListener("hashchange",syncMode);
-  (async()=>{try{await syncMode();await refresh();archivePages.initial();}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
+  (async()=>{try{await syncMode();await refresh();archivePages.initial();archivePages.refresh("factions");}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();
 
 

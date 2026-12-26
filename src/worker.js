@@ -251,7 +251,7 @@ const archiveReady=new WeakSet();
 const ENTRY_FIELDS={
   factions:{name:120,type:120,established:160,base:240,leader:240,size:160,scope:400,intro:16000,structure:12000,outposts:12000,members:12000,history:16000},
   industries:{name:120,type:120,owner:240,location:400,intro:24000},
-  events:{title:240,time:240,sortTime:32,location:400,people:8000,details:24000}
+  events:{title:240,time:240,sortTime:32,location:400,people:8000,relatedEvents:8000,background:24000,details:24000,otherRelated:16000}
 };
 async function ensureArchive(env){
   if(archiveReady.has(env.DB))return;
@@ -288,6 +288,7 @@ function archiveEntry(kind,body){
   if(kind==="factions"&&!data.name)fail(400,"勢力名稱不得空白。");
   if(kind==="industries"&&!data.name)fail(400,"產業名稱不得空白。");
   if(kind==="events"){
+    if(body.id)for(const key of ["relatedEvents","background","otherRelated"])if(!Object.hasOwn(body,key))delete data[key];
     if(!data.title||!data.time)fail(400,"核心事件與發生時間不得空白。");
     if(data.sortTime&&!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(data.sortTime))fail(400,"排序時間格式不正確。");
   }
@@ -325,7 +326,7 @@ async function saveArchiveOrder(req,env,kind){
     await existingEntry(env,"factions",body.factionId);
     const row=await env.DB.prepare("SELECT data FROM archive_entries WHERE id=? AND kind='factions'").bind(body.factionId).first();
     const name=JSON.parse(row.data).name;
-    const members=((await env.DB.prepare("SELECT id,faction FROM characters").all()).results||[]).filter(c=>c.faction?.trim()===name.trim());
+    const members=((await env.DB.prepare("SELECT id,faction,family FROM characters").all()).results||[]).filter(c=>[c.faction,c.family].some(value=>value?.trim()===name.trim()));
     if(ids.length!==members.length||ids.some(id=>!members.some(c=>c.id===id)))fail(409,"成員名單已有變動，請重新開啟檔案。");
     await env.DB.prepare("UPDATE archive_entries SET data=json_set(data,'$.memberOrder',json(?)),updated_at=? WHERE id=? AND kind='factions'").bind(JSON.stringify(ids),now,body.factionId).run();
   }else{
