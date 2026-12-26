@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#101a21">
 <title>雙城之下｜世界圖鑑</title>
-<link rel="stylesheet" href="./styles.css?v=20261227-menu-no-return">
-<script type="module" src="./app.js?v=20261227-menu-no-return"></script>
+<link rel="stylesheet" href="./styles.css?v=20261227-current-menu-label">
+<script type="module" src="./app.js?v=20261227-current-menu-label"></script>
 </head>
 <body spellcheck="false">
 <main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
@@ -28,7 +28,7 @@
 <div id="archiveShell" hidden>
 <header class="topbar"><div class="container nav">
 <div class="archive-navigation" id="archiveNavigation">
-<button type="button" class="button button-outline archive-menu-toggle" id="archiveMenuToggle" aria-expanded="false" aria-controls="archiveMenu"><span class="hamburger" aria-hidden="true"></span><span>圖鑑選單</span></button>
+<button type="button" class="button button-outline archive-menu-toggle" id="archiveMenuToggle" aria-expanded="false" aria-controls="archiveMenu"><span class="hamburger" aria-hidden="true"></span><span id="archiveMenuLabel">人物圖鑑</span></button>
 <div id="archiveMenu" class="archive-menu" hidden>
 <nav class="archive-tabs" role="tablist" id="archiveTabs" aria-label="圖鑑分頁">
 <button type="button" id="tabCharacters" role="tab" aria-controls="characterPanel" aria-selected="true" data-tab="characters">人物圖鑑</button>
