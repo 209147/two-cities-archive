@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {createCardCarousel,swipePhotoStep,installCardCarousel} from "../public/card-carousel.js";
 
 test("hover starts one 2.5-second timer, cycles in order, resets on exit",()=>{
@@ -48,11 +49,19 @@ test("desktop hover works even with reduced animations and warms the next photo"
     return img;
   }};
   const win={matchMedia:query=>({matches:query.includes("reduce")||query.includes("any-hover")}),setInterval(fn,ms){assert.equal(ms,2500);tick=fn;timers++;return 1;},clearInterval(){clears++;},setTimeout(fn){fn();}};
-  installCardCarousel(card,portrait,[{url:"cover"},{url:"second"}],{prepareImage(){},win,doc});
+  installCardCarousel(card,portrait,[{url:"cover"},{url:"second",mime:"image/gif"}],{prepareImage(){},win,doc});
   handlers.pointerenter({pointerType:"mouse"});handlers.mouseenter();handlers.pointermove({pointerType:"mouse"});
   assert.equal(timers,1);assert.deepEqual(created,["second"]);assert.equal(shown.length,0);
-  tick();await Promise.resolve();assert.equal(shown[0].url,"second");
+  tick();await Promise.resolve();assert.equal(shown[0].url,"second");assert.match(shown[0].className,/\bis-gif\b/);
   handlers.pointerleave({pointerType:"mouse"});assert.equal(clears,1);
   handlers.mouseenter();assert.equal(timers,2);
   handlers.mouseleave();
+});
+
+// Transparent slide pixels must be painted on an opaque surface, never the previous photo.
+test("transparent carousel slides have an opaque backing and GIFs switch without fading",()=>{
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  const slide=css.match(/\.card-carousel \.card-carousel-image\{([^}]+)\}/)?.[1];
+  assert.match(slide,/background:radial-gradient\(ellipse at 50% 35%,#2c414d,#17252e 70%\)/);
+  assert.match(css,/\.card-carousel \.card-carousel-image\.is-gif\{transition:none\}/);
 });

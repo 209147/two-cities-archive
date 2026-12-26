@@ -36,7 +36,7 @@ export function installCardCarousel(card,portrait,photos,{prepareImage,win=windo
     if(index===0)return null;
     if(prepared?.index===index)return prepared;
     const img=doc.createElement("img");
-    img.className="card-carousel-image";img.alt="";img.setAttribute("aria-hidden","true");img.draggable=false;
+    img.className="card-carousel-image"+(photos[index].mime==="image/gif"?" is-gif":"");img.alt="";img.setAttribute("aria-hidden","true");img.draggable=false;
     prepareImage(img,photos[index]);
     const ready=new Promise(resolve=>{
       img.addEventListener("load",()=>resolve(true),{once:true});
