@@ -46,6 +46,27 @@ export function orderArchiveEntries(kind,entries){
   return [...entries].sort((a,b)=>(rank(a)-rank(b))||fallback(a,b));
 }
 export const orderFactions=orderCharacters;
+const categoryValue=value=>String(value||"").trim();
+export function factionCategoryOptions(entries){
+  const types=[...new Set(entries.map(e=>categoryValue(e.type)))];
+  return [{value:"",label:"不分區"},...types.filter(Boolean).sort(compareNames).map(type=>({value:"type:"+type,label:type})),...(types.includes("")?[{value:"type:",label:"未設定類型"}]:[])];
+}
+export function archiveCategoryGroups(kind,entries,selection,format=value=>value){
+  const sorted=orderArchiveEntries(kind,entries);
+  if(kind==="factions"){
+    if(!selection.startsWith("type:"))return [{name:"全部勢力",entries:sorted}];
+    const type=selection.slice(5);
+    return [{name:type||"未設定類型",entries:sorted.filter(e=>categoryValue(e.type)===type)}];
+  }
+  if(kind!=="industries"||!["owner","location"].includes(selection))return [{name:"全部產業",entries:sorted}];
+  const groups=new Map();
+  for(const entry of sorted){
+    const key=categoryValue(format(entry[selection]||""));
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(entry);
+  }
+  return [...groups].sort(([a],[b])=>a===b?0:!a?1:!b?-1:compareNames(a,b)).map(([name,entries])=>({name:name||"未分類",entries}));
+}
 export function expandedRowEnd(index,count,columns){
   return Math.min(count-1,(Math.floor(index/columns)+1)*columns-1);
 }
@@ -71,7 +92,7 @@ const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.classNa
 const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
 
 export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,status,onUnauthorized}){
-  const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={};
+  const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={factions:"",industries:""};
   let active="characters",editing=null,editingKind=null,busy=false,baseline="",currentDetail=null,commentBusy=false,commentField=null,detailGeneration=0,orderBusy=false,expanded=null,industryLayout=null,inlineEditing=null;
   const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:kind==="industries"?INDUSTRY_FIELDS:EVENT_FIELDS;
   const nameOf=(kind,record)=>kind==="events"?record.title:record.name;
@@ -93,6 +114,27 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   const directoryOrderButton=btn("調整名錄順序","button button-outline directory-order-button",openDirectoryOrder);
   directoryOrderButton.id="archiveOrderButton";directoryOrderButton.hidden=true;
   recordHeading.before(titleLine);titleLine.append(recordHeading,searchButton,eventSearchPanel);recordHeading.closest(".section-heading").append(directoryOrderButton);
+  const categoryControl=node("label","group archive-category-control","分區方式"),categorySelect=node("select");
+  categorySelect.id="archiveCategory";categorySelect.setAttribute("aria-label","分區方式");categoryControl.append(categorySelect);
+  function categoryOptions(kind){
+    return kind==="factions"?factionCategoryOptions(list.factions||[]):[{value:"",label:"不分區"},{value:"owner",label:"所屬勢力"},{value:"location",label:"所在地點"}];
+  }
+  function updateCategoryControl(kind){
+    const options=categoryOptions(kind);
+    if(!options.some(o=>o.value===categorySelections[kind]))categorySelections[kind]="";
+    categorySelect.replaceChildren(...options.map(o=>{const option=node("option","",o.label);option.value=o.value;return option;}));
+    categorySelect.value=categorySelections[kind];categorySelect.disabled=!!inlineEditing;
+  }
+  categorySelect.addEventListener("change",()=>{
+    if(inlineEditing||busy){categorySelect.value=categorySelections[active];return;}
+    categorySelections[active]=categorySelect.value;render();categorySelect.focus({preventScroll:true});
+  });
+  function categoryPanel(root,name,count,first){
+    const panel=node("section","group-panel archive-category-panel"),heading=node("div","group-title"),left=node("span","",name),right=node("div","group-title-actions");
+    if(count>0)left.append(document.createTextNode(" "),node("small","",count+" 筆"+ITEM_NAMES[active]));
+    if(first)right.append(categoryControl);
+    heading.append(left,right);panel.append(heading);root.append(panel);return panel;
+  }
   function syncSearchIndicator(){
     const hasQuery=Boolean(recordSearch.value.trim());
     searchButton.classList.toggle("has-query",hasQuery);
@@ -267,6 +309,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(expanded?.kind===kind&&list[kind]&&!list[kind].some(e=>e.id===expanded.id))clearExpanded();
     $("recordHeading").textContent=kind==="events"?"事件時間線":label+"名錄";
     $("recordSearch").placeholder=kind==="factions"?"搜尋勢力名稱或關鍵字":kind==="industries"?"搜尋產業、品牌、集團或所在地":"搜尋事件、時間、涉及人物或地點";
+    const keepCategoryFocus=document.activeElement===categorySelect;
     root.replaceChildren();
     if(inlineEditing?.kind===kind&&(!inlineEditing.id||!list[kind]?.some(e=>e.id===inlineEditing.id)||errors[kind]))root.append(inlineEditing.host);
     if(directoryDrafts[kind]){$("recordCount").textContent="共 "+list[kind].length+" 筆"+label;root.append(directoryDrafts[kind]);return;}
@@ -277,28 +320,42 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(!list[kind]){$("recordCount").textContent="載入中…";root.append(node("div","group-panel empty","正在載入"+label+"資料…"));return;}
     const query=$("recordSearch").value.trim().toLocaleLowerCase();
     const entries=list[kind].filter(entry=>!query||fieldsFor(kind).map(([key])=>display(entry[key])).join(" ").toLocaleLowerCase().includes(query));
-    $("recordCount").textContent="共 "+entries.length+" 筆"+label;
-    if(!entries.length){const message=query?"沒有符合搜尋條件的"+label+"。":canEdit()?"尚無"+label+"，點擊「新增"+label+"」建立第一筆紀錄。":"目前尚無"+label+"紀錄。";root.append(node("div","group-panel empty",message));return;}
     if(kind!=="events"){
-      const grid=node("div","faction-grid"),cards=[];let selected=null;
-      for(const entry of orderArchiveEntries(kind,entries)){
-        const card=btn("","faction-card",()=>kind==="industries"?toggleInline(kind,entry):showEntry(kind,entry));
-        if(kind==="industries"&&prepareInlineCard(card,kind,entry))selected={entry,index:cards.length};
-        cards.push(card);
-        card.setAttribute("aria-label","查看"+label+" "+entry.name);
-        card.append(node("div","faction-type",entry.type||"類型未設定"),node("h3","faction-name",entry.name));
-        if(kind==="factions"){
-          if(entry.base)card.append(node("p","record-meta",preview(entry.base)));
-          if(entry.leader)card.append(node("p","record-meta","首領："+preview(entry.leader)));
-        }else{
-          if(entry.owner)card.append(node("p","record-meta",preview(entry.owner)));
-          if(entry.location)card.append(node("p","record-meta",preview(entry.location)));
-        }
-        grid.append(card);
+      updateCategoryControl(kind);
+      const groups=archiveCategoryGroups(kind,entries,categorySelections[kind],preview);
+      const count=groups.reduce((sum,g)=>sum+g.entries.length,0);
+      $("recordCount").textContent="共 "+count+" 筆"+label+(kind==="industries"&&categorySelections[kind]&&count?" · "+groups.length+" 個分區":"");
+      if(!count){
+        const panel=categoryPanel(root,groups[0]?.name||"全部"+label,0,true);
+        const msg=list[kind].length?"沒有符合目前分類或搜尋條件的"+label+"。":canEdit()?"尚無"+label+"，點擊「新增"+label+"」建立第一筆紀錄。":"目前尚無"+label+"紀錄。";
+        panel.append(node("div","empty",msg));
       }
-      root.append(grid);
-      if(selected){industryLayout={grid,cards,index:selected.index,panel:inlineDetail(kind,selected.entry)};placeIndustryDetail();}
+      for(const [index,group] of groups.entries()){
+        if(!group.entries.length)continue;
+        const panel=categoryPanel(root,group.name,group.entries.length,index===0);
+        const grid=node("div","faction-grid"),cards=[];let selected=null;
+        for(const entry of group.entries){
+          const card=btn("","faction-card",()=>kind==="industries"?toggleInline(kind,entry):showEntry(kind,entry));
+          if(kind==="industries"&&prepareInlineCard(card,kind,entry))selected={entry,index:cards.length};
+          cards.push(card);
+          card.setAttribute("aria-label","查看"+label+" "+entry.name);
+          card.append(node("div","faction-type",entry.type||"類型未設定"),node("h3","faction-name",entry.name));
+          if(kind==="factions"){
+            if(entry.base)card.append(node("p","record-meta",preview(entry.base)));
+            if(entry.leader)card.append(node("p","record-meta","首領："+preview(entry.leader)));
+          }else{
+            if(entry.owner)card.append(node("p","record-meta",preview(entry.owner)));
+            if(entry.location)card.append(node("p","record-meta",preview(entry.location)));
+          }
+          grid.append(card);
+        }
+        panel.append(grid);
+        if(selected){industryLayout={grid,cards,index:selected.index,panel:inlineDetail(kind,selected.entry)};placeIndustryDetail();}
+      }
+      if(keepCategoryFocus)categorySelect.focus({preventScroll:true});
     }else{
+      $("recordCount").textContent="共 "+entries.length+" 筆"+label;
+      if(!entries.length){const message=query?"沒有符合搜尋條件的"+label+"。":canEdit()?"尚無"+label+"，點擊「新增"+label+"」建立第一筆紀錄。":"目前尚無"+label+"紀錄。";root.append(node("div","group-panel empty",message));return;}
       const timeline=node("div","event-timeline");
       for(const entry of orderArchiveEntries(kind,entries)){
         const article=node("article","timeline-item"),card=btn("","timeline-card",()=>toggleInline(kind,entry));
@@ -525,6 +582,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       const updated=list[kind]?.find(e=>e.id===record.id)||record;
       if(!list[kind]?.some(e=>e.id===record.id))list[kind]=[...(list[kind]||[]),record];
       finishEditor();
+      if(kind==="factions"&&active==="factions"&&categorySelections.factions)categorySelections.factions="type:"+categoryValue(updated.type);
       if(inline){
         recordSearch.value="";syncSearchIndicator();
         if(expanded?.id!==record.id){clearExpanded();expanded={kind,id:record.id,panel:null,record:null,editable:null};}

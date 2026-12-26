@@ -56,3 +56,25 @@ test("related events link exact titles and preserve unmatched text and delimiter
   assert.equal(parts.map(p=>p.text).join(""),text);
   assert.deepEqual(parts.filter(p=>p.record).map(p=>p.record.id),["b","c"]);
 });
+
+test("faction categories are dynamic, deduplicated, and filter by exact type",async()=>{
+  const {factionCategoryOptions,archiveCategoryGroups}=await import("../public/archive-pages.js");
+  const records=[{id:"a",name:"甲",type:"地下勢力"},{id:"b",name:"乙",type:"政商世家"},{id:"c",name:"丙",type:" 地下勢力 "},{id:"d",name:"丁"}];
+  const options=factionCategoryOptions(records);
+  assert.deepEqual(new Set(options.map(o=>o.label)),new Set(["不分區","地下勢力","政商世家","未設定類型"]));
+  assert.deepEqual(new Set(archiveCategoryGroups("factions",records,"type:地下勢力")[0].entries.map(e=>e.id)),new Set(["a","c"]));
+  assert.deepEqual(archiveCategoryGroups("factions",records,"type:")[0].entries.map(e=>e.id),["d"]);
+  assert.equal(archiveCategoryGroups("factions",records,"")[0].entries.length,4);
+  assert.equal(factionCategoryOptions(records.filter(e=>e.id!=="b")).some(o=>o.label==="政商世家"),false);
+});
+test("industries automatically group by owner or location while preserving manual order",async()=>{
+  const {archiveCategoryGroups}=await import("../public/archive-pages.js");
+  const records=[{id:"a",name:"A",owner:"盛方集團",location:"臨港市",directoryOrder:2},{id:"b",name:"B",owner:" 盛方集團 ",location:"京川市",directoryOrder:0},{id:"c",name:"C",owner:"世鼎集團",location:"臨港市",directoryOrder:1},{id:"d",name:"D"}];
+  const owners=archiveCategoryGroups("industries",records,"owner");
+  assert.deepEqual(owners.find(g=>g.name==="盛方集團").entries.map(e=>e.id),["b","a"]);
+  assert.equal(owners.at(-1).name,"未分類");
+  const locations=archiveCategoryGroups("industries",records,"location");
+  assert.deepEqual(locations.find(g=>g.name==="臨港市").entries.map(e=>e.id),["c","a"]);
+  assert.deepEqual(archiveCategoryGroups("industries",records,"")[0].entries.map(e=>e.id),["b","c","a","d"]);
+  assert.equal(archiveCategoryGroups("industries",records,"owner").reduce((n,g)=>n+g.entries.length,0),records.length);
+});

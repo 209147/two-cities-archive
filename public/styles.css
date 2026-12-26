@@ -260,3 +260,8 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 
 .related-event-list{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75}
 .detail-meta .character-mention{justify-self:start;text-align:left}
+
+.archive-category-panel>.faction-grid{padding:14px}
+.archive-category-panel>.empty{border:0}
+.archive-category-panel .archive-category-control select{width:145px;max-width:42vw}
+@media(max-width:580px){.archive-category-panel>.faction-grid{padding:8px;gap:8px}.archive-category-panel .archive-category-control select{width:112px}}
