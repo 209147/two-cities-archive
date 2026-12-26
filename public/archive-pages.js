@@ -143,10 +143,14 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(!list.factions)await refresh("factions");
     return findNamedEntry(list.factions||[],name);
   }
-  function openFaction(record,beforeOpen){
-    activate("factions");
-    if(active!=="factions")return;
-    beforeOpen?.();showEntry("factions",record);
+  function openFaction(record){
+    const dialog=$("entryDetail");
+    if(dialog.open){
+      if(orderBusy)return;
+      if(dialog.querySelector(".order-panel")&&!confirm("尚有未儲存的成員排序，確定離開？"))return;
+      dialog.close();
+    }
+    showEntry("factions",record);
   }
   function refreshMembers(){
     if($("entryDetail").open&&currentDetail?.kind==="factions"&&!$("entryDetailContent").querySelector(".order-panel")){
@@ -205,7 +209,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   function clearExpanded(){
     if(!expanded)return;
     expanded.panel?.remove();expanded=null;industryLayout=null;
-    detailGeneration++;currentDetail=null;commentField=null;commentBusy=false;
+    detailGeneration++;commentField=null;commentBusy=false;
   }
   function toggleInline(kind,record,{clearSearch=false}={}){
     const same=expanded?.kind===kind&&expanded.id===record.id;
@@ -322,8 +326,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(!$("entryDetail").open)$("entryDetail").showModal();else $("entryDetail").scrollTop=0;
   }
   function renderEntry(kind,record,container,inline){
-    currentDetail={kind,record};detailGeneration++;const generation=detailGeneration;
-    commentField=null;commentBusy=false;
+    if(inline){detailGeneration++;commentField=null;commentBusy=false;}
+    else currentDetail={kind,record};
+    const generation=detailGeneration;
     container.replaceChildren();
     const root=inline?node("div","inline-entry-main"+(kind==="events"?" inline-event-main":"")):container;
     if(root!==container)container.append(root);
@@ -500,7 +505,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   }
   function mayClose(id){
     if(id==="entryEditor"){if(busy)return false;if(editingKind&&signature()!==baseline&&!confirm("尚有未儲存的修改，確定關閉？"))return false;}
-    if(id==="entryDetail"){if(commentBusy||orderBusy)return false;if(commentField?.value.trim()&&!confirm("尚有未送出的留言，確定關閉？"))return false;}
+    if(id==="entryDetail"&&orderBusy)return false;
     return true;
   }
   entryForm.addEventListener("submit",async e=>{
@@ -539,7 +544,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     catch(err){formStatus(err.message,true);if(err.status===401)onUnauthorized();}
     finally{busy=false;}
   });
-  $("entryDetail").addEventListener("close",()=>{if(!$("entryDetail").open&&currentDetail?.kind==="factions"){detailGeneration++;currentDetail=null;commentField=null;commentBusy=false;}});
+  $("entryDetail").addEventListener("close",()=>{if(!$("entryDetail").open)currentDetail=null;});
   tabs.forEach((tab,i)=>{
     tab.addEventListener("click",()=>activate(tab.dataset.tab));
     tab.addEventListener("keydown",e=>{

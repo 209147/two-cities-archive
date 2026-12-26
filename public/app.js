@@ -1,4 +1,4 @@
-import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-return-detail1";
+import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-return-detail2";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js";
 (() => {
@@ -265,7 +265,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       d.append(el("small","",labels[f]),value);meta.append(d);
       if((f==="faction"||f==="family")&&c[f])archivePages.lookupFaction(c[f]).then(record=>{
         if(!record||!value.isConnected)return;
-        const link=button(c[f],"character-mention",()=>archivePages.openFaction(record,()=>$("detailDialog").close()));
+        const link=button(c[f],"character-mention",()=>archivePages.openFaction(record));
         link.setAttribute("aria-label","查看勢力 "+record.name);value.replaceWith(link);
       });
     }
@@ -278,6 +278,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";if(i===0)applyFrame(img,p);b.append(img);gallery.append(b);});root.append(block);
     }
     for(const f of ["appearance","personality","bio","relations"]){const block=el("section","section-block");block.append(el("h3","",labels[f]),richText(c[f]||"．．．這個人很懶，什麼都沒有留下 (｡ŏ_ŏ)"));root.append(block);}
+    if($("detailDialog").open&&$("entryDetail").open)$("detailDialog").close();
     if(!$("detailDialog").open)$("detailDialog").showModal();else $("detailDialog").scrollTop=0;
   }
   function openLightbox(photos,i){state.lightbox=photos;state.lightboxIndex=i;updateLightbox();$("lightbox").showModal();}
