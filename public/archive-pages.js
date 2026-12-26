@@ -236,18 +236,27 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
 
   const titleFor=kind=>ITEM_NAMES[kind]+"檔案";
   const formStatus=(message="",error=false)=>{const p=entryForm.querySelector("#entryStatus");p.textContent=message;p.classList.toggle("error",error);};
+  function mayLeave(){
+    return !orderBusy && (active!=="map"||map.mayLeave()) &&
+      (!inlineEditing||mayClose("entryEditor")) && (!expanded||canCloseExpanded());
+  }
+  function resetPageState(){
+    if(active==="characters"){cancelCharacterOrder?.();resetCharacterSearch?.();}
+    else if(directoryDrafts[active]){directoryDrafts[active].remove();delete directoryDrafts[active];}
+    closeInlineEditor(false);clearExpanded();$("recordSearch").value="";
+    setEventSearchOpen(false,false);syncSearchIndicator();
+  }
+  function leaveForWelcome(){
+    if(!mayLeave())return false;
+    resetPageState();render();return true;
+  }
   function activate(kind,{updateUrl=true,load=true}={}){
     if(!Object.hasOwn(PAGE_NAMES,kind))kind="characters";
     if(active!==kind){
-      if(orderBusy)return;
-      if(active==="map"&&!map.mayLeave())return;
-      if(inlineEditing&&!mayClose("entryEditor"))return;
-      if(expanded&&!canCloseExpanded())return;
-      if(active==="characters"){cancelCharacterOrder?.();resetCharacterSearch?.();}
-      else if(directoryDrafts[active]){directoryDrafts[active].remove();delete directoryDrafts[active];}
-      closeInlineEditor(false);clearExpanded();$("recordSearch").value="";active=kind;setSearchMode(kind);
+      if(!mayLeave())return false;
+      resetPageState();active=kind;setSearchMode(kind);
     }else if(kind!=="characters"&&kind!=="map"&&recordSearch.parentElement!==searchBox)setSearchMode(kind);
-    tabs.forEach(tab=>{const selected=tab.dataset.tab===kind;tab.setAttribute("aria-selected",String(selected));tab.tabIndex=selected?0:-1;});
+    tabs.forEach(tab=>{const selected=tab.dataset.tab===kind;tab.setAttribute("aria-selected",String(selected));tab.tabIndex=0;});
     $("characterPanel").hidden=kind!=="characters";$("recordPanel").hidden=kind==="characters"||kind==="map";$("mapPanel").hidden=kind!=="map";
     $("recordPanel").setAttribute("aria-labelledby",kind==="events"?"tabEvents":kind==="industries"?"tabIndustries":"tabFactions");
     $("heroTab").textContent=PAGE_NAMES[kind];$("footerTab").textContent=PAGE_NAMES[kind];
@@ -255,11 +264,12 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     $("newCharacter").hidden=kind!=="characters";$("newArchiveEntry").hidden=kind==="characters"||kind==="map";
     $("newArchiveEntry").textContent=kind==="characters"||kind==="map"?"":"＋ 新增"+ITEM_NAMES[kind];
     $("timelineOrderControl").hidden=true;
-    if(updateUrl){const url=new URL(location.href);if(kind==="characters")url.searchParams.delete("tab");else url.searchParams.set("tab",kind);history.replaceState(null,"",url);}
+    if(updateUrl){const url=new URL(location.href);url.searchParams.set("tab",kind);history.replaceState(null,"",url);}
     render();
     if(kind==="map")map.refresh();
     else if(load&&kind!=="characters"&&!pending[kind])refresh(kind);
     if(load&&kind==="industries"&&!list.factions&&!pending.factions)refresh("factions");
+    return true;
   }
   function refresh(kind,{keepCachedOnError=false}={}){
     if(kind==="characters")return Promise.resolve();
@@ -794,17 +804,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     finally{busy=false;}
   });
   for(const dialog of profileDialogs())dialog.addEventListener("close",()=>{if(!dialog.open){profileRecords.delete(dialog);profileComments.delete(dialog);}});
-  tabs.forEach((tab,i)=>{
-    tab.addEventListener("click",()=>activate(tab.dataset.tab));
-    tab.addEventListener("keydown",e=>{
-      if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;e.preventDefault();
-      const next=e.key==="Home"?0:e.key==="End"?tabs.length-1:(i+(e.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length;
-      activate(tabs[next].dataset.tab);tabs[next].focus();
-    });
-  });
   recordSearch.addEventListener("input",()=>{syncSearchIndicator();render();});
   recordSearch.addEventListener("keydown",e=>{if(active!=="characters"&&e.key==="Escape"){e.preventDefault();setEventSearchOpen(false);}});
   $("newArchiveEntry").addEventListener("click",()=>{if(active!=="characters"&&active!=="map")openEditor(active);});
-  return {activate,render,mayClose,refresh,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
+  return {activate,leaveForWelcome,render,mayClose,refresh,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
 }
 

@@ -365,3 +365,28 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .map-detail-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .map-hotspot.is-selected{outline-width:2px;background:#d5b67c38;box-shadow:0 0 16px #e3c38c99}
 @media(max-width:580px){.map-detail-actions{gap:5px}.map-detail-actions .button{font-size:12px;padding:6px 9px}}
+
+/* Welcome and compact archive navigation */
+.welcome-page{min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:48px 24px;background:radial-gradient(ellipse at 50% 32%,#273b45a6,transparent 65%);animation:welcome-in .65s ease both}
+.welcome-inner{width:min(100%,360px);text-align:center}
+.welcome-inner .eyebrow{letter-spacing:.36em;font-size:11px;margin:0 0 14px}
+.welcome-inner h1{font:650 clamp(42px,8vw,66px)/1.3 "Noto Serif TC","PMingLiU","Songti TC",serif;letter-spacing:.17em;color:#f0eeea;margin:0}
+.welcome-rule{height:1px;width:88px;background:linear-gradient(90deg,transparent,var(--gold),transparent);margin:24px auto 34px}
+.welcome-links{display:grid;gap:12px}
+.welcome-links button{position:relative;min-height:60px;width:100%;border:1px solid #52616a;background:#17252fbc;border-radius:5px;text-align:center;color:var(--gold2);font:600 19px "Noto Serif TC","PMingLiU","Songti TC",serif;letter-spacing:.16em;transition:background .22s,border-color .22s,transform .22s}
+.welcome-links button span{position:absolute;right:20px;top:50%;transform:translateY(-50%);font:26px Georgia,serif;color:var(--gold)}
+.welcome-links button:hover,.welcome-links button:focus-visible{background:#263943;border-color:var(--gold);transform:translateY(-2px)}
+@keyframes welcome-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+#archiveShell .nav{justify-content:space-between;gap:12px;align-items:center;padding-top:16px;min-height:58px}
+#archiveShell .topbar .nav-actions{top:0}
+.archive-navigation{position:relative;z-index:10;flex-shrink:0}
+.archive-menu-toggle{gap:10px;min-height:40px}
+.hamburger{display:block;width:17px;height:12px;border-top:1px solid currentColor;border-bottom:1px solid currentColor;position:relative}
+.hamburger::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid currentColor}
+.archive-menu{position:absolute;left:0;top:calc(100% + 9px);width:205px;background:#14222b;border:1px solid var(--border);border-radius:6px;box-shadow:0 12px 35px #0007;padding:8px;animation:welcome-in .18s ease both}
+.archive-menu .archive-tabs{display:grid;gap:3px;padding:0 0 7px;margin:0 0 7px;border-bottom:1px solid var(--border)}
+.archive-menu .archive-tabs button,.archive-home{width:100%;min-height:43px;text-align:left;padding:10px 13px;font-size:14px;letter-spacing:.06em;border-radius:4px}
+.archive-home{border:1px solid transparent;color:var(--muted);background:transparent}
+.archive-home:hover{color:var(--gold2);background:var(--surface2)}
+@media(max-width:580px){.welcome-page{padding:36px 24px}.welcome-links button{min-height:56px;font-size:18px}.welcome-rule{margin:20px auto 28px}.archive-menu-toggle{font-size:12px;min-height:36px;padding:7px 11px}#archiveShell .nav{padding-top:10px;min-height:48px}}
+@media(prefers-reduced-motion:reduce){.welcome-page,.archive-menu{animation:none}.welcome-links button{transition:none}}

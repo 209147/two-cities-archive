@@ -6,12 +6,39 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#101a21">
-<title>雙城之下｜人物圖鑑</title>
-<link rel="stylesheet" href="./styles.css?v=20261227-map-inline-interaction">
-<script type="module" src="./app.js?v=20261227-map-inline-interaction"></script>
+<title>雙城之下｜世界圖鑑</title>
+<link rel="stylesheet" href="./styles.css?v=20261227-welcome-navigation">
+<script type="module" src="./app.js?v=20261227-welcome-navigation"></script>
 </head>
 <body spellcheck="false">
+<main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
+<div class="welcome-inner">
+<p class="eyebrow">THE WORLD ARCHIVE</p>
+<h1 id="welcomeTitle">雙城之下</h1>
+<div class="welcome-rule" aria-hidden="true"></div>
+<nav class="welcome-links" aria-label="選擇圖鑑">
+<button type="button" data-enter="characters">人物圖鑑<span aria-hidden="true">›</span></button>
+<button type="button" data-enter="map">地圖圖鑑<span aria-hidden="true">›</span></button>
+<button type="button" data-enter="factions">勢力圖鑑<span aria-hidden="true">›</span></button>
+<button type="button" data-enter="industries">產業圖鑑<span aria-hidden="true">›</span></button>
+<button type="button" data-enter="events">事件紀錄<span aria-hidden="true">›</span></button>
+</nav>
+</div>
+</main>
+<div id="archiveShell" hidden>
 <header class="topbar"><div class="container nav">
+<div class="archive-navigation" id="archiveNavigation">
+<button type="button" class="button button-outline archive-menu-toggle" id="archiveMenuToggle" aria-expanded="false" aria-controls="archiveMenu"><span class="hamburger" aria-hidden="true"></span><span>圖鑑選單</span></button>
+<div id="archiveMenu" class="archive-menu" hidden>
+<nav class="archive-tabs" role="tablist" id="archiveTabs" aria-label="圖鑑分頁">
+<button type="button" id="tabCharacters" role="tab" aria-controls="characterPanel" aria-selected="true" data-tab="characters">人物圖鑑</button>
+<button type="button" id="tabMap" role="tab" aria-controls="mapPanel" aria-selected="false" data-tab="map">地圖圖鑑</button>
+<button type="button" id="tabFactions" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="factions">勢力圖鑑</button>
+<button type="button" id="tabIndustries" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="industries">產業圖鑑</button>
+<button type="button" id="tabEvents" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="events">事件紀錄</button>
+</nav>
+<button type="button" id="returnWelcome" class="archive-home">返回歡迎頁</button>
+</div></div>
 <div id="navActions" class="nav-actions"><button type="button" class="button button-outline" id="initialNav">資料管理</button></div>
 </div></header>
 <main class="container">
@@ -26,13 +53,7 @@
 <button type="button" class="quiet-link" id="backToRead">返回唯讀圖鑑</button>
 </section>
 <div id="archive">
-<nav class="archive-tabs" role="tablist" aria-label="圖鑑分頁">
-<button type="button" id="tabCharacters" role="tab" aria-controls="characterPanel" aria-selected="true" data-tab="characters">人物圖鑑</button>
-<button type="button" id="tabMap" role="tab" aria-controls="mapPanel" aria-selected="false" data-tab="map" tabindex="-1">地圖圖鑑</button>
-<button type="button" id="tabFactions" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="factions" tabindex="-1">勢力圖鑑</button>
-<button type="button" id="tabIndustries" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="industries" tabindex="-1">產業圖鑑</button>
-<button type="button" id="tabEvents" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="events" tabindex="-1">事件紀錄</button>
-</nav>
+
 <section id="adminbar" class="adminbar" hidden>
 <div><strong>編輯模式</strong><span>修改儲存後將即時同步至雲端</span></div>
 <div class="action-row"><button id="newCharacter" class="button button-gold">＋ 新增人物</button><button id="newArchiveEntry" class="button button-gold" type="button" hidden>＋ 新增紀錄</button></div>
@@ -50,6 +71,7 @@
 </main>
 <footer class="container footer"><span>雙城之下 · WORLD ARCHIVE</span><span id="footerTab">人物圖鑑</span></footer>
 <button id="backToTop" class="back-to-top" type="button" hidden><span aria-hidden="true">↑</span> 回到最上方</button>
+</div>
 <dialog id="detailDialog" class="dialog detail-dialog"><header class="dialog-header"><h2>人物檔案</h2><button class="icon-button" data-close="detailDialog" aria-label="關閉">×</button></header><div id="detailContent" class="dialog-body"></div></dialog>
 <dialog id="detailDialog2" class="dialog detail-dialog"><header class="dialog-header"><h2>人物檔案</h2><button class="icon-button" data-close="detailDialog2" aria-label="關閉">×</button></header><div id="detailContent2" class="dialog-body"></div></dialog>
 <dialog id="editDialog" class="dialog"><header class="dialog-header"><h2 id="editTitle">新增人物</h2><button class="icon-button" data-close="editDialog" aria-label="關閉">×</button></header>
