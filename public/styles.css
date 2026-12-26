@@ -436,3 +436,6 @@ html{scrollbar-gutter:stable}
 .archive-category-panel:has(.industry-list[hidden])>.group-title{border-bottom:0}
 @media(max-width:580px){.welcome-inner .stats div{padding:2px 12px}.welcome-inner .stats b{font-size:23px}.welcome-intro{font-size:11px}.welcome-inner .welcome-rule{margin:16px auto 22px}.archive-category-panel .group-title-actions{gap:6px}.industry-group-toggle{width:30px}}
 @media(prefers-reduced-motion:reduce){.industry-group-chevron{transition:none}}
+
+/* A small bilingual archive masthead; keep every industry group header uniform. */
+#archiveShell .hero .eyebrow{margin:0 0 8px}

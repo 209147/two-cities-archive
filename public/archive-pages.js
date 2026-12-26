@@ -206,13 +206,14 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     categorySelect.value=categorySelections[kind];categorySelect.disabled=!!inlineEditing;categoryMenu.sync();
   }
   categorySelect.addEventListener("change",()=>{
+    if(active!=="factions")return;
     if(inlineEditing||busy){categorySelect.value=categorySelections[active];categoryMenu.sync();return;}
     categorySelections[active]=categorySelect.value;render();categoryMenu.focus();
   });
   function categoryPanel(root,name,count,first,{collapse}={}){
     const panel=node("section","group-panel archive-category-panel"),heading=node("div","group-title"),left=node("span","",name),right=node("div","group-title-actions");
     if(count>0)left.append(document.createTextNode(" "),node("small","",count+" 筆"+ITEM_NAMES[active]));
-    if(first)right.append(categoryControl);
+    if(first&&active==="factions")right.append(categoryControl);
     if(collapse){
       const toggle=btn("","button industry-group-toggle",collapse.toggle);
       toggle.id=collapse.id+"-toggle";
@@ -498,7 +499,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(kind==="industries"&&lastIndustryQuery!==query){searchCollapsedIndustryGroups.clear();lastIndustryQuery=query;}
     const entries=list[kind].filter(entry=>!query||fieldsFor(kind).map(([key])=>display(entry[key])).join(" ").toLocaleLowerCase().includes(query));
     if(kind!=="events"){
-      updateCategoryControl(kind);
+      if(kind==="factions")updateCategoryControl(kind);
       const groups=archiveCategoryGroups(kind,entries,categorySelections[kind],preview);
       const count=groups.reduce((sum,g)=>sum+g.entries.length,0);
       $("recordCount").textContent="共 "+count+" 筆"+label;
@@ -535,7 +536,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
           if(industry&&prepareInlineCard(card,kind,entry))grid.append(inlineDetail(kind,entry));
         }
       }
-      if(keepCategoryFocus)categoryMenu.focus();
+      if(kind==="factions"&&keepCategoryFocus)categoryMenu.focus();
     }else{
       $("recordCount").textContent="共 "+entries.length+" 筆"+label;
       if(!entries.length){const message=query?"沒有符合搜尋條件的"+label+"。":canEdit()?"尚無"+label+"，點擊「新增"+label+"」建立第一筆紀錄。":"目前尚無"+label+"紀錄。";root.append(node("div","group-panel empty",message));return;}
