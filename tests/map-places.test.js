@@ -30,3 +30,10 @@ test("automatic relations distinguish city-level characters, area locations, and
   assert.deepEqual(placeRelations(city,directory,data).industries.map(e=>e.id),["i"]);
   assert.notEqual(placeKey(bay),placeKey({city:"青陵市",name:"月灣"}));
 });
+
+test("map city navigation keeps the three story cities in order, never exposes overseas, and retains later cities",async()=>{
+  const {mapCityOptions}=await import("../public/map-places.js");
+  const entries=mapDirectory([{name:"海外",city:""},{name:"北嶺",city:""},{name:"某地",city:"海外"}],[{city:"海外"},{city:"青陵市"}]);
+  assert.deepEqual(mapCityOptions(entries).map(p=>p.name),["京川市","臨港市","青陵市","北嶺"]);
+  assert.equal(entries.some(p=>p.name==="海外"||p.city==="海外"),false);
+});

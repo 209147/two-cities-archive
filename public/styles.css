@@ -357,3 +357,11 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
   .map-relations{grid-template-columns:1fr}
   .map-place-form{padding:14px}
 }
+
+/* Inline map detail stays directly below the selected map; keep map controls reachable. */
+.map-board,.map-place-detail{scroll-margin-top:76px}
+.map-place-detail:focus{outline:none}
+.map-area-selector{margin-top:0;margin-bottom:14px}
+.map-detail-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.map-hotspot.is-selected{outline-width:2px;background:#d5b67c38;box-shadow:0 0 16px #e3c38c99}
+@media(max-width:580px){.map-detail-actions{gap:5px}.map-detail-actions .button{font-size:12px;padding:6px 9px}}

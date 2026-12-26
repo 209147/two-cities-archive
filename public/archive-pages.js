@@ -1,4 +1,4 @@
-import {initMapPlaces} from "./map-places.js?v=20261227-world-map";
+import {initMapPlaces} from "./map-places.js?v=20261227-map-inline-interaction";
 import {openEditorAtTop,scrollInlineEditorToTop} from "./editor-position.js?v=20261226-editor-top";
 import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
 import {compareNames} from "./format.js";
