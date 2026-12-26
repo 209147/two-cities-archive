@@ -1,4 +1,4 @@
-import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack1";
+import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js";
 
@@ -137,7 +137,7 @@ const $=id=>document.getElementById(id);
 const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
 
-export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,openProfile,renderCharacterCard,cancelCharacterOrder,onCounts,status,onUnauthorized}){
+export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,openProfile,renderCharacterCard,cancelCharacterOrder,resetCharacterSearch,onCounts,status,onUnauthorized}){
   const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={factions:"",industries:""};
   let active="characters",editing=null,editingKind=null,busy=false,baseline="",currentDetail=null,commentBusy=false,commentField=null,detailGeneration=0,orderBusy=false,expanded=null,industryLayout=null,inlineEditing=null;
   const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:kind==="industries"?INDUSTRY_FIELDS:EVENT_FIELDS;
@@ -213,7 +213,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(orderBusy)return;
       if(inlineEditing&&!mayClose("entryEditor"))return;
       if(expanded&&!canCloseExpanded())return;
-      if(active==="characters")cancelCharacterOrder?.();
+      if(active==="characters"){cancelCharacterOrder?.();resetCharacterSearch?.();}
       else if(directoryDrafts[active]){directoryDrafts[active].remove();delete directoryDrafts[active];}
       closeInlineEditor(false);clearExpanded();$("recordSearch").value="";active=kind;setSearchMode(kind);
     }else if(kind!=="characters"&&recordSearch.parentElement!==searchBox)setSearchMode(kind);
