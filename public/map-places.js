@@ -158,7 +158,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     panel.replaceChildren();
     const header=el("div","section-heading"),title=el("div","heading-title");title.append(el("h2","",city||"雙城地圖"));header.append(title);panel.append(header);
     const nav=el("nav","map-nav");nav.setAttribute("aria-label","地圖城市");
-    for(const p of [{name:"全地圖",value:""},...mapCityOptions(places).map(p=>({name:CITY_ORDER.includes(p.name)?p.name.replace(/市$/,""):p.name,value:p.name}))]){
+    for(const p of [{name:"全地圖",value:""},...mapCityOptions(places).map(p=>({name:p.name,value:p.name}))]){
       const b=button(p.name,"button button-outline",()=>selectCity(p.value));b.setAttribute("aria-pressed",String(city===p.value));nav.append(b);
     }
     if(canEdit()&&loaded)nav.append(button("＋ 新增城市","button button-gold",()=>beginEdit(null,true)));
