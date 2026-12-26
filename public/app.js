@@ -1,5 +1,6 @@
-import {enhanceSelect} from "./select-menu.js?v=20261226-person-categories1";
-import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261226-person-categories1";
+import {createProfileStack} from "./profile-stack.js?v=20261226-profile-stack1";
+import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack1";
+import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261226-profile-stack1";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js";
 (() => {
@@ -11,6 +12,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   const MAX_GIF_BYTES = 102_400;
   const fields = ["name","role","city","family","faction","age","persona","bio","appearance","personality","relations"];
   const labels = {city:"城市",family:"家族",faction:"勢力",age:"年齡",persona:"人素",bio:"人物經歷",appearance:"人物外貌",personality:"人物個性",relations:"人物關係"};
+  const profileStack=createProfileStack({canClose:dialog=>archivePages.mayClose(dialog.id)});
   const state = {characters:[], authorized:false, editing:null, photos:[], gif:null, loading:true, uploading:false, saving:false, lightbox:[], lightboxIndex:0,frameDraft:null,frameDrag:null,editBaseline:null};
   function el(tag, className, text){
     const node=document.createElement(tag);
@@ -260,7 +262,14 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     return encodeMentions(text,state.characters,refs).trim();
   }
   function showDetail(c){
-    const root=$("detailContent");root.replaceChildren();
+    const dialogs=[$("detailDialog"),$("detailDialog2")],open=profileStack.active();
+    const dialog=open.find(d=>dialogs.includes(d)&&d.dataset.profileId===c.id)||dialogs.find(d=>!d.open)||open.find(d=>dialogs.includes(d));
+    if(!dialog)return;
+    profileStack.open(dialog,()=>renderCharacterDetail(c,dialog));
+  }
+  function renderCharacterDetail(c,dialog){
+    dialog.dataset.profileId=c.id;
+    const root=dialog.querySelector(".dialog-body");root.replaceChildren();
     const top=el("div","detail-top"),info=el("div");
     const first=safePhotoUrl(c.photos?.[0]?.url);
     if(first){
@@ -278,7 +287,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       });
     }
     info.append(meta);
-    if(mode()&&state.authorized){const actions=el("div","form-actions");actions.append(button("編輯人物","button button-gold",()=>{$("detailDialog").close();openEditor(c);}));info.append(actions);}
+    if(mode()&&state.authorized){const actions=el("div","form-actions");actions.append(button("編輯人物","button button-gold",()=>{dialog.close();openEditor(c);}));info.append(actions);}
     top.append(info);root.append(top);
     if(c.photos?.length){
       const block=el("section","section-block"),gallery=el("div","gallery");
@@ -286,8 +295,6 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";if(i===0)applyFrame(img,p);b.append(img);gallery.append(b);});root.append(block);
     }
     for(const f of ["appearance","personality","bio","relations"]){const block=el("section","section-block");block.append(el("h3","",labels[f]),richText(c[f]||"．．．這個人很懶，什麼都沒有留下 (｡ŏ_ŏ)"));root.append(block);}
-    if($("detailDialog").open&&$("entryDetail").open)$("detailDialog").close();
-    if(!$("detailDialog").open)$("detailDialog").showModal();else $("detailDialog").scrollTop=0;
   }
   function openLightbox(photos,i){state.lightbox=photos;state.lightboxIndex=i;updateLightbox();$("lightbox").showModal();}
   function updateLightbox(){const p=state.lightbox[state.lightboxIndex];$("lightboxImage").src=safePhotoUrl(p?.url);$("lightboxTitle").textContent="人物照片 "+(state.lightboxIndex+1)+" / "+state.lightbox.length;$("prevPhoto").disabled=state.lightboxIndex===0;$("nextPhoto").disabled=state.lightboxIndex>=state.lightbox.length-1;}
@@ -497,7 +504,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   }
   $("prevPhoto").addEventListener("click",()=>{if(state.lightboxIndex>0){state.lightboxIndex--;updateLightbox();}});
   $("nextPhoto").addEventListener("click",()=>{if(state.lightboxIndex<state.lightbox.length-1){state.lightboxIndex++;updateLightbox();}});
-  const archivePages=initArchivePages({api,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,renderCharacterCard:card,cancelCharacterOrder:()=>{if(characterOrderDraft){closeCharacterOrder();render();}},onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
+  const archivePages=initArchivePages({api,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,openProfile:(dialog,render)=>profileStack.open(dialog,render),renderCharacterCard:card,cancelCharacterOrder:()=>{if(characterOrderDraft){closeCharacterOrder();render();}},onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   window.addEventListener("hashchange",syncMode);
   (async()=>{try{await syncMode();await refresh();archivePages.initial();archivePages.refresh("factions");archivePages.refresh("industries");}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();

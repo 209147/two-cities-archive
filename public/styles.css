@@ -134,7 +134,7 @@ body .cover-preview.dragging{cursor:grabbing}
 .mention-role{color:var(--muted);font-size:12px;margin-left:auto;text-align:right;overflow-wrap:anywhere}
 .rich-text{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;color:#d0d9dd;line-height:1.85}
 .rich-text .rich-line{margin:0;min-height:1em}
-.rich-text h3.rich-line,.rich-text h4.rich-line,.rich-text h5.rich-line{color:var(--gold2);font-weight:700;letter-spacing:normal;margin:.3em 0;line-height:1.5}
+.rich-text h3.rich-line,.rich-text h4.rich-line,.rich-text h5.rich-line{font-family:"Noto Serif TC","PMingLiU",serif;color:var(--gold2);font-weight:700;letter-spacing:normal;margin:.3em 0;line-height:1.5}
 .rich-text h3.rich-line{font-size:1.6em}
 .rich-text h4.rich-line{font-size:1.35em}
 .rich-text h5.rich-line{font-size:1.15em}

@@ -1,4 +1,4 @@
-import {enhanceSelect} from "./select-menu.js?v=20261226-person-categories1";
+import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack1";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js";
 
@@ -137,7 +137,7 @@ const $=id=>document.getElementById(id);
 const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
 
-export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,renderCharacterCard,cancelCharacterOrder,onCounts,status,onUnauthorized}){
+export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,openProfile,renderCharacterCard,cancelCharacterOrder,onCounts,status,onUnauthorized}){
   const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={factions:"",industries:""};
   let active="characters",editing=null,editingKind=null,busy=false,baseline="",currentDetail=null,commentBusy=false,commentField=null,detailGeneration=0,orderBusy=false,expanded=null,industryLayout=null,inlineEditing=null;
   const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:kind==="industries"?INDUSTRY_FIELDS:EVENT_FIELDS;
@@ -251,7 +251,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(dialog.open){
       if(orderBusy)return;
       if(dialog.querySelector(".order-panel")&&!confirm("尚有未儲存的成員排序，確定離開？"))return;
-      dialog.close();
     }
     showEntry("factions",record);
   }
@@ -492,9 +491,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     root.append(grid);return grid;
   }
   function showEntry(kind,record){
-    $("entryDetailTitle").textContent=titleFor(kind);
-    renderEntry(kind,record,$("entryDetailContent"),false);
-    if(!$("entryDetail").open)$("entryDetail").showModal();else $("entryDetail").scrollTop=0;
+    openProfile($("entryDetail"),()=>{
+      $("entryDetailTitle").textContent=titleFor(kind);
+      renderEntry(kind,record,$("entryDetailContent"),false);
+    });
   }
   function renderEntry(kind,record,container,inline){
     if(inline){detailGeneration++;commentField=null;commentBusy=false;}
