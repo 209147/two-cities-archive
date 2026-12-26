@@ -1,4 +1,4 @@
-import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-categories-leader2";
+import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-card-order1";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js";
 (() => {
@@ -91,13 +91,13 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     return wrap;
   }
   function placeholder(){const p=el("div","placeholder");p.append(el("span","person-icon"),el("span","","尚未設定照片"));return p;}
-  function card(c){
+  function card(c,{reorder=false}={}){
     const b=el("button","card");b.type="button";b.setAttribute("aria-label","查看 "+c.name);
     b.append(portrait(c));
     const info=el("div","card-info");
     info.append(el("div","card-role",c.role||"身分未設定"),el("h3","card-name",c.name),el("div","card-meta",[c.city,c.family,c.faction].filter(Boolean).join(" · ")||"所屬未設定"));
     b.append(info);
-    b.addEventListener("click",()=>showDetail(c));return b;
+    if(!reorder)b.addEventListener("click",()=>showDetail(c));return b;
   }
   let characterOrderDraft=null;
   function closeCharacterOrder(){
@@ -108,8 +108,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     $("search").value="";syncSearchIndicator();setSearchOpen(false);
     characterOrderDraft=archivePages.orderPanel("調整人物名錄順序",orderCharacters(state.characters),async ids=>{
       await api("/api/characters/order",{method:"POST",body:{ids}});closeCharacterOrder();await refresh();status("人物名錄順序已儲存。");
-    },()=>{closeCharacterOrder();render();});
-    $("characters").before(characterOrderDraft);render();
+    },()=>{closeCharacterOrder();render();$("characterOrderButton").focus({preventScroll:true});});
+    $("characters").before(characterOrderDraft);render();characterOrderDraft.focus({preventScroll:true});
   }
   function render(){
     if(state.loading)return;
@@ -489,7 +489,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   }
   $("prevPhoto").addEventListener("click",()=>{if(state.lightboxIndex>0){state.lightboxIndex--;updateLightbox();}});
   $("nextPhoto").addEventListener("click",()=>{if(state.lightboxIndex<state.lightbox.length-1){state.lightboxIndex++;updateLightbox();}});
-  const archivePages=initArchivePages({api,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
+  const archivePages=initArchivePages({api,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,renderCharacterCard:card,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   window.addEventListener("hashchange",syncMode);
   (async()=>{try{await syncMode();await refresh();archivePages.initial();archivePages.refresh("factions");}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();

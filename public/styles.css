@@ -265,3 +265,22 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .archive-category-panel>.empty{border:0}
 .archive-category-panel .archive-category-control select{width:145px;max-width:42vw}
 @media(max-width:580px){.archive-category-panel>.faction-grid{padding:8px;gap:8px}.archive-category-panel .archive-category-control select{width:112px}}
+
+/* Reorder the original cards rather than rendering a text-only list. */
+.order-panel{overflow:visible;padding:0}
+.order-panel:focus{outline:none}
+.order-panel .order-toolbar{position:sticky;top:0;z-index:3;display:flex;justify-content:space-between;align-items:center;gap:14px;margin:0;padding:14px 16px;background:#23343e;border-bottom:1px solid var(--border);border-radius:8px 8px 0 0}
+.dialog .order-panel .order-toolbar{position:static}
+.order-panel .order-intro h3{font-size:15px;color:var(--gold2);margin:0 0 3px}
+.order-panel .order-actions{display:flex;gap:8px;flex-shrink:0}
+.order-panel>.faction-grid{padding:14px}
+.order-panel .order-card{height:100%;cursor:grab!important;user-select:none;position:relative;transition:border-color .15s,background .15s,opacity .15s}
+.order-panel .order-card:hover{transform:none;border-color:var(--gold);background:var(--surface2)}
+.order-panel .order-card:active{cursor:grabbing!important}
+.order-panel .order-card[aria-pressed=true],.order-panel .order-card.is-drop-target{outline:2px solid var(--gold);outline-offset:2px;border-color:var(--gold2);background:var(--surface2)}
+.order-panel .order-card.is-dragging{opacity:.45}
+.order-panel .order-card img{pointer-events:none;-webkit-user-drag:none}
+.order-panel .order-card .card-info h3,.order-panel .order-card .faction-name,.order-panel .order-card .timeline-title{color:var(--text);font-size:24px;font-family:"Noto Serif TC","PMingLiU",serif;margin:5px 0 8px;line-height:1.28}
+.order-panel>.form-status{padding:0 14px 12px;margin:0}
+.order-panel>.form-status:empty{display:none}
+@media(max-width:580px){.order-panel .order-toolbar{flex-wrap:wrap;padding:10px 12px;gap:8px}.order-panel .order-actions{margin-left:auto}.order-panel .order-card .card-info h3,.order-panel .order-card .faction-name,.order-panel .order-card .timeline-title{font-size:20px}.order-panel>.faction-grid{padding:8px;gap:8px}}

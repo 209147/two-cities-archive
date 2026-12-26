@@ -51,12 +51,29 @@ export function factionCategoryOptions(entries){
   const types=[...new Set(entries.map(e=>categoryValue(e.type)))];
   return [{value:"",label:"不分區"},...types.filter(Boolean).sort(compareNames).map(type=>({value:"type:"+type,label:type})),...(types.includes("")?[{value:"type:",label:"未設定類型"}]:[])];
 }
+export function industryCategoryOptions(entries,format=value=>value){
+  const options=[{value:"",label:"不分區"}];
+  for(const [field,group] of [["owner","所屬集團／勢力"],["location","所在地"]]){
+    const values=[...new Set(entries.map(e=>categoryValue(format(e[field]||""))))];
+    for(const value of values.filter(Boolean).sort(compareNames))options.push({value:field+":"+value,label:value,group});
+    if(values.includes(""))options.push({value:field+":",label:"未設定"+group,group});
+  }
+  return options;
+}
+export function moveOrderItem(items,from,to){
+  if(!Number.isInteger(from)||!Number.isInteger(to)||from===to||from<0||to<0||from>=items.length||to>=items.length)return items;
+  const next=[...items];next.splice(to,0,next.splice(from,1)[0]);return next;
+}
 export function archiveCategoryGroups(kind,entries,selection,format=value=>value){
   const sorted=orderArchiveEntries(kind,entries);
   if(kind==="factions"){
     if(!selection.startsWith("type:"))return [{name:"全部勢力",entries:sorted}];
     const type=selection.slice(5);
     return [{name:type||"未設定類型",entries:sorted.filter(e=>categoryValue(e.type)===type)}];
+  }
+  if(kind==="industries"&&/^(owner|location):/.test(selection)){
+    const colon=selection.indexOf(":"),field=selection.slice(0,colon),value=selection.slice(colon+1);
+    return [{name:value||("未設定"+(field==="owner"?"所屬集團／勢力":"所在地")),entries:sorted.filter(entry=>categoryValue(format(entry[field]||""))===value)}];
   }
   if(kind!=="industries"||!["owner","location"].includes(selection))return [{name:"全部產業",entries:sorted}];
   const groups=new Map();
@@ -100,7 +117,7 @@ const $=id=>document.getElementById(id);
 const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
 
-export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,status,onUnauthorized}){
+export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,renderCharacterCard,status,onUnauthorized}){
   const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={factions:"",industries:""};
   let active="characters",editing=null,editingKind=null,busy=false,baseline="",currentDetail=null,commentBusy=false,commentField=null,detailGeneration=0,orderBusy=false,expanded=null,industryLayout=null,inlineEditing=null;
   const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:kind==="industries"?INDUSTRY_FIELDS:EVENT_FIELDS;
@@ -126,12 +143,19 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   const categoryControl=node("label","group archive-category-control","分區方式"),categorySelect=node("select");
   categorySelect.id="archiveCategory";categorySelect.setAttribute("aria-label","分區方式");categoryControl.append(categorySelect);
   function categoryOptions(kind){
-    return kind==="factions"?factionCategoryOptions(list.factions||[]):[{value:"",label:"不分區"},{value:"owner",label:"所屬勢力"},{value:"location",label:"所在地點"}];
+    return kind==="factions"?factionCategoryOptions(list.factions||[]):industryCategoryOptions(list.industries||[],preview);
   }
   function updateCategoryControl(kind){
     const options=categoryOptions(kind);
     if(!options.some(o=>o.value===categorySelections[kind]))categorySelections[kind]="";
-    categorySelect.replaceChildren(...options.map(o=>{const option=node("option","",o.label);option.value=o.value;return option;}));
+    categorySelect.replaceChildren();
+    const groups=new Map();
+    for(const o of options){
+      const option=node("option","",o.label);option.value=o.value;
+      if(!o.group){categorySelect.append(option);continue;}
+      if(!groups.has(o.group)){const group=node("optgroup");group.label=o.group;groups.set(o.group,group);categorySelect.append(group);}
+      groups.get(o.group).append(option);
+    }
     categorySelect.value=categorySelections[kind];categorySelect.disabled=!!inlineEditing;
   }
   categorySelect.addEventListener("change",()=>{
@@ -208,50 +232,94 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       const record=currentDetail.record;renderEntry("factions",record,$("entryDetailContent"),false);
     }
   }
-  function orderPanel(title,items,onSave,onCancel){
-    const panel=node("div","group-panel order-panel"),heading=node("h3","",title),rows=node("div","order-list"),actions=node("div","form-actions"),message=node("p","form-status");
-    let saving=false,dragId=null;
-    const draft=[...items];
+  function orderPanel(title,items,onSave,onCancel,{kind="characters"}={}){
+    const panel=node("section","group-panel order-panel"),heading=node("h3","",title),rows=node("div",kind==="characters"?"cards order-card-grid":"faction-grid order-card-grid"),actions=node("div","order-actions"),message=node("p","form-status"),toolbar=node("div","order-toolbar"),intro=node("div","order-intro");
+    let saving=false,dragId=null,selectedId=null,draft=[...items];
+    panel.tabIndex=-1;panel.setAttribute("aria-label",title);
+    message.setAttribute("role","status");
     const save=btn("儲存順序","button button-gold",async()=>{
       if(saving||orderBusy||!canEdit())return;
-      saving=orderBusy=true;save.disabled=cancel.disabled=true;draw();message.textContent="正在儲存…";
+      saving=orderBusy=true;save.disabled=cancel.disabled=true;draw();message.classList.remove("error");message.textContent="正在儲存…";
       try{await onSave(draft.map(item=>item.id));}
       catch(e){message.textContent=e.message;message.classList.add("error");if(e.status===401)onUnauthorized();}
-      finally{saving=orderBusy=false;save.disabled=cancel.disabled=false;draw();}
+      finally{saving=orderBusy=false;save.disabled=cancel.disabled=false;if(panel.isConnected)draw();}
     });
     const cancel=btn("取消","button button-outline",()=>{if(!saving)onCancel();});
+    orderCancel.set(panel,()=>{if(!saving)onCancel();});
+    const label=item=>kind==="events"?item.title:item.name;
+    const clearDrag=()=>{dragId=null;rows.querySelectorAll(".is-dragging,.is-drop-target").forEach(c=>c.classList.remove("is-dragging","is-drop-target"));};
     function move(from,to){
-      if(saving||from===to||from<0||to<0||to>=draft.length)return;
-      const [item]=draft.splice(from,1);draft.splice(to,0,item);draw();
+      if(saving)return;
+      const next=moveOrderItem(draft,from,to);
+      if(next===draft)return;
+      const item=draft[from];draft=next;selectedId=null;draw(item.id);
+      message.classList.remove("error");message.textContent=label(item)+" 已移至第 "+(to+1)+" 位（尚未儲存）";
     }
-    function draw(){
+    function draw(focusId){
       rows.replaceChildren();
       draft.forEach((item,i)=>{
-        const row=node("div","order-row"),name=node("span","order-name",item.name),handle=node("span","order-handle","⋮⋮");
-        handle.setAttribute("aria-hidden","true");row.draggable=!saving;
-        row.addEventListener("dragstart",e=>{dragId=item.id;e.dataTransfer.setData("text/plain",item.id);e.dataTransfer.effectAllowed="move";});
-        row.addEventListener("dragend",()=>{dragId=null;});
-        row.addEventListener("dragover",e=>{if(dragId&&!saving)e.preventDefault();});
-        row.addEventListener("drop",e=>{if(!dragId)return;e.preventDefault();move(draft.findIndex(x=>x.id===dragId),i);dragId=null;});
-        const up=btn("↑","button button-outline order-arrow",()=>move(i,i-1)),down=btn("↓","button button-outline order-arrow",()=>move(i,i+1));
-        up.setAttribute("aria-label","將"+item.name+"上移");down.setAttribute("aria-label","將"+item.name+"下移");
-        up.disabled=saving||i===0;down.disabled=saving||i===draft.length-1;
-        row.append(handle,name,up,down);rows.append(row);
+        const card=kind==="characters"?renderCharacterCard(item,{reorder:true}):archiveCard(kind,item);
+        card.classList.add("order-card");card.dataset.orderId=item.id;card.draggable=!saving;card.disabled=saving;
+        card.setAttribute("aria-label","移動 "+label(item));card.setAttribute("aria-pressed",String(selectedId===item.id));
+        card.title="拖曳調整順序，或點擊後選擇目標卡片";
+        card.querySelectorAll("img").forEach(img=>img.draggable=false);
+        card.addEventListener("dragstart",e=>{
+          if(saving){e.preventDefault();return;}
+          dragId=item.id;selectedId=null;
+          rows.querySelectorAll("[aria-pressed=true]").forEach(c=>c.setAttribute("aria-pressed","false"));
+          e.dataTransfer.setData("text/plain",item.id);e.dataTransfer.effectAllowed="move";
+          card.classList.add("is-dragging");
+        });
+        card.addEventListener("dragend",clearDrag);
+        card.addEventListener("dragover",e=>{
+          if(!dragId||saving)return;
+          e.preventDefault();e.dataTransfer.dropEffect="move";
+          rows.querySelectorAll(".is-drop-target").forEach(c=>c.classList.remove("is-drop-target"));
+          if(dragId!==item.id)card.classList.add("is-drop-target");
+        });
+        card.addEventListener("dragleave",e=>{if(!card.contains(e.relatedTarget))card.classList.remove("is-drop-target");});
+        card.addEventListener("drop",e=>{
+          if(!dragId||saving)return;
+          e.preventDefault();const from=draft.findIndex(x=>x.id===dragId);clearDrag();move(from,i);
+        });
+        card.addEventListener("click",()=>{
+          if(saving)return;
+          if(selectedId&&selectedId!==item.id){move(draft.findIndex(x=>x.id===selectedId),i);return;}
+          selectedId=selectedId===item.id?null:item.id;
+          rows.querySelectorAll(".order-card").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.orderId===selectedId)));
+          message.classList.remove("error");message.textContent=selectedId?"已選擇 "+label(item)+"，再點擊目標卡片。":"";
+        });
+        card.addEventListener("keydown",e=>{
+          if(saving||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return;
+          e.preventDefault();move(i,i+(["ArrowLeft","ArrowUp"].includes(e.key)?-1:1));
+        });
+        rows.append(card);
+        if(focusId===item.id)card.focus({preventScroll:true});
       });
     }
-    draw();actions.append(cancel,save);panel.append(heading,node("p","record-meta","拖曳或使用箭頭調整順序。"),rows,actions,message);return panel;
+    draw();intro.append(heading,node("p","record-meta","拖曳卡片，或點選卡片再點目標位置。ESC 取消。"));actions.append(cancel,save);toolbar.append(intro,actions);panel.append(toolbar,rows,message);return panel;
   }
+  const orderCancel=new WeakMap();
+  document.addEventListener("keydown",e=>{
+    if(e.key!=="Escape"||e.defaultPrevented)return;
+    const dialog=e.target.closest?.("dialog[open]");
+    if(!dialog&&document.querySelector("dialog[open]"))return;
+    const scope=dialog||document;
+    const panel=[...scope.querySelectorAll(".order-panel")].find(p=>p.getClientRects().length&&orderCancel.has(p));
+    if(!panel)return;
+    e.preventDefault();e.stopPropagation();orderCancel.get(panel)();
+  });
   function directoryOrderLabel(kind){return kind==="events"?"調整事件時間線順序":"調整"+ITEM_NAMES[kind]+"名錄順序";}
   function openDirectoryOrder(){
     const kind=active;
     if(!canEdit()||inlineEditing||!list[kind]?.length||directoryDrafts[kind]||pending[kind])return;
     recordSearch.value="";setEventSearchOpen(false,false);syncSearchIndicator();
-    const items=orderArchiveEntries(kind,list[kind]).map(entry=>({id:entry.id,name:kind==="events"?entry.time+"｜"+entry.title:entry.name}));
+    const items=orderArchiveEntries(kind,list[kind]);
     directoryDrafts[kind]=orderPanel(directoryOrderLabel(kind),items,async ids=>{
       await api("/api/"+kind+"/order",{method:"POST",body:{ids}});
       delete directoryDrafts[kind];await refresh(kind);status(ITEM_NAMES[kind]+"順序已儲存。");
-    },()=>{delete directoryDrafts[kind];render();});
-    render();
+    },()=>{delete directoryDrafts[kind];render();directoryOrderButton.focus({preventScroll:true});},{kind});
+    render();directoryDrafts[kind].focus({preventScroll:true});
   }
   function canCloseExpanded(){
     if(commentBusy)return false;
@@ -306,6 +374,26 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(after&&after.nextElementSibling!==panel)after.after(panel);
   }
   window.addEventListener("resize",placeIndustryDetail);
+  function archiveCard(kind,entry,onClick){
+    const card=node("button",kind==="events"?"timeline-card":"faction-card");card.type="button";
+    card.setAttribute("aria-label","查看"+ITEM_NAMES[kind]+" "+nameOf(kind,entry));
+    if(onClick)card.addEventListener("click",onClick);
+    if(kind==="events"){
+      card.append(node("div","timeline-time",entry.time),node("h3","timeline-title",entry.title));
+      if(entry.location)card.append(node("p","record-meta",preview(entry.location)));
+      if(entry.people)card.append(node("p","record-meta","涉及人物："+preview(entry.people)));
+    }else{
+      card.append(node("div","faction-type",entry.type||"類型未設定"),node("h3","faction-name",entry.name));
+      if(kind==="factions"){
+        if(entry.base)card.append(node("p","record-meta",preview(entry.base)));
+        if(entry.leader)card.append(node("p","record-meta","首領："+preview(autoLeaderMentions(entry.leader,characters()))));
+      }else{
+        if(entry.owner)card.append(node("p","record-meta",preview(entry.owner)));
+        if(entry.location)card.append(node("p","record-meta",preview(entry.location)));
+      }
+    }
+    return card;
+  }
   function render(){
     industryLayout=null;
     if(!canEdit()){closeInlineEditor(false);for(const kind of Object.keys(directoryDrafts))delete directoryDrafts[kind];}
@@ -333,7 +421,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       updateCategoryControl(kind);
       const groups=archiveCategoryGroups(kind,entries,categorySelections[kind],preview);
       const count=groups.reduce((sum,g)=>sum+g.entries.length,0);
-      $("recordCount").textContent="共 "+count+" 筆"+label+(kind==="industries"&&categorySelections[kind]&&count?" · "+groups.length+" 個分區":"");
+      $("recordCount").textContent="共 "+count+" 筆"+label;
       if(!count){
         const panel=categoryPanel(root,groups[0]?.name||"全部"+label,0,true);
         const msg=list[kind].length?"沒有符合目前分類或搜尋條件的"+label+"。":canEdit()?"尚無"+label+"，點擊「新增"+label+"」建立第一筆紀錄。":"目前尚無"+label+"紀錄。";
@@ -344,18 +432,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         const panel=categoryPanel(root,group.name,group.entries.length,index===0);
         const grid=node("div","faction-grid"),cards=[];let selected=null;
         for(const entry of group.entries){
-          const card=btn("","faction-card",()=>kind==="industries"?toggleInline(kind,entry):showEntry(kind,entry));
+          const card=archiveCard(kind,entry,()=>kind==="industries"?toggleInline(kind,entry):showEntry(kind,entry));
           if(kind==="industries"&&prepareInlineCard(card,kind,entry))selected={entry,index:cards.length};
           cards.push(card);
-          card.setAttribute("aria-label","查看"+label+" "+entry.name);
-          card.append(node("div","faction-type",entry.type||"類型未設定"),node("h3","faction-name",entry.name));
-          if(kind==="factions"){
-            if(entry.base)card.append(node("p","record-meta",preview(entry.base)));
-            if(entry.leader)card.append(node("p","record-meta","首領："+preview(autoLeaderMentions(entry.leader,characters()))));
-          }else{
-            if(entry.owner)card.append(node("p","record-meta",preview(entry.owner)));
-            if(entry.location)card.append(node("p","record-meta",preview(entry.location)));
-          }
           grid.append(card);
         }
         panel.append(grid);
@@ -367,12 +446,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(!entries.length){const message=query?"沒有符合搜尋條件的"+label+"。":canEdit()?"尚無"+label+"，點擊「新增"+label+"」建立第一筆紀錄。":"目前尚無"+label+"紀錄。";root.append(node("div","group-panel empty",message));return;}
       const timeline=node("div","event-timeline");
       for(const entry of orderArchiveEntries(kind,entries)){
-        const article=node("article","timeline-item"),card=btn("","timeline-card",()=>toggleInline(kind,entry));
+        const article=node("article","timeline-item"),card=archiveCard(kind,entry,()=>toggleInline(kind,entry));
         const open=prepareInlineCard(card,kind,entry);
-        card.setAttribute("aria-label","查看事件 "+entry.title);
-        card.append(node("div","timeline-time",entry.time),node("h3","timeline-title",entry.title));
-        if(entry.location)card.append(node("p","record-meta",preview(entry.location)));
-        if(entry.people)card.append(node("p","record-meta","涉及人物："+preview(entry.people)));
         article.append(card);if(open)article.append(inlineDetail(kind,entry));timeline.append(article);
       }
       root.append(timeline);
@@ -415,8 +490,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
             const updated={...record,memberOrder:ids};
             if(list.factions)list.factions=list.factions.map(f=>f.id===record.id?{...f,memberOrder:ids}:f);
             showEntry(kind,updated);status("成員順序已儲存。");
-          },()=>{panel.remove();reorder.hidden=false;});
-          basics.after(panel);
+          },()=>{panel.remove();reorder.hidden=false;reorder.focus({preventScroll:true});});
+          basics.after(panel);panel.focus({preventScroll:true});
         });
         memberHeading.append(reorder);
       }
@@ -594,6 +669,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(!list[kind]?.some(e=>e.id===record.id))list[kind]=[...(list[kind]||[]),record];
       finishEditor();
       if(kind==="factions"&&active==="factions"&&categorySelections.factions)categorySelections.factions="type:"+categoryValue(updated.type);
+      if(kind==="industries"&&categorySelections.industries){const field=categorySelections.industries.split(":")[0];if(["owner","location"].includes(field))categorySelections.industries=field+":"+categoryValue(preview(updated[field]||""));}
       if(inline){
         recordSearch.value="";syncSearchIndicator();
         if(expanded?.id!==record.id){clearExpanded();expanded={kind,id:record.id,panel:null,record:null,editable:null};}

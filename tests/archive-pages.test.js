@@ -91,3 +91,26 @@ test("plain faction leader names resolve to stable character links without #",as
   assert.equal(autoLeaderMentions("代理首領",people),"代理首領");
   assert.equal(autoLeaderMentions("霍謹行",[...people,{...people[1],name:"霍謹行"}]),"霍謹行");
 });
+
+test("industry dropdown lists actual saved owners and locations and filters each independently",async()=>{
+  const {industryCategoryOptions,archiveCategoryGroups}=await import("../public/archive-pages.js");
+  const records=[{id:"1",name:"A",owner:"盛方集團",location:"臨港市・月灣"},{id:"2",name:"B",owner:"盛方集團",location:"京川市"},{id:"3",name:"C",owner:"世鼎集團",location:"臨港市・月灣"},{id:"4",name:"D"}];
+  const options=industryCategoryOptions(records);
+  assert.equal(options.filter(o=>o.label==="盛方集團").length,1);
+  assert.equal(options.filter(o=>o.label==="臨港市・月灣").length,1);
+  assert.deepEqual(archiveCategoryGroups("industries",records,"owner:盛方集團")[0].entries.map(e=>e.id),["1","2"]);
+  assert.deepEqual(archiveCategoryGroups("industries",records,"location:臨港市・月灣")[0].entries.map(e=>e.id),["1","3"]);
+  assert.deepEqual(archiveCategoryGroups("industries",records,"location:")[0].entries.map(e=>e.id),["4"]);
+  assert.equal(industryCategoryOptions([...records,{name:"E",owner:"新集團",location:"新地點"}]).some(o=>o.label==="新集團"),true);
+});
+test("card reorder moves a full record without mutating the original draft order",async()=>{
+  const {moveOrderItem}=await import("../public/archive-pages.js");
+  const items=[{id:"a",photos:[{url:"a.jpg"}]},{id:"b"},{id:"c"},{id:"d"}];
+  const moved=moveOrderItem(items,0,2);
+  assert.deepEqual(moved.map(x=>x.id),["b","c","a","d"]);
+  assert.deepEqual(moveOrderItem(moved,3,0).map(x=>x.id),["d","b","c","a"]);
+  assert.equal(moved[2],items[0]);
+  assert.deepEqual(items.map(x=>x.id),["a","b","c","d"]);
+  assert.equal(moveOrderItem(items,0,-1),items);
+  assert.equal(moveOrderItem(items,4,0),items);
+});
