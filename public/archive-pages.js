@@ -1,4 +1,4 @@
-import {enhanceSelect} from "./select-menu.js?v=20261226-cancel-order1";
+import {enhanceSelect} from "./select-menu.js?v=20261226-person-categories1";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js";
 
@@ -51,6 +51,22 @@ const categoryValue=value=>String(value||"").trim();
 export function factionCategoryOptions(entries){
   const types=[...new Set(entries.map(e=>categoryValue(e.type)))];
   return [{value:"",label:"不分區"},...types.filter(Boolean).sort(compareNames).map(type=>({value:"type:"+type,label:type})),...(types.includes("")?[{value:"type:",label:"未設定類型"}]:[])];
+}
+const CHARACTER_CATEGORIES=[["city","城市"],["family","家族"],["faction","勢力"]];
+export function characterCategoryOptions(entries){
+  const options=[{value:"",label:"不分區"}];
+  for(const [field,group] of CHARACTER_CATEGORIES){
+    const values=[...new Set(entries.map(e=>categoryValue(e[field])))];
+    for(const value of values.filter(Boolean).sort(compareNames))options.push({value:field+":"+value,label:value,group});
+    if(values.includes(""))options.push({value:field+":",label:"未設定"+group,group});
+  }
+  return options;
+}
+export function filterCharacterCategory(entries,selection){
+  const colon=selection.indexOf(":"),field=selection.slice(0,colon),value=selection.slice(colon+1);
+  const category=CHARACTER_CATEGORIES.find(([key])=>key===field);
+  if(colon<0||!category)return {name:"全部人物",entries};
+  return {name:value||"未設定"+category[1],entries:entries.filter(c=>categoryValue(c[field])===value)};
 }
 export function industryCategoryOptions(entries,format=value=>value){
   const options=[{value:"",label:"不分區"}];

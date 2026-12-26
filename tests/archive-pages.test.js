@@ -122,3 +122,17 @@ test("mobile expanded industry replaces its own card rather than moving to the e
   assert.equal(industryDetailAnchor(0,5,false),2);
   assert.equal(industryDetailAnchor(3,5,false),4);
 });
+
+test("character category menu reflects actual city, family and faction values and filters exact matches",async()=>{
+  const {characterCategoryOptions,filterCharacterCategory}=await import("../public/archive-pages.js");
+  const people=[{id:"1",city:"臨港市",family:"霍家",faction:"盛方會"},{id:"2",city:"京川市",family:"霍家",faction:"世鼎會"},{id:"3",city:" 臨港市 ",family:"無家族",faction:"中立"},{id:"4",city:"京川市",family:"傅家",faction:"霍家"},{id:"5"}];
+  const options=characterCategoryOptions(people);
+  assert.equal(options.filter(o=>o.value==="city:臨港市").length,1);
+  assert.equal(options.filter(o=>o.label==="霍家").length,2);
+  assert.deepEqual(filterCharacterCategory(people,"city:臨港市").entries.map(e=>e.id),["1","3"]);
+  assert.deepEqual(filterCharacterCategory(people,"family:霍家").entries.map(e=>e.id),["1","2"]);
+  assert.deepEqual(filterCharacterCategory(people,"faction:霍家").entries.map(e=>e.id),["4"]);
+  assert.equal(filterCharacterCategory(people,"").entries.length,5);
+  assert.deepEqual(filterCharacterCategory(people,"city:").entries.map(e=>e.id),["5"]);
+  assert.equal(characterCategoryOptions([...people,{city:"新城市"}]).some(o=>o.label==="新城市"),true);
+});

@@ -1,5 +1,5 @@
-import {enhanceSelect} from "./select-menu.js?v=20261226-cancel-order1";
-import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-cancel-order1";
+import {enhanceSelect} from "./select-menu.js?v=20261226-person-categories1";
+import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261226-person-categories1";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js";
 (() => {
@@ -124,22 +124,29 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       const haystack=fields.map(f=>decodeMentions(c[f]||"",state.characters).text).join(" ").toLowerCase();
       return !query||query.split(/\s+/).every(term=>haystack.includes(term));
     });
-    $("resultCount").textContent="共 "+filtered.length+" 位人物";
-    const group=$("group").value,keepGroupFocus=groupMenu.hasFocus();
-    const root=$("characters");root.replaceChildren();
-    if(!filtered.length){
-      const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty",state.characters.length?"沒有符合目前篩選條件的人物。":mode()&&state.authorized?"尚無人物檔案，點擊「新增人物」開始建立。":"目前尚無人物檔案。"));root.append(panel);
-      if(keepGroupFocus)groupMenu.focus();return;
+    const select=$("group"),keepGroupFocus=groupMenu.hasFocus(),options=characterCategoryOptions(state.characters);
+    const selection=options.some(o=>o.value===select.value)?select.value:"";
+    select.replaceChildren();
+    const optgroups=new Map();
+    for(const item of options){
+      const option=el("option","",item.label);option.value=item.value;
+      if(!item.group){select.append(option);continue;}
+      if(!optgroups.has(item.group)){const group=el("optgroup");group.label=item.group;optgroups.set(item.group,group);select.append(group);}
+      optgroups.get(item.group).append(option);
     }
-    const groups=new Map();
-    for(const c of filtered){const key=group?(c[group]||"未分類"):"全部人物";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c);}
-    if(group)$("resultCount").textContent="共 "+filtered.length+" 位人物 · "+groups.size+" 個"+labels[group]+"分區";
-    const sorted=[...groups.entries()].sort(([a],[b])=>a==="未分類"?1:b==="未分類"?-1:a.localeCompare(b,"zh-Hant"));
-    sorted.forEach(([name,items],index)=>{
-      const panel=el("section","group-panel"),grid=el("div","cards");
-      panel.append(groupTitle(name,items.length,index===0),grid);
-      for(const c of orderCharacters(items))grid.append(card(c));root.append(panel);
-    });
+    select.value=selection;groupMenu.sync();
+    const {name,entries}=filterCharacterCategory(filtered,selection);
+    $("resultCount").textContent="共 "+entries.length+" 位人物";
+    const root=$("characters"),panel=el("section","group-panel");root.replaceChildren();
+    panel.append(groupTitle(name,entries.length,true));
+    if(!entries.length){
+      panel.append(el("div","empty",state.characters.length?"沒有符合目前篩選條件的人物。":mode()&&state.authorized?"尚無人物檔案，點擊「新增人物」開始建立。":"目前尚無人物檔案。"));
+    }else{
+      const grid=el("div","cards");
+      for(const c of orderCharacters(entries))grid.append(card(c));
+      panel.append(grid);
+    }
+    root.append(panel);
     if(keepGroupFocus)groupMenu.focus();
   }
   async function refresh(){
