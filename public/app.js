@@ -1,4 +1,4 @@
-import {installCardCarousel} from "./card-carousel.js?v=20261227-card-carousel-fix";
+import {installCardCarousel} from "./card-carousel.js?v=20261227-card-carousel-2500";
 import {initBackToTop} from "./back-to-top.js?v=20261226-editor-top-return";
 import {openEditorAtTop} from "./editor-position.js?v=20261226-editor-top";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
