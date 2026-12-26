@@ -1,5 +1,5 @@
 import {compareNames} from "./format.js";
-import {decodeMentions,findMentions} from "./mentions.js";
+import {decodeMentions,findMentions,encodeMentions} from "./mentions.js";
 
 const PAGE_NAMES={characters:"人物圖鑑",factions:"勢力圖鑑",industries:"產業圖鑑",events:"事件紀錄"};
 const ITEM_NAMES={factions:"勢力",industries:"產業",events:"事件"};
@@ -79,6 +79,15 @@ export function findNamedEntry(entries,name,key="name"){
   const value=String(name||"").trim();
   const matches=value?entries.filter(e=>e[key]?.trim()===value):[];
   return matches.length===1?matches[0]:undefined;
+}
+export function autoLeaderMentions(value,characters){
+  return String(value||"").split(/([、，,；;\r\n])/).map(part=>{
+    const person=findNamedEntry(characters,part);
+    if(!person)return part;
+    const leading=part.match(/^\s*/)[0],trailing=part.match(/\s*$/)[0];
+    const encoded=encodeMentions("#"+person.name,characters);
+    return encoded.startsWith("#[")?leading+encoded+trailing:part;
+  }).join("");
 }
 export function relatedEventParts(value,entries,currentId){
   const candidates=entries.filter(e=>e.id!==currentId);
@@ -342,7 +351,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
           card.append(node("div","faction-type",entry.type||"類型未設定"),node("h3","faction-name",entry.name));
           if(kind==="factions"){
             if(entry.base)card.append(node("p","record-meta",preview(entry.base)));
-            if(entry.leader)card.append(node("p","record-meta","首領："+preview(entry.leader)));
+            if(entry.leader)card.append(node("p","record-meta","首領："+preview(autoLeaderMentions(entry.leader,characters()))));
           }else{
             if(entry.owner)card.append(node("p","record-meta",preview(entry.owner)));
             if(entry.location)card.append(node("p","record-meta",preview(entry.location)));
@@ -394,7 +403,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(kind==="events")heading.append(node("p","entry-type",record.time));
     root.append(heading);
     if(kind==="factions"){
-      const basics=meta(root,[["成立時間",record.established],["活動範圍",record.base],["現任首領",record.leader]]);
+      const basics=meta(root,[["成立時間",record.established],["活動範圍",record.base],["現任首領",autoLeaderMentions(record.leader,characters())]]);
       const members=node("div","entry-meta-item"),memberHeading=node("div","member-order-heading");memberHeading.append(node("small","","勢力成員"));members.append(memberHeading);basics.append(members);
       const linked=orderMembers(record,characters());
       if(linked.length){const group=node("div","linked-members");group.style.marginTop="0";for(const c of linked)group.append(btn(c.name,"character-mention",()=>showCharacter(c)));members.append(group);}else members.append(node("p","record-meta","尚無已收錄成員。"));
@@ -537,6 +546,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       field.name=key;field.required=Boolean(required);field.spellcheck=false;
       if(type==="textarea"){field.rows=["leader","location"].includes(key)?2:4;field.maxLength=max;}
       else{field.type=type;if(type!=="datetime-local")field.maxLength=max;}
+      if(key==="leader")field.placeholder="輸入人物姓名（可用、分隔），或輸入 # 搜尋人物";
       if(key==="relatedEvents")field.placeholder="每行填寫一個事件名稱，或以、分隔";
       if(key==="time")field.placeholder="例如：2026-12-26 23:30 或劇情時間";
       if((kind==="factions"&&key==="name")||(kind==="industries"&&key==="owner")){
@@ -569,6 +579,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     e.preventDefault();if(busy||!canEdit()||!editingKind)return;
     busy=true;$("saveEntry").disabled=true;formStatus("正在儲存…");
     const kind=editingKind,body=Object.fromEntries(fieldsFor(kind).map(([key])=>[key,fieldValue(key)]));
+    if(kind==="factions")body.leader=autoLeaderMentions(body.leader,characters());
     if(editing){body.id=editing.id;if(kind==="events"&&editing.sortTime)body.sortTime=editing.sortTime;if(kind==="factions")for(const key of ["size","scope","members"])if(Object.hasOwn(editing,key))body[key]=editing[key];}
     const controls=[...entryForm.querySelectorAll("input,textarea,button")].filter(el=>!el.disabled);controls.forEach(el=>el.disabled=true);
     try{

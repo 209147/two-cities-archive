@@ -78,3 +78,16 @@ test("industries automatically group by owner or location while preserving manua
   assert.deepEqual(archiveCategoryGroups("industries",records,"")[0].entries.map(e=>e.id),["b","c","a","d"]);
   assert.equal(archiveCategoryGroups("industries",records,"owner").reduce((n,g)=>n+g.entries.length,0),records.length);
 });
+
+test("plain faction leader names resolve to stable character links without #",async()=>{
+  const {autoLeaderMentions}=await import("../public/archive-pages.js");
+  const people=[{id:"00000000-0000-4000-8000-000000000001",name:"霍謹行"},{id:"00000000-0000-4000-8000-000000000002",name:"傅敬年"}];
+  const {decodeMentions}=await import("../public/mentions.js");
+  const value="霍謹行、 傅敬年，未收錄";
+  const encoded=autoLeaderMentions(value,people);
+  assert.equal(decodeMentions(encoded,people).text,"#霍謹行、 #傅敬年，未收錄");
+  assert.equal(decodeMentions(encoded,[{...people[0],name:"霍新名"},people[1]]).text,"#霍新名、 #傅敬年，未收錄");
+  assert.equal(autoLeaderMentions(encoded,people),encoded);
+  assert.equal(autoLeaderMentions("代理首領",people),"代理首領");
+  assert.equal(autoLeaderMentions("霍謹行",[...people,{...people[1],name:"霍謹行"}]),"霍謹行");
+});
