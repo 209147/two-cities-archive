@@ -70,3 +70,22 @@ test("Qingling has eight editable district descriptions without premature image 
   assert.equal(central.seed,true);
   assert.ok(central.details.includes("市政府"));
 });
+
+test("all sixteen twin-city districts include supplied geographic details while retaining coordinates and edits",()=>{
+  const directory=mapDirectory();
+  for(const city of ["京川市","臨港市"]){
+    const districts=directory.filter(p=>p.city===city);
+    assert.equal(districts.length,8);
+    for(const district of districts){
+      assert.ok(district.details&&Number.isFinite(district.x)&&Number.isFinite(district.y));
+    }
+  }
+  const central=directory.find(p=>p.name==="中城區");
+  assert.ok(central.details.includes("跨國集團"));
+  assert.ok(central.details.includes("市政府、法院"));
+  const bay=directory.find(p=>p.name==="月灣");
+  assert.equal(bay.details,"夜店、酒吧、高級酒店、私人會所、濱海商圈");
+  const revised=mapDirectory([{name:"月灣",city:"臨港市",details:"自訂內容",saved:true}]).find(p=>p.name==="月灣");
+  assert.equal(revised.details,"自訂內容");
+  assert.equal(revised.x,bay.x);
+});
