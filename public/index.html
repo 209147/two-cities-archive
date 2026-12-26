@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#101a21">
 <title>雙城之下｜人物圖鑑</title>
-<link rel="stylesheet" href="./styles.css?v=20261227-cross-archive">
-<script type="module" src="./app.js?v=20261227-cross-archive"></script>
+<link rel="stylesheet" href="./styles.css?v=20261227-character-events-top">
+<script type="module" src="./app.js?v=20261227-character-events-top"></script>
 </head>
 <body spellcheck="false">
 <header class="topbar"><div class="container nav">
@@ -73,7 +73,7 @@
 <div class="cover-zoom"><div class="label-line"><label for="coverZoom">縮放比例</label><output id="zoomReadout" for="coverZoom">100%</output></div><div class="zoom-controls"><button type="button" id="zoomOut" class="button button-outline" aria-label="縮小">−</button><input id="coverZoom" type="range" min="100" max="300" step="1" value="100"><button type="button" id="zoomIn" class="button button-outline" aria-label="放大">＋</button></div></div>
 <div class="cover-actions"><button type="button" id="centerCover" class="button button-outline">恢復預設</button><button type="button" id="applyCover" class="button button-gold">套用取景</button></div>
 </div></dialog>
-<dialog id="lightbox" class="dialog lightbox"><div id="lightboxStage" class="lightbox-stage"><header class="dialog-header"><h2 id="lightboxTitle">人物照片</h2><div class="lightbox-actions"><button type="button" id="fullscreenPhoto" class="button button-outline" aria-pressed="false">⛶ 全螢幕</button><button class="icon-button" data-close="lightbox" aria-label="關閉">×</button></div></header><div class="lightbox-body"><button id="prevPhoto" class="photo-nav" aria-label="上一張">‹</button><img id="lightboxImage" alt="人物照片"><button id="nextPhoto" class="photo-nav" aria-label="下一張">›</button></div></div></dialog>
+<dialog id="lightbox" class="dialog lightbox"><header class="dialog-header"><h2 id="lightboxTitle">人物照片</h2><button class="icon-button" data-close="lightbox" aria-label="關閉">×</button></header><div class="lightbox-body"><button id="prevPhoto" class="photo-nav" aria-label="上一張">‹</button><img id="lightboxImage" alt="人物照片"><button id="nextPhoto" class="photo-nav" aria-label="下一張">›</button></div></dialog>
 <dialog id="entryDetail" class="dialog detail-dialog"><header class="dialog-header"><h2 id="entryDetailTitle">資料檔案</h2><button class="icon-button" type="button" data-close="entryDetail" aria-label="關閉">×</button></header><div class="dialog-body" id="entryDetailContent"></div></dialog>
 <dialog id="entryDetail2" class="dialog detail-dialog"><header class="dialog-header"><h2 id="entryDetailTitle2">資料檔案</h2><button class="icon-button" type="button" data-close="entryDetail2" aria-label="關閉">×</button></header><div class="dialog-body" id="entryDetailContent2"></div></dialog>
 <dialog id="entryEditor" class="dialog"><header class="dialog-header"><h2 id="entryEditorTitle">新增紀錄</h2><button class="icon-button" type="button" data-close="entryEditor" aria-label="關閉">×</button></header><form id="entryForm" class="dialog-body"><div id="entryFields"></div><div class="form-actions"><button id="saveEntry" type="submit" class="button button-gold">儲存</button><button id="deleteEntry" type="button" class="button button-danger" hidden>刪除</button></div><p class="form-status" id="entryStatus" role="status"></p></form></dialog>

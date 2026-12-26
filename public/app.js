@@ -297,17 +297,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
         link.setAttribute("aria-label","查看勢力 "+record.name);value.replaceWith(link);
       });
     }
-    info.append(meta);
-    if(mode()&&state.authorized){const actions=el("div","form-actions");actions.append(button("編輯人物","button button-gold",()=>{dialog.close();openEditor(c);}));info.append(actions);}
-    top.append(info);root.append(top);
-    if(c.photos?.length){
-      const block=el("section","section-block"),gallery=el("div","gallery");
-      block.append(el("h3","","人物照片 · "+c.photos.length+" 張"),gallery);
-      c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";if(i===0)applyFrame(img,p);b.append(img);gallery.append(b);});root.append(block);
-    }
-    for(const f of ["appearance","personality","bio","relations"]){const block=el("section","section-block");block.append(el("h3","",labels[f]),richText(c[f]||"．．．這個人很懶，什麼都沒有留下 (｡ŏ_ŏ)"));root.append(block);}
-    const eventBlock=el("section","section-block"),events=el("div","person-event-list");
-    eventBlock.append(el("h3","","涉及事件"),events);root.append(eventBlock);
+    const eventBlock=el("div","detail-events"),events=el("div","person-event-list");
+    eventBlock.append(el("small","","涉及事件"),events);meta.append(eventBlock);
     events.append(el("p","record-meta","正在載入事件…"));
     archivePages.relatedEvents(c).then(records=>{
       if(!events.isConnected)return;events.replaceChildren();
@@ -317,28 +308,19 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
         link.append(el("span","",record.title),el("small","",record.time||""));events.append(link);
       }
     }).catch(()=>{if(events.isConnected)events.replaceChildren(el("p","record-meta","事件暫時無法載入。"));});
+    info.append(meta);
+    if(mode()&&state.authorized){const actions=el("div","form-actions");actions.append(button("編輯人物","button button-gold",()=>{dialog.close();openEditor(c);}));info.append(actions);}
+    top.append(info);root.append(top);
+    if(c.photos?.length){
+      const block=el("section","section-block"),gallery=el("div","gallery");
+      block.append(el("h3","","人物照片 · "+c.photos.length+" 張"),gallery);
+      c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";if(i===0)applyFrame(img,p);b.append(img);gallery.append(b);});root.append(block);
+    }
+    for(const f of ["appearance","personality","bio","relations"]){const block=el("section","section-block");block.append(el("h3","",labels[f]),richText(c[f]||"．．．這個人很懶，什麼都沒有留下 (｡ŏ_ŏ)"));root.append(block);}
+
 
   }
   const photoWheel=createWheelPager(stepLightbox);
-  const lightbox=$("lightbox"),lightboxStage=$("lightboxStage"),fullscreenButton=$("fullscreenPhoto");
-  function syncFullscreen(){
-    const expanded=document.fullscreenElement===lightboxStage||lightbox.classList.contains("is-expanded");
-    fullscreenButton.textContent=expanded?"退出全螢幕":"⛶ 全螢幕";fullscreenButton.setAttribute("aria-pressed",String(expanded));
-  }
-  async function leaveFullscreen(){
-    lightbox.classList.remove("is-expanded");
-    if(document.fullscreenElement===lightboxStage)try{await document.exitFullscreen();}catch{}
-    syncFullscreen();
-  }
-  async function toggleFullscreen(){
-    if(document.fullscreenElement===lightboxStage||lightbox.classList.contains("is-expanded")){await leaveFullscreen();return;}
-    try{if(!lightboxStage.requestFullscreen)throw Error("unavailable");await lightboxStage.requestFullscreen();}
-    catch{if(lightbox.open)lightbox.classList.add("is-expanded");}
-    syncFullscreen();
-  }
-  fullscreenButton.addEventListener("click",toggleFullscreen);
-  document.addEventListener("fullscreenchange",syncFullscreen);
-  lightbox.addEventListener("close",leaveFullscreen);
   function openLightbox(photos,i){if(!photos.length)return;state.lightbox=photos;state.lightboxIndex=i;photoWheel.reset();updateLightbox();$("lightbox").showModal();}
   function stepLightbox(step){if(state.lightbox.length<2)return;state.lightboxIndex=wrapPhotoIndex(state.lightboxIndex,step,state.lightbox.length);updateLightbox();}
   function updateLightbox(){const p=state.lightbox[state.lightboxIndex];$("lightboxImage").src=safePhotoUrl(p?.url);$("lightboxTitle").textContent="人物照片 "+(state.lightboxIndex+1)+" / "+state.lightbox.length;$("prevPhoto").disabled=$("nextPhoto").disabled=state.lightbox.length<2;}
@@ -545,7 +527,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     const outside=e=>{const r=dialog.getBoundingClientRect();return e.target===dialog&&(e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom);};
     dialog.addEventListener("pointerdown",e=>{outsideDown=outside(e);});
     dialog.addEventListener("click",e=>{if(outsideDown&&outside(e))requestClose(dialog);outsideDown=false;});
-    dialog.addEventListener("cancel",e=>{e.preventDefault();if(dialog===lightbox&&(lightbox.classList.contains("is-expanded")||document.fullscreenElement===lightboxStage)){leaveFullscreen();return;}requestClose(dialog);});
+    dialog.addEventListener("cancel",e=>{e.preventDefault();requestClose(dialog);});
   }
   $("prevPhoto").addEventListener("click",()=>stepLightbox(-1));
   $("nextPhoto").addEventListener("click",()=>stepLightbox(1));
