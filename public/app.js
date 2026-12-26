@@ -297,8 +297,16 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
         link.setAttribute("aria-label","查看勢力 "+record.name);value.replaceWith(link);
       });
     }
-    const eventBlock=el("div","detail-events"),events=el("div","person-event-list");
-    eventBlock.append(el("small","","涉及事件"),events);meta.append(eventBlock);
+    info.append(meta);
+    if(mode()&&state.authorized){const actions=el("div","form-actions");actions.append(button("編輯人物","button button-gold",()=>{dialog.close();openEditor(c);}));info.append(actions);}
+    top.append(info);root.append(top);
+    if(c.photos?.length){
+      const block=el("section","section-block"),gallery=el("div","gallery");
+      block.append(el("h3","","人物照片 · "+c.photos.length+" 張"),gallery);
+      c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";if(i===0)applyFrame(img,p);b.append(img);gallery.append(b);});root.append(block);
+    }
+    const eventBlock=el("section","section-block detail-events"),events=el("div","person-event-list");
+    eventBlock.append(el("h3","","涉及事件"),events);root.append(eventBlock);
     events.append(el("p","record-meta","正在載入事件…"));
     archivePages.relatedEvents(c).then(records=>{
       if(!events.isConnected)return;events.replaceChildren();
@@ -308,14 +316,6 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
         link.append(el("span","",record.title),el("small","",record.time||""));events.append(link);
       }
     }).catch(()=>{if(events.isConnected)events.replaceChildren(el("p","record-meta","事件暫時無法載入。"));});
-    info.append(meta);
-    if(mode()&&state.authorized){const actions=el("div","form-actions");actions.append(button("編輯人物","button button-gold",()=>{dialog.close();openEditor(c);}));info.append(actions);}
-    top.append(info);root.append(top);
-    if(c.photos?.length){
-      const block=el("section","section-block"),gallery=el("div","gallery");
-      block.append(el("h3","","人物照片 · "+c.photos.length+" 張"),gallery);
-      c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";if(i===0)applyFrame(img,p);b.append(img);gallery.append(b);});root.append(block);
-    }
     for(const f of ["appearance","personality","bio","relations"]){const block=el("section","section-block");block.append(el("h3","",labels[f]),richText(c[f]||"．．．這個人很懶，什麼都沒有留下 (｡ŏ_ŏ)"));root.append(block);}
 
 

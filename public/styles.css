@@ -320,8 +320,8 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .card-carousel .photo-number{z-index:2;pointer-events:none}
 @media(prefers-reduced-motion:reduce){.card-carousel .card-carousel-image{transition:none}}
 
-.detail-meta .detail-events{grid-column:1/-1;min-width:0;gap:5px}
-.detail-meta .person-event-list{display:grid;gap:5px}
+.detail-events{min-width:0}
+.person-event-list{display:grid;gap:5px}
 .person-event-link{display:flex;align-items:baseline;justify-content:space-between;gap:12px;text-align:left;background:var(--field);border:1px solid var(--border);border-radius:5px;padding:5px 9px;color:var(--gold2);font:inherit;cursor:pointer}
 .person-event-link:hover{border-color:var(--gold)}
 .person-event-link small{color:var(--muted);text-align:right;flex-shrink:0;max-width:45%;overflow-wrap:anywhere}
