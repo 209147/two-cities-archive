@@ -63,7 +63,8 @@ test("industries automatically group by owner or location while preserving manua
   const records=[{id:"a",name:"A",owner:"盛方集團",location:"臨港市",directoryOrder:2},{id:"b",name:"B",owner:" 盛方集團 ",location:"京川市",directoryOrder:0},{id:"c",name:"C",owner:"世鼎集團",location:"臨港市",directoryOrder:1},{id:"d",name:"D"}];
   const owners=archiveCategoryGroups("industries",records,"owner");
   assert.deepEqual(owners.find(g=>g.name==="盛方集團").entries.map(e=>e.id),["b","a"]);
-  assert.equal(owners.at(-1).name,"未分類");
+  assert.deepEqual(owners.map(g=>g.entries.length),[1,1,2]);
+  assert.equal(owners[1].name,"未分類");
   const locations=archiveCategoryGroups("industries",records,"location");
   assert.deepEqual(locations.find(g=>g.name==="臨港市").entries.map(e=>e.id),["c","a"]);
   assert.deepEqual(archiveCategoryGroups("industries",records,"")[0].entries.map(e=>e.id),["b","c","a","d"]);
@@ -152,13 +153,13 @@ test("industry owner resolves exact faction names and documented group alias wit
   assert.equal(resolveIndustryFaction([sheng],""),undefined);
 });
 
-test("industry menu supports grouped views and exact value filters; manual order determines group and row order",async()=>{
+test("industry menu supports grouped views and exact value filters; group counts ascend and manual row order is preserved",async()=>{
   const {industryCategoryOptions,archiveCategoryGroups}=await import("../public/archive-pages.js");
   const records=[{id:"1",name:"A",owner:"甲集團",location:"京川市",directoryOrder:3},{id:"2",name:"B",owner:"乙集團",location:"臨港市",directoryOrder:0},{id:"3",name:"C",owner:"甲集團",location:"京川市",directoryOrder:1},{id:"4",name:"D",directoryOrder:2}];
   assert.deepEqual(industryCategoryOptions(records).slice(0,3).map(o=>o.value),["owner","location",""]);
   const groups=archiveCategoryGroups("industries",records,"owner");
-  assert.deepEqual(groups.map(g=>g.name),["乙集團","甲集團","未分類"]);
-  assert.deepEqual(groups[1].entries.map(e=>e.id),["3","1"]);
+  assert.deepEqual(groups.map(g=>g.name),["乙集團","未分類","甲集團"]);
+  assert.deepEqual(groups[2].entries.map(e=>e.id),["3","1"]);
   assert.deepEqual(archiveCategoryGroups("industries",records,"")[0].entries.map(e=>e.id),["2","3","4","1"]);
   assert.deepEqual(archiveCategoryGroups("industries",records,"location:京川市")[0].entries.map(e=>e.id),["3","1"]);
 });

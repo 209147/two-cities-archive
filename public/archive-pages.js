@@ -102,7 +102,7 @@ export function archiveCategoryGroups(kind,entries,selection,format=value=>value
     groups.get(key).push(entry);
   }
   const manualOrder=sorted.some(e=>Number.isInteger(e.directoryOrder)&&e.directoryOrder>=0);
-  return [...groups].sort(([a],[b])=>a===b?0:!a?1:!b?-1:manualOrder?0:compareNames(a,b)).map(([name,entries])=>({name:name||"未分類",entries}));
+  return [...groups].sort(([a,aEntries],[b,bEntries])=>aEntries.length-bEntries.length||(a===b?0:!a?1:!b?-1:manualOrder?0:compareNames(a,b))).map(([name,entries])=>({name:name||"未分類",entries}));
 }
 export function orderMembers(record,characters){
   const order=new Map((Array.isArray(record.memberOrder)?record.memberOrder:[]).map((id,i)=>[id,i]));
