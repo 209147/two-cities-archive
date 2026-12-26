@@ -1,5 +1,5 @@
-import {enhanceSelect} from "./select-menu.js?v=20261226-mobile-detail1";
-import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-mobile-detail1";
+import {enhanceSelect} from "./select-menu.js?v=20261226-cancel-order1";
+import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-cancel-order1";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js";
 (() => {
@@ -490,7 +490,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   }
   $("prevPhoto").addEventListener("click",()=>{if(state.lightboxIndex>0){state.lightboxIndex--;updateLightbox();}});
   $("nextPhoto").addEventListener("click",()=>{if(state.lightboxIndex<state.lightbox.length-1){state.lightboxIndex++;updateLightbox();}});
-  const archivePages=initArchivePages({api,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,renderCharacterCard:card,onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
+  const archivePages=initArchivePages({api,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,renderCharacterCard:card,cancelCharacterOrder:()=>{if(characterOrderDraft){closeCharacterOrder();render();}},onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   window.addEventListener("hashchange",syncMode);
   (async()=>{try{await syncMode();await refresh();archivePages.initial();archivePages.refresh("factions");archivePages.refresh("industries");}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();

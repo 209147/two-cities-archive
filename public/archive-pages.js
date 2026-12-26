@@ -1,4 +1,4 @@
-import {enhanceSelect} from "./select-menu.js?v=20261226-mobile-detail1";
+import {enhanceSelect} from "./select-menu.js?v=20261226-cancel-order1";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js";
 
@@ -121,7 +121,7 @@ const $=id=>document.getElementById(id);
 const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
 
-export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,renderCharacterCard,onCounts,status,onUnauthorized}){
+export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,renderCharacterCard,cancelCharacterOrder,onCounts,status,onUnauthorized}){
   const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={factions:"",industries:""};
   let active="characters",editing=null,editingKind=null,busy=false,baseline="",currentDetail=null,commentBusy=false,commentField=null,detailGeneration=0,orderBusy=false,expanded=null,industryLayout=null,inlineEditing=null;
   const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:kind==="industries"?INDUSTRY_FIELDS:EVENT_FIELDS;
@@ -193,7 +193,14 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   const formStatus=(message="",error=false)=>{const p=entryForm.querySelector("#entryStatus");p.textContent=message;p.classList.toggle("error",error);};
   function activate(kind,{updateUrl=true,load=true}={}){
     if(!Object.hasOwn(PAGE_NAMES,kind))kind="characters";
-    if(active!==kind){if(inlineEditing&&!mayClose("entryEditor"))return;if(expanded&&!canCloseExpanded())return;closeInlineEditor(false);clearExpanded();$("recordSearch").value="";active=kind;setSearchMode(kind);}else if(kind!=="characters"&&recordSearch.parentElement!==searchBox)setSearchMode(kind);
+    if(active!==kind){
+      if(orderBusy)return;
+      if(inlineEditing&&!mayClose("entryEditor"))return;
+      if(expanded&&!canCloseExpanded())return;
+      if(active==="characters")cancelCharacterOrder?.();
+      else if(directoryDrafts[active]){directoryDrafts[active].remove();delete directoryDrafts[active];}
+      closeInlineEditor(false);clearExpanded();$("recordSearch").value="";active=kind;setSearchMode(kind);
+    }else if(kind!=="characters"&&recordSearch.parentElement!==searchBox)setSearchMode(kind);
     tabs.forEach(tab=>{const selected=tab.dataset.tab===kind;tab.setAttribute("aria-selected",String(selected));tab.tabIndex=selected?0:-1;});
     $("characterPanel").hidden=kind!=="characters";$("recordPanel").hidden=kind==="characters";
     $("recordPanel").setAttribute("aria-labelledby",kind==="events"?"tabEvents":kind==="industries"?"tabIndustries":"tabFactions");
@@ -302,7 +309,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         if(focusId===item.id)card.focus({preventScroll:true});
       });
     }
-    draw();intro.append(heading,node("p","record-meta","拖曳卡片，或點選卡片再點目標位置。ESC 取消。"));actions.append(cancel,save);toolbar.append(intro,actions);panel.append(toolbar,rows,message);return panel;
+    draw();intro.append(heading,node("p","record-meta","拖曳卡片，或點選卡片再點目標位置。"));actions.append(cancel,save);toolbar.append(intro,actions);panel.append(toolbar,rows,message);return panel;
   }
   const orderCancel=new WeakMap();
   document.addEventListener("keydown",e=>{
