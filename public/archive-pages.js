@@ -118,6 +118,16 @@ export function findNamedEntry(entries,name,key="name"){
   const matches=value?entries.filter(e=>e[key]?.trim()===value):[];
   return matches.length===1?matches[0]:undefined;
 }
+// Resolve exact names first; only documented alternate organization names are aliases.
+const INDUSTRY_FACTION_ALIASES=new Map([["盛方集團","盛方會"]]);
+export function resolveIndustryFaction(entries,owner){
+  const value=String(owner||"").trim();
+  if(!value)return undefined;
+  const exact=entries.filter(entry=>entry.name?.trim()===value);
+  if(exact.length)return exact.length===1?exact[0]:undefined;
+  const alias=INDUSTRY_FACTION_ALIASES.get(value);
+  return alias?findNamedEntry(entries,alias):undefined;
+}
 export function autoLeaderMentions(value,characters){
   return String(value||"").split(/([、，,；;\r\n])/).map(part=>{
     const person=findNamedEntry(characters,part);
@@ -508,8 +518,22 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   }
   function meta(root,items){
     const grid=node("div","entry-meta");
-    for(const [label,value] of items){const box=node("div","entry-meta-item");box.append(node("small","",label),richText(value||"未設定"));grid.append(box);}
+    for(const [label,value,renderValue] of items){const box=node("div","entry-meta-item");box.append(node("small","",label),renderValue?renderValue(value):richText(value||"未設定"));grid.append(box);}
     root.append(grid);return grid;
+  }
+  function industryOwnerValue(value){
+    const content=richText(value||"未設定");
+    const resolve=()=>{
+      const record=resolveIndustryFaction(list.factions||[],value);
+      if(!record)return;
+      const link=btn(String(value).trim(),"character-mention",()=>openFaction(record));
+      link.setAttribute("aria-label","查看勢力 "+record.name);
+      content.replaceChildren(link);
+    };
+    if(list.factions)resolve();
+    else if(pending.factions)pending.factions.then(resolve);
+    else refresh("factions").then(resolve);
+    return content;
   }
   function showEntry(kind,record){
     const dialogs=profileDialogs(),open=activeProfiles();
@@ -560,7 +584,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       section(root,"勢力介紹",record.intro);section(root,"勢力經歷",record.history);
       section(root,"勢力架構",record.structure);section(root,"勢力據點",record.outposts);
     }else if(kind==="industries"){
-      meta(root,[["所屬集團／勢力",record.owner],["所在地",record.location]]);
+      meta(root,[["所屬集團／勢力",record.owner,industryOwnerValue],["所在地",record.location]]);
       section(root,"詳細介紹",record.intro);
     }else{
       meta(root,[["地點",record.location],["涉及人物",autoLeaderMentions(record.people,characters())]]);

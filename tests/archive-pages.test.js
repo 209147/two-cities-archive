@@ -153,3 +153,18 @@ test("character involvement uses only named or pinned people, not unrelated desc
   const renamed={...a,name:"傅先生"};
   assert.deepEqual(eventsForCharacter(entries,renamed,[renamed,b],[renamed,b,faction]).map(e=>e.id),["two"]);
 });
+
+test("industry owner resolves exact faction names and documented group alias without guessing",async()=>{
+  const {resolveIndustryFaction}=await import("../public/archive-pages.js");
+  const sheng={id:"sheng",name:"盛方會"};
+  const other={id:"other",name:"世鼎會"};
+  assert.equal(resolveIndustryFaction([sheng,other],"盛方集團"),sheng);
+  assert.equal(resolveIndustryFaction([sheng,other]," 世鼎會 "),other);
+  assert.equal(resolveIndustryFaction([sheng,other],"世鼎集團"),undefined);
+  assert.equal(resolveIndustryFaction([other],"盛方集團"),undefined);
+  assert.equal(resolveIndustryFaction([sheng,{...sheng,id:"duplicate"}],"盛方集團"),undefined);
+  const exact={id:"group",name:"盛方集團"};
+  assert.equal(resolveIndustryFaction([sheng,exact],"盛方集團"),exact);
+  assert.equal(resolveIndustryFaction([sheng,exact,{...exact,id:"dup"}],"盛方集團"),undefined);
+  assert.equal(resolveIndustryFaction([sheng],""),undefined);
+});
