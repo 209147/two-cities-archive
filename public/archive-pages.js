@@ -127,13 +127,13 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(load&&kind!=="characters"&&!pending[kind])refresh(kind);
     if(load&&kind==="industries"&&!list.factions&&!pending.factions)refresh("factions");
   }
-  function refresh(kind){
+  function refresh(kind,{keepCachedOnError=false}={}){
     if(kind==="characters")return Promise.resolve();
     if(pending[kind])return pending[kind];
     delete errors[kind];
     pending[kind]=(async()=>{
       try{const data=await api("/api/"+kind);list[kind]=Array.isArray(data.entries)?data.entries:[];}
-      catch(e){errors[kind]=e.message;}
+      catch(e){if(keepCachedOnError&&list[kind])status(ITEM_NAMES[kind]+"已儲存，但名錄重新載入失敗："+e.message,true);else errors[kind]=e.message;}
       finally{pending[kind]=false;if(active===kind)render();}
     })();
     if(active===kind)render();return pending[kind];
@@ -508,24 +508,29 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     busy=true;$("saveEntry").disabled=true;formStatus("正在儲存…");
     const kind=editingKind,body=Object.fromEntries(fieldsFor(kind).map(([key])=>[key,fieldValue(key)]));
     if(editing){body.id=editing.id;if(kind==="events"&&editing.sortTime)body.sortTime=editing.sortTime;if(kind==="factions")for(const key of ["size","scope","members"])if(Object.hasOwn(editing,key))body[key]=editing[key];}
+    const controls=[...entryForm.querySelectorAll("input,textarea,button")].filter(el=>!el.disabled);controls.forEach(el=>el.disabled=true);
     try{
       if(pending[kind])await pending[kind];
       const result=await api("/api/"+kind,{method:"POST",body});
       const record={...editing,...body,id:result.id,created_at:editing?.created_at||new Date().toISOString()};
-      editing=record;baseline=JSON.stringify(fieldsFor(kind).map(([key])=>body[key]));
-      $("deleteEntry").hidden=false;$("entryEditorTitle").textContent="編輯"+ITEM_NAMES[kind];
-      if(inlineEditing){
-        list[kind]=[...(list[kind]||[]).filter(e=>e.id!==record.id),record];
-        inlineEditing.id=record.id;inlineEditing.host.classList.remove("inline-new-editor");
-        inlineEditing.host.setAttribute("aria-label","編輯"+ITEM_NAMES[kind]);
-        inlineEditing.host.querySelector(".inline-editor-header h3").textContent="編輯"+ITEM_NAMES[kind];
-        if(expanded?.id!==record.id)expanded={kind,id:record.id,panel:null,record:null,editable:null};
+      const inline=Boolean(inlineEditing);
+      list[kind]=[...(list[kind]||[]).filter(e=>e.id!==record.id),record];
+      status(ITEM_NAMES[kind]+"資料已儲存。");
+      await refresh(kind,{keepCachedOnError:true});
+      const updated=list[kind]?.find(e=>e.id===record.id)||record;
+      if(!list[kind]?.some(e=>e.id===record.id))list[kind]=[...(list[kind]||[]),record];
+      finishEditor();
+      if(inline){
+        recordSearch.value="";syncSearchIndicator();
+        if(expanded?.id!==record.id){clearExpanded();expanded={kind,id:record.id,panel:null,record:null,editable:null};}
         render();
+        if(active===kind&&expanded?.panel)expanded.panel.scrollIntoView({block:"nearest",behavior:"smooth"});
+      }else{
+        render();showEntry(kind,updated);
       }
-      formStatus(ITEM_NAMES[kind]+"資料已儲存。");status(ITEM_NAMES[kind]+"資料已儲存。");await refresh(kind);
     }
     catch(err){formStatus(err.message,true);if(err.status===401)onUnauthorized();}
-    finally{busy=false;$("saveEntry").disabled=false;}
+    finally{controls.forEach(el=>el.disabled=false);busy=false;$("saveEntry").disabled=false;}
   });
   $("deleteEntry").addEventListener("click",async()=>{
     if(!editing||busy||!canEdit()||!confirm("確定刪除此"+ITEM_NAMES[editingKind]+"？"+(editingKind==="events"?"留言也會一併刪除。":"")))return;
@@ -534,7 +539,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     catch(err){formStatus(err.message,true);if(err.status===401)onUnauthorized();}
     finally{busy=false;}
   });
-  $("entryDetail").addEventListener("close",()=>{if(currentDetail?.kind==="factions"){detailGeneration++;currentDetail=null;commentField=null;commentBusy=false;}});
+  $("entryDetail").addEventListener("close",()=>{if(!$("entryDetail").open&&currentDetail?.kind==="factions"){detailGeneration++;currentDetail=null;commentField=null;commentBusy=false;}});
   tabs.forEach((tab,i)=>{
     tab.addEventListener("click",()=>activate(tab.dataset.tab));
     tab.addEventListener("keydown",e=>{

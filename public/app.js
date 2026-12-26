@@ -1,4 +1,4 @@
-import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-five1";
+import {initArchivePages,orderCharacters} from "./archive-pages.js?v=20261226-return-detail1";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js";
 (() => {
@@ -409,11 +409,13 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       const result=await api("/api/characters",{method:"POST",body:{character,photos}});
       state.editing=result.id;
       const saved=orderedPhotos.map((p,i)=>{const id=photos[i].id||photos[i].stageId;return {id,url:"/api/photos/"+id,mime:p.mime,...(p.mime==="image/gif"?{}:{frameX:photos[i].frameX,frameY:photos[i].frameY,frameZoom:photos[i].frameZoom})};});
-      state.photos=saved.filter(p=>p.mime!=="image/gif");state.gif=saved.find(p=>p.mime==="image/gif")||null;
-      $("editTitle").textContent="編輯人物";$("deleteCharacter").hidden=false;renderPhotos();renderGif();
-      state.editBaseline=JSON.stringify([fields.map(f=>character[f]),state.photos.map(p=>[p.id,frameValue(p.frameX),frameValue(p.frameY),zoomValue(p.frameZoom)]),state.gif?.id||null]);
-      formStatus("人物資料已儲存。");status("人物資料已儲存。");
-      try{await refresh();}catch(err){formStatus("人物已儲存，但名錄重新載入失敗："+err.message,true);}
+      const record={...state.characters.find(c=>c.id===result.id),...character,id:result.id,photos:saved};
+      state.characters=[...state.characters.filter(c=>c.id!==record.id),record];
+      let message="人物資料已儲存。",warning=false;
+      try{await refresh();}catch(err){updateStats();render();archivePages.render();archivePages.refreshMembers();message="人物已儲存，但名錄重新載入失敗："+err.message;warning=true;}
+      $("editDialog").close();
+      showDetail(state.characters.find(c=>c.id===record.id)||record);
+      status(message,warning);
     }
     catch(e){formStatus(e.message,true);if(e.status===401){$("editDialog").close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}}
     finally{controls.forEach(el=>el.disabled=false);state.saving=false;$("saveCharacter").disabled=false;}
