@@ -1,3 +1,4 @@
+import {installCardCarousel} from "./card-carousel.js?v=20261227-card-carousel";
 import {initBackToTop} from "./back-to-top.js?v=20261226-editor-top-return";
 import {openEditorAtTop} from "./editor-position.js?v=20261226-editor-top";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
@@ -99,7 +100,11 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   function placeholder(){const p=el("div","placeholder");p.append(el("span","person-icon"),el("span","","尚未設定照片"));return p;}
   function card(c,{reorder=false}={}){
     const b=el("button","card");b.type="button";b.setAttribute("aria-label","查看 "+c.name);
-    b.append(portrait(c));
+    const picture=portrait(c);b.append(picture);
+    if(!reorder&&safePhotoUrl(c.photos?.[0]?.url)){
+      const photos=(c.photos||[]).map(p=>({...p,url:safePhotoUrl(p.url)})).filter(p=>p.url);
+      installCardCarousel(b,picture,photos,{prepareImage:applyFrame});
+    }
     const info=el("div","card-info");
     info.append(el("div","card-role",c.role||"身分未設定"),el("h3","card-name",c.name),el("div","card-meta",[c.city,c.family,c.faction].filter(Boolean).join(" · ")||"所屬未設定"));
     b.append(info);
