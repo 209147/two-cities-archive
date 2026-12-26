@@ -190,7 +190,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     const titleBlock=el("div");titleBlock.append(el("h3","entry-name",place.name));const subtitle=[place.city,place.type].filter(Boolean).join(" · ");if(subtitle)titleBlock.append(el("p","entry-type",subtitle));heading.append(titleBlock);
     const detailActions=el("div","map-detail-actions");
     if(canEdit()&&loaded)detailActions.append(button("編輯"+(place.city?"區域":"城市"),"button button-gold",()=>beginEdit(place)));
-    detailActions.append(button("回到地圖","button button-outline",scrollToMap),button("收合","button button-outline",closeDetail));heading.append(detailActions);
+    detailActions.append(button("收合","button button-outline",closeDetail));heading.append(detailActions);
     detail.append(heading);
     for(const [label,value] of [[place.city?"區域介紹":"城市介紹",place.intro],["地理環境／重要地標",place.details]]){
       if(!showArchiveField(value,canEdit()))continue;
