@@ -1,6 +1,5 @@
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey} from "./map-places.js?v=20261227-map-collapse";
-import {archiveRelations,recordKey} from "./archive-relations.js?v=20261227-map-collapse";
+import {initMapPlaces,placeKey} from "./map-places.js?v=20261227-simple-links";
 import {openEditorAtTop,scrollInlineEditorToTop} from "./editor-position.js?v=20261226-editor-top";
 import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
 import {compareNames} from "./format.js";
@@ -189,7 +188,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   categorySelect.id="archiveCategory";categorySelect.setAttribute("aria-label","分區方式");categoryControl.append(categorySelect);
   const categoryMenu=enhanceSelect(categorySelect);
   const allData=()=>({characters:characters(),factions:list.factions||[],industries:list.industries||[],events:list.events||[]});
-  const map=initMapPlaces({api,canEdit,data:allData,relatedRecords:record=>relationsFor("map",record),openRecord:(kind,record)=>kind==="characters"?showCharacter(record):showEntry(kind,record),richText,initMentionEditor,setMentionValue,getMentionValue,status});
+  const map=initMapPlaces({api,canEdit,data:allData,richText,initMentionEditor,setMentionValue,getMentionValue,status});
 
   function categoryOptions(kind){
     return kind==="factions"?factionCategoryOptions(list.factions||[]):industryCategoryOptions(list.industries||[],preview);
@@ -574,24 +573,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     else refresh("factions").then(resolve);
     return content;
   }
-  function relationsFor(kind,record){return archiveRelations(allData(),map.directory(),resolveIndustryFaction)(kind,record);}
-  function appendRelations(root,kind,record,skip={},only=null){
-    const relations=relationsFor(kind,record),labels={characters:"相關人物",map:"相關地點",factions:"相關勢力",industries:"相關產業",events:"相關事件"};
-    const grid=node("div","cross-relations");
-    for(const [target,records] of Object.entries(relations)){
-      if(only&&!only.includes(target))continue;
-      const visible=records.filter(r=>!(skip[target]||[]).includes(recordKey(target,r)));
-      if(!visible.length)continue;
-      const block=node("section","section-block"),links=node("div","map-related-links");
-      block.append(node("h3","",labels[target]),links);
-      for(const r of visible){
-        const name=target==="map"&&r.city?r.city+"・"+r.name:nameOf(target,r);
-        links.append(btn(name,"character-mention",()=>target==="characters"?showCharacter(r):showEntry(target,r)));
-      }
-      grid.append(block);
-    }
-    if(grid.childElementCount)root.append(grid);
-  }
   function renderPlaceProfile(record,container){
     container.replaceChildren();
     const heading=node("div","entry-heading");
@@ -600,17 +581,11 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     container.append(heading);
     section(container,record.city?"區域介紹":"城市介紹",record.intro);
     section(container,"地理環境／重要地標",record.details);
-    appendRelations(container,"map",record);
   }
   function lookupCity(name){return map.directory().find(p=>!p.city&&p.name===String(name||"").trim());}
-  function characterRelations(root,record){
-    const events=eventsForCharacter(list.events||[],record,characters(),targets());
-    const city=lookupCity(record.city);
-    appendRelations(root,"characters",record,{events:events.map(r=>recordKey("events",r)),map:city?[recordKey("map",city)]:[]},["map","events"]);
-  }
   function showEntry(kind,record){
     const dialogs=profileDialogs(),open=activeProfiles();
-    const dialog=open.find(d=>dialogs.includes(d)&&profileRecords.get(d)?.kind===kind&&recordKey(kind,profileRecords.get(d).record)===recordKey(kind,record))||dialogs.find(d=>!d.open)||open.find(d=>dialogs.includes(d));
+    const dialog=open.find(d=>dialogs.includes(d)&&profileRecords.get(d)?.kind===kind&&(kind==="map"?placeKey(profileRecords.get(d).record)===placeKey(record):profileRecords.get(d).record.id===record.id))||dialogs.find(d=>!d.open)||open.find(d=>dialogs.includes(d));
     if(!dialog)return;
     if(dialog.open&&profileComments.has(dialog)&&!mayClose(dialog.id))return;
     if(dialog.open&&!orderBusy&&dialog.querySelector(".order-panel")&&!confirm("尚有未儲存的成員排序，確定離開？"))return;
@@ -677,15 +652,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       section(root,"詳細內容",record.details);
       section(root,"其他相關",record.otherRelated);
     }
-    const skip={};
-    if(kind==="factions")skip.characters=orderMembers(record,characters()).map(r=>recordKey("characters",r));
-    if(kind==="industries"){const owner=resolveIndustryFaction(list.factions||[],record.owner);if(owner)skip.factions=[recordKey("factions",owner)];}
-    if(kind==="events"){
-      const visiblePeople=decodeMentions(autoLeaderMentions(record.people,characters()),targets());
-      skip.characters=findMentions(visiblePeople.text,targets(),visiblePeople.refs).filter(r=>!r.kind||r.kind==="character").map(r=>"characters:"+r.id);
-      skip.events=relatedEventParts(record.relatedEvents,list.events||[],record.id).filter(p=>p.record).map(p=>recordKey("events",p.record));
-    }
-    appendRelations(root,kind,record,skip);
     if(canEdit()){const actions=node("div","form-actions");actions.append(btn("編輯"+ITEM_NAMES[kind],"button button-gold",()=>{if(inline){if(commentBusy)return;}else{if(!mayClose(dialog.id))return;dialog.close();if(kind!=="factions"){activate(kind);if(active!==kind)return;}}openEditor(kind,record);}));root.append(actions);}
     if(kind==="events"&&canEdit())appendComments(container,record,generation,dialog);
   }
@@ -877,6 +843,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   recordSearch.addEventListener("input",()=>{syncSearchIndicator();render();});
   recordSearch.addEventListener("keydown",e=>{if(active!=="characters"&&e.key==="Escape"){e.preventDefault();setEventSearchOpen(false);}});
   $("newArchiveEntry").addEventListener("click",()=>{if(active!=="characters"&&active!=="map")openEditor(active);});
-  return {activate,leaveForWelcome,render,mayClose,refresh,refreshMap:map.refresh,characterRelations,lookupCity,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
+  return {activate,leaveForWelcome,render,mayClose,refresh,refreshMap:map.refresh,lookupCity,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
 }
 

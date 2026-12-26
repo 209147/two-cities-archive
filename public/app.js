@@ -5,7 +5,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261226-editor-top";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261226-profile-stack2";
 import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
-import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261227-clean-person";
+import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261227-simple-links";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261227-map-reading";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -320,7 +320,6 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
         link.append(el("span","",record.title),el("small","",record.time||""));events.append(link);
       }
     }).catch(()=>{if(events.isConnected)events.replaceChildren(el("p","record-meta","事件暫時無法載入。"));});
-    archivePages.characterRelations(root,c);
     if(c.photos?.length){
       const block=el("section","section-block"),gallery=el("div","gallery");
       block.append(el("h3","","人物照片 · "+c.photos.length+" 張"),gallery);
