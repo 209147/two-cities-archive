@@ -174,7 +174,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       heading.append(el("span","","行政區域"));
       if(canEdit()&&loaded)heading.append(button("＋ 新增區域","button button-outline",()=>beginEdit(null,false)));
       areas.append(heading);const choices=el("div","map-area-grid");
-      const cityButton=button("城市檔案","button button-outline",()=>selectPlace(current));cityButton.setAttribute("aria-pressed",String(placeKey(current)===selected));choices.append(cityButton);
+      const cityButton=button(current.name+"全區","button button-outline",()=>selectPlace(current));cityButton.setAttribute("aria-pressed",String(placeKey(current)===selected));choices.append(cityButton);
       for(const area of places.filter(p=>p.city===current.name)){
         const b=button(area.name,"button button-outline",()=>selectPlace(area));b.setAttribute("aria-pressed",String(placeKey(area)===selected));choices.append(b);
       }
