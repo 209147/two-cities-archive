@@ -1,5 +1,6 @@
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces} from "./map-places.js?v=20261227-refined-archive";
+import {initMapPlaces,placeKey} from "./map-places.js?v=20261227-relations";
+import {archiveRelations,recordKey} from "./archive-relations.js?v=20261227-relations";
 import {openEditorAtTop,scrollInlineEditorToTop} from "./editor-position.js?v=20261226-editor-top";
 import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
 import {compareNames} from "./format.js";
@@ -187,7 +188,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   const categoryControl=node("label","group archive-category-control","分區方式"),categorySelect=node("select");
   categorySelect.id="archiveCategory";categorySelect.setAttribute("aria-label","分區方式");categoryControl.append(categorySelect);
   const categoryMenu=enhanceSelect(categorySelect);
-  const map=initMapPlaces({api,canEdit,data:()=>({characters:characters(),factions:list.factions||[],industries:list.industries||[],events:list.events||[]}),openRecord:(kind,record)=>kind==="characters"?showCharacter(record):showEntry(kind,record),richText,initMentionEditor,setMentionValue,getMentionValue,status});
+  const allData=()=>({characters:characters(),factions:list.factions||[],industries:list.industries||[],events:list.events||[]});
+  const map=initMapPlaces({api,canEdit,data:allData,relatedRecords:record=>relationsFor("map",record),openRecord:(kind,record)=>kind==="characters"?showCharacter(record):showEntry(kind,record),richText,initMentionEditor,setMentionValue,getMentionValue,status});
 
   function categoryOptions(kind){
     return kind==="factions"?factionCategoryOptions(list.factions||[]):industryCategoryOptions(list.industries||[],preview);
@@ -241,7 +243,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     setEventSearchOpen(false,false);syncSearchIndicator();
   }
 
-  const titleFor=kind=>ITEM_NAMES[kind]+"檔案";
+  const titleFor=kind=>kind==="map"?"地點檔案":ITEM_NAMES[kind]+"檔案";
   const formStatus=(message="",error=false)=>{const p=entryForm.querySelector("#entryStatus");p.textContent=message;p.classList.toggle("error",error);};
   function mayLeave(){
     return !orderBusy && (active!=="map"||map.mayLeave()) &&
@@ -572,16 +574,51 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     else refresh("factions").then(resolve);
     return content;
   }
+  function relationsFor(kind,record){return archiveRelations(allData(),map.directory(),resolveIndustryFaction)(kind,record);}
+  function appendRelations(root,kind,record,skip={}){
+    const relations=relationsFor(kind,record),labels={characters:"相關人物",map:"相關地點",factions:"相關勢力",industries:"相關產業",events:"相關事件"};
+    const grid=node("div","cross-relations");
+    for(const [target,records] of Object.entries(relations)){
+      const visible=records.filter(r=>!(skip[target]||[]).includes(recordKey(target,r)));
+      if(!visible.length)continue;
+      const block=node("section","section-block"),links=node("div","map-related-links");
+      block.append(node("h3","",labels[target]),links);
+      for(const r of visible){
+        const name=target==="map"&&r.city?r.city+"・"+r.name:nameOf(target,r);
+        links.append(btn(name,"character-mention",()=>target==="characters"?showCharacter(r):showEntry(target,r)));
+      }
+      grid.append(block);
+    }
+    if(grid.childElementCount)root.append(grid);
+  }
+  function renderPlaceProfile(record,container){
+    container.replaceChildren();
+    const heading=node("div","entry-heading");
+    heading.append(node("h3","entry-name",record.city?record.name:record.name+"全區"));
+    if(record.city||record.type)heading.append(node("p","entry-type",[record.city,record.type].filter(Boolean).join(" · ")));
+    container.append(heading);
+    section(container,record.city?"區域介紹":"城市介紹",record.intro);
+    section(container,"地理環境／重要地標",record.details);
+    appendRelations(container,"map",record);
+  }
+  function lookupCity(name){return map.directory().find(p=>!p.city&&p.name===String(name||"").trim());}
+  function characterRelations(root,record){
+    const events=eventsForCharacter(list.events||[],record,characters(),targets());
+    const factions=[record.family,record.faction].map(name=>findNamedEntry(list.factions||[],name)).filter(Boolean);
+    const city=lookupCity(record.city);
+    appendRelations(root,"characters",record,{events:events.map(r=>recordKey("events",r)),factions:factions.map(r=>recordKey("factions",r)),map:city?[recordKey("map",city)]:[]});
+  }
   function showEntry(kind,record){
     const dialogs=profileDialogs(),open=activeProfiles();
-    const dialog=open.find(d=>dialogs.includes(d)&&profileRecords.get(d)?.kind===kind&&profileRecords.get(d)?.record.id===record.id)||dialogs.find(d=>!d.open)||open.find(d=>dialogs.includes(d));
+    const dialog=open.find(d=>dialogs.includes(d)&&profileRecords.get(d)?.kind===kind&&recordKey(kind,profileRecords.get(d).record)===recordKey(kind,record))||dialogs.find(d=>!d.open)||open.find(d=>dialogs.includes(d));
     if(!dialog)return;
     if(dialog.open&&profileComments.has(dialog)&&!mayClose(dialog.id))return;
     if(dialog.open&&!orderBusy&&dialog.querySelector(".order-panel")&&!confirm("尚有未儲存的成員排序，確定離開？"))return;
     openProfile(dialog,()=>{
       profileRecords.set(dialog,{kind,record});
       dialog.querySelector(".dialog-header h2").textContent=titleFor(kind);
-      renderEntry(kind,record,dialog.querySelector(".dialog-body"),false);
+      if(kind==="map"){profileComments.delete(dialog);renderPlaceProfile(record,dialog.querySelector(".dialog-body"));}
+      else renderEntry(kind,record,dialog.querySelector(".dialog-body"),false);
     });
   }
   function renderEntry(kind,record,container,inline){
@@ -640,6 +677,15 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       section(root,"詳細內容",record.details);
       section(root,"其他相關",record.otherRelated);
     }
+    const skip={};
+    if(kind==="factions")skip.characters=orderMembers(record,characters()).map(r=>recordKey("characters",r));
+    if(kind==="industries"){const owner=resolveIndustryFaction(list.factions||[],record.owner);if(owner)skip.factions=[recordKey("factions",owner)];}
+    if(kind==="events"){
+      const visiblePeople=decodeMentions(autoLeaderMentions(record.people,characters()),targets());
+      skip.characters=findMentions(visiblePeople.text,targets(),visiblePeople.refs).filter(r=>!r.kind||r.kind==="character").map(r=>"characters:"+r.id);
+      skip.events=relatedEventParts(record.relatedEvents,list.events||[],record.id).filter(p=>p.record).map(p=>recordKey("events",p.record));
+    }
+    appendRelations(root,kind,record,skip);
     if(canEdit()){const actions=node("div","form-actions");actions.append(btn("編輯"+ITEM_NAMES[kind],"button button-gold",()=>{if(inline){if(commentBusy)return;}else{if(!mayClose(dialog.id))return;dialog.close();if(kind!=="factions"){activate(kind);if(active!==kind)return;}}openEditor(kind,record);}));root.append(actions);}
     if(kind==="events"&&canEdit())appendComments(container,record,generation,dialog);
   }
@@ -831,6 +877,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   recordSearch.addEventListener("input",()=>{syncSearchIndicator();render();});
   recordSearch.addEventListener("keydown",e=>{if(active!=="characters"&&e.key==="Escape"){e.preventDefault();setEventSearchOpen(false);}});
   $("newArchiveEntry").addEventListener("click",()=>{if(active!=="characters"&&active!=="map")openEditor(active);});
-  return {activate,leaveForWelcome,render,mayClose,refresh,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
+  return {activate,leaveForWelcome,render,mayClose,refresh,refreshMap:map.refresh,characterRelations,lookupCity,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
 }
 

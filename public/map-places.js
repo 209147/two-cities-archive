@@ -63,7 +63,7 @@ export function placeRelations(place,directory,data){
 }
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
 const button=(text,cls,fn)=>{const b=el("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
-export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionEditor,setMentionValue,getMentionValue,status}){
+export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionEditor,setMentionValue,getMentionValue,status,relatedRecords}){
   const panel=document.getElementById("mapPanel");
   let saved=[],loaded=false,pending=null,error="",city="",selected=null,editing=null,busy=false,signature="",mapZoom=defaultMapZoom();
   const directory=()=>mapDirectory(saved,data().characters);
@@ -95,6 +95,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
   function selectPlace(place,{scroll=true,toggle=false}={}){
     if(!mayLeave())return;
     const key=placeKey(place);
+    if(city&&city!==(place.city||place.name))city=place.city||place.name;
     // Selecting a hotspot opens an inline detail without changing the current map view.
     selected=toggle&&selected===key?null:key;mapZoom=defaultMapZoom();render();
     if(selected&&scroll){
@@ -195,16 +196,16 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       if(!showArchiveField(value,canEdit()))continue;
       const section=el("section","section-block");section.append(el("h3","",label),richText(value||"尚未設定"));detail.append(section);
     }
-    const relations=placeRelations(place,places,data()),grid=el("div","map-relations");
-    const labels={characters:"所在人物",factions:"所在勢力",industries:"所在產業",events:"相關事件"};
+    const relations=relatedRecords?relatedRecords(place):placeRelations(place,places,data()),grid=el("div","map-relations");
+    const labels={characters:"相關人物",factions:"相關勢力",industries:"相關產業",events:"相關事件",map:"相關地點"};
     for(const [kind,records] of Object.entries(relations)){
       if(!records.length&&!canEdit())continue;
       const section=el("section","section-block");section.append(el("h3","",labels[kind]));
       if(!records.length)section.append(el("p","record-meta",kind==="characters"&&place.city?"人物檔案目前僅收錄城市。":"尚無已收錄資料。"));
-      else{const links=el("div","map-related-links");for(const record of records)links.append(button(record.name||record.title,"character-mention",()=>openRecord(kind,record)));section.append(links);}
+      else{const links=el("div","map-related-links");for(const record of records)links.append(button(record.name||record.title,"character-mention",()=>kind==="map"?selectPlace(record):openRecord(kind,record)));section.append(links);}
       grid.append(section);
     }
     if(grid.childElementCount)detail.append(grid);panel.append(detail);
   }
-  return {render,refresh,mayLeave};
+  return {render,refresh,mayLeave,directory};
 }

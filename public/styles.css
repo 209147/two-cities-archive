@@ -439,3 +439,16 @@ html{scrollbar-gutter:stable}
 
 /* A small bilingual archive masthead; keep every industry group header uniform. */
 #archiveShell .hero .eyebrow{margin:0 0 8px}
+
+/* Keep the existing compact navigation accessible on every archive page. */
+#archiveShell .topbar{position:sticky;top:0;z-index:40;background:#14212beF;border-bottom:1px solid #364954;backdrop-filter:blur(12px)}
+#archiveShell .nav{padding:9px 0;min-height:58px}
+html{scroll-padding-top:74px}
+#archiveShell .archive-menu{max-height:calc(100dvh - 80px);overflow-y:auto}
+.cross-relations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
+.cross-relations .section-block{min-width:0;margin-top:0}
+.cross-relations .map-related-links{display:flex;flex-wrap:wrap;gap:8px 13px}
+@media(max-width:580px){#archiveShell .nav{padding:7px 0;min-height:50px}.cross-relations{grid-template-columns:1fr}html{scroll-padding-top:64px}}
+.map-board,.map-place-detail{scroll-margin-top:8px}
+#archiveShell .order-panel .order-toolbar{top:59px}
+@media(max-width:580px){#archiveShell .order-panel .order-toolbar{top:51px}}

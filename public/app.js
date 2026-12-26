@@ -5,7 +5,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261226-editor-top";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261226-profile-stack2";
 import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
-import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261227-clean-industry";
+import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261227-relations";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261227-map-reading";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -299,6 +299,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       if(!showArchiveField(c[f],editable))continue;
       const d=el("div",f==="persona"?"detail-persona":""),value=f==="persona"?richText(c[f]||"未設定"):el("span","",c[f]||"未設定");
       d.append(el("small","",labels[f]),value);meta.append(d);
+      if(f==="city"){const city=archivePages.lookupCity(c.city);if(city){const link=button(c.city,"character-mention",()=>archivePages.showEntry("map",city));link.setAttribute("aria-label","查看地點 "+city.name);value.replaceWith(link);}}
       if((f==="faction"||f==="family")&&c[f])archivePages.lookupFaction(c[f]).then(record=>{
         if(!record||!value.isConnected)return;
         const link=button(c[f],"character-mention",()=>archivePages.openFaction(record));
@@ -319,6 +320,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
         link.append(el("span","",record.title),el("small","",record.time||""));events.append(link);
       }
     }).catch(()=>{if(events.isConnected)events.replaceChildren(el("p","record-meta","事件暫時無法載入。"));});
+    archivePages.characterRelations(root,c);
     if(c.photos?.length){
       const block=el("section","section-block"),gallery=el("div","gallery");
       block.append(el("h3","","人物照片 · "+c.photos.length+" 張"),gallery);
@@ -545,7 +547,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   initBackToTop($("backToTop"));
   initArchiveNavigation({activate:archivePages.activate});
   window.addEventListener("hashchange",syncMode);
-  (async()=>{try{await syncMode();await Promise.all(["factions","industries","events"].map(kind=>archivePages.refresh(kind)));await refresh();}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
+  (async()=>{try{await syncMode();await Promise.all([...["factions","industries","events"].map(kind=>archivePages.refresh(kind)),archivePages.refreshMap()]);await refresh();}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();
 
 
