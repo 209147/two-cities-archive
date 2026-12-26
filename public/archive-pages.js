@@ -575,10 +575,11 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     return content;
   }
   function relationsFor(kind,record){return archiveRelations(allData(),map.directory(),resolveIndustryFaction)(kind,record);}
-  function appendRelations(root,kind,record,skip={}){
+  function appendRelations(root,kind,record,skip={},only=null){
     const relations=relationsFor(kind,record),labels={characters:"相關人物",map:"相關地點",factions:"相關勢力",industries:"相關產業",events:"相關事件"};
     const grid=node("div","cross-relations");
     for(const [target,records] of Object.entries(relations)){
+      if(only&&!only.includes(target))continue;
       const visible=records.filter(r=>!(skip[target]||[]).includes(recordKey(target,r)));
       if(!visible.length)continue;
       const block=node("section","section-block"),links=node("div","map-related-links");
@@ -604,9 +605,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   function lookupCity(name){return map.directory().find(p=>!p.city&&p.name===String(name||"").trim());}
   function characterRelations(root,record){
     const events=eventsForCharacter(list.events||[],record,characters(),targets());
-    const factions=[record.family,record.faction].map(name=>findNamedEntry(list.factions||[],name)).filter(Boolean);
     const city=lookupCity(record.city);
-    appendRelations(root,"characters",record,{events:events.map(r=>recordKey("events",r)),factions:factions.map(r=>recordKey("factions",r)),map:city?[recordKey("map",city)]:[]});
+    appendRelations(root,"characters",record,{events:events.map(r=>recordKey("events",r)),map:city?[recordKey("map",city)]:[]},["map","events"]);
   }
   function showEntry(kind,record){
     const dialogs=profileDialogs(),open=activeProfiles();
