@@ -1,5 +1,5 @@
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey} from "./map-places.js?v=20261227-simple-links";
+import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261227-map-business";
 import {openEditorAtTop,scrollInlineEditorToTop} from "./editor-position.js?v=20261226-editor-top";
 import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
 import {compareNames} from "./format.js";
@@ -188,7 +188,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   categorySelect.id="archiveCategory";categorySelect.setAttribute("aria-label","分區方式");categoryControl.append(categorySelect);
   const categoryMenu=enhanceSelect(categorySelect);
   const allData=()=>({characters:characters(),factions:list.factions||[],industries:list.industries||[],events:list.events||[]});
-  const map=initMapPlaces({api,canEdit,data:allData,richText,initMentionEditor,setMentionValue,getMentionValue,status});
+  const map=initMapPlaces({api,canEdit,data:allData,openRecord:showEntry,richText,initMentionEditor,setMentionValue,getMentionValue,status});
 
   function categoryOptions(kind){
     return kind==="factions"?factionCategoryOptions(list.factions||[]):industryCategoryOptions(list.industries||[],preview);
@@ -581,6 +581,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     container.append(heading);
     section(container,record.city?"區域介紹":"城市介紹",record.intro);
     section(container,"地理環境／重要地標",record.details);
+    appendMapBusinessRelations(container,record,map.directory(),allData(),showEntry);
   }
   function lookupCity(name){return map.directory().find(p=>!p.city&&p.name===String(name||"").trim());}
   function showEntry(kind,record){

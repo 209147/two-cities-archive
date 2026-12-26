@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {MAP_SEEDS,mapDirectory,placeKey,placeRelations} from "../public/map-places.js";
+import {MAP_SEEDS,mapDirectory,placeKey,placeRelations,mapBusinessRelations} from "../public/map-places.js";
 test("map preserves supplied city and district names, and custom descriptions do not replace map coordinates",()=>{
   const saved=[{name:"月灣",city:"臨港市",intro:"港灣娛樂區",saved:true},{name:"北門",city:"青陵市",saved:true}];
   const entries=mapDirectory(saved,[{city:"青陵市"},{city:"京川市"},{city:"海外"}]);
@@ -36,4 +36,21 @@ test("map city navigation keeps the three story cities in order, never exposes o
   const entries=mapDirectory([{name:"海外",city:""},{name:"北嶺",city:""},{name:"某地",city:"海外"}],[{city:"海外"},{city:"青陵市"}]);
   assert.deepEqual(mapCityOptions(entries).map(p=>p.name),["京川市","臨港市","青陵市","北嶺"]);
   assert.equal(entries.some(p=>p.name==="海外"||p.city==="海外"),false);
+});
+
+test("map business index shows only geographically matched factions and industries",()=>{
+  const directory=mapDirectory();
+  const bay=directory.find(p=>p.name==="月灣");
+  const city=directory.find(p=>p.name==="臨港市"&&!p.city);
+  const data={
+    characters:[{id:"p",city:"臨港市"}],
+    factions:[{id:"f",base:"臨港市",outposts:"臨港市・月灣"},{id:"g",base:"臨港市"},{id:"h",intro:"曾前往月灣"}],
+    industries:[{id:"i",location:"臨港市・月灣"},{id:"j",location:"京川市",intro:"客人來自月灣"}],
+    events:[{id:"e",location:"臨港市・月灣"}]
+  };
+  const result=mapBusinessRelations(bay,directory,data);
+  assert.deepEqual(Object.keys(result),["factions","industries"]);
+  assert.deepEqual(result.factions.map(r=>r.id),["f"]);
+  assert.deepEqual(result.industries.map(r=>r.id),["i"]);
+  assert.deepEqual(mapBusinessRelations(city,directory,data).factions.map(r=>r.id),["f","g"]);
 });

@@ -61,9 +61,26 @@ export function placeRelations(place,directory,data){
     events:(data.events||[]).filter(e=>locationMatches(e.location,place,directory))
   };
 }
+// The map is a geographic index, not a general text-reference graph.
+export function mapBusinessRelations(place,directory,data){
+  const {factions,industries}=placeRelations(place,directory,{factions:data.factions,industries:data.industries});
+  return {factions,industries};
+}
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
 const button=(text,cls,fn)=>{const b=el("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
-export function initMapPlaces({api,canEdit,data,richText,initMentionEditor,setMentionValue,getMentionValue,status}){
+export function appendMapBusinessRelations(root,place,directory,data,openRecord){
+  const relations=mapBusinessRelations(place,directory,data),grid=el("div","map-relations");
+  const labels={factions:"相關勢力",industries:"相關產業"};
+  for(const [kind,records] of Object.entries(relations)){
+    if(!records.length)continue;
+    const section=el("section","section-block"),links=el("div","map-related-links");
+    section.append(el("h3","",labels[kind]),links);
+    for(const record of records)links.append(button(record.name,"character-mention",()=>openRecord(kind,record)));
+    grid.append(section);
+  }
+  if(grid.childElementCount)root.append(grid);
+}
+export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionEditor,setMentionValue,getMentionValue,status}){
   const panel=document.getElementById("mapPanel");
   let saved=[],loaded=false,pending=null,error="",city="",selected=null,editing=null,busy=false,signature="",mapZoom=defaultMapZoom();
   const directory=()=>mapDirectory(saved,data().characters);
@@ -196,6 +213,7 @@ export function initMapPlaces({api,canEdit,data,richText,initMentionEditor,setMe
       if(!showArchiveField(value,canEdit()))continue;
       const section=el("section","section-block");section.append(el("h3","",label),richText(value||"尚未設定"));detail.append(section);
     }
+    appendMapBusinessRelations(detail,place,places,data(),openRecord);
     panel.append(detail);
   }
   return {render,refresh,mayLeave,directory};
