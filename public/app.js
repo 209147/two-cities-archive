@@ -1,11 +1,12 @@
+import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {hasArchiveValue,showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {installCardCarousel} from "./card-carousel.js?v=20261227-gif-carousel-background";
 import {initBackToTop} from "./back-to-top.js?v=20261227-compact-top";
-import {openEditorAtTop} from "./editor-position.js?v=20261226-editor-top";
+import {openEditorAtTop} from "./editor-position.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
-import {createProfileStack} from "./profile-stack.js?v=20261226-profile-stack2";
+import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
-import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261227-industry-group-order";
+import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261227-modal-scroll";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261227-map-reading";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -330,7 +331,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
 
   }
   const photoWheel=createWheelPager(stepLightbox);
-  function openLightbox(photos,i){if(!photos.length)return;state.lightbox=photos;state.lightboxIndex=i;photoWheel.reset();updateLightbox();$("lightbox").showModal();}
+  function openLightbox(photos,i){if(!photos.length)return;state.lightbox=photos;state.lightboxIndex=i;photoWheel.reset();updateLightbox();archiveModalScroll.open($("lightbox"));}
   function stepLightbox(step){if(state.lightbox.length<2)return;state.lightboxIndex=wrapPhotoIndex(state.lightboxIndex,step,state.lightbox.length);updateLightbox();}
   function updateLightbox(){const p=state.lightbox[state.lightboxIndex];$("lightboxImage").src=safePhotoUrl(p?.url);$("lightboxTitle").textContent="人物照片 "+(state.lightboxIndex+1)+" / "+state.lightbox.length;$("prevPhoto").disabled=$("nextPhoto").disabled=state.lightbox.length<2;}
   function openEditor(c=null){
@@ -362,7 +363,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     state.frameDraft={photo,frameX:frameValue(photo.frameX),frameY:frameValue(photo.frameY),frameZoom:zoomValue(photo.frameZoom)};
     state.frameDrag=null;
     $("coverPreviewImage").src=photoSource(photo);updateCoverPreview();
-    $("coverDialog").showModal();
+    archiveModalScroll.open($("coverDialog"));
   }
   function startCoverDrag(e){
     const frame=state.frameDraft,img=$("coverPreviewImage");
@@ -541,6 +542,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   $("prevPhoto").addEventListener("click",()=>stepLightbox(-1));
   $("nextPhoto").addEventListener("click",()=>stepLightbox(1));
   $("lightbox").addEventListener("wheel",event=>photoWheel.handle(event),{passive:false});
+  document.addEventListener("wheel",event=>archiveModalScroll.wheel(event,{photoDialog:$("lightbox"),photoWheel:e=>photoWheel.handle(e)}),{passive:false});
   $("lightbox").addEventListener("keydown",event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();stepLightbox(event.key==="ArrowLeft"?-1:1);}});
   const archivePages=initArchivePages({api,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,openProfile:(dialog,render)=>profileStack.open(dialog,render),activeProfiles:()=>profileStack.active(),renderCharacterCard:card,cancelCharacterOrder:()=>{if(characterOrderDraft){closeCharacterOrder();render();}},resetCharacterSearch:()=>{$("search").value="";syncSearchIndicator();setSearchOpen(false,false);render();},onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail","entryDetail2"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   initBackToTop($("backToTop"));

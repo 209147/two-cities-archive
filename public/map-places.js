@@ -80,6 +80,9 @@ export function mapCityOptions(places){
   const rank=name=>{const i=CITY_ORDER.indexOf(name);return i<0?Infinity:i;};
   return places.filter(p=>!p.city&&p.name!==HIDDEN_CITY).sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name,"zh-Hant"));
 }
+export function mapHotspotPlaces(places,current){
+  return places.filter(p=>p.city&&p.x!==undefined&&(!current||p.city===current.name));
+}
 export const placeKey=place=>JSON.stringify([place.city||"",place.name]);
 export function mapDirectory(saved=[],characters=[]){
   const all=new Map(MAP_SEEDS.map(p=>[placeKey(p),{...p,seed:true}]));
@@ -223,10 +226,10 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     const image=el("img","map-image");image.src="./three-cities-map.webp";image.alt="三城夜景地圖：京川市、臨港市與青陵市";image.draggable=false;
     image.style.width=(WIDTH/w*100)+"%";image.style.height=(HEIGHT/h*100)+"%";image.style.left=(-x/w*100)+"%";image.style.top=(-y/h*100)+"%";
     scene.append(image);
-    for(const p of places.filter(p=>p.x!==undefined&&(!current||p.city===current.name))){
-      const hot=button(p.name,"map-hotspot"+(p.city?"":" map-city-hotspot")+(selected===placeKey(p)?" is-selected":""),()=>selectPlace(p,{toggle:true}));
+    for(const p of mapHotspotPlaces(places,current)){
+      const hot=button(p.name,"map-hotspot"+(selected===placeKey(p)?" is-selected":""),()=>selectPlace(p,{toggle:true}));
       hot.style.left=((p.x-x)/w*100)+"%";hot.style.top=((p.y-y)/h*100)+"%";
-      hot.style.width=((p.city?96:145)/w*100)+"%";hot.style.height=((p.city?36:50)/h*100)+"%";
+      hot.style.width=(96/w*100)+"%";hot.style.height=(36/h*100)+"%";
       hot.setAttribute("aria-label","查看"+(p.city?p.city+"・":"")+p.name);hot.setAttribute("aria-expanded",String(selected===placeKey(p)));if(selected===placeKey(p))hot.setAttribute("aria-controls","mapPlaceDetail");hot.title=p.name;scene.append(hot);
     }
     root.append(frame);

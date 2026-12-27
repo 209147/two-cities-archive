@@ -94,3 +94,11 @@ test("all sixteen twin-city districts include supplied geographic details while 
   assert.equal(blank.intro,bay.intro);
   assert.equal(blank.details,"自訂內容");
 });
+
+test("whole map labels for the three cities are static, but district hotspots remain clickable",async()=>{
+  const {mapHotspotPlaces}=await import("../public/map-places.js");
+  const directory=mapDirectory();
+  assert.equal(mapHotspotPlaces(directory).length,24);
+  assert.ok(mapHotspotPlaces(directory).every(p=>p.city));
+  for(const name of ["京川市","臨港市","青陵市"])assert.equal(mapHotspotPlaces(directory,{name}).length,8);
+});

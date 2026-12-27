@@ -464,3 +464,8 @@ html{scroll-padding-top:74px}
 .industry-order-groups .group-panel{margin:0}
 .industry-order-groups .industry-list[hidden]{display:none}
 @media(max-width:580px){.industry-order-groups{padding:8px;gap:8px}}
+
+/* Modal scrolling never chains into the page or a lower profile window. */
+html{scrollbar-gutter:stable}
+html:has(dialog[open]){overflow:hidden;overscroll-behavior:none}
+dialog.dialog{overscroll-behavior:contain}

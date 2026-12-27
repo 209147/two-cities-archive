@@ -1,3 +1,4 @@
+import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 // Shared stack for profile dialogs. Editors and photo lightboxes are separate workflows.
 export function createProfileStack({limit=2,canClose=()=>true}={}){
   let order=[];
@@ -16,7 +17,7 @@ export function createProfileStack({limit=2,canClose=()=>true}={}){
     if(closing.some(item=>!canClose(item)))return false;
     for(const item of closing)item.close();
     render();
-    dialog.showModal();dialog.scrollTop=0;
+    archiveModalScroll.open(dialog);dialog.scrollTop=0;
     order=[...others.filter(item=>item.open),dialog];
     return true;
   }
