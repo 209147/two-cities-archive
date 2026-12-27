@@ -1,9 +1,9 @@
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-branches";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes} from "./scenes.js?v=20261228-new-dialogs";
+import {initScenes} from "./scenes.js?v=20261228-branches";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261228-new-dialogs";
+import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261228-branches";
 import {openEditorAtTop,scrollInlineEditorToTop} from "./editor-position.js?v=20261228-new-dialogs";
-import {enhanceSelect} from "./select-menu.js?v=20261227-escape-layout";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261227-cross-archive";
 
@@ -95,6 +95,15 @@ export function moveGroupedOrderItem(items,from,to,groupOf){
   const moved=moveOrderItem(slots.map(i=>items[i]),slots.indexOf(from),slots.indexOf(to));
   const next=[...items];slots.forEach((slot,i)=>{next[slot]=moved[i];});return next;
 }
+export function factionFamilyGroups(entries){
+  const sorted=orderArchiveEntries("factions",entries),groups=[{name:"勢力",entries:[]},{name:"世家",entries:[]}];
+  for(const record of sorted){
+    const type=String(record.type||"").trim(),name=String(record.name||"").trim();
+    const family=/世家|家族|世族/.test(type)||(!type&&/家$/.test(name));
+    groups[family?1:0].entries.push(record);
+  }
+  return groups;
+}
 export function archiveCategoryGroups(kind,entries,selection,format=value=>value){
   const sorted=orderArchiveEntries(kind,entries);
   if(kind==="factions"){
@@ -169,8 +178,8 @@ const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.classNa
 const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
 
 export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,openProfile,activeProfiles,renderCharacterCard,cancelCharacterOrder,resetCharacterSearch,onCounts,status,onUnauthorized,compressPhoto}){
-  const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={factions:"",industries:"owner"};
-  const collapsedIndustryGroups=new Set(),searchCollapsedIndustryGroups=new Set();let lastIndustryQuery="";
+  const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={industries:"owner"};
+  const expandedIndustryGroups=new Set(),searchCollapsedIndustryGroups=new Set(),expandedFactionGroups=new Set(),searchCollapsedFactionGroups=new Set();let lastIndustryQuery="",lastFactionQuery="";
   let active="characters",editing=null,editingKind=null,busy=false,baseline="",commentBusy=false,commentField=null,detailGeneration=0,orderBusy=false,expanded=null,inlineEditing=null;
   const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:kind==="industries"?INDUSTRY_FIELDS:EVENT_FIELDS;
   const nameOf=(kind,record)=>kind==="events"?record.title:record.name;
@@ -195,38 +204,13 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   const directoryOrderButton=btn("調整名錄順序","button button-outline directory-order-button",openDirectoryOrder);
   directoryOrderButton.id="archiveOrderButton";directoryOrderButton.hidden=true;
   recordHeading.before(titleLine);titleLine.append(recordHeading,searchButton,eventSearchPanel);recordHeading.closest(".section-heading").append(directoryOrderButton);
-  const categoryControl=node("label","group archive-category-control","分區方式"),categorySelect=node("select");
-  categorySelect.id="archiveCategory";categorySelect.setAttribute("aria-label","分區方式");categoryControl.append(categorySelect);
-  const categoryMenu=enhanceSelect(categorySelect);
   const allData=()=>({characters:characters(),factions:list.factions||[],industries:list.industries||[],events:list.events||[]});
   const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized});
   const map=initMapPlaces({api,canEdit,data:allData,openRecord:showEntry,richText,initMentionEditor,setMentionValue,getMentionValue,status});
 
-  function categoryOptions(kind){
-    return kind==="factions"?factionCategoryOptions(list.factions||[]):industryCategoryOptions(list.industries||[],preview);
-  }
-  function updateCategoryControl(kind){
-    const options=categoryOptions(kind);
-    if(!options.some(o=>o.value===categorySelections[kind]))categorySelections[kind]="";
-    categorySelect.replaceChildren();
-    const groups=new Map();
-    for(const o of options){
-      const option=node("option","",o.label);option.value=o.value;
-      if(!o.group){categorySelect.append(option);continue;}
-      if(!groups.has(o.group)){const group=node("optgroup");group.label=o.group;groups.set(o.group,group);categorySelect.append(group);}
-      groups.get(o.group).append(option);
-    }
-    categorySelect.value=categorySelections[kind];categorySelect.disabled=!!inlineEditing;categoryMenu.sync();
-  }
-  categorySelect.addEventListener("change",()=>{
-    if(active!=="factions")return;
-    if(inlineEditing||busy){categorySelect.value=categorySelections[active];categoryMenu.sync();return;}
-    categorySelections[active]=categorySelect.value;render();categoryMenu.focus();
-  });
   function categoryPanel(root,name,count,first,{collapse}={}){
     const panel=node("section","group-panel archive-category-panel"),heading=node(collapse?"button":"div","group-title"+(collapse?" industry-group-heading":"")),left=node("span","",name),right=node("div","group-title-actions");
-    if(count>0)left.append(document.createTextNode(" "),node("small","",count+" 筆"+ITEM_NAMES[active]));
-    if(first&&active==="factions")right.append(categoryControl);
+    if(count>0)left.append(document.createTextNode(" "),node("small","",count+" 筆"+(active==="factions"?name:ITEM_NAMES[active])));
     if(collapse){
       heading.type="button";
       heading.id=collapse.id+"-toggle";
@@ -263,7 +247,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   function resetPageState(){
     if(active==="characters"){cancelCharacterOrder?.();resetCharacterSearch?.();}
     else if(directoryDrafts[active]){directoryDrafts[active].remove();delete directoryDrafts[active];}
-    closeInlineEditor(false);clearExpanded();$("recordSearch").value="";
+    closeInlineEditor(false);clearExpanded();if(active==="industries"){expandedIndustryGroups.clear();searchCollapsedIndustryGroups.clear();}if(active==="factions"){expandedFactionGroups.clear();searchCollapsedFactionGroups.clear();}$("recordSearch").value="";
     setEventSearchOpen(false,false);syncSearchIndicator();
   }
   function leaveForWelcome(){
@@ -398,8 +382,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         target.append(card);
       };
       if(groups)groups.forEach((group,index)=>{
-        const section=node("section","group-panel archive-category-panel"),grid=node("div","industry-list order-card-grid"),title=node("span","",group.name);
-        title.append(document.createTextNode(" "),node("small","",group.entries.length+" 筆產業"));
+        const section=node("section","group-panel archive-category-panel"),grid=node("div",kind==="factions"?"faction-grid order-card-grid":"industry-list order-card-grid"),title=node("span","",group.name);
+        title.append(document.createTextNode(" "),node("small","",group.entries.length+" 筆"+(kind==="factions"?group.name:"產業")));
         const toggle=btn("","group-title industry-group-heading",()=>{
           if(closedGroups.has(index))closedGroups.delete(index);else closedGroups.add(index);
           if(selectedId&&groupIds.get(selectedId)===index){selectedId=null;grid.querySelectorAll("[aria-pressed=true]").forEach(c=>c.setAttribute("aria-pressed","false"));message.textContent="";}
@@ -413,7 +397,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       else draft.forEach((item,i)=>renderCard(item,i,rows));
       if(focusId)[...rows.querySelectorAll(".order-card")].find(card=>card.dataset.orderId===focusId)?.focus({preventScroll:true});
     }
-    draw();intro.append(heading,node("p","record-meta",groups?"點選集團展開，拖曳或點選卡片調整分類內的順序。":"拖曳卡片，或點選卡片再點目標位置。"));actions.append(cancel,save);toolbar.append(intro,actions);panel.append(toolbar,rows,message);return panel;
+    draw();intro.append(heading,node("p","record-meta",groups?"點選分類展開，拖曳或點選卡片調整分類內的順序。":"拖曳卡片，或點選卡片再點目標位置。"));actions.append(cancel,save);toolbar.append(intro,actions);panel.append(toolbar,rows,message);return panel;
   }
   const orderCancel=new WeakMap();
   function cancelOrder(scope=document){
@@ -430,7 +414,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     directoryDrafts[kind]=orderPanel(directoryOrderLabel(kind),items,async ids=>{
       await api("/api/"+kind+"/order",{method:"POST",body:{ids}});
       delete directoryDrafts[kind];await refresh(kind);status(ITEM_NAMES[kind]+"順序已儲存。");
-    },()=>{delete directoryDrafts[kind];render();directoryOrderButton.focus({preventScroll:true});},{kind,groups:kind==="industries"?archiveCategoryGroups(kind,items,"owner",preview):null});
+    },()=>{delete directoryDrafts[kind];render();directoryOrderButton.focus({preventScroll:true});},{kind,groups:kind==="industries"?archiveCategoryGroups(kind,items,"owner",preview):kind==="factions"?factionFamilyGroups(items).filter(g=>g.entries.length):null});
     render();directoryDrafts[kind].focus({preventScroll:true});
   }
   function canCloseExpanded(){
@@ -519,7 +503,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(expanded?.kind===kind&&list[kind]&&!list[kind].some(e=>e.id===expanded.id))clearExpanded();
     $("recordHeading").textContent=kind==="events"?"事件時間線":label+"名錄";
     $("recordSearch").placeholder=kind==="factions"?"搜尋勢力名稱或關鍵字":kind==="industries"?"搜尋產業、品牌、集團或所在地":"搜尋事件、時間、涉及人物或地點";
-    const keepCategoryFocus=categoryMenu.hasFocus();
     root.replaceChildren();
     if(inlineEditing?.kind===kind&&(!inlineEditing.id||!list[kind]?.some(e=>e.id===inlineEditing.id)||errors[kind]))root.append(inlineEditing.host);
     if(directoryDrafts[kind]){$("recordCount").textContent="共 "+list[kind].length+" 筆"+label;root.append(directoryDrafts[kind]);return;}
@@ -530,10 +513,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(!list[kind]){$("recordCount").textContent="載入中…";root.append(node("div","group-panel empty","正在載入"+label+"資料…"));return;}
     const query=$("recordSearch").value.trim().toLocaleLowerCase();
     if(kind==="industries"&&lastIndustryQuery!==query){searchCollapsedIndustryGroups.clear();lastIndustryQuery=query;}
-    const entries=list[kind].filter(entry=>!query||fieldsFor(kind).map(([key])=>display(entry[key])).join(" ").toLocaleLowerCase().includes(query));
+    if(kind==="factions"&&lastFactionQuery!==query){searchCollapsedFactionGroups.clear();lastFactionQuery=query;}
+    const entries=list[kind].filter(entry=>!query||[...fieldsFor(kind).map(([key])=>display(entry[key])),kind==="industries"?industryBranchSearch(entry):""].join(" ").toLocaleLowerCase().includes(query));
     if(kind!=="events"){
-      if(kind==="factions")updateCategoryControl(kind);
-      const groups=archiveCategoryGroups(kind,entries,categorySelections[kind],preview);
+      const groups=kind==="factions"?factionFamilyGroups(entries):archiveCategoryGroups(kind,entries,categorySelections[kind],preview);
       const count=groups.reduce((sum,g)=>sum+g.entries.length,0);
       $("recordCount").textContent="共 "+count+" 筆"+label;
       if(!count){
@@ -544,16 +527,16 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       for(const [index,group] of groups.entries()){
         if(!group.entries.length)continue;
         const industry=kind==="industries",selection=categorySelections[kind];
-        const grouped=industry&&["owner","location"].includes(selection);
-        const key=JSON.stringify([selection,group.name]),saved=query?searchCollapsedIndustryGroups:collapsedIndustryGroups;
-        const groupId="industry-group-"+index,containsExpanded=industry&&expanded?.kind===kind&&group.entries.some(e=>e.id===expanded.id);
+        const grouped=!industry||["owner","location"].includes(selection);
+        const key=JSON.stringify([selection,group.name]),saved=industry?(query?searchCollapsedIndustryGroups:expandedIndustryGroups):(query?searchCollapsedFactionGroups:expandedFactionGroups);
+        const groupId=kind+"-group-"+index,containsExpanded=industry&&expanded?.kind===kind&&group.entries.some(e=>e.id===expanded.id);
         const editingGroup=containsExpanded&&Boolean(inlineEditing);
-        if(containsExpanded)saved.delete(key);
-        const closed=grouped&&saved.has(key);
+        if(containsExpanded){if(query)saved.delete(key);else saved.add(key);}
+        const closed=grouped&&(query?saved.has(key):!saved.has(key));
         const collapse=grouped?{id:groupId,closed,disabled:editingGroup,toggle:()=>{
           if(editingGroup)return;
-          if(closed)saved.delete(key);
-          else{if(containsExpanded){if(!canCloseExpanded())return;clearExpanded();}saved.add(key);}
+          if(closed){if(query)saved.delete(key);else saved.add(key);}
+          else{if(containsExpanded){if(!canCloseExpanded())return;clearExpanded();}if(query)saved.add(key);else saved.delete(key);}
           render();$(groupId+"-toggle")?.focus({preventScroll:true});
         }}:undefined;
         const panel=categoryPanel(root,group.name,group.entries.length,index===0,{collapse});
@@ -569,7 +552,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
           if(industry&&prepareInlineCard(card,kind,entry))grid.append(inlineDetail(kind,entry));
         }
       }
-      if(kind==="factions"&&keepCategoryFocus)categoryMenu.focus();
     }else{
       $("recordCount").textContent="共 "+entries.length+" 筆"+label;
       if(!entries.length){const message=query?"沒有符合搜尋條件的"+label+"。":canEdit()?"尚無"+label+"，點擊「新增"+label+"」建立第一筆紀錄。":"目前尚無"+label+"紀錄。";root.append(node("div","group-panel empty",message));return;}
@@ -668,6 +650,13 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       section(root,"勢力架構",record.structure);section(root,"勢力據點",record.outposts);
     }else if(kind==="industries"){
       meta(root,[["所屬集團／勢力",record.owner,industryOwnerValue],["所在地",record.location]]);
+      const branches=industryBranches(record);
+      if(branches.length){
+        const section=node("section","section-block"),list=node("div","industry-branch-display");
+        section.append(node("h3","","分店／分部"),list);
+        for(const branch of branches){const row=node("div","industry-branch-display-row");row.append(node("strong","",branch.name),richText(branch.location));list.append(row);}
+        root.append(section);
+      }
       section(root,"詳細介紹",record.intro);
     }else{
       meta(root,[["地點",record.location],["涉及人物",autoLeaderMentions(record.people,characters())]]);
@@ -728,7 +717,13 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     await loadComments();
   }
   function fieldValue(key){return getMentionValue(entryForm.elements[key]);}
-  function signature(){return JSON.stringify(fieldsFor(editingKind).map(([key])=>fieldValue(key)));}
+  let branchEditor=null;
+  function editorValues(kind){
+    const fields=Object.fromEntries(fieldsFor(kind).map(([key])=>[key,fieldValue(key)]));
+    if(kind==="industries")fields.branches=JSON.stringify(branchEditor?.read()||[]);
+    return fields;
+  }
+  function signature(){return JSON.stringify(editorValues(editingKind));}
   function suggestedInput(field,getNames){
     const control=node("div","suggestion-control"),inputRow=node("div","suggestion-input"),menu=node("div","suggestion-menu");
     const menuId="suggestions-"+field.name;
@@ -789,7 +784,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     }
     closeInlineEditor(false);entryDraft?.close();entryDraft=null;
     editing=record;editingKind=kind;busy=false;formStatus();
-    const root=$("entryFields");root.replaceChildren();
+    const root=$("entryFields");root.replaceChildren();branchEditor=null;
     $("entryEditorTitle").textContent=(record?"編輯":"新增")+ITEM_NAMES[kind];
     $("saveEntry").textContent="儲存"+ITEM_NAMES[kind];$("deleteEntry").textContent="刪除"+ITEM_NAMES[kind];$("deleteEntry").hidden=!record;
     const basic=node("div","form-grid");root.append(basic);
@@ -811,10 +806,15 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       }
       if(type==="textarea"||key==="base"||(kind==="industries"&&key==="location")){initMentionEditor(field);setMentionValue(field,record?.[key]||"");}else field.value=record?.[key]||"";
     }
+    if(kind==="industries"){
+      const branchHost=node("div");
+      basic.after(branchHost);
+      branchEditor=createIndustryBranchEditor({container:branchHost,form:entryForm,branches:industryBranches(record),locations:map.directory().map(p=>p.city?p.city+"・"+p.name:p.name)});
+    }
     baseline=signature();
     entryDraft=bindTextDraft({form:entryForm,key:draftKey(kind,record?.id||null),
-      read:()=>Object.fromEntries(fieldsFor(kind).map(([key])=>[key,fieldValue(key)])),
-      write:values=>{for(const [key] of fieldsFor(kind))setMentionValue(entryForm.elements[key],values[key]||"");}});
+      read:()=>editorValues(kind),
+      write:values=>{for(const [key] of fieldsFor(kind))setMentionValue(entryForm.elements[key],values[key]||"");if(kind==="industries"){try{branchEditor.write(JSON.parse(values.branches||"[]"));}catch{branchEditor.write(industryBranches(record));}}}});
     if(!inline){openEditorAtTop(entryDialog,{newRecord:!record});return;}
     const host=node("section","inline-archive-editor"+(record?"":" inline-new-editor")),header=node("div","inline-editor-header");
     const label=(record?"編輯":"新增")+ITEM_NAMES[kind];
@@ -842,7 +842,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   entryForm.addEventListener("submit",async e=>{
     e.preventDefault();if(busy||!canEdit()||!editingKind)return;
     busy=true;$("saveEntry").disabled=true;formStatus("正在儲存…");
-    const kind=editingKind,body=Object.fromEntries(fieldsFor(kind).map(([key])=>[key,fieldValue(key)]));
+    const kind=editingKind,body=editorValues(kind);
+    if(kind==="industries")body.branches=JSON.parse(body.branches);
     if(kind==="factions")body.leader=autoLeaderMentions(body.leader,characters());
     if(editing){body.id=editing.id;if(kind==="events"&&editing.sortTime)body.sortTime=editing.sortTime;if(kind==="factions")for(const key of ["size","scope","members"])if(Object.hasOwn(editing,key))body[key]=editing[key];}
     const controls=[...entryForm.querySelectorAll("input,textarea,button")].filter(el=>!el.disabled);controls.forEach(el=>el.disabled=true);
@@ -859,7 +860,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(!list[kind]?.some(e=>e.id===record.id))list[kind]=[...(list[kind]||[]),record];
       finishEditor();
       if(creating){editing=null;editingKind=null;baseline="";render();return;}
-      if(kind==="factions"&&active==="factions"&&categorySelections.factions)categorySelections.factions="type:"+categoryValue(updated.type);
       if(kind==="industries"&&categorySelections.industries.includes(":")){const field=categorySelections.industries.split(":")[0];if(["owner","location"].includes(field))categorySelections.industries=field+":"+categoryValue(preview(updated[field]||""));}
       if(inline){
         recordSearch.value="";syncSearchIndicator();
@@ -898,7 +898,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       return true;
     }
     if(recordSearch.value){recordSearch.value="";syncSearchIndicator();render();return true;}
-    if(active==="industries"){
+    if(active==="industries"||active==="factions"){
       const group=document.activeElement?.closest(".archive-category-panel");
       const heading=group?.querySelector(".industry-group-heading[aria-expanded=true]");
       if(heading&&!heading.disabled){heading.click();return true;}
@@ -911,6 +911,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(original&&kind)showEntry(kind,original);
   }
   $("newArchiveEntry").addEventListener("click",()=>{if(active==="scenes")scenes.openEditor();else if(active!=="characters"&&active!=="map")openEditor(active);});
-  return {activate,leaveForWelcome,render,mayClose,cancelOrder,cancelPageAction,cancelModalEditor,cancelCategoryMenu:()=>categoryMenu.dismiss(),refresh,refreshMap:map.refresh,lookupCity,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
+  return {activate,leaveForWelcome,render,mayClose,cancelOrder,cancelPageAction,cancelModalEditor,cancelCategoryMenu:()=>false,refresh,refreshMap:map.refresh,lookupCity,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
 }
 

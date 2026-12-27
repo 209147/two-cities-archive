@@ -290,7 +290,19 @@ function archiveEntry(kind,body){
   if(!body||typeof body!=="object"||Array.isArray(body))fail(400,"資料格式不正確。");
   const data=Object.fromEntries(Object.entries(ENTRY_FIELDS[kind]).map(([key,max])=>[key,archiveText(body[key],max)]));
   if(kind==="factions"&&!data.name)fail(400,"勢力名稱不得空白。");
-  if(kind==="industries"&&!data.name)fail(400,"產業名稱不得空白。");
+  if(kind==="industries"){
+    if(!data.name)fail(400,"產業名稱不得空白。");
+    // Older clients omit this optional property; json_patch preserves prior branches.
+    if(Object.hasOwn(body,"branches")){
+      if(!Array.isArray(body.branches)||body.branches.length>30)fail(400,"分店／分部最多 30 筆。");
+      data.branches=body.branches.map(branch=>{
+        if(!branch||typeof branch!=="object"||Array.isArray(branch))fail(400,"分店／分部格式不正確。");
+        const name=archiveText(branch.name,120),location=archiveText(branch.location,400);
+        if(!name||!location)fail(400,"分店／分部名稱與所在地不得空白。");
+        return {name,location};
+      });
+    }
+  }
   if(kind==="events"){
     if(body.id)for(const key of ["relatedEvents","background","otherRelated"])if(!Object.hasOwn(body,key))delete data[key];
     if(!data.title||!data.time)fail(400,"核心事件與發生時間不得空白。");

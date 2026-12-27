@@ -1,3 +1,4 @@
+import {industryBranches} from "./industry-branches.js?v=20261228-branches";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-new-dialogs";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {waitForMapArtwork} from "./map-image-ready.js?v=20261227-map-label-load";
@@ -132,7 +133,7 @@ export function placeRelations(place,directory,data){
   return {
     characters:place.city?[]:(data.characters||[]).filter(c=>String(c.city||"").trim()===place.name),
     factions:(data.factions||[]).filter(e=>locationMatches(e.base,place,directory)||locationMatches(e.outposts,place,directory)),
-    industries:(data.industries||[]).filter(e=>locationMatches(e.location,place,directory)),
+    industries:(data.industries||[]).filter(e=>locationMatches(e.location,place,directory)||industryBranches(e).some(b=>locationMatches(b.location,place,directory))),
     events:(data.events||[]).filter(e=>locationMatches(e.location,place,directory))
   };
 }

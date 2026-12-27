@@ -174,3 +174,21 @@ test("industry group reordering preserves other group positions and rejects cros
   const saved=moved.map((item,directoryOrder)=>({...item,directoryOrder}));
   assert.deepEqual(archiveCategoryGroups("industries",saved,"owner").map(g=>g.entries.map(x=>x.id)),[["b","d"],["c","e","a"]]);
 });
+
+test("faction directory uses two fixed groups without changing the original type or manual order",async()=>{
+  const {factionFamilyGroups}=await import("../public/archive-pages.js");
+  const records=[{id:"a",name:"盛方會",type:"地下勢力",directoryOrder:3},{id:"b",name:"傅家",type:"政商世家",directoryOrder:2},{id:"c",name:"夜合會",type:"中立調查勢力",directoryOrder:0},{id:"d",name:"霍家",type:"商貿世家",directoryOrder:1},{id:"e",name:"黎家",type:""}];
+  const groups=factionFamilyGroups(records);
+  assert.deepEqual(groups.map(g=>g.name),["勢力","世家"]);
+  assert.deepEqual(groups.map(g=>g.entries.map(e=>e.id)),[["c","a"],["d","b","e"]]);
+  assert.equal(records[1].type,"政商世家");
+});
+test("industry branch search includes each name and location, without modifying legacy data",async()=>{
+  const {industryBranches,industryBranchSearch}=await import("../public/industry-branches.js");
+  const legacy={name:"錦陵莊",location:"青陵市・辭寧"};
+  assert.deepEqual(industryBranches(legacy),[]);
+  const record={...legacy,branches:[{name:"中城館",location:"京川市・中城區"}]};
+  assert.match(industryBranchSearch(record),/中城館 京川市・中城區/);
+  const copy=industryBranches(record);copy[0].name="改名";
+  assert.equal(record.branches[0].name,"中城館");
+});

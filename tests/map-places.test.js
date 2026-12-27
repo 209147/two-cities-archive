@@ -129,3 +129,11 @@ test("uploaded city map has independent markers and unplaced districts",async()=
   assert.equal(artworkMarker(builtin,"中城區").left,defaultCityMarkers("京川市").find(p=>p.name==="中城區").x);
   assert.deepEqual(mapPoint({left:10,top:20,width:200,height:100},110,110),{x:50,y:90});
 });
+
+test("industry branches connect the same record to every matching district without duplication",()=>{
+  const directory=mapDirectory(),industry={id:"i",name:"錦陵莊",location:"青陵市・辭寧",branches:[{name:"中城館",location:"京川市・中城區"},{name:"分館",location:"京川市・中城區"}]};
+  const data={industries:[industry]};
+  assert.deepEqual(mapBusinessRelations(directory.find(p=>p.name==="中城區"),directory,data).industries,[industry]);
+  assert.deepEqual(mapBusinessRelations(directory.find(p=>p.name==="辭寧"),directory,data).industries,[industry]);
+  assert.deepEqual(mapBusinessRelations(directory.find(p=>p.name==="月灣"),directory,data).industries,[]);
+});

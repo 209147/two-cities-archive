@@ -435,3 +435,21 @@ test("city artwork is public, editor-only to change, independently versioned and
   assert.equal((await call(env,first.src)).status,404);
   assert.equal((await (await call(env,"/api/map-places")).json()).places.find(p=>p.name===city).intro,"城市資訊");
 });
+
+test("industry branches preserve legacy location and intro, validate rows, and can be cleared independently",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const body={name:"錦陵莊",location:"青陵市・辭寧",intro:"原有介紹",branches:[{name:"中城館",location:"京川市・中城區"},{name:"分部",location:"臨港市・月灣"}]};
+  const created=await call(env,"/api/industries","POST",body,cookie);assert.equal(created.status,201);
+  const id=(await created.json()).id;
+  const read=async()=>((await (await call(env,"/api/industries")).json()).entries).find(e=>e.id===id);
+  assert.deepEqual((await read()).branches,body.branches);
+  assert.equal((await read()).location,body.location);
+  const {branches,...legacy}=body;
+  assert.equal((await call(env,"/api/industries","POST",{...legacy,id,name:"改名"},cookie)).status,200);
+  assert.deepEqual((await read()).branches,branches);
+  assert.equal((await call(env,"/api/industries","POST",{...legacy,id,branches:[{name:"",location:"京川市"}]},cookie)).status,400);
+  assert.equal((await call(env,"/api/industries","POST",{...legacy,id,branches:Array(31).fill(branches[0])},cookie)).status,400);
+  assert.equal((await call(env,"/api/industries","POST",{...legacy,id,branches:[]},cookie)).status,200);
+  assert.deepEqual((await read()).branches,[]);
+  assert.equal((await read()).intro,body.intro);
+});

@@ -9,7 +9,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-new-dialogs";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {enhanceSelect} from "./select-menu.js?v=20261227-escape-layout";
-import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261228-new-dialogs";
+import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261228-branches";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261227-scene-five";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";

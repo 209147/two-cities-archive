@@ -577,3 +577,14 @@ dialog.new-record-dialog[open]::backdrop{opacity:1}
 @starting-style{dialog.new-record-dialog[open],dialog.new-record-dialog[open]::backdrop{opacity:0}}
 @media(prefers-reduced-motion:reduce){dialog.new-record-dialog,dialog.new-record-dialog::backdrop{transition:none}}
 .map-place-modal-form .block-label:first-child{margin-top:0}
+
+.industry-branch-editor{margin-top:18px;border-top:1px solid var(--border);padding-top:14px}
+.industry-branch-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.industry-branch-heading h3{color:var(--gold2);font-size:14px;margin:0}
+.industry-branch-rows{display:grid;gap:10px}
+.industry-branch-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;align-items:end;gap:10px;padding:12px;border:1px solid var(--border);border-radius:6px;margin-top:10px}
+.industry-branch-row input{width:100%}
+.industry-branch-display{display:grid;gap:8px}
+.industry-branch-display-row{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1.4fr);gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:5px;align-items:center}
+.industry-branch-display-row strong{color:var(--gold2);overflow-wrap:anywhere}
+@media(max-width:580px){.industry-branch-row{grid-template-columns:1fr 1fr}.industry-branch-row button{justify-self:end;grid-column:1/-1}.industry-branch-display-row{grid-template-columns:1fr;gap:3px}}
