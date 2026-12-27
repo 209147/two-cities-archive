@@ -94,9 +94,9 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   assert.equal(audio.plays,2);assert.equal(audio.paused,true);
   get("musicNext").emit("click");assert.equal(audio.src,"/api/music/audio/b");assert.equal(audio.paused,true);
   assert.equal(get("musicManageEntry").hidden,true,"read-only mode hides management");
-  editor=true;controller.syncMode();
-  assert.equal(get("musicManageEntry").hidden,false);
-  get("musicToggle").emit("click");get("musicManage").emit("click");
+  editor=true;get("musicToggle").emit("click");
+  assert.equal(get("musicManageEntry").hidden,false,"opening player rechecks edit mode");
+  get("musicManage").emit("click");
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(get("musicManager").hidden,false,"management opens inside the player");
   const title=get("musicManagerRows").children[0].children[1];

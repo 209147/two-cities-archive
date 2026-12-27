@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#101a21">
 <title>雙城之下｜世界圖鑑</title>
-<link rel="stylesheet" href="./styles.css?v=20261228-vinyl-player">
-<script type="module" src="./app.js?v=20261228-vinyl-player"></script>
+<link rel="stylesheet" href="./styles.css?v=20261228-player-placement">
+<script type="module" src="./app.js?v=20261228-player-placement"></script>
 </head>
 <body spellcheck="false">
 <main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
@@ -92,8 +92,8 @@
 </div>
 <div class="music-bottom"><label class="music-volume"><span aria-hidden="true">音量</span><input type="range" id="musicVolume" min="0" max="100" value="35" step="1" aria-label="音量"><span id="musicVolumeValue">35%</span></label><button type="button" id="musicListToggle" class="music-icon" aria-label="播放清單" aria-expanded="false" aria-controls="musicList" title="播放清單">☷</button></div>
 <p id="musicStatus" class="music-status" role="status" hidden></p>
-<div id="musicList" class="music-list" hidden></div>
 <div class="music-manage-entry" id="musicManageEntry" hidden><button id="musicManage" type="button" class="button button-outline" aria-expanded="false" aria-controls="musicManager">音樂管理</button></div>
+<div id="musicList" class="music-list" hidden></div>
 <section id="musicManager" class="music-manager" aria-label="音樂管理" tabindex="-1" hidden>
 <div class="music-manager-toolbar"><label for="musicFiles" class="button button-gold" id="musicUploadLabel">＋ 上傳音樂</label><input type="file" id="musicFiles" accept=".mp3,.m4a,.wav,.ogg,audio/mpeg,audio/mp4,audio/wav,audio/ogg" multiple hidden><span id="musicTrackCount" class="record-meta"></span></div>
 <p class="photo-help">支援 MP3、M4A、WAV、OGG，每首最多 20 MB，最多 50 首，總容量 150 MB。請上傳你有權使用的音樂。</p>

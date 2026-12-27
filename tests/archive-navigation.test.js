@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {initialArchiveView} from "../public/archive-navigation.js";
+import {initialArchiveView,archiveWelcomeReloadUrl} from "../public/archive-navigation.js";
 test("root opens welcome, while explicit links and edit mode preserve direct access",()=>{
   const root="https://example.com/";
   assert.equal(initialArchiveView(root),null);
@@ -32,4 +32,9 @@ test("menu switcher shows an explicit expand marker and six labelled archive ico
   assert.equal((html.match(/class="archive-tab-icon" aria-hidden="true"/g)||[]).length,6);
   assert.match(css,/archive-menu-toggle\[aria-expanded=true\] \.archive-menu-chevron/);
   assert.match(css,/archive-menu \.archive-tabs button\[aria-selected=true\]::after/);
+});
+
+test("refresh returns to welcome while retaining the deliberate editor hash",()=>{
+  assert.equal(archiveWelcomeReloadUrl("https://example.com/?tab=map#edit").href,"https://example.com/#edit");
+  assert.equal(archiveWelcomeReloadUrl("https://example.com/?tab=map").href,"https://example.com/");
 });

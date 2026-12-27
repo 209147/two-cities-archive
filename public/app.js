@@ -1,4 +1,4 @@
-import {initMusicPlayer} from "./music-player.js?v=20261228-vinyl-player";
+import {initMusicPlayer} from "./music-player.js?v=20261228-player-placement";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {installArchiveContextMenu} from "./context-menu.js?v=20261227-context-lock";
 import {handleArchiveEscape} from "./archive-escape.js?v=20261227-escape-layout";
@@ -11,7 +11,7 @@ import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-phot
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto} from "./archive-pages.js?v=20261228-independent-orders";
-import {initArchiveNavigation} from "./archive-navigation.js?v=20261227-scene-five";
+import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-editor-refresh";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
 (() => {
@@ -79,7 +79,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     $("gate").hidden=!(mode()&&!state.authorized);
     $("archive").hidden=mode()&&!state.authorized;
     $("adminbar").hidden=!(mode()&&state.authorized);
-    nav();render();archivePages.render();music.syncMode();
+    music.syncMode();nav();render();archivePages.render();
   }
   function updateStats(){
     const values=[state.loading?"—":state.characters.length,archivePages.count("factions"),archivePages.count("industries")];

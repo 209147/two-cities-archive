@@ -6,6 +6,12 @@ export function initialArchiveView(url,navigationType){
   return KINDS.includes(tab)?tab:parsed.hash==="#edit"?"characters":null;
 }
 
+export function archiveWelcomeReloadUrl(href){
+  const url=new URL(href);
+  url.searchParams.delete("tab");
+  return url;
+}
+
 export function initArchiveNavigation({activate},doc=document,win=window){
   const $=id=>doc.getElementById(id);
   const welcome=$("welcome"),shell=$("archiveShell"),menu=$("archiveMenu"),toggle=$("archiveMenuToggle");
@@ -13,10 +19,8 @@ export function initArchiveNavigation({activate},doc=document,win=window){
   const navigationType=win.performance?.getEntriesByType?.("navigation")?.[0]?.type;
   let current=initialArchiveView(win.location.href,navigationType),busy=false;
   if(navigationType==="reload"){
-    const url=new URL(win.location.href);
-    url.searchParams.delete("tab");
-    if(url.hash==="#edit")url.hash="";
-    win.history.replaceState(null,"",url);
+    // Refresh still shows welcome, but a deliberate authenticated editing session stays in edit mode.
+    win.history.replaceState(null,"",archiveWelcomeReloadUrl(win.location.href));
   }
   const reduced=()=>win.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const top=()=>win.scrollTo({top:0,behavior:"instant"});

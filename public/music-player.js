@@ -141,7 +141,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
     try{const data=await api("/api/music");loading=false;loadError="";setTracks(data.tracks);}
     catch(e){loading=false;loadError="音樂清單載入失敗。";render();throw e;}
   }
-  $("musicToggle").addEventListener("click",()=>setPanel(true,true));
+  $("musicToggle").addEventListener("click",()=>{syncMode();setPanel(true,true);});
   $("musicCollapse").addEventListener("click",()=>setPanel(false,true));
   // Capture clicks outside the player without stealing the clicked control's focus/action.
   doc.addEventListener("click",event=>{
