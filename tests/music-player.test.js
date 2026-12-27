@@ -8,6 +8,7 @@ test("music preferences remember song, volume and modes with safe defaults",()=>
   assert.equal(normalizeMusicPrefs({volume:3}).volume,1);
   assert.equal(normalizeMusicPrefs({volume:-1}).volume,0);
   assert.equal(normalizeMusicPrefs(null).repeat,"all");
+  assert.equal(normalizeMusicPrefs({repeat:"off"}).repeat,"all");
   assert.equal(musicTime(65.2),"1:05");assert.equal(musicTime(Infinity),"0:00");
 });
 test("music next/previous, repeat and shuffle obey the selected play mode",()=>{
@@ -77,6 +78,9 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   assert.equal(audio.plays,1);assert.equal(audio.paused,true);assert.equal(audio.src,"/api/music/audio/a");
   doc.emit("click");await new Promise(resolve=>setImmediate(resolve));
   assert.equal(audio.plays,2);assert.equal(audio.paused,false);
+  assert.equal(get("musicRepeat")["aria-pressed"],"false");
+  get("musicRepeat").emit("click");assert.equal(audio.loop,true);assert.equal(get("musicRepeat")["aria-pressed"],"true");
+  get("musicRepeat").emit("click");assert.equal(audio.loop,false);assert.equal(get("musicRepeat")["aria-pressed"],"false");
   const player=get("musicPlayer"),panel=get("musicPanel");
   player.contains=target=>[player,panel,get("musicToggle"),get("musicPlay"),get("musicListToggle"),get("musicCollapse")].includes(target);
   get("musicToggle").emit("click");
@@ -111,4 +115,12 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   assert.equal(get("musicManager").hidden,true);
   assert.equal(audio.src,"/api/music/audio/b");assert.equal(audio.paused,true);
   editor=false;controller.syncMode();assert.equal(get("musicManageEntry").hidden,true);
+});
+
+test("player controls have accessibility labels instead of mouse-hover preview text",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  const player=html.split('<aside id="musicPlayer"')[1].split("</aside>")[0];
+  assert.doesNotMatch(player,/ title="/);
+  assert.match(player,/id="musicRepeat"[^>]*aria-label="重複循環"/);
 });

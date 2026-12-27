@@ -1,5 +1,5 @@
 const STORAGE_KEY="two-cities-music-v1";
-const MODES=["all","one","off"];
+const MODES=["all","one"];
 export function normalizeMusicPrefs(value={}){
   return {
     trackId:typeof value?.trackId==="string"?value.trackId:"",
@@ -71,15 +71,13 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   }
   function render(){
     $("musicTitle").textContent=current?.title||(loading?"正在載入音樂…":"尚無音樂");
-    $("musicTitle").title=current?.title||"";
     const on=playing();player.classList.toggle("is-playing",on);
     $("musicToggle").setAttribute("aria-label",on?"背景音樂播放中，展開播放器":"展開音樂播放器");
-    $("musicPlay").textContent=on?"Ⅱ":"▶";$("musicPlay").setAttribute("aria-label",on?"暫停":"播放");$("musicPlay").title=on?"暫停":"播放";
+    $("musicPlay").textContent=on?"Ⅱ":"▶";$("musicPlay").setAttribute("aria-label",on?"暫停":"播放");
     for(const id of ["musicPlay","musicPrev","musicNext","musicShuffle","musicRepeat"])$(id).disabled=!tracks.length;
     $("musicShuffle").setAttribute("aria-pressed",String(prefs.shuffle));
-    const repeatLabel={all:"全部循環",one:"單曲循環",off:"關閉循環"}[prefs.repeat];
-    $("musicRepeat").title=repeatLabel;$("musicRepeat").setAttribute("aria-label","循環播放："+repeatLabel);
-    $("musicRepeat").setAttribute("aria-pressed",String(prefs.repeat!=="off"));$("musicRepeatOne").hidden=prefs.repeat!=="one";
+    $("musicRepeat").setAttribute("aria-label","重複循環");
+    $("musicRepeat").setAttribute("aria-pressed",String(prefs.repeat==="one"));$("musicRepeatOne").hidden=prefs.repeat!=="one";
     $("musicVolume").value=Math.round(prefs.volume*100);$("musicVolumeValue").textContent=Math.round(prefs.volume*100)+"%";
     $("musicListToggle").setAttribute("aria-expanded",String(listOpen&&!managerOpen));
     $("musicListToggle").disabled=managerOpen;

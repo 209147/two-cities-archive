@@ -1,4 +1,4 @@
-import {initMusicPlayer} from "./music-player.js?v=20261228-player-placement";
+import {initMusicPlayer} from "./music-player.js?v=20261228-player-repeat";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {installArchiveContextMenu} from "./context-menu.js?v=20261227-context-lock";
 import {handleArchiveEscape} from "./archive-escape.js?v=20261227-escape-layout";
