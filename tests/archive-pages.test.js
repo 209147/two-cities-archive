@@ -283,3 +283,12 @@ test("event comment popup is a separate native dialog and shares the modal scrol
   assert.match(source,/setCommentCount\(context,comments\)/);
   assert.match(source,/button.setAttribute\("aria-controls","eventCommentsDialog"\)/);
 });
+
+test("archive detail edit controls appear directly before lengthy introductions and event background",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
+  const body=source.slice(source.indexOf("function renderEntry("),source.indexOf("function retireCommentProfile("));
+  for(const section of ["勢力介紹","詳細介紹","事件背景"])assert.ok(body.includes('appendEditActions();\n      section(root,"'+section+'"'));
+  assert.equal((body.match(/appendEditActions\(\);/g)||[]).length,3);
+  assert.match(body,/if\(canEdit\(\)\)\{const actions=node\("div","form-actions"\)/);
+});
