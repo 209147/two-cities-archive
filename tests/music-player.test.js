@@ -46,7 +46,7 @@ test("upload format checking recognizes container headers and rejects unrelated 
 test("autoplay rejection is retried on interaction, manual pause persists, and opening controls does not reload audio",async()=>{
   const {initMusicPlayer}=await import("../public/music-player.js");
   class Element{
-    constructor(){this.handlers={};this.classList={toggle(){},add(){}};this.children=[];this.paused=true;this.ended=false;this.currentTime=0;this.duration=60;this.loads=0;this.plays=0;}
+    constructor(){this.handlers={};this.classList={toggle(){},add(){},remove(){}};this.children=[];this.paused=true;this.ended=false;this.currentTime=0;this.duration=60;this.loads=0;this.plays=0;}
     addEventListener(type,fn){(this.handlers[type]??=[]).push(fn);}
     emit(type,event={}){for(const fn of this.handlers[type]||[])fn({target:this,isTrusted:true,...event});}
     setAttribute(name,value){this[name]=value;}
@@ -68,7 +68,11 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   doc.getElementById=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
   doc.createElement=()=>new Element();
   const get=id=>doc.getElementById(id),audio=get("archiveAudio");
-  initMusicPlayer({api:async()=>({tracks:[{id:"a",title:"A",url:"/api/music/audio/a"},{id:"b",title:"B",url:"/api/music/audio/b"}]}),canEdit:()=>false,openDialog:()=>{}},doc);
+  let editor=false,savedPlaylist;
+  const controller=initMusicPlayer({api:async(path,options)=>{
+    if(path==="/api/music/playlist"){savedPlaylist=options.body;return {ok:true};}
+    return {tracks:[{id:"a",title:"A",url:"/api/music/audio/a"},{id:"b",title:"B",url:"/api/music/audio/b"}]};
+  },canEdit:()=>editor},doc);
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(audio.plays,1);assert.equal(audio.paused,true);assert.equal(audio.src,"/api/music/audio/a");
   doc.emit("click");await new Promise(resolve=>setImmediate(resolve));
@@ -89,4 +93,22 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   get("musicPlay").emit("click");doc.emit("click");await new Promise(resolve=>setImmediate(resolve));
   assert.equal(audio.plays,2);assert.equal(audio.paused,true);
   get("musicNext").emit("click");assert.equal(audio.src,"/api/music/audio/b");assert.equal(audio.paused,true);
+  assert.equal(get("musicManageEntry").hidden,true,"read-only mode hides management");
+  editor=true;controller.syncMode();
+  assert.equal(get("musicManageEntry").hidden,false);
+  get("musicToggle").emit("click");get("musicManage").emit("click");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(get("musicManager").hidden,false,"management opens inside the player");
+  const title=get("musicManagerRows").children[0].children[1];
+  title.value="編輯曲名";title.emit("input");
+  assert.equal(get("musicSave").disabled,false);
+  doc.emit("click",{target:new Element()});
+  assert.equal(panel.hidden,true);assert.equal(get("musicManager").hidden,false,"outside click preserves the draft");
+  get("musicToggle").emit("click");
+  assert.equal(get("musicManagerRows").children[0].children[1].value,"編輯曲名");
+  get("musicSave").emit("click");await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(savedPlaylist.tracks[0].title,"編輯曲名");
+  assert.equal(get("musicManager").hidden,true);
+  assert.equal(audio.src,"/api/music/audio/b");assert.equal(audio.paused,true);
+  editor=false;controller.syncMode();assert.equal(get("musicManageEntry").hidden,true);
 });

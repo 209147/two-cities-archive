@@ -1,4 +1,4 @@
-import {initMusicPlayer} from "./music-player.js?v=20261228-music-disc";
+import {initMusicPlayer} from "./music-player.js?v=20261228-vinyl-player";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {installArchiveContextMenu} from "./context-menu.js?v=20261227-context-lock";
 import {handleArchiveEscape} from "./archive-escape.js?v=20261227-escape-layout";
@@ -558,7 +558,6 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   }
   function requestClose(dialog){
     if(!dialog.open||!archivePages.mayClose(dialog.id))return;
-    if(dialog.id==="musicManager"){music.requestClose();return;}
     if(dialog.id==="editDialog"){
       if(state.uploading||state.saving)return;
       if(editSignature()!==state.editBaseline&&!confirm("尚有未正式儲存的修改，確定離開？文字草稿將保留，照片變更不會保留。"))return;
@@ -588,7 +587,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   document.addEventListener("wheel",event=>archiveModalScroll.wheel(event,{photoDialog:$("lightbox"),photoWheel:e=>photoWheel.handle(e)}),{passive:false});
   $("lightbox").addEventListener("keydown",event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();stepLightbox(event.key==="ArrowLeft"?-1:1);}});
   const archivePages=initArchivePages({api,compressPhoto:compress,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,openProfile:(dialog,render)=>profileStack.open(dialog,render),activeProfiles:()=>profileStack.active(),renderCharacterCard:card,cancelCharacterOrder:()=>{if(characterOrderDraft){closeCharacterOrder();render();}},renderCharacters:render,resetCharacterSearch:()=>{characterTransition.cancel();characterGrouping="all";collapsedCharacterGroups.clear();searchCollapsedCharacterGroups.clear();$("search").value="";syncSearchIndicator();setSearchOpen(false,false);render();},onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail","entryDetail2"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
-  const music=initMusicPlayer({api,canEdit:()=>mode()&&state.authorized,openDialog:dialog=>archiveModalScroll.open(dialog),onUnauthorized:async()=>{state.authorized=false;await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
+  const music=initMusicPlayer({api,canEdit:()=>mode()&&state.authorized,onUnauthorized:async()=>{state.authorized=false;await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   initBackToTop($("backToTop"));
   const navigation=initArchiveNavigation({activate:archivePages.activate});
   document.addEventListener("keydown",event=>handleArchiveEscape(event,[
