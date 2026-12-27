@@ -1,0 +1,256 @@
+const STORAGE_KEY="two-cities-music-v1";
+const MODES=["all","one","off"];
+export function normalizeMusicPrefs(value={}){
+  return {
+    trackId:typeof value?.trackId==="string"?value.trackId:"",
+    volume:Number.isFinite(value?.volume)?Math.min(1,Math.max(0,value.volume)):.35,
+    shuffle:value?.shuffle===true,repeat:MODES.includes(value?.repeat)?value.repeat:"all",
+    expanded:value?.expanded===true
+  };
+}
+export function musicTime(seconds){
+  if(!Number.isFinite(seconds)||seconds<0)return "0:00";
+  const t=Math.floor(seconds);return Math.floor(t/60)+":"+String(t%60).padStart(2,"0");
+}
+export function nextMusicTrack(ids,current,{direction=1,shuffle=false,played=[],repeat="all",automatic=false,random=Math.random}={}){
+  if(!ids.length)return null;
+  if(automatic&&repeat==="one"&&ids.includes(current))return current;
+  if(shuffle&&direction>0){
+    let pool=ids.filter(id=>id!==current&&!played.includes(id));
+    if(!pool.length){
+      if(automatic&&repeat==="off")return null;
+      pool=ids.filter(id=>id!==current);
+    }
+    return pool.length?pool[Math.min(pool.length-1,Math.floor(random()*pool.length))]:ids[0];
+  }
+  const i=ids.indexOf(current),next=i<0?0:i+direction;
+  if(automatic&&repeat==="off"&&next>=ids.length)return null;
+  return ids[(next+ids.length)%ids.length];
+}
+const formatOf=file=>String(file.name||"").split(".").at(-1).toLowerCase();
+const supported=["mp3","m4a","wav","ogg"];
+const fileTitle=file=>String(file.name||"").replace(/\.[^.]+$/,"").trim().slice(0,120)||"未命名音樂";
+export function initMusicPlayer({api,canEdit,openDialog,onUnauthorized},doc=document){
+  const $=id=>doc.getElementById(id),audio=$("archiveAudio"),manager=$("musicManager");
+  const player=$("musicPlayer"),panel=$("musicPanel");
+  let saved={};
+  try{saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}");}catch{}
+  const prefs=normalizeMusicPrefs(saved);
+  let tracks=[],current=null,desired=true,blocked=false,playPending=false,generation=0,loadError="",playError="";
+  let played=[],history=[],draft=[],removed=[],baseline="",managerBusy=false;
+  let listOpen=false,loading=true,sourceReady=false;
+  const setPrefs=()=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify(prefs));}catch{}};
+  const node=(tag,cls,text)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
+  const button=(label,cls,fn)=>{const b=node("button",cls,label);b.type="button";b.addEventListener("click",fn);return b;};
+  const status=(text="",error=false)=>{const line=$("musicManagerStatus");line.textContent=text;line.classList.toggle("error",error);};
+  const playing=()=>!!current&&!audio.paused&&!audio.ended;
+  audio.volume=prefs.volume;
+  function setPanel(open,focus=false){
+    prefs.expanded=open;panel.hidden=!open;$("musicToggle").hidden=open;
+    $("musicToggle").setAttribute("aria-expanded",String(open));setPrefs();
+    if(focus)(open?$("musicCollapse"):$("musicToggle")).focus({preventScroll:true});
+  }
+  setPanel(prefs.expanded);
+  function updateTime(){
+    const finite=Number.isFinite(audio.duration)&&audio.duration>0;
+    $("musicElapsed").textContent=musicTime(audio.currentTime);
+    $("musicDuration").textContent=musicTime(audio.duration);
+    $("musicSeek").disabled=!current||!finite;
+    $("musicSeek").value=finite?Math.round(1000*audio.currentTime/audio.duration):0;
+  }
+  function renderList(){
+    const root=$("musicList");root.hidden=!listOpen;root.replaceChildren();
+    if(!listOpen)return;
+    if(!tracks.length){root.append(node("p","music-status","尚無音樂。"));return;}
+    for(const [index,track] of tracks.entries()){
+      const b=button("","music-list-item",()=>select(track.id,true));
+      b.append(node("span","music-track-number",String(index+1)),node("span","music-track-name",track.title));
+      if(track.id===current?.id){b.classList.add("active");b.setAttribute("aria-current","true");}
+      root.append(b);
+    }
+  }
+  function render(){
+    $("musicTitle").textContent=current?.title||(loading?"正在載入音樂…":"尚無音樂");
+    $("musicTitle").title=current?.title||"";
+    const on=playing();player.classList.toggle("is-playing",on);
+    $("musicToggle").setAttribute("aria-label",on?"背景音樂播放中，展開播放器":"展開音樂播放器");
+    $("musicPlay").textContent=on?"Ⅱ":"▶";$("musicPlay").setAttribute("aria-label",on?"暫停":"播放");$("musicPlay").title=on?"暫停":"播放";
+    for(const id of ["musicPlay","musicPrev","musicNext","musicShuffle","musicRepeat"])$(id).disabled=!tracks.length;
+    $("musicShuffle").setAttribute("aria-pressed",String(prefs.shuffle));
+    const repeatLabel={all:"全部循環",one:"單曲循環",off:"關閉循環"}[prefs.repeat];
+    $("musicRepeat").title=repeatLabel;$("musicRepeat").setAttribute("aria-label","循環播放："+repeatLabel);
+    $("musicRepeat").setAttribute("aria-pressed",String(prefs.repeat!=="off"));$("musicRepeatOne").hidden=prefs.repeat!=="one";
+    $("musicVolume").value=Math.round(prefs.volume*100);$("musicVolumeValue").textContent=Math.round(prefs.volume*100)+"%";
+    $("musicListToggle").setAttribute("aria-expanded",String(listOpen));
+    const text=loadError||playError||(blocked&&desired?"點擊播放，或操作頁面以開始音樂。":"");
+    $("musicStatus").hidden=!text;$("musicStatus").textContent=text;
+    updateTime();renderList();
+  }
+  async function attemptPlay(){
+    if(!current||!desired||playPending)return;
+    const stamp=generation;
+    playPending=true;playError="";
+    try{
+      await audio.play();
+      if(stamp===generation){blocked=false;if(!desired)audio.pause();}
+    }catch(e){
+      if(stamp===generation&&desired){
+        blocked=e?.name==="NotAllowedError";
+        if(!blocked&&e?.name!=="AbortError")playError="無法播放此曲，請選擇其他音樂。";
+      }
+    }finally{if(stamp===generation){playPending=false;render();}}
+  }
+  function select(id,autoplay=desired,{fromHistory=false}={}){
+    const track=tracks.find(t=>t.id===id);if(!track)return;
+    desired=autoplay;blocked=false;playError="";
+    if(current?.id!==id||!sourceReady){
+      if(current&&!fromHistory)history.push(current.id);
+      generation++;playPending=false;current=track;sourceReady=true;
+      audio.src=track.url;audio.loop=prefs.repeat==="one";audio.load();
+      if(!played.includes(id))played.push(id);
+    }else if(audio.ended)audio.currentTime=0;
+    prefs.trackId=id;setPrefs();render();
+    if(autoplay)attemptPlay();else audio.pause();
+  }
+  function advance(direction,automatic=false){
+    if(!tracks.length)return;
+    const ids=tracks.map(t=>t.id);
+    if(prefs.shuffle&&direction<0){
+      while(history.length){const id=history.pop();if(ids.includes(id)&&id!==current?.id){select(id,desired,{fromHistory:true});return;}}
+    }
+    const next=nextMusicTrack(ids,current?.id,{direction,shuffle:prefs.shuffle,played,repeat:prefs.repeat,automatic});
+    if(!next){desired=false;render();return;}
+    if(prefs.shuffle&&direction>0&&played.includes(next))played=[];
+    if(next===current?.id&&automatic)audio.currentTime=0;
+    select(next,automatic?true:desired);
+  }
+  function setTracks(value){
+    tracks=Array.isArray(value)?value.filter(t=>t&&typeof t.id==="string"&&typeof t.title==="string"&&t.url==="/api/music/audio/"+t.id):[];
+    if(!tracks.length){
+      generation++;playPending=false;current=null;sourceReady=false;audio.pause();audio.removeAttribute("src");audio.load();
+    }else{
+      const old=tracks.find(t=>t.id===current?.id);
+      if(old)current=old;
+      else select(tracks.find(t=>t.id===prefs.trackId)?.id||tracks[0].id,desired);
+    }
+    played=played.filter(id=>tracks.some(t=>t.id===id));history=history.filter(id=>tracks.some(t=>t.id===id));
+    render();
+  }
+  async function refresh(){
+    try{const data=await api("/api/music");loading=false;loadError="";setTracks(data.tracks);}
+    catch(e){loading=false;loadError="音樂清單載入失敗。";render();throw e;}
+  }
+  $("musicToggle").addEventListener("click",()=>setPanel(true,true));
+  $("musicCollapse").addEventListener("click",()=>setPanel(false,true));
+  $("musicPlay").addEventListener("click",()=>{
+    if(!current)return;
+    if(playing()||playPending&&desired){desired=false;blocked=false;audio.pause();render();}
+    else{desired=true;attemptPlay();}
+  });
+  $("musicPrev").addEventListener("click",()=>advance(-1));
+  $("musicNext").addEventListener("click",()=>advance(1));
+  $("musicShuffle").addEventListener("click",()=>{prefs.shuffle=!prefs.shuffle;played=current?[current.id]:[];history=[];setPrefs();render();});
+  $("musicRepeat").addEventListener("click",()=>{prefs.repeat=MODES[(MODES.indexOf(prefs.repeat)+1)%MODES.length];audio.loop=prefs.repeat==="one";setPrefs();render();});
+  $("musicVolume").addEventListener("input",()=>{prefs.volume=Number($("musicVolume").value)/100;audio.volume=prefs.volume;setPrefs();$("musicVolumeValue").textContent=Math.round(prefs.volume*100)+"%";});
+  $("musicSeek").addEventListener("input",()=>{if(current&&Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=Number($("musicSeek").value)/1000*audio.duration;updateTime();});
+  $("musicListToggle").addEventListener("click",()=>{listOpen=!listOpen;render();});
+  audio.addEventListener("timeupdate",updateTime);audio.addEventListener("durationchange",updateTime);
+  audio.addEventListener("play",render);audio.addEventListener("pause",render);audio.addEventListener("ended",()=>advance(1,true));
+  audio.addEventListener("error",()=>{if(current){playError="無法播放此曲，請選擇其他音樂。";render();}});
+  // Browsers may decline autoplay until a trusted user gesture. A manual pause is never overridden.
+  function gesture(event){
+    if(event.isTrusted===false||event.key==="Escape"||event.target?.closest?.("#musicPlay,.music-list-item"))return;
+    if(blocked&&desired)attemptPlay();
+  }
+  doc.addEventListener("pointerup",gesture,true);doc.addEventListener("click",gesture,true);doc.addEventListener("keydown",gesture,true);
+  const signature=()=>JSON.stringify([draft.map(t=>[t.id,t.title]),removed]);
+  const syncDirty=()=>{$("musicSave").disabled=managerBusy||signature()===baseline;};
+  function drawManager(){
+    const root=$("musicManagerRows");root.replaceChildren();
+    $("musicTrackCount").textContent=draft.length+" / 50 首";
+    $("musicFiles").disabled=managerBusy;
+    $("musicUploadLabel").classList.toggle("is-disabled",managerBusy);
+    if(!draft.length)root.append(node("p","empty","尚無音樂，請上傳音樂建立播放清單。"));
+    for(const [i,track] of draft.entries()){
+      const row=node("div","music-manager-row"),num=node("span","music-manager-number",String(i+1)),input=node("input","music-track-input"),actions=node("div","music-manager-actions");
+      input.type="text";input.maxLength=120;input.value=track.title;input.setAttribute("aria-label","第 "+(i+1)+" 首曲名");input.disabled=managerBusy;
+      input.addEventListener("input",()=>{track.title=input.value;syncDirty();});
+      const move=step=>{const target=i+step;if(target<0||target>=draft.length)return;[draft[i],draft[target]]=[draft[target],draft[i]];drawManager();};
+      const up=button("↑","button button-outline",()=>move(-1)),down=button("↓","button button-outline",()=>move(1)),remove=button("移除","button button-outline",()=>{removed.push(track.id);draft.splice(i,1);drawManager();});
+      up.setAttribute("aria-label","將第 "+(i+1)+" 首往上移");down.setAttribute("aria-label","將第 "+(i+1)+" 首往下移");remove.setAttribute("aria-label","移除 "+track.title);
+      up.disabled=managerBusy||i===0;down.disabled=managerBusy||i===draft.length-1;remove.disabled=managerBusy;
+      actions.append(up,down,remove);row.append(num,input,actions);root.append(row);
+    }
+    syncDirty();
+  }
+  async function showManager(){
+    if(!canEdit()||manager.open)return;
+    draft=tracks.map(t=>({...t}));removed=[];baseline=signature();status("正在載入清單…");managerBusy=true;drawManager();openDialog(manager);
+    try{await refresh();draft=tracks.map(t=>({...t}));removed=[];baseline=signature();status();}
+    catch(e){status(e.message,true);}
+    finally{managerBusy=false;drawManager();}
+  }
+  function requestClose(){
+    if(!manager.open||managerBusy)return false;
+    if(signature()!==baseline&&!confirm("播放清單尚未儲存，確定取消修改？已上傳的音樂仍會保留。"))return false;
+    manager.close();return true;
+  }
+  async function putChunk(id,part,blob){
+    const response=await fetch("/api/music/uploads/"+id+"/"+part,{method:"PUT",body:blob,credentials:"same-origin",headers:{"Content-Type":"application/octet-stream","X-Archive-Client":"1"}});
+    if(!response.ok){let message="音樂分段上傳失敗。";try{message=(await response.json()).error||message;}catch{}const e=Error(message);e.status=response.status;throw e;}
+  }
+  async function uploadFiles(files){
+    if(managerBusy||!canEdit()||!files.length)return;
+    managerBusy=true;drawManager();let uploaded=0;const errors=[];
+    for(const file of files){
+      let uploadId="";
+      try{
+        const format=formatOf(file);
+        if(!supported.includes(format)||file.size<12||file.size>20*1024*1024)throw Error("支援 MP3、M4A、WAV、OGG，每首最多 20 MB。");
+        status("準備上傳 "+file.name+"…");
+        const start=await api("/api/music/uploads",{method:"POST",body:{title:fileTitle(file),format,size:file.size}});
+        uploadId=start.id;const chunkBytes=start.chunkBytes;
+        if(!Number.isInteger(chunkBytes)||chunkBytes<=0)throw Error("上傳設定不正確。");
+        for(let offset=0,part=0;offset<file.size;offset+=chunkBytes,part++){
+          await putChunk(uploadId,part,file.slice(offset,offset+chunkBytes));
+          status("上傳 "+file.name+" · "+Math.round(Math.min(file.size,offset+chunkBytes)/file.size*100)+"%");
+        }
+        const result=await api("/api/music/uploads/"+uploadId+"/complete",{method:"POST"});
+        uploadId="";uploaded++;
+        // Uploaded tracks are committed immediately; keep any unsaved edits as a separate draft.
+        const original=JSON.parse(baseline);original[0].push([result.track.id,result.track.title]);baseline=JSON.stringify(original);
+        draft.push({...result.track});setTracks([...tracks,result.track]);
+      }catch(e){
+        if(uploadId)try{await api("/api/music/uploads/"+uploadId,{method:"DELETE"});}catch{}
+        errors.push(file.name+"："+e.message);
+        if(e.status===401){onUnauthorized?.();break;}
+      }
+    }
+    managerBusy=false;drawManager();
+    status([uploaded?"已上傳 "+uploaded+" 首音樂。":"",...errors].filter(Boolean).join("\n"),errors.length>0);
+  }
+  $("musicManage").addEventListener("click",showManager);
+  $("musicFiles").addEventListener("change",event=>{const files=[...event.target.files];event.target.value="";uploadFiles(files);});
+  $("musicSave").addEventListener("click",async()=>{
+    if(managerBusy||!canEdit())return;
+    if(draft.some(t=>!t.title.trim())){status("曲名不得空白。",true);return;}
+    if(removed.length&&!confirm("確定移除 "+removed.length+" 首音樂？儲存後將從播放清單及雲端刪除。"))return;
+    managerBusy=true;drawManager();status("正在儲存播放清單…");
+    try{
+      await api("/api/music/playlist",{method:"POST",body:{tracks:draft.map(t=>({id:t.id,title:t.title.trim()})),removed}});
+      setTracks(draft.map(t=>({...t,title:t.title.trim()})));
+      draft=tracks.map(t=>({...t}));removed=[];baseline=signature();manager.close();
+    }catch(e){status(e.message,true);if(e.status===401)onUnauthorized?.();}
+    finally{managerBusy=false;drawManager();}
+  });
+  function syncMode(){
+    if(!canEdit()&&manager.open)manager.close();
+  }
+  function cancelPanel(){
+    if(panel.hidden||!player.contains(doc.activeElement))return false;
+    if(listOpen){listOpen=false;render();}else setPanel(false,true);
+    return true;
+  }
+  render();refresh().catch(()=>{});
+  return {syncMode,requestClose,cancelPanel};
+}

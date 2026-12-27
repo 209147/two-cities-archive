@@ -1,0 +1,81 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {normalizeMusicPrefs,musicTime,nextMusicTrack} from "../public/music-player.js";
+import {musicRange,isMusicHeader,MUSIC_CHUNK_BYTES} from "../src/music.js";
+test("music preferences remember song, volume and modes with safe defaults",()=>{
+  assert.deepEqual(normalizeMusicPrefs(),{trackId:"",volume:.35,shuffle:false,repeat:"all",expanded:false});
+  assert.deepEqual(normalizeMusicPrefs({trackId:"track",volume:.7,repeat:"one",shuffle:true,expanded:true}),{trackId:"track",volume:.7,repeat:"one",shuffle:true,expanded:true});
+  assert.equal(normalizeMusicPrefs({volume:3}).volume,1);
+  assert.equal(normalizeMusicPrefs({volume:-1}).volume,0);
+  assert.equal(normalizeMusicPrefs(null).repeat,"all");
+  assert.equal(musicTime(65.2),"1:05");assert.equal(musicTime(Infinity),"0:00");
+});
+test("music next/previous, repeat and shuffle obey the selected play mode",()=>{
+  const ids=["a","b","c"];
+  assert.equal(nextMusicTrack(ids,"b"),"c");
+  assert.equal(nextMusicTrack(ids,"a",{direction:-1}),"c");
+  assert.equal(nextMusicTrack(ids,"c",{automatic:true,repeat:"all"}),"a");
+  assert.equal(nextMusicTrack(ids,"c",{automatic:true,repeat:"off"}),null);
+  assert.equal(nextMusicTrack(ids,"b",{automatic:true,repeat:"one"}),"b");
+  assert.equal(nextMusicTrack(ids,"a",{shuffle:true,played:["a","b"],random:()=>0}),"c");
+  assert.equal(nextMusicTrack(ids,"c",{shuffle:true,played:ids,automatic:true,repeat:"off"}),null);
+  assert.notEqual(nextMusicTrack(ids,"c",{shuffle:true,played:ids,automatic:true,repeat:"all",random:()=>0}),"c");
+  assert.equal(nextMusicTrack([],"a"),null);
+});
+test("audio range supports normal seeks, suffix requests and invalid ranges",()=>{
+  assert.deepEqual(musicRange(null,100),{start:0,end:99,partial:false});
+  assert.deepEqual(musicRange("bytes=10-30",100),{start:10,end:30,partial:true});
+  assert.deepEqual(musicRange("bytes=10-",100),{start:10,end:99,partial:true});
+  assert.deepEqual(musicRange("bytes=-10",100),{start:90,end:99,partial:true});
+  assert.deepEqual(musicRange("bytes=0-1000",100),{start:0,end:99,partial:true});
+  assert.equal(musicRange("bytes=100-",100),null);
+  assert.equal(musicRange("bytes=30-10",100),null);
+  assert.equal(musicRange("bytes=1-2,4-5",100),null);
+  assert.equal(musicRange("bytes=-0",100),null);
+  assert.equal(MUSIC_CHUNK_BYTES,524288);
+});
+test("upload format checking recognizes container headers and rejects unrelated data",()=>{
+  const bytes=s=>new TextEncoder().encode(s);
+  assert.equal(isMusicHeader(bytes("ID3xxxxxxxxx"),"mp3"),true);
+  assert.equal(isMusicHeader(bytes("xxxxftypxxxx"),"m4a"),true);
+  assert.equal(isMusicHeader(bytes("RIFFxxxxWAVE"),"wav"),true);
+  assert.equal(isMusicHeader(bytes("OggSxxxxxxxx"),"ogg"),true);
+  assert.equal(isMusicHeader(bytes("RIFFxxxxWEBP"),"wav"),false);
+});
+
+test("autoplay rejection is retried on interaction, manual pause persists, and opening controls does not reload audio",async()=>{
+  const {initMusicPlayer}=await import("../public/music-player.js");
+  class Element{
+    constructor(){this.handlers={};this.classList={toggle(){},add(){}};this.children=[];this.paused=true;this.ended=false;this.currentTime=0;this.duration=60;this.loads=0;this.plays=0;}
+    addEventListener(type,fn){(this.handlers[type]??=[]).push(fn);}
+    emit(type,event={}){for(const fn of this.handlers[type]||[])fn({target:this,isTrusted:true,...event});}
+    setAttribute(name,value){this[name]=value;}
+    removeAttribute(name){delete this[name];}
+    append(...items){this.children.push(...items);}
+    replaceChildren(){this.children=[];}
+    focus(){}
+    closest(){return null;}
+    contains(){return false;}
+    load(){this.loads++;this.paused=true;}
+    async play(){
+      this.plays++;
+      if(this.plays===1){const e=Error("Autoplay blocked");e.name="NotAllowedError";throw e;}
+      this.paused=false;this.emit("play");
+    }
+    pause(){this.paused=true;this.emit("pause");}
+  }
+  const elements=new Map(),doc=new Element();
+  doc.getElementById=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
+  doc.createElement=()=>new Element();
+  const get=id=>doc.getElementById(id),audio=get("archiveAudio");
+  initMusicPlayer({api:async()=>({tracks:[{id:"a",title:"A",url:"/api/music/audio/a"},{id:"b",title:"B",url:"/api/music/audio/b"}]}),canEdit:()=>false,openDialog:()=>{}},doc);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(audio.plays,1);assert.equal(audio.paused,true);assert.equal(audio.src,"/api/music/audio/a");
+  doc.emit("click");await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(audio.plays,2);assert.equal(audio.paused,false);
+  get("musicToggle").emit("click");get("musicCollapse").emit("click");
+  assert.equal(audio.loads,1);assert.equal(audio.paused,false);
+  get("musicPlay").emit("click");doc.emit("click");await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(audio.plays,2);assert.equal(audio.paused,true);
+  get("musicNext").emit("click");assert.equal(audio.src,"/api/music/audio/b");assert.equal(audio.paused,true);
+});

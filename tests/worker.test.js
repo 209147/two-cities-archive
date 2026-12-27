@@ -495,3 +495,68 @@ test("regional industry sorting stores separate ranks for each region without ch
   assert.deepEqual(records.find(e=>e.id===a).regionOrders,{[central]:0,[moon]:1});
   assert.deepEqual(records.find(e=>e.id===b).regionOrders,{[central]:1,[moon]:0});
 });
+
+test("music uploading is editor-only, unpublished until complete, and supports byte-range playback",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const start=(body,auth=cookie)=>call(env,"/api/music/uploads","POST",body,auth);
+  const list=async()=>(await (await call(env,"/api/music")).json()).tracks;
+  assert.deepEqual(await list(),[]);
+  assert.equal((await start({title:"測試曲",format:"mp3",size:100},null)).status,401);
+  assert.equal((await start({title:"測試曲",format:"exe",size:100})).status,400);
+  assert.equal((await start({title:"測試曲",format:"mp3",size:21*1024*1024})).status,400);
+  const size=524288+23,bytes=new Uint8Array(size);bytes.set(new TextEncoder().encode("ID3"));
+  for(let i=3;i<bytes.length;i++)bytes[i]=i%251;
+  const init=await start({title:"測試曲",format:"mp3",size});
+  assert.equal(init.status,201);
+  const {id,chunkBytes}=await init.json();
+  const put=(part,data,auth=cookie,origin=base)=>worker.fetch(new Request(base+"/api/music/uploads/"+id+"/"+part,{
+    method:"PUT",headers:{"Origin":origin,"X-Archive-Client":"1","Content-Type":"application/octet-stream",...(auth?{Cookie:auth}:{})},body:data
+  }),env);
+  assert.equal((await put(0,bytes.subarray(0,chunkBytes),null)).status,401);
+  assert.equal((await put(0,bytes.subarray(0,chunkBytes),cookie,"https://other.example")).status,403);
+  assert.equal((await put(0,new Uint8Array(chunkBytes))).status,400);
+  assert.equal((await put(0,bytes.subarray(0,chunkBytes))).status,200);
+  assert.equal((await put(1,bytes.subarray(chunkBytes))).status,200);
+  assert.deepEqual(await list(),[]);
+  assert.equal((await call(env,"/api/music/audio/"+id)).status,404);
+  const done=await call(env,"/api/music/uploads/"+id+"/complete","POST",{},cookie);
+  assert.equal(done.status,201);
+  assert.equal((await list())[0].title,"測試曲");
+  const ranged=await worker.fetch(new Request(base+"/api/music/audio/"+id,{headers:{Range:"bytes="+(chunkBytes-3)+"-"+(chunkBytes+3)}}),env);
+  assert.equal(ranged.status,206);assert.equal(ranged.headers.get("Content-Type"),"audio/mpeg");
+  assert.equal(ranged.headers.get("Content-Range"),"bytes "+(chunkBytes-3)+"-"+(chunkBytes+3)+"/"+size);
+  assert.deepEqual(new Uint8Array(await ranged.arrayBuffer()),bytes.slice(chunkBytes-3,chunkBytes+4));
+  const whole=await call(env,"/api/music/audio/"+id);assert.equal(whole.status,200);assert.deepEqual(new Uint8Array(await whole.arrayBuffer()),bytes);
+  const head=await call(env,"/api/music/audio/"+id,"HEAD");assert.equal(head.headers.get("Content-Length"),String(size));assert.equal((await head.arrayBuffer()).byteLength,0);
+  assert.equal((await worker.fetch(new Request(base+"/api/music/audio/"+id,{headers:{Range:"bytes="+size+"-"}}),env)).status,416);
+  // Editing the playlist is separately authorized and deleting removes uploaded chunks.
+  const body={tracks:[{id,title:"新曲名"}],removed:[]};
+  assert.equal((await call(env,"/api/music/playlist","POST",body)).status,401);
+  assert.equal((await call(env,"/api/music/playlist","POST",body,cookie)).status,200);
+  assert.equal((await list())[0].title,"新曲名");
+  assert.equal((await call(env,"/api/music/playlist","POST",{tracks:[],removed:[]},cookie)).status,409);
+  assert.equal((await call(env,"/api/music/playlist","POST",{tracks:[],removed:[id]},cookie)).status,200);
+  assert.equal((await call(env,"/api/music/audio/"+id)).status,404);
+  assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM music_chunks").get().n,0);
+});
+test("multiple tracks keep upload order, can be reordered, and partial uploads can be cancelled",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const bytes=new TextEncoder().encode("ID3xxxxxxxxxxxx");
+  const create=async title=>{
+    const start=await call(env,"/api/music/uploads","POST",{title,format:"mp3",size:bytes.length},cookie);
+    const {id}=await start.json();
+    assert.equal((await call(env,"/api/music/uploads/"+id+"/complete","POST",{},cookie)).status,409);
+    assert.equal((await worker.fetch(new Request(base+"/api/music/uploads/"+id+"/0",{method:"PUT",headers:{Origin:base,"X-Archive-Client":"1",Cookie:cookie},body:bytes}),env)).status,200);
+    assert.equal((await call(env,"/api/music/uploads/"+id+"/complete","POST",{},cookie)).status,201);
+    return id;
+  };
+  const a=await create("甲曲"),b=await create("乙曲");
+  const list=async()=>(await (await call(env,"/api/music")).json()).tracks.map(t=>t.id);
+  assert.deepEqual(await list(),[a,b]);
+  assert.equal((await call(env,"/api/music/playlist","POST",{tracks:[{id:b,title:"B"},{id:a,title:"A"}],removed:[]},cookie)).status,200);
+  assert.deepEqual(await list(),[b,a]);
+  const partial=await call(env,"/api/music/uploads","POST",{title:"未完成",format:"wav",size:100},cookie);
+  const {id}=await partial.json();
+  assert.equal((await call(env,"/api/music/uploads/"+id,"DELETE",undefined,cookie)).status,200);
+  assert.deepEqual(await list(),[b,a]);
+});

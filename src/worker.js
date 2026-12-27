@@ -1,3 +1,4 @@
+import {handleMusicApi} from "./music.js";
 const encoder = new TextEncoder();
 const LIMIT = 12;
 const MAX_GIF_BYTES = 102_400;
@@ -567,6 +568,7 @@ async function deleteScene(env,id){
 async function api(req,env,path){
   const method=req.method;
   if(!["GET","HEAD"].includes(method))checkMutation(req);
+  if(path==="/api/music"||path.startsWith("/api/music/"))return handleMusicApi(req,env,path,{json,parseJson,fail,validSession,secureHeaders});
   const entryPath=path.match(/^\/api\/(factions|industries|events)(?:\/([0-9a-fA-F-]{36}))?$/);
   const commentPath=path.match(/^\/api\/events\/([0-9a-fA-F-]{36})\/comments(?:\/([0-9a-fA-F-]{36}))?$/);
   if(entryPath&&!entryPath[2]&&method==="GET")return json({entries:await listEntries(env,entryPath[1])});
@@ -622,7 +624,7 @@ export default {
       const response=await env.ASSETS.fetch(req);
       const headers=new Headers(response.headers);
       for(const [k,v] of Object.entries(secureHeaders()))headers.set(k,v);
-      headers.set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+      headers.set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
       return new Response(response.body,{status:response.status,headers});
     }catch(error){
       if(error instanceof HTTPError)return json({error:error.message},error.status);
