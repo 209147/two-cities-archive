@@ -145,16 +145,24 @@ const characterOrderReady=new WeakSet();
 async function ensureCharacterOrder(env){
   if(characterOrderReady.has(env.DB))return;
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS character_directory_order (id INTEGER PRIMARY KEY CHECK(id=1), ids TEXT NOT NULL)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS character_group_order (dimension TEXT PRIMARY KEY, ids TEXT NOT NULL)").run();
+  // Snapshot legacy ordering once; subsequent views are independent, even if the legacy order changes.
+  for(const dimension of ["faction","family","city","persona"]){
+    await env.DB.prepare("INSERT OR IGNORE INTO character_group_order(dimension,ids) VALUES(?,COALESCE((SELECT ids FROM character_directory_order WHERE id=1),'[]'))").bind(dimension).run();
+  }
   characterOrderReady.add(env.DB);
 }
 async function saveCharacterOrder(req,env){
   await ensureCharacterOrder(env);
   const body=await parseJson(req),ids=body?.ids;
   if(!Array.isArray(ids)||ids.length>10000||ids.some(id=>typeof id!=="string"||!UUID.test(id))||new Set(ids).size!==ids.length)fail(400,"排序資料不正確。");
-  const current=(await env.DB.prepare("SELECT id FROM characters").all()).results||[];
+  const dimension=body.dimension??"all";
+  if(!["all","faction","family","city","persona"].includes(dimension))fail(400,"排序分類不正確。");
+  const current=(await env.DB.prepare(dimension==="persona"?"SELECT DISTINCT character_id AS id FROM photos WHERE mime='image/gif'":"SELECT id FROM characters").all()).results||[];
   const known=new Set(current.map(c=>c.id));
   if(ids.length!==known.size||ids.some(id=>!known.has(id)))fail(409,"人物名錄已有變動，請重新載入。");
-  await env.DB.prepare("INSERT INTO character_directory_order(id,ids) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET ids=excluded.ids").bind(JSON.stringify(ids)).run();
+  if(dimension==="all")await env.DB.prepare("INSERT INTO character_directory_order(id,ids) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET ids=excluded.ids").bind(JSON.stringify(ids)).run();
+  else await env.DB.prepare("INSERT INTO character_group_order(dimension,ids) VALUES(?,?) ON CONFLICT(dimension) DO UPDATE SET ids=excluded.ids").bind(dimension,JSON.stringify(ids)).run();
   return json({ok:true});
 }
 async function listCharacters(env){
@@ -169,7 +177,9 @@ async function listCharacters(env){
   for(const p of photos){if(!map.has(p.character_id))map.set(p.character_id,[]);map.get(p.character_id).push({id:p.id,url:"/api/photos/"+p.id,mime:p.mime,frameX:p.frameX,frameY:p.frameY,frameZoom:p.frameZoom});}
   const orderRow=await env.DB.prepare("SELECT ids FROM character_directory_order WHERE id=1").first();
   const order=new Map((orderRow?JSON.parse(orderRow.ids):[]).map((id,index)=>[id,index]));
-  return entries.map(r=>({...r,directoryOrder:order.get(r.id),photos:map.get(r.id)||[]}));
+  const groupRows=(await env.DB.prepare("SELECT dimension,ids FROM character_group_order").all()).results||[];
+  const groups=groupRows.map(row=>[row.dimension,new Map(JSON.parse(row.ids).map((id,index)=>[id,index]))]);
+  return entries.map(r=>({...r,directoryOrder:order.get(r.id),groupOrders:Object.fromEntries(groups.filter(([,ranks])=>ranks.has(r.id)).map(([dimension,ranks])=>[dimension,ranks.get(r.id)])),photos:map.get(r.id)||[]}));
 }
 async function saveCharacter(req,env){
   const body=await parseJson(req);
@@ -273,6 +283,8 @@ async function ensureArchive(env){
     city TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL,
     updated_at TEXT NOT NULL, PRIMARY KEY(city,name)
   )`).run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS industry_region_orders (id INTEGER PRIMARY KEY CHECK(id=1), baseline TEXT NOT NULL, groups TEXT NOT NULL DEFAULT '[]')").run();
+  await env.DB.prepare("INSERT OR IGNORE INTO industry_region_orders(id,baseline) SELECT 1,json_group_array(id) FROM (SELECT id FROM industry_entries WHERE json_type(data,'$.directoryOrder')='integer' ORDER BY json_extract(data,'$.directoryOrder'),id)").run();
   archiveReady.add(env.DB);
 }
 function archiveText(value,max){
@@ -314,7 +326,12 @@ const archiveTable=kind=>kind==="industries"?"industry_entries":"archive_entries
 async function listEntries(env,kind){
   await ensureArchive(env);
   const rows=(await env.DB.prepare(`SELECT id,data,created_at,updated_at FROM ${archiveTable(kind)} WHERE kind=? ORDER BY created_at,id`).bind(kind).all()).results||[];
-  return rows.map(r=>({...JSON.parse(r.data),id:r.id,created_at:r.created_at,updated_at:r.updated_at}));
+  const entries=rows.map(r=>({...JSON.parse(r.data),id:r.id,created_at:r.created_at,updated_at:r.updated_at}));
+  if(kind!=="industries")return entries;
+  const order=await env.DB.prepare("SELECT baseline,groups FROM industry_region_orders WHERE id=1").first();
+  const baseline=new Map(JSON.parse(order.baseline).map((id,index)=>[id,index]));
+  const groups=JSON.parse(order.groups).map(({key,ids})=>[key,new Map(ids.map((id,index)=>[id,index]))]);
+  return entries.map(entry=>({...entry,regionBaseline:baseline.get(entry.id)??null,regionOrders:Object.fromEntries(groups.filter(([,ranks])=>ranks.has(entry.id)).map(([key,ranks])=>[key,ranks.get(entry.id)]))}));
 }
 async function existingEntry(env,kind,id){
   if(typeof id!=="string"||!UUID.test(id))fail(404,"檔案不存在。");
@@ -335,6 +352,20 @@ async function saveEntry(req,env,kind){
 async function saveArchiveOrder(req,env,kind){
   await ensureArchive(env);
   const body=await parseJson(req),ids=body?.ids;
+  if(body?.dimension==="region"){
+    if(kind!=="industries"||!Array.isArray(body.groups)||body.groups.length>1000)fail(400,"排序分類不正確。");
+    const keys=new Set(),covered=new Set();
+    const groups=body.groups.map(group=>{
+      if(!group||typeof group.key!=="string"||!group.key||group.key.length>300||keys.has(group.key)||!Array.isArray(group.ids)||!group.ids.length||group.ids.length>1000||group.ids.some(id=>typeof id!=="string"||!UUID.test(id))||new Set(group.ids).size!==group.ids.length)fail(400,"排序資料不正確。");
+      keys.add(group.key);group.ids.forEach(id=>covered.add(id));
+      return {key:group.key,ids:group.ids};
+    });
+    const entries=await listEntries(env,kind),known=new Set(entries.map(e=>e.id));
+    if(covered.size!==known.size||[...covered].some(id=>!known.has(id)))fail(409,"名錄已有變動，請重新載入。");
+    await env.DB.prepare("UPDATE industry_region_orders SET groups=? WHERE id=1").bind(JSON.stringify(groups)).run();
+    return json({ok:true});
+  }
+  if(body?.dimension!==undefined&&body.dimension!=="owner")fail(400,"排序分類不正確。");
   if(!Array.isArray(ids)||ids.length>1000||ids.some(id=>typeof id!=="string"||!UUID.test(id))||new Set(ids).size!==ids.length)fail(400,"排序資料不正確。");
   const now=new Date().toISOString();
   if(body.factionId!==undefined){

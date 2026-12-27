@@ -224,3 +224,35 @@ test("industry city groups use geographic locations and branches without duplica
     ["京川市",["a"]],["臨港市",["b","a"]],["蘭洲市",["e"]],["海外",["c"]],["未分類",["d"]]
   ]);
 });
+
+test("character category sorting is independent and persona view includes only uploaded GIFs",async()=>{
+  const {orderCharactersByDimension,characterDirectoryGroups}=await import("../public/archive-pages.js");
+  const records=[
+    {id:"a",name:"A",city:"京川市",faction:"甲會",family:"甲家",directoryOrder:0,groupOrders:{faction:1,family:0,city:1,persona:1},photos:[{mime:"image/gif"}]},
+    {id:"b",name:"B",city:"京川市",faction:"甲會",family:"甲家",directoryOrder:1,groupOrders:{faction:0,family:1,city:0,persona:0},photos:[{mime:"image/gif"}]},
+    {id:"c",name:"C",city:"京川市",faction:"甲會",family:"甲家",directoryOrder:2,groupOrders:{},photos:[{mime:"image/webp"}]}
+  ];
+  const ids=dimension=>orderCharactersByDimension(records,dimension).map(e=>e.id);
+  assert.deepEqual(ids("all"),["a","b","c"]);assert.deepEqual(ids("faction"),["b","a","c"]);
+  assert.deepEqual(ids("family"),["a","b","c"]);assert.deepEqual(ids("city"),["b","a","c"]);
+  assert.deepEqual(ids("persona"),["b","a"]);
+  assert.deepEqual(characterDirectoryGroups(records,"persona")[0].entries.map(e=>e.id),["b","a"]);
+});
+test("industry regional sections are ordered by city and district, and cross-region ranks are independent",async()=>{
+  const {industryRegionGroups}=await import("../public/archive-pages.js");
+  const {mapDirectory}=await import("../public/map-places.js");
+  const central=JSON.stringify(["京川市","中城區"]),moon=JSON.stringify(["臨港市","月灣"]);
+  const entries=[
+    {id:"a",name:"A",location:"京川市・中城區、臨港市・月灣",branches:[{name:"二店",location:"京川市・東城區"},{name:"三店",location:"京川市・中城區"}],directoryOrder:1,regionBaseline:0,regionOrders:{[central]:1,[moon]:0}},
+    {id:"b",name:"B",location:"京川市・中城區",branches:[{name:"月灣館",location:"臨港市・月灣"}],directoryOrder:0,regionBaseline:1,regionOrders:{[central]:0,[moon]:1}},
+    {id:"c",name:"C",location:"青陵市・陵央"},
+    {id:"d",name:"D",location:"蘭洲市・南沙"},
+    {id:"e",name:"E",location:"京川市"},
+    {id:"f",name:"F",location:"海外"},
+    {id:"g",name:"G",location:"未知"}
+  ];
+  const result=industryRegionGroups(entries,mapDirectory([{name:"蘭洲市",city:""},{name:"南沙",city:"蘭洲市"}]));
+  assert.deepEqual(result.map(g=>[g.name,g.entries.map(e=>e.id)]),[
+    ["京川市・中城區",["b","a"]],["京川市・東城區",["a"]],["京川市・未指定地區",["e"]],["臨港市・月灣",["a","b"]],["青陵市・陵央",["c"]],["蘭洲市・南沙",["d"]],["海外",["f"]],["未分類",["g"]]
+  ]);
+});

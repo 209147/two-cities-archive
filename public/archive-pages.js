@@ -74,8 +74,17 @@ export function filterCharacterCategory(entries,selection){
   if(colon<0||!category)return {name:"全部人物",entries};
   return {name:value||"未設定"+category[1],entries:entries.filter(c=>categoryValue(c[field])===value)};
 }
+export const characterPersonaPhoto=record=>record.photos?.find(photo=>photo.mime==="image/gif");
+const orderRank=value=>Number.isInteger(value)&&value>=0?value:Infinity;
+export function orderCharactersByDimension(entries,dimension){
+  if(dimension==="all")return orderCharacters(entries);
+  const records=dimension==="persona"?entries.filter(characterPersonaPhoto):entries;
+  const rank=entry=>orderRank(entry.groupOrders===undefined?entry.directoryOrder:entry.groupOrders[dimension]);
+  return [...records].sort((a,b)=>rank(a)-rank(b)||compareNames(a.name,b.name));
+}
 export function characterDirectoryGroups(entries,dimension,orders={}){
-  const sorted=orderCharacters(entries);
+  const sorted=orderCharactersByDimension(entries,dimension);
+  if(dimension==="persona")return [{key:"",name:"人素",entries:sorted}];
   if(!["city","family","faction"].includes(dimension))return [{key:"",name:"全部人物",entries:sorted}];
   const groups=new Map(),catalog=new Map((orders[dimension]||[]).map((name,i)=>[name,i]));
   const last={city:"海外",family:"無家族",faction:"中立"}[dimension];
@@ -97,6 +106,41 @@ export function industryCityGroups(entries,places){
   const unmatched=sorted.filter(record=>!matched.has(record));
   if(unmatched.length)groups.push({name:"未分類",entries:unmatched});
   return groups;
+}
+// Geographic sections follow the map's city and district order; one brand may appear in several districts.
+export function industryRegionGroups(entries,places){
+  const cities=[...mapCityOptions(places),{name:"海外",city:""}],groups=new Map(),matched=new Set();
+  const districtOrder={"京川市":["中城區","東城區","明溪","景山","雲麓","和光","白巷","新原"],"臨港市":["月灣","海晏","長平","東岬","南埠","遠津","重港區","舊城區"]};
+  const keyFor=(city,district)=>JSON.stringify([city,district]);
+  function add(city,district,name,record){
+    const key=keyFor(city,district);
+    if(!groups.has(key))groups.set(key,{key,name,entries:new Set()});
+    groups.get(key).entries.add(record);matched.add(record);
+  }
+  const orderedPlaces=cities.map(city=>{
+    const ranks=new Map((districtOrder[city.name]||[]).map((name,i)=>[name,i]));
+    const districts=places.filter(p=>p.city===city.name).sort((a,b)=>(ranks.get(a.name)??Infinity)-(ranks.get(b.name)??Infinity));
+    return {city,districts};
+  });
+  for(const record of entries){
+    const locations=[record.location,...industryBranches(record).map(branch=>branch.location)].flatMap(value=>String(value||"").split(/[、，,；;。\r\n]+/)).filter(Boolean);
+    for(const location of locations){
+      const data={industries:[{location}]};
+      for(const {city,districts} of orderedPlaces){
+        if(!mapBusinessRelations(city,places,data).industries.length)continue;
+        const regions=districts.filter(d=>mapBusinessRelations(d,places,data).industries.length);
+        if(regions.length)regions.forEach(region=>add(city.name,region.name,city.name+"・"+region.name,record));
+        else add(city.name,"",city.name==="海外"?"海外":city.name+"・未指定地區",record);
+      }
+    }
+  }
+  for(const record of entries)if(!matched.has(record))add("","", "未分類",record);
+  const keys=orderedPlaces.flatMap(({city,districts})=>[...districts.map(d=>keyFor(city.name,d.name)),keyFor(city.name,"")]);keys.push(keyFor("",""));
+  const baseline=entry=>orderRank(entry.regionBaseline===undefined?entry.directoryOrder:entry.regionBaseline);
+  return keys.filter(key=>groups.has(key)).map(key=>{
+    const group=groups.get(key),rank=entry=>orderRank(entry.regionOrders?.[key]);
+    return {...group,entries:[...group.entries].sort((a,b)=>rank(a)-rank(b)||baseline(a)-baseline(b)||compareNames(a.name,b.name))};
+  });
 }
 export function industryCategoryOptions(entries,format=value=>value){
   const options=[{value:"owner",label:"依集團／勢力"},{value:"location",label:"依所在地"},{value:"",label:"不分區"}];
@@ -349,7 +393,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(!list.events)throw Error(errors.events||"無法載入事件");
     return eventsForCharacter(list.events,character,characters(),targets());
   }
-  function orderPanel(title,items,onSave,onCancel,{kind="characters",groups=null}={}){
+  function orderPanel(title,items,onSave,onCancel,{kind="characters",groups=null,characterPersona=false,hideOwner=!!groups,hideLocation=false}={}){
     const panel=node("section","group-panel order-panel"),heading=node("h3","",title),rows=node("div",groups?"industry-order-groups":kind==="characters"?"cards order-card-grid":"faction-grid order-card-grid"),actions=node("div","order-actions"),message=node("p","form-status"),toolbar=node("div","order-toolbar"),intro=node("div","order-intro");
     let saving=false,dragId=null,selectedId=null,draft=[...items];
     const groupIds=new Map(groups?.flatMap((group,i)=>group.entries.map(item=>[item.id,i]))||[]);
@@ -379,7 +423,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     function draw(focusId){
       rows.replaceChildren();
       const renderCard=(item,i,target)=>{
-        const card=kind==="characters"?renderCharacterCard(item,{reorder:true}):archiveCard(kind,item,undefined,{hideOwner:!!groups});
+        const card=kind==="characters"?renderCharacterCard(item,{reorder:true,persona:characterPersona}):archiveCard(kind,item,undefined,{hideOwner,hideLocation});
         card.classList.add("order-card");card.dataset.orderId=item.id;card.draggable=!saving;card.disabled=saving;
         card.setAttribute("aria-label","移動 "+label(item));card.setAttribute("aria-pressed",String(selectedId===item.id));
         card.title="拖曳調整順序，或點擊後選擇目標卡片";
@@ -420,8 +464,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         target.append(card);
       };
       if(groups)groups.forEach((group,index)=>{
-        const section=node("section","group-panel archive-category-panel"),grid=node("div","faction-grid order-card-grid"),title=node("span","",group.name);
-        title.append(document.createTextNode(" "),node("small","",group.entries.length+" 筆"+(kind==="factions"?group.name:"產業")));
+        const section=node("section","group-panel archive-category-panel"),grid=node("div",kind==="characters"?"cards order-card-grid":"faction-grid order-card-grid"),title=node("span","",group.name);
+        title.append(document.createTextNode(" "),node("small","",group.entries.length+(kind==="characters"?" 位人物":" 筆"+(kind==="factions"?group.name:"產業"))));
         const toggle=btn("","group-title industry-group-heading",()=>{
           if(closedGroups.has(index))closedGroups.delete(index);else closedGroups.add(index);
           if(selectedId&&groupIds.get(selectedId)===index){selectedId=null;grid.querySelectorAll("[aria-pressed=true]").forEach(c=>c.setAttribute("aria-pressed","false"));message.textContent="";}
@@ -449,11 +493,23 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(!canEdit()||!list[kind]?.length||directoryDrafts[kind]||pending[kind])return;
     if(kind==="industries")industryTransition.cancel();
     recordSearch.value="";setEventSearchOpen(false,false);syncSearchIndicator();
-    const items=orderArchiveEntries(kind,list[kind]);
+    const regional=kind==="industries"&&categorySelections.industries==="region";
+    let items=orderArchiveEntries(kind,list[kind]);
+    let groups=kind==="industries"?archiveCategoryGroups(kind,items,"owner",preview):kind==="factions"?factionFamilyGroups(items).filter(g=>g.entries.length):null;
+    if(regional){
+      groups=industryRegionGroups(items,map.directory()).map(group=>({...group,entries:group.entries.map(entry=>({...entry,id:JSON.stringify([group.key,entry.id])}))}));
+      items=groups.flatMap(group=>group.entries);
+    }
     directoryDrafts[kind]=orderPanel(directoryOrderLabel(kind),items,async ids=>{
-      await api("/api/"+kind+"/order",{method:"POST",body:{ids}});
+      let body={ids};
+      if(regional){
+        const draft=new Map(groups.map(group=>[group.key,[]]));
+        for(const item of ids){const [key,id]=JSON.parse(item);draft.get(key).push(id);}
+        body={dimension:"region",groups:[...draft].map(([key,ids])=>({key,ids}))};
+      }
+      await api("/api/"+kind+"/order",{method:"POST",body});
       delete directoryDrafts[kind];await refresh(kind);status(ITEM_NAMES[kind]+"順序已儲存。");
-    },()=>{delete directoryDrafts[kind];render();directoryOrderButton.focus({preventScroll:true});},{kind,groups:kind==="industries"?archiveCategoryGroups(kind,items,"owner",preview):kind==="factions"?factionFamilyGroups(items).filter(g=>g.entries.length):null});
+    },()=>{delete directoryDrafts[kind];render();directoryOrderButton.focus({preventScroll:true});},{kind,groups,hideOwner:kind==="industries"&&!regional,hideLocation:regional});
     render();directoryDrafts[kind].focus({preventScroll:true});
   }
   function canCloseExpanded(){
@@ -543,7 +599,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(kind==="factions"&&lastFactionQuery!==query){searchCollapsedFactionGroups.clear();lastFactionQuery=query;}
     const entries=list[kind].filter(entry=>!query||[...fieldsFor(kind).map(([key])=>display(entry[key])),kind==="industries"?industryBranchSearch(entry):""].join(" ").toLocaleLowerCase().includes(query));
     if(kind!=="events"){
-      const groups=kind==="factions"?factionFamilyGroups(entries):categorySelections[kind]==="city"?industryCityGroups(entries,map.directory()):archiveCategoryGroups(kind,entries,categorySelections[kind],preview);
+      const groups=kind==="factions"?factionFamilyGroups(entries):categorySelections[kind]==="region"?industryRegionGroups(entries,map.directory()):archiveCategoryGroups(kind,entries,categorySelections[kind],preview);
       const count=entries.length;
       $("recordCount").textContent="共 "+count+" 筆"+label;
       if(!count){
@@ -554,8 +610,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       for(const [index,group] of groups.entries()){
         if(!group.entries.length)continue;
         const industry=kind==="industries",selection=categorySelections[kind];
-        const grouped=!industry||["owner","city","location"].includes(selection);
-        const key=JSON.stringify([selection,group.name]),saved=industry?(query?searchCollapsedIndustryGroups:collapsedIndustryGroups):(query?searchCollapsedFactionGroups:collapsedFactionGroups);
+        const grouped=!industry||["owner","region","location"].includes(selection);
+        const key=JSON.stringify([selection,group.key??group.name]),saved=industry?(query?searchCollapsedIndustryGroups:collapsedIndustryGroups):(query?searchCollapsedFactionGroups:collapsedFactionGroups);
         const groupId=kind+"-group-"+index;
         const closed=grouped&&saved.has(key);
         const collapse=grouped?{id:groupId,closed,disabled:false,toggle:()=>{
@@ -569,7 +625,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         for(const entry of group.entries){
           const card=archiveCard(kind,entry,()=>showEntry(kind,entry),{
             hideOwner:industry&&(selection==="owner"||selection.startsWith("owner:")),
-            hideLocation:industry&&(selection==="location"||selection.startsWith("location:"))
+            hideLocation:industry&&(selection==="location"||selection.startsWith("location:")||(selection==="region"&&group.name!=="未分類"))
           });
           grid.append(card);
         }

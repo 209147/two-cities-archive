@@ -570,3 +570,8 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .archive-group-switch button[aria-pressed=true]{background:#263943;border-color:#82765e;color:var(--gold2);font-weight:650}
 .group-panel:has(>.cards[hidden])>.group-title{border-bottom:0}
 @media(max-width:580px){.archive-group-switch{width:100%;gap:3px}.archive-group-switch button{padding:9px 4px;font-size:12px}}
+
+/* Persona artwork is shown without cropping or carousel transitions. */
+.persona-portrait{background:#101c24;aspect-ratio:1}
+.persona-portrait img{object-fit:contain;object-position:center}
+@media(max-width:420px){#characterGrouping button{font-size:11px;padding-inline:2px}}

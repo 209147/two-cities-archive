@@ -453,3 +453,45 @@ test("industry branches preserve legacy location and intro, validate rows, and c
   assert.deepEqual((await read()).branches,[]);
   assert.equal((await read()).intro,body.intro);
 });
+
+test("character sorting scopes persist independently, including legacy initialization and persona-only order",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const gif={mime:"image/gif",data:btoa("GIF89a000000000000")};
+  const create=async(name,withGif)=>{
+    const photos=withGif?[await (await call(env,"/api/photos/stage","POST",gif,cookie)).json()]:[];
+    const response=await call(env,"/api/characters","POST",{character:{...person,name,faction:"甲會"},photos},cookie);
+    assert.equal(response.status,201);return (await response.json()).id;
+  };
+  const a=await create("A",true),b=await create("B",true),c=await create("C",false);
+  // Simulate the pre-upgrade global ordering.
+  env.DB.db.exec("CREATE TABLE character_directory_order(id INTEGER PRIMARY KEY CHECK(id=1),ids TEXT NOT NULL)");
+  env.DB.db.prepare("INSERT INTO character_directory_order VALUES(1,?)").run(JSON.stringify([b,c,a]));
+  const get=async()=>(await (await call(env,"/api/characters")).json()).characters;
+  const reorder=(dimension,ids)=>call(env,"/api/characters/order","POST",{dimension,ids},cookie);
+  let records=await get();assert.equal(records.find(e=>e.id===b).groupOrders.faction,0);
+  assert.equal((await reorder("faction",[a,b,c])).status,200);
+  assert.equal((await reorder("all",[c,a,b])).status,200);
+  assert.equal((await reorder("persona",[a,b,c])).status,409);
+  assert.equal((await reorder("persona",[a,b])).status,200);
+  assert.equal((await reorder("region",[a,b,c])).status,400);
+  records=await get();
+  const byId=id=>records.find(e=>e.id===id);
+  assert.equal(byId(a).directoryOrder,1);assert.equal(byId(a).groupOrders.faction,0);
+  assert.equal(byId(a).groupOrders.family,2);assert.equal(byId(a).groupOrders.city,2);
+  assert.equal(byId(a).groupOrders.persona,0);assert.equal(byId(c).groupOrders.persona,undefined);
+});
+test("regional industry sorting stores separate ranks for each region without changing owner order",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const create=async(name)=>(await (await call(env,"/api/industries","POST",{name,owner:"甲會",location:"京川市・中城區、臨港市・月灣"},cookie)).json()).id;
+  const a=await create("A"),b=await create("B");
+  const central=JSON.stringify(["京川市","中城區"]),moon=JSON.stringify(["臨港市","月灣"]);
+  const groups=[{key:central,ids:[a,b]},{key:moon,ids:[b,a]}];
+  assert.equal((await call(env,"/api/industries/order","POST",{dimension:"region",groups})).status,401);
+  assert.equal((await call(env,"/api/industries/order","POST",{dimension:"region",groups},cookie)).status,200);
+  assert.equal((await call(env,"/api/industries/order","POST",{ids:[b,a]},cookie)).status,200);
+  assert.equal((await call(env,"/api/industries/order","POST",{dimension:"region",groups:[{key:central,ids:[a]}]},cookie)).status,409);
+  const records=(await (await call(env,"/api/industries")).json()).entries;
+  assert.equal(records.find(e=>e.id===a).directoryOrder,1);
+  assert.deepEqual(records.find(e=>e.id===a).regionOrders,{[central]:0,[moon]:1});
+  assert.deepEqual(records.find(e=>e.id===b).regionOrders,{[central]:1,[moon]:0});
+});

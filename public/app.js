@@ -9,7 +9,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharacters,characterDirectoryGroups} from "./archive-pages.js?v=20261228-directory-groups";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto} from "./archive-pages.js?v=20261228-independent-orders";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261227-scene-five";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -110,20 +110,23 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     return wrap;
   }
   function placeholder(){const p=el("div","placeholder");p.append(el("span","person-icon"),el("span","","尚未設定照片"));return p;}
-  function card(c,{reorder=false}={}){
+  function card(c,{reorder=false,persona=false}={}){
     const b=el("button","card");b.type="button";b.setAttribute("aria-label","查看 "+c.name);
-    const picture=portrait(c);b.append(picture);
-    if(!reorder&&safePhotoUrl(c.photos?.[0]?.url)){
+    const picture=persona?el("div","portrait persona-portrait"):portrait(c);
+    if(persona){const photo=characterPersonaPhoto(c),url=safePhotoUrl(photo?.url);if(url){const img=el("img");img.src=url;img.alt=c.name+" 人素";img.loading="lazy";picture.append(img);}}
+    b.append(picture);
+    if(!persona&&!reorder&&safePhotoUrl(c.photos?.[0]?.url)){
       const photos=(c.photos||[]).map(p=>({...p,url:safePhotoUrl(p.url)})).filter(p=>p.url);
       installCardCarousel(b,picture,photos,{prepareImage:applyFrame});
     }
     const info=el("div","card-info");
     const editable=mode()&&state.authorized,affiliation=[c.city,c.family,c.faction].filter(hasArchiveValue).join(" · ");
-    if(showArchiveField(c.role,editable))info.append(el("div","card-role",c.role||"身分未設定"));
+    if(!persona&&showArchiveField(c.role,editable))info.append(el("div","card-role",c.role||"身分未設定"));
     info.append(el("h3","card-name",c.name));
-    if(showArchiveField(affiliation,editable))info.append(el("div","card-meta",affiliation||"所屬未設定"));
+    if(persona&&hasArchiveValue(c.persona))info.append(el("div","card-meta",decodeMentions(c.persona,mentionTargets()).text));
+    if(!persona&&showArchiveField(affiliation,editable))info.append(el("div","card-meta",affiliation||"所屬未設定"));
     b.append(info);
-    if(!reorder)b.addEventListener("click",()=>showDetail(c));return b;
+    if(!reorder)b.addEventListener("click",()=>persona?openLightbox([characterPersonaPhoto(c)],0):showDetail(c));return b;
   }
   let characterOrderDraft=null;
   function closeCharacterOrder(){
@@ -133,22 +136,26 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     if(!mode()||!state.authorized||!state.characters.length||characterOrderDraft)return;
     characterTransition.cancel();
     $("search").value="";syncSearchIndicator();setSearchOpen(false);
-    characterOrderDraft=archivePages.orderPanel("調整人物名錄順序",orderCharacters(state.characters),async ids=>{
-      await api("/api/characters/order",{method:"POST",body:{ids}});closeCharacterOrder();await refresh();status("人物名錄順序已儲存。");
-    },()=>{closeCharacterOrder();render();$("characterOrderButton").focus({preventScroll:true});});
+    const dimension=characterGrouping,items=orderCharactersByDimension(state.characters,dimension);
+    if(!items.length)return;
+    const groups=["faction","family","city"].includes(dimension)?characterDirectoryGroups(state.characters,dimension,archivePages.characterGroupOrder()):null;
+    characterOrderDraft=archivePages.orderPanel("調整人物名錄順序",items,async ids=>{
+      await api("/api/characters/order",{method:"POST",body:{ids,dimension}});closeCharacterOrder();await refresh();status("人物名錄順序已儲存。");
+    },()=>{closeCharacterOrder();render();$("characterOrderButton").focus({preventScroll:true});},{groups,characterPersona:dimension==="persona"});
     $("characters").before(characterOrderDraft);render();characterOrderDraft.focus({preventScroll:true});
   }
   function render(){
     if(state.loading)return;
     const allowed=mode()&&state.authorized;
     if(!allowed&&characterOrderDraft)closeCharacterOrder();
-    $("characterOrderButton").hidden=!allowed||!state.characters.length||!!characterOrderDraft;
+    const available=characterGrouping==="persona"?state.characters.filter(characterPersonaPhoto):state.characters;
+    $("characterOrderButton").hidden=!allowed||!available.length||!!characterOrderDraft;
     $("characters").hidden=!!characterOrderDraft;
     $("characterGrouping").hidden=!!characterOrderDraft;
     for(const button of $("characterGrouping").querySelectorAll("[data-character-group]"))button.setAttribute("aria-pressed",String(button.dataset.characterGroup===characterGrouping));
-    if(characterOrderDraft){$("resultCount").textContent="共 "+state.characters.length+" 位人物";return;}
+    if(characterOrderDraft){$("resultCount").textContent="共 "+available.length+" 位人物";return;}
     const query=$("search").value.trim().toLowerCase();
-    const filtered=state.characters.filter(c=>{
+    const filtered=available.filter(c=>{
       const haystack=fields.map(f=>decodeMentions(c[f]||"",mentionTargets()).text).join(" ").toLowerCase();
       return !query||query.split(/\s+/).every(term=>haystack.includes(term));
     });
@@ -157,18 +164,18 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     $("resultCount").textContent="共 "+filtered.length+" 位人物";
     const root=$("characters");root.replaceChildren();
     if(!filtered.length){
-      const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0),el("div","empty",state.characters.length?"沒有符合目前篩選條件的人物。":mode()&&state.authorized?"尚無人物檔案，點擊「新增人物」開始建立。":"目前尚無人物檔案。"));root.append(panel);return;
+      const panel=el("section","group-panel");panel.append(groupTitle(characterGrouping==="persona"?"人素":"全部人物",0),el("div","empty",characterGrouping==="persona"&&!available.length?"目前尚無人物上傳人素照片。":state.characters.length?"沒有符合目前篩選條件的人物。":mode()&&state.authorized?"尚無人物檔案，點擊「新增人物」開始建立。":"目前尚無人物檔案。"));root.append(panel);return;
     }
     for(const [index,group] of groups.entries()){
       const panel=el("section","group-panel"),grid=el("div","cards");
       const key=JSON.stringify([characterGrouping,group.key]),saved=query?searchCollapsedCharacterGroups:collapsedCharacterGroups;
-      const id="character-group-"+index,grouped=characterGrouping!=="all",closed=grouped&&saved.has(key);
+      const id="character-group-"+index,grouped=!["all","persona"].includes(characterGrouping),closed=grouped&&saved.has(key);
       panel.append(groupTitle(group.name,group.entries.length,grouped?{id,closed,toggle:()=>{
         if(closed)saved.delete(key);else saved.add(key);
         render();$(id+"-toggle")?.focus({preventScroll:true});
       }}:null));
       if(grouped){grid.id=id;grid.hidden=closed;}
-      for(const person of group.entries)grid.append(card(person));
+      for(const person of group.entries)grid.append(card(person,{persona:characterGrouping==="persona"}));
       panel.append(grid);root.append(panel);
     }
   }
