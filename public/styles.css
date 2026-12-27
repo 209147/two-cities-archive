@@ -659,15 +659,14 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 @media(max-width:580px){.archive-menu-toggle,.archive-events-button{height:36px;min-height:36px;padding-block:0}}
 
 /* Event comments sit beside the event heading and open in their own modal. */
-.event-entry-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:0 14px}
+.event-comment-count{white-space:nowrap;font-variant-numeric:tabular-nums}
+.event-entry-heading{display:grid;grid-template-columns:minmax(0,max-content) auto;justify-content:start;align-items:center;gap:0 14px}
 .event-entry-heading .entry-name{min-width:0}
-.event-entry-heading .entry-type{grid-column:1;grid-row:2}
-.event-comment-button{position:relative;grid-column:2;grid-row:1/3;align-self:start;min-height:36px;padding:7px 12px;gap:8px;background:#192a34;border-color:#51646e;color:var(--gold2)}
-.event-comment-icon{position:relative;display:block;width:19px;height:14px;border:1.5px solid currentColor;border-radius:4px;flex-shrink:0}
-.event-comment-icon::before{content:"";position:absolute;left:4px;bottom:-4px;width:5px;height:5px;border-left:1.5px solid currentColor;border-bottom:1.5px solid currentColor;background:#192a34;transform:skewY(-32deg)}
+.event-entry-heading .entry-type{grid-column:1/-1;grid-row:2}
+.event-comment-button{position:relative;grid-column:2;grid-row:1;align-self:center;min-height:36px;padding:7px 12px;gap:8px;background:#192a34;border-color:#51646e;color:var(--gold2)}
+.event-comment-icon{position:relative;display:block;width:19px;height:14px;border:1.5px solid currentColor;border-radius:4px;flex-shrink:0;background:inherit}
+.event-comment-icon::before{content:"";position:absolute;left:4px;bottom:-3px;width:6px;height:6px;box-sizing:border-box;border-left:1px solid currentColor;border-bottom:1px solid currentColor;border-radius:0 0 0 1px;background:inherit;transform:rotate(-45deg)}
 .event-comment-icon::after{content:"";position:absolute;left:3px;top:5px;width:2px;height:2px;border-radius:50%;background:currentColor;box-shadow:4px 0 currentColor,8px 0 currentColor}
-.event-comment-badge{position:absolute;top:-7px;right:-7px;min-width:19px;height:19px;display:grid;place-items:center;font:700 13px/1 system-ui,sans-serif;color:white;background:#ba343d;border:1px solid #f18b92;border-radius:50%;box-shadow:0 2px 6px #0007}
-.event-comment-badge[hidden]{display:none}
 .event-comments-dialog{width:min(530px,calc(100% - 24px));max-height:80vh;max-height:80dvh}
 .event-comments-dialog::backdrop{background:#070d137d;backdrop-filter:blur(2px)}
 .event-comments-dialog .dialog-header h2{min-width:0;overflow-wrap:anywhere}

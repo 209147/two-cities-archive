@@ -243,20 +243,9 @@ export function relatedEventParts(value,entries,currentId){
     return (whole?[line]:line.split(/([、，,；;])/)).map(text=>({text,record:findNamedEntry(candidates,text,"title")}));
   });
 }
-// The site uses a shared editor password, so read receipts belong to the browser.
-export function createEventCommentReadStore(storage){
-  const memory=new Map(),key=id=>"two-cities:event-comments-read:"+id;
-  function read(id){
-    try{const raw=storage?.getItem(key(id));if(raw){const saved=JSON.parse(raw);if(Array.isArray(saved))return new Set(saved);}}catch{}
-    return memory.get(id)||new Set();
-  }
-  return {
-    unread(id,comments){const seen=read(id);return comments.some(c=>!seen.has(c.id));},
-    markRead(id,comments){
-      const seen=new Set(comments.map(c=>c.id));memory.set(id,seen);
-      try{storage?.setItem(key(id),JSON.stringify([...seen]));}catch{}
-    }
-  };
+export function eventCommentLabel(comments){
+  const count=Array.isArray(comments)?comments.length:0;
+  return count?"留言版 ("+count+")":"留言版";
 }
 const $=id=>document.getElementById(id);
 const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
@@ -272,8 +261,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   const display=value=>decodeMentions(value||"",targets()).text;
   const profileRecords=new WeakMap(),profileComments=new WeakMap();
   const commentsDialog=$("eventCommentsDialog");let commentPopup=null;
-  let commentStorage;try{commentStorage=window.localStorage;}catch{}
-  const commentRead=createEventCommentReadStore(commentStorage);
   const profileDialogs=()=>[$("entryDetail"),$("entryDetail2")];
   function preview(value){
     const decoded=decodeMentions(value||"",targets()),refs=findMentions(decoded.text,targets(),decoded.refs);
@@ -786,29 +773,29 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   function commentContextValid(context){
     return canEdit()&&context.owner.open&&profileComments.get(context.owner)===context;
   }
-  function setCommentBadge(context,comments){
-    context.badge.hidden=!commentRead.unread(context.record.id,comments);
-    context.button.setAttribute("aria-label",context.badge.hidden?"留言版":"留言版，有新留言");
+  function setCommentCount(context,comments){
+    const label=eventCommentLabel(comments);
+    context.label.textContent=label;context.button.setAttribute("aria-label",label);
   }
-  async function refreshCommentBadge(context){
+  async function refreshCommentCount(context){
     if(!commentContextValid(context)||context.checking||commentPopup===context)return;
     context.checking=true;
     try{
       const data=await api("/api/events/"+context.record.id+"/comments");
-      if(commentContextValid(context)&&commentPopup!==context)setCommentBadge(context,data.comments||[]);
+      if(commentContextValid(context)&&commentPopup!==context)setCommentCount(context,data.comments||[]);
     }catch(e){if(e.status===401&&commentContextValid(context))onUnauthorized();}
     finally{context.checking=false;}
   }
   function attachCommentButton(heading,record,owner){
     const context={record,owner,busy:false,field:null,checking:false};
     const button=btn("","button button-outline event-comment-button",()=>openEventComments(context));
-    const icon=node("span","event-comment-icon"),badge=node("span","event-comment-badge","!");
-    icon.setAttribute("aria-hidden","true");badge.setAttribute("aria-hidden","true");badge.hidden=true;
-    button.append(icon,node("span","","留言版"),badge);
+    const icon=node("span","event-comment-icon"),label=node("span","event-comment-count","留言版");
+    icon.setAttribute("aria-hidden","true");
+    button.append(icon,label);
     button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","eventCommentsDialog");button.setAttribute("aria-label","留言版");
-    Object.assign(context,{button,badge});profileComments.set(owner,context);heading.append(button);
+    Object.assign(context,{button,label});profileComments.set(owner,context);heading.append(button);
     // openProfile renders before showModal; wait until the profile is visible.
-    queueMicrotask(()=>refreshCommentBadge(context));
+    queueMicrotask(()=>refreshCommentCount(context));
   }
   function openEventComments(context){
     if(!commentContextValid(context))return;
@@ -823,15 +810,15 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     appendComments(root,context);
   }
   commentsDialog.addEventListener("close",()=>{
-    if(!commentsDialog.open&&commentPopup){const context=commentPopup;commentPopup=null;context.field=null;context.busy=false;refreshCommentBadge(context);}
+    if(!commentsDialog.open&&commentPopup){const context=commentPopup;commentPopup=null;context.field=null;context.busy=false;refreshCommentCount(context);}
   });
-  function refreshOpenCommentBadges(){
+  function refreshOpenCommentCounts(){
     if(document.hidden||!canEdit())return;
-    for(const dialog of profileDialogs()){const context=profileComments.get(dialog);if(context)refreshCommentBadge(context);}
+    for(const dialog of profileDialogs()){const context=profileComments.get(dialog);if(context)refreshCommentCount(context);}
   }
-  window.setInterval(refreshOpenCommentBadges,20000);
-  document.addEventListener("visibilitychange",refreshOpenCommentBadges);
-  window.addEventListener("focus",refreshOpenCommentBadges);
+  window.setInterval(refreshOpenCommentCounts,20000);
+  document.addEventListener("visibilitychange",refreshOpenCommentCounts);
+  window.addEventListener("focus",refreshOpenCommentCounts);
   async function appendComments(root,context){
     const record=context.record,token=context.openToken;
     const valid=()=>commentsDialog.open&&commentPopup===context&&context.openToken===token&&commentContextValid(context);
@@ -843,8 +830,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       try{
         const data=await api("/api/events/"+record.id+"/comments");if(!valid())return;
         const comments=data.comments||[];
-        if(archiveModalScroll.active()===commentsDialog&&!document.hidden)commentRead.markRead(record.id,comments);
-        setCommentBadge(context,comments);
+        setCommentCount(context,comments);
         items.replaceChildren();
         if(!comments.length){items.append(node("p","record-meta","目前尚無留言。"));return;}
         for(const c of comments){
