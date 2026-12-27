@@ -15,7 +15,8 @@ export function archiveWelcomeReloadUrl(href){
 export function initArchiveNavigation({activate},doc=document,win=window){
   const $=id=>doc.getElementById(id);
   const welcome=$("welcome"),shell=$("archiveShell"),menu=$("archiveMenu"),toggle=$("archiveMenuToggle");
-  const tabs=[...$("archiveTabs").querySelectorAll("[data-tab]")];
+  const tabs=[...$("archiveTabs").querySelectorAll("[data-tab]")],events=$("tabEvents");
+  const focusSelection=kind=>(kind==="events"?events:toggle).focus({preventScroll:true});
   const navigationType=win.performance?.getEntriesByType?.("navigation")?.[0]?.type;
   let current=initialArchiveView(win.location.href,navigationType),busy=false;
   if(navigationType==="reload"){
@@ -39,7 +40,7 @@ export function initArchiveNavigation({activate},doc=document,win=window){
   function resetFade(node){node.getAnimations?.().forEach(a=>a.cancel());}
   async function select(kind){
     if(busy)return;
-    if(current===kind){closeMenu(true);return;}
+    if(current===kind){closeMenu();focusSelection(kind);return;}
     busy=true;
     const from=current?shell:welcome;
     try{
@@ -47,7 +48,7 @@ export function initArchiveNavigation({activate},doc=document,win=window){
       await fade(from,false);
       if(activate(kind)===false){resetFade(from);toggle.focus({preventScroll:true});return;}
       current=kind;welcome.hidden=true;shell.hidden=false;
-      top();toggle.focus({preventScroll:true});
+      top();focusSelection(kind);
       resetFade(from);await fade(shell,true);
     }finally{busy=false;}
   }
@@ -55,6 +56,7 @@ export function initArchiveNavigation({activate},doc=document,win=window){
   else{welcome.hidden=false;shell.hidden=true;}
   toggle.addEventListener("click",()=>menu.hidden?openMenu():closeMenu(true));
   welcome.querySelectorAll("[data-enter]").forEach(button=>button.addEventListener("click",()=>select(button.dataset.enter)));
+  events.addEventListener("click",()=>select("events"));
   tabs.forEach((tab,i)=>{
     // All menu choices remain directly accessible by keyboard.
     tab.addEventListener("click",()=>select(tab.dataset.tab));

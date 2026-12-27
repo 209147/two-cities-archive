@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {initialArchiveView,archiveWelcomeReloadUrl} from "../public/archive-navigation.js";
+import {initialArchiveView,archiveWelcomeReloadUrl,initArchiveNavigation} from "../public/archive-navigation.js";
 test("root opens welcome, while explicit links and edit mode preserve direct access",()=>{
   const root="https://example.com/";
   assert.equal(initialArchiveView(root),null);
@@ -17,11 +17,14 @@ test("refresh always returns to welcome, including direct archive URLs and edit 
   assert.equal(initialArchiveView("https://example.com/?tab=map","navigate"),"map");
 });
 
-test("both archive navigation menus put the map first",async()=>{
+test("archive navigation puts the map first and events outside the dropdown",async()=>{
   const {readFileSync}=await import("node:fs");
   const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
   const expected=["map","characters","factions","industries","scenes","events"];
   for(const attr of ["data-enter","data-tab"])assert.deepEqual([...html.matchAll(new RegExp(attr+'="([^"]+)"',"g"))].map(m=>m[1]),expected);
+  const menu=html.match(/<div id="archiveMenu"[^>]*>([\s\S]*?)<\/nav>\s*<\/div>/)[1];
+  assert.deepEqual([...menu.matchAll(/data-tab="([^"]+)"/g)].map(m=>m[1]),expected.slice(0,-1));
+  assert.match(html,/<\/nav>\s*<\/div>\s*<button[^>]*id="tabEvents"[^>]*aria-pressed="false"[^>]*data-tab="events"/);
 });
 
 test("menu switcher shows an explicit expand marker and six labelled archive icons",async()=>{
@@ -37,4 +40,32 @@ test("menu switcher shows an explicit expand marker and six labelled archive ico
 test("refresh returns to welcome while retaining the deliberate editor hash",()=>{
   assert.equal(archiveWelcomeReloadUrl("https://example.com/?tab=map#edit").href,"https://example.com/#edit");
   assert.equal(archiveWelcomeReloadUrl("https://example.com/?tab=map").href,"https://example.com/");
+});
+
+test("standalone events switch closes the menu and keeps the dropdown keyboard navigation within its five entries",async()=>{
+  const node=(dataset={})=>{
+    const listeners=new Map(),attrs=new Map();
+    return {dataset,hidden:false,focused:false,addEventListener:(k,fn)=>listeners.set(k,fn),setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k),focus(){this.focused=true;},fire:(k,e)=>listeners.get(k)?.(e)};
+  };
+  const menuTabs=["map","characters","factions","industries","scenes"].map(tab=>node({tab}));
+  const nodes=Object.fromEntries(["welcome","archiveShell","archiveMenu","archiveMenuToggle","archiveTabs","tabEvents"].map(id=>[id,node()]));
+  nodes.archiveMenu.hidden=true;
+  nodes.archiveTabs.querySelectorAll=()=>menuTabs;
+  nodes.welcome.querySelectorAll=()=>[];
+  const doc={getElementById:id=>nodes[id],addEventListener(){}};
+  const win={location:{href:"https://example.com/?tab=scenes"},matchMedia:()=>({matches:true}),scrollTo(){}};
+  const calls=[];
+  initArchiveNavigation({activate:kind=>{calls.push(kind);for(const t of menuTabs)t.setAttribute("aria-selected",String(t.dataset.tab===kind));}},doc,win);
+  nodes.archiveMenuToggle.fire("click");
+  assert.equal(nodes.archiveMenu.hidden,false);
+  menuTabs[4].fire("keydown",{key:"ArrowDown",preventDefault(){}});
+  assert.equal(menuTabs[0].focused,true);
+  await nodes.tabEvents.fire("click");
+  assert.deepEqual(calls,["scenes","events"]);
+  assert.equal(nodes.archiveMenu.hidden,true);
+  assert.equal(nodes.tabEvents.focused,true);
+  nodes.archiveMenuToggle.fire("click");
+  await menuTabs[1].fire("click");
+  assert.deepEqual(calls,["scenes","events","characters"]);
+  assert.equal(nodes.archiveMenu.hidden,true);
 });

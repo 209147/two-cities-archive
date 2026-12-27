@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#101a21">
 <title>雙城之下｜世界圖鑑</title>
-<link rel="stylesheet" href="./styles.css?v=20261228-play-pulse">
-<script type="module" src="./app.js?v=20261228-city-text"></script>
+<link rel="stylesheet" href="./styles.css?v=20261228-event-nav">
+<script type="module" src="./app.js?v=20261228-event-nav"></script>
 </head>
 <body spellcheck="false">
 <main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
@@ -39,9 +39,10 @@
 <button type="button" id="tabFactions" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="factions"><span class="archive-tab-icon" aria-hidden="true"><span class="archive-tab-symbol"></span></span><span>勢力圖鑑</span></button>
 <button type="button" id="tabIndustries" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="industries"><span class="archive-tab-icon" aria-hidden="true"><span class="archive-tab-symbol"></span></span><span>產業圖鑑</span></button>
 <button type="button" id="tabScenes" role="tab" aria-controls="scenePanel" aria-selected="false" data-tab="scenes"><span class="archive-tab-icon" aria-hidden="true"><span class="archive-tab-symbol"></span></span><span>場景圖鑑</span></button>
-<button type="button" id="tabEvents" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="events"><span class="archive-tab-icon" aria-hidden="true"><span class="archive-tab-symbol"></span></span><span>事件紀錄</span></button>
 </nav>
-</div></div>
+</div>
+<button type="button" id="tabEvents" class="button button-outline archive-events-button" aria-controls="recordPanel" aria-pressed="false" data-tab="events"><span class="archive-tab-icon" aria-hidden="true"><span class="archive-tab-symbol"></span></span><span>事件紀錄</span></button>
+</div>
 <div id="navActions" class="nav-actions"><button type="button" class="button button-outline" id="initialNav">資料管理</button></div>
 </div></header>
 <main class="container">
