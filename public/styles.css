@@ -473,3 +473,7 @@ dialog.dialog{overscroll-behavior:contain}
 /* Give every archive masthead breathing room below the fixed navigation. */
 #archiveShell .hero{padding-top:42px}
 @media(max-width:580px){#archiveShell .hero{padding-top:25px}}
+
+/* City labels are native text rather than enlarged pixels. */
+.map-image-frame{container-type:inline-size}
+.map-hotspot.map-city-label{display:flex;align-items:center;justify-content:center;color:#211b13;font-family:"Noto Serif TC","PMingLiU","Songti TC",serif;font-weight:750;font-size:clamp(8px,2.2cqw,30px);letter-spacing:.04em;white-space:nowrap;border:0;line-height:1.15}
