@@ -5,11 +5,11 @@ import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {hasArchiveValue,showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {installCardCarousel} from "./card-carousel.js?v=20261227-carousel-2000";
 import {initBackToTop} from "./back-to-top.js?v=20261227-compact-top";
-import {openEditorAtTop} from "./editor-position.js?v=20261228-new-dialogs";
+import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {enhanceSelect} from "./select-menu.js?v=20261227-escape-layout";
-import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261228-branches";
+import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261228-all-editors";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261227-scene-five";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -313,7 +313,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       });
     }
     if(meta.childElementCount)info.append(meta);
-    if(mode()&&state.authorized){const actions=el("div","form-actions");actions.append(button("編輯人物","button button-gold",()=>{dialog.close();openEditor(c);}));info.append(actions);}
+    if(mode()&&state.authorized){const actions=el("div","form-actions");actions.append(button("編輯人物","button button-gold",()=>openEditor(c)));info.append(actions);}
     top.append(info);root.append(top);
     const eventBlock=el("section","section-block detail-events"),events=el("div","person-event-list");
     eventBlock.append(el("h3","","涉及事件"),events);root.append(eventBlock);
@@ -350,7 +350,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     characterDraft=bindTextDraft({form:$("editForm"),key:draftKey("characters",c?.id||null),
       read:()=>Object.fromEntries(fields.map(f=>[f,getMentionValue($("editForm").elements[f])])),
       write:values=>{for(const f of fields)setMentionValue($("editForm").elements[f],values[f]||"");}});
-    openEditorAtTop($("editDialog"),{newRecord:!c});
+    openEditorAtTop($("editDialog"));
   }
   function renderPhotos(){
     const list=$("photoList");list.replaceChildren();$("photoCount").textContent=state.photos.length+" / "+MAX_PHOTOS+" 張";
@@ -478,9 +478,14 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       state.characters=[...state.characters.filter(c=>c.id!==record.id),record];
       let message="人物資料已儲存。",warning=false;
       try{await refresh();}catch(err){updateStats();render();archivePages.render();archivePages.refreshMembers();message="人物已儲存，但名錄重新載入失敗："+err.message;warning=true;}
-      $("editDialog").close();
-      if(!creating)showDetail(state.characters.find(c=>c.id===record.id)||record);
-      else{state.editing=null;state.editBaseline=null;}
+      if(!creating){
+        const updated=state.characters.find(c=>c.id===record.id)||record;
+        for(const dialog of [$("detailDialog"),$("detailDialog2")]){
+          if(!dialog.open||dialog.dataset.profileId!==record.id)continue;
+          const scroll=dialog.scrollTop;renderCharacterDetail(updated,dialog);dialog.scrollTop=scroll;
+        }
+      }
+      $("editDialog").close();state.editing=null;state.editBaseline=null;
       status(message,warning);
     }
     catch(e){formStatus(e.message,true);if(e.status===401){$("editDialog").close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}}
@@ -489,7 +494,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   async function remove(){
     if(!state.editing||state.saving||!confirm("確定刪除此人物及所有照片？此操作無法復原。"))return;
     state.saving=true;$("saveCharacter").disabled=$("deleteCharacter").disabled=true;
-    try{await api("/api/characters/"+encodeURIComponent(state.editing),{method:"DELETE"});characterDraft?.complete();characterDraft=null;$("editDialog").close();status("人物已刪除。");await refresh();}
+    try{const id=state.editing;await api("/api/characters/"+encodeURIComponent(id),{method:"DELETE"});characterDraft?.complete();characterDraft=null;state.characters=state.characters.filter(c=>c.id!==id);status("人物已刪除。");try{await refresh();}catch{updateStats();render();archivePages.render();}$("editDialog").close();for(const dialog of [$("detailDialog"),$("detailDialog2")])if(dialog.open&&dialog.dataset.profileId===id)dialog.close();state.editing=null;state.editBaseline=null;}
     catch(e){formStatus(e.message,true);}
     finally{state.saving=false;$("saveCharacter").disabled=$("deleteCharacter").disabled=false;}
   }
@@ -547,9 +552,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     }
     if(dialog.id==="entryEditor"){archivePages.cancelModalEditor();return;}
     if(dialog.id==="editDialog"){
-      const original=state.characters.find(c=>c.id===state.editing);
       characterDraft?.close();characterDraft=null;dialog.close();state.editing=null;state.editBaseline=null;
-      if(original)showDetail(original);
       return;
     }
     dialog.close();

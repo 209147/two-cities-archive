@@ -1,9 +1,9 @@
 import {industryBranches} from "./industry-branches.js?v=20261228-branches";
-import {openEditorAtTop} from "./editor-position.js?v=20261228-new-dialogs";
+import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {waitForMapArtwork} from "./map-image-ready.js?v=20261227-map-label-load";
 import {cityMapArt,cityMapMarker,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261227-compact-world";
-import {initMapArtEditor,resolveCityArtwork,artworkMarker} from "./map-art-editor.js?v=20261228-new-dialogs";
+import {initMapArtEditor,resolveCityArtwork,artworkMarker} from "./map-art-editor.js?v=20261228-all-editors";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {defaultMapZoom,installMapZoom} from "./map-zoom.js?v=20261227-map-reading";
 // Coordinates are relative to the approved preview artwork, not real-world geography.
@@ -166,11 +166,11 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
   const field=(name,label,required=false,textarea=false)=>{
     const wrap=el("label","block-label",label),input=el(textarea?"textarea":"input");input.name=name;input.required=required;input.maxLength=textarea?16000:120;if(textarea)input.rows=5;wrap.append(input);return [wrap,input];
   };
-  function resetEdit(){const modal=editing?.modal;editing?.draft?.close();editing=null;signature="";if(modal&&placeDialog.open)placeDialog.close();}
+  function resetEdit(){editing?.draft?.close();editing=null;signature="";if(placeDialog.open)placeDialog.close();}
   function mayClosePlace(){
     return !busy&&(!editing||editing.signature()===signature||confirm("尚有未正式儲存的地點修改，確定離開並保留文字草稿？"));
   }
-  placeDialog.addEventListener("close",()=>{if(!placeDialog.open&&editing?.modal)resetEdit();});
+  placeDialog.addEventListener("close",()=>{if(!placeDialog.open&&editing)resetEdit();});
   function mayLeave(){
     if(busy)return false;
     if(editing&&editing.signature()!==signature&&!confirm("尚有未正式儲存的地點修改，確定離開並保留文字草稿？"))return false;
@@ -208,11 +208,9 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
   }
   function closeDetail(){if(!mayLeave())return;selected=null;render();scrollToMap();}
   function beginEdit(place=null,addingCity=false){
-    const hadInline=editing&&!editing.modal;
     if(!canEdit()||!loaded||!mayLeave())return;
     const creating=!place,label=place?"編輯"+place.name:addingCity?"新增城市":"新增區域";
-    const form=el("form",creating?"map-place-modal-form":"map-place-form");
-    if(!creating)form.append(el("h3","",label));
+    const form=el("form","map-place-modal-form");
     const [nameWrap,name]=field("name",place?.city||(!place&&!addingCity)?"區域名稱":"城市名稱",true);
     name.value=place?.name||"";name.readOnly=!!place;form.append(nameWrap);
     const parent=place?.city??(addingCity?"":city);
@@ -220,9 +218,9 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     const [introWrap,intro]=field("intro",parent?"區域介紹":"城市介紹",false,true);form.append(introWrap);initMentionEditor(intro);setMentionValue(intro,place?.intro||"");
     const [detailsWrap,details]=field("details","地理環境／重要地標",false,true);form.append(detailsWrap);initMentionEditor(details);setMentionValue(details,place?.details||"");
     const actions=el("div","form-actions"),submit=el("button","button button-gold","儲存地點"),message=el("p","form-status");
-    submit.type="submit";actions.append(submit,button("取消","button button-outline",()=>{if(creating){if(mayClosePlace())placeDialog.close();}else if(mayLeave())render();}));
+    submit.type="submit";actions.append(submit,button("取消","button button-outline",()=>{if(mayClosePlace())placeDialog.close();}));
     const payload=()=>({name:name.value.trim(),city:parent,type:place?.type||"",intro:getMentionValue(intro),details:getMentionValue(details)});
-    editing={form,modal:creating,signature:()=>JSON.stringify(payload())};signature=editing.signature();
+    editing={form,signature:()=>JSON.stringify(payload())};signature=editing.signature();
     editing.draft=bindTextDraft({form,key:draftKey("map",place?["place",placeKey(place)]:["new",parent]),
       read:()=>({name:name.value,intro:getMentionValue(intro),details:getMentionValue(details)}),
       write:values=>{if(!place)name.value=values.name;setMentionValue(intro,values.intro);setMentionValue(details,values.details);}});
@@ -237,11 +235,10 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       if(!parent&&body.name===HIDDEN_CITY){message.textContent="海外不顯示於地圖圖鑑。";return;}
       if(!place&&directory().some(r=>placeKey(r)===key)){message.textContent="已有相同地點，請開啟該地點編輯。";return;}
       busy=true;submit.disabled=true;message.textContent="正在儲存…";
-      try{await api("/api/map-places",{method:"POST",body});saved=[...saved.filter(r=>placeKey(r)!==key),{...body,saved:true}];if(!creating)selected=key;editing?.draft?.complete();if(creating){render();resetEdit();}else{resetEdit();render();}status("地點已儲存。");}
+      try{await api("/api/map-places",{method:"POST",body});saved=[...saved.filter(r=>placeKey(r)!==key),{...body,saved:true}];editing?.draft?.complete();render();resetEdit();status("地點已儲存。");}
       catch(err){message.textContent=err.message;message.classList.add("error");}finally{busy=false;submit.disabled=false;}
     });
-    if(creating){if(hadInline)render();document.getElementById("mapPlaceEditorTitle").textContent=label;placeBody.replaceChildren(form);openEditorAtTop(placeDialog,{newRecord:true});}
-    else{render();form.scrollIntoView({block:"nearest",behavior:"smooth"});}
+    document.getElementById("mapPlaceEditorTitle").textContent=label;placeBody.replaceChildren(form);openEditorAtTop(placeDialog);
   }
   function mapImage(root,places,current){
     const art=current?artwork(current.name):OVERVIEW_MAP_ART;
@@ -309,7 +306,6 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       }
       areas.append(choices);panel.append(areas);
     }
-    if(editing&&!editing.modal){panel.append(editing.form);return;}
     if(!place)return;
     const detail=el("section","map-place-detail inline-entry"),heading=el("div","map-detail-heading");
     detail.id="mapPlaceDetail";detail.tabIndex=-1;detail.setAttribute("aria-label",place.name+"介紹");

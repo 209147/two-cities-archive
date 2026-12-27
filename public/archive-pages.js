@@ -1,9 +1,9 @@
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-branches";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes} from "./scenes.js?v=20261228-branches";
+import {initScenes} from "./scenes.js?v=20261228-all-editors";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261228-branches";
-import {openEditorAtTop,scrollInlineEditorToTop} from "./editor-position.js?v=20261228-new-dialogs";
+import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261228-all-editors";
+import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261227-cross-archive";
 
@@ -180,7 +180,7 @@ const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addE
 export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,openProfile,activeProfiles,renderCharacterCard,cancelCharacterOrder,resetCharacterSearch,onCounts,status,onUnauthorized,compressPhoto}){
   const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={industries:"owner"};
   const expandedIndustryGroups=new Set(),searchCollapsedIndustryGroups=new Set(),expandedFactionGroups=new Set(),searchCollapsedFactionGroups=new Set();let lastIndustryQuery="",lastFactionQuery="";
-  let active="characters",editing=null,editingKind=null,busy=false,baseline="",commentBusy=false,commentField=null,detailGeneration=0,orderBusy=false,expanded=null,inlineEditing=null;
+  let active="characters",editing=null,editingKind=null,busy=false,baseline="",commentBusy=false,commentField=null,detailGeneration=0,orderBusy=false,expanded=null;
   const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:kind==="industries"?INDUSTRY_FIELDS:EVENT_FIELDS;
   const nameOf=(kind,record)=>kind==="events"?record.title:record.name;
   const targets=()=>[...characters(),...["factions","industries","events"].flatMap(kind=>(list[kind]||[]).map(record=>({id:record.id,name:nameOf(kind,record),kind:({factions:"faction",industries:"industry",events:"event"})[kind]})))];
@@ -242,12 +242,12 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   const formStatus=(message="",error=false)=>{const p=entryForm.querySelector("#entryStatus");p.textContent=message;p.classList.toggle("error",error);};
   function mayLeave(){
     return !orderBusy && (active!=="map"||map.mayLeave()) &&
-      (!inlineEditing||mayClose("entryEditor")) && (!expanded||canCloseExpanded());
+      (!expanded||canCloseExpanded());
   }
   function resetPageState(){
     if(active==="characters"){cancelCharacterOrder?.();resetCharacterSearch?.();}
     else if(directoryDrafts[active]){directoryDrafts[active].remove();delete directoryDrafts[active];}
-    closeInlineEditor(false);clearExpanded();if(active==="industries"){expandedIndustryGroups.clear();searchCollapsedIndustryGroups.clear();}if(active==="factions"){expandedFactionGroups.clear();searchCollapsedFactionGroups.clear();}$("recordSearch").value="";
+    clearExpanded();if(active==="industries"){expandedIndustryGroups.clear();searchCollapsedIndustryGroups.clear();}if(active==="factions"){expandedFactionGroups.clear();searchCollapsedFactionGroups.clear();}$("recordSearch").value="";
     setEventSearchOpen(false,false);syncSearchIndicator();
   }
   function leaveForWelcome(){
@@ -408,7 +408,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   function directoryOrderLabel(kind){return kind==="events"?"調整事件時間線順序":"調整"+ITEM_NAMES[kind]+"名錄順序";}
   function openDirectoryOrder(){
     const kind=active;
-    if(!canEdit()||inlineEditing||!list[kind]?.length||directoryDrafts[kind]||pending[kind])return;
+    if(!canEdit()||!list[kind]?.length||directoryDrafts[kind]||pending[kind])return;
     recordSearch.value="";setEventSearchOpen(false,false);syncSearchIndicator();
     const items=orderArchiveEntries(kind,list[kind]);
     directoryDrafts[kind]=orderPanel(directoryOrderLabel(kind),items,async ids=>{
@@ -429,9 +429,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   const isMobileDisclosure=()=>window.matchMedia("(max-width:740px)").matches;
   function toggleInline(kind,record,{clearSearch=false}={}){
     const same=expanded?.kind===kind&&expanded.id===record.id;
-    if(inlineEditing&&!mayClose("entryEditor"))return;
     if(expanded&&!canCloseExpanded())return;
-    closeInlineEditor(false);clearExpanded();
+    clearExpanded();
     if(clearSearch){recordSearch.value="";syncSearchIndicator();}
     if(!same)expanded={kind,id:record.id,panel:null,record:null,editable:null};
     render();
@@ -447,23 +446,16 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(open)card.setAttribute("aria-controls","inline-"+kind+"-"+record.id);
     return open;
   }
-  function mountInlineEditor(panel,kind,record){
-    const main=panel.querySelector(".inline-entry-main");
-    const editingHere=inlineEditing?.kind===kind&&inlineEditing.id===record.id;
-    if(main)main.hidden=editingHere;
-    if(editingHere&&main&&inlineEditing.host.parentElement!==panel)main.before(inlineEditing.host);
-    return panel;
-  }
   function inlineDetail(kind,record){
-    if(expanded.panel&&expanded.record===record&&expanded.editable===canEdit())return mountInlineEditor(expanded.panel,kind,record);
-    if(expanded.panel&&commentBusy&&expanded.editable===canEdit())return mountInlineEditor(expanded.panel,kind,record);
+    if(expanded.panel&&expanded.record===record&&expanded.editable===canEdit())return expanded.panel;
+    if(expanded.panel&&commentBusy&&expanded.editable===canEdit())return expanded.panel;
     const draft=canEdit()&&commentField?getMentionValue(commentField):"";
     const panel=node("section","inline-entry "+(kind==="events"?"inline-event"+(canEdit()?" has-comments":""):"inline-industry"));
     panel.id="inline-"+kind+"-"+record.id;panel.setAttribute("aria-label",nameOf(kind,record)+"詳細內容");
     expanded.panel=panel;expanded.record=record;expanded.editable=canEdit();
     renderEntry(kind,record,panel,true);
     if(draft&&commentField)setMentionValue(commentField,draft);
-    return mountInlineEditor(panel,kind,record);
+    return panel;
   }
   function archiveCard(kind,entry,onClick,{hideOwner=false,hideLocation=false}={}){
     const card=node("button",kind==="events"?"timeline-card":kind==="industries"?"faction-card industry-row":"faction-card");card.type="button";
@@ -491,10 +483,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     return card;
   }
   function render(){
-    if(!canEdit()){closeInlineEditor(false);for(const kind of Object.keys(directoryDrafts))delete directoryDrafts[kind];}
-    searchButton.disabled=!!inlineEditing;
+    if(!canEdit()){for(const kind of Object.keys(directoryDrafts))delete directoryDrafts[kind];}
     directoryOrderButton.hidden=active==="characters"||!canEdit()||!list[active]||!!errors[active]||!!directoryDrafts[active];
-    directoryOrderButton.disabled=!!inlineEditing||!!pending[active]||!list[active]?.length;
+    directoryOrderButton.disabled=!!pending[active]||!list[active]?.length;
     if(active==="map"){map.render();return;}
     if(active==="scenes"){scenes.render();return;}
     if(active==="characters")return;
@@ -504,7 +495,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     $("recordHeading").textContent=kind==="events"?"事件時間線":label+"名錄";
     $("recordSearch").placeholder=kind==="factions"?"搜尋勢力名稱或關鍵字":kind==="industries"?"搜尋產業、品牌、集團或所在地":"搜尋事件、時間、涉及人物或地點";
     root.replaceChildren();
-    if(inlineEditing?.kind===kind&&(!inlineEditing.id||!list[kind]?.some(e=>e.id===inlineEditing.id)||errors[kind]))root.append(inlineEditing.host);
     if(directoryDrafts[kind]){$("recordCount").textContent="共 "+list[kind].length+" 筆"+label;root.append(directoryDrafts[kind]);return;}
     if(errors[kind]){
       $("recordCount").textContent="載入失敗";
@@ -530,7 +520,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         const grouped=!industry||["owner","location"].includes(selection);
         const key=JSON.stringify([selection,group.name]),saved=industry?(query?searchCollapsedIndustryGroups:expandedIndustryGroups):(query?searchCollapsedFactionGroups:expandedFactionGroups);
         const groupId=kind+"-group-"+index,containsExpanded=industry&&expanded?.kind===kind&&group.entries.some(e=>e.id===expanded.id);
-        const editingGroup=containsExpanded&&Boolean(inlineEditing);
+        const editingGroup=false;
         if(containsExpanded){if(query)saved.delete(key);else saved.add(key);}
         const closed=grouped&&(query?saved.has(key):!saved.has(key));
         const collapse=grouped?{id:groupId,closed,disabled:editingGroup,toggle:()=>{
@@ -674,7 +664,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       section(root,"詳細內容",record.details);
       section(root,"其他相關",record.otherRelated);
     }
-    if(canEdit()){const actions=node("div","form-actions");actions.append(btn("編輯"+ITEM_NAMES[kind],"button button-gold",()=>{if(inline){if(commentBusy)return;}else{if(!mayClose(dialog.id))return;dialog.close();if(kind!=="factions"){activate(kind);if(active!==kind)return;}}openEditor(kind,record);}));root.append(actions);}
+    if(canEdit()){const actions=node("div","form-actions");actions.append(btn("編輯"+ITEM_NAMES[kind],"button button-gold",()=>{if(inline?commentBusy:profileComments.get(dialog)?.busy)return;if(orderBusy||dialog?.querySelector(".order-panel")){status("請先儲存或取消成員排序。",true);return;}openEditor(kind,record);}));root.append(actions);}
     if(kind==="events"&&canEdit())appendComments(container,record,generation,dialog);
   }
   async function appendComments(root,record,generation,dialog){
@@ -761,28 +751,11 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     updateToggle();return control;
   }
   let entryDraft=null;
-  function closeInlineEditor(repaint=true){
-    if(!inlineEditing)return;
-    entryDraft?.close();entryDraft=null;
-    const {host}=inlineEditing;
-    entryDialog.append(entryForm);host.remove();inlineEditing=null;
-    if(expanded?.panel){const main=expanded.panel.querySelector(".inline-entry-main");if(main)main.hidden=false;}
-    editing=null;editingKind=null;baseline="";
-    if(repaint)render();
-  }
-  function finishEditor(){
-    if(inlineEditing)closeInlineEditor(false);
-    else entryDialog.close();
-  }
   function openEditor(kind,record=null){
     if(!canEdit()||busy)return;
     if(directoryDrafts[kind]){status("請先儲存或取消名錄排序。",true);return;}
-    const inline=!!record&&(kind==="industries"||kind==="events");
-    if(inlineEditing){
-      if(inlineEditing.kind===kind&&inlineEditing.id===(record?.id||null)){entryForm.querySelector("input,textarea")?.focus();return;}
-      if(!mayClose("entryEditor"))return;
-    }
-    closeInlineEditor(false);entryDraft?.close();entryDraft=null;
+    if(entryDialog.open)return;
+    entryDraft?.close();entryDraft=null;
     editing=record;editingKind=kind;busy=false;formStatus();
     const root=$("entryFields");root.replaceChildren();branchEditor=null;
     $("entryEditorTitle").textContent=(record?"編輯":"新增")+ITEM_NAMES[kind];
@@ -815,16 +788,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     entryDraft=bindTextDraft({form:entryForm,key:draftKey(kind,record?.id||null),
       read:()=>editorValues(kind),
       write:values=>{for(const [key] of fieldsFor(kind))setMentionValue(entryForm.elements[key],values[key]||"");if(kind==="industries"){try{branchEditor.write(JSON.parse(values.branches||"[]"));}catch{branchEditor.write(industryBranches(record));}}}});
-    if(!inline){openEditorAtTop(entryDialog,{newRecord:!record});return;}
-    const host=node("section","inline-archive-editor"+(record?"":" inline-new-editor")),header=node("div","inline-editor-header");
-    const label=(record?"編輯":"新增")+ITEM_NAMES[kind];
-    header.append(node("h3","",label),btn("取消","button button-outline",()=>{if(mayClose("entryEditor"))closeInlineEditor();}));
-    host.append(header,entryForm);host.setAttribute("aria-label",label);
-    inlineEditing={kind,id:record?.id||null,host};
-    recordSearch.value="";setEventSearchOpen(false,false);syncSearchIndicator();
-    if(record&&(!expanded||expanded.kind!==kind||expanded.id!==record.id))expanded={kind,id:record.id,panel:null,record:null,editable:null};
-    render();
-    scrollInlineEditorToTop(host,header);
+    openEditorAtTop(entryDialog);
   }
   function mayClose(id){
     if(id==="mapArtEditor")return map.mayCloseArt();
@@ -852,23 +816,25 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       const result=await api("/api/"+kind,{method:"POST",body});
       entryDraft?.complete();entryDraft=null;
       const record={...editing,...body,id:result.id,created_at:editing?.created_at||new Date().toISOString()};
-      const inline=Boolean(inlineEditing),creating=!editing;
+      const creating=!editing;
       list[kind]=[...(list[kind]||[]).filter(e=>e.id!==record.id),record];
       status(ITEM_NAMES[kind]+"資料已儲存。");
       await refresh(kind,{keepCachedOnError:true});
       const updated=list[kind]?.find(e=>e.id===record.id)||record;
       if(!list[kind]?.some(e=>e.id===record.id))list[kind]=[...(list[kind]||[]),record];
-      finishEditor();
-      if(creating){editing=null;editingKind=null;baseline="";render();return;}
-      if(kind==="industries"&&categorySelections.industries.includes(":")){const field=categorySelections.industries.split(":")[0];if(["owner","location"].includes(field))categorySelections.industries=field+":"+categoryValue(preview(updated[field]||""));}
-      if(inline){
-        recordSearch.value="";syncSearchIndicator();
-        if(expanded?.id!==record.id){clearExpanded();expanded={kind,id:record.id,panel:null,record:null,editable:null};}
-        render();
-        if(active===kind&&expanded?.panel)expanded.panel.scrollIntoView({block:"nearest",behavior:"smooth"});
-      }else{
-        render();showEntry(kind,updated);
+      if(!creating){
+        for(const dialog of profileDialogs()){
+          const current=profileRecords.get(dialog);
+          if(!dialog.open||current?.kind!==kind||current.record.id!==updated.id)continue;
+          const scroll=dialog.scrollTop,comment=profileComments.get(dialog)?.field,draft=comment?getMentionValue(comment):"";
+          renderEntry(kind,updated,dialog.querySelector(".dialog-body"),false);
+          const field=profileComments.get(dialog)?.field;if(field&&draft)setMentionValue(field,draft);
+          dialog.scrollTop=scroll;
+        }
       }
+      render();entryDialog.close();
+      editing=null;editingKind=null;baseline="";
+
     }
     catch(err){formStatus(err.message,true);if(err.status===401)onUnauthorized();}
     finally{controls.forEach(el=>el.disabled=false);busy=false;$("saveEntry").disabled=false;}
@@ -876,17 +842,23 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   $("deleteEntry").addEventListener("click",async()=>{
     if(!editing||busy||!canEdit()||!confirm("確定刪除此"+ITEM_NAMES[editingKind]+"？"+(editingKind==="events"?"留言也會一併刪除。":"")))return;
     busy=true;const kind=editingKind;formStatus("正在刪除…");
-    try{await api("/api/"+kind+"/"+editing.id,{method:"DELETE"});entryDraft?.complete();entryDraft=null;finishEditor();status(ITEM_NAMES[kind]+"已刪除。");await refresh(kind);}
+    try{
+      const id=editing.id;await api("/api/"+kind+"/"+id,{method:"DELETE"});
+      entryDraft?.complete();entryDraft=null;list[kind]=(list[kind]||[]).filter(e=>e.id!==id);
+      status(ITEM_NAMES[kind]+"已刪除。");await refresh(kind,{keepCachedOnError:true});render();
+      entryDialog.close();
+      for(const dialog of profileDialogs()){const current=profileRecords.get(dialog);if(dialog.open&&current?.kind===kind&&current.record.id===id)dialog.close();}
+      editing=null;editingKind=null;baseline="";
+    }
     catch(err){formStatus(err.message,true);if(err.status===401)onUnauthorized();}
     finally{busy=false;}
   });
-  entryDialog.addEventListener("close",()=>{if(!entryDialog.open&&!inlineEditing){entryDraft?.close();entryDraft=null;}});
+  entryDialog.addEventListener("close",()=>{if(!entryDialog.open){entryDraft?.close();entryDraft=null;editing=null;editingKind=null;baseline="";}});
   for(const dialog of profileDialogs())dialog.addEventListener("close",()=>{if(!dialog.open){profileRecords.delete(dialog);profileComments.delete(dialog);}});
   recordSearch.addEventListener("input",()=>{syncSearchIndicator();render();});
   function cancelPageAction(){
     if(active==="map")return map.cancelAction();
     if(active==="characters"||active==="scenes")return false;
-    if(inlineEditing){if(mayClose("entryEditor"))closeInlineEditor();return true;}
     if(!eventSearchPanel.hidden){
       recordSearch.value="";syncSearchIndicator();setEventSearchOpen(false);render();return true;
     }
@@ -906,9 +878,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     return false;
   }
   function cancelModalEditor(){
-    const original=editing,kind=editingKind;
     entryDraft?.close();entryDraft=null;entryDialog.close();editing=null;editingKind=null;baseline="";
-    if(original&&kind)showEntry(kind,original);
   }
   $("newArchiveEntry").addEventListener("click",()=>{if(active==="scenes")scenes.openEditor();else if(active!=="characters"&&active!=="map")openEditor(active);});
   return {activate,leaveForWelcome,render,mayClose,cancelOrder,cancelPageAction,cancelModalEditor,cancelCategoryMenu:()=>false,refresh,refreshMap:map.refresh,lookupCity,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};

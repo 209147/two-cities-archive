@@ -569,13 +569,13 @@ body :is(textarea:not([readonly]):not([disabled]),input:not([readonly]):not([dis
 .map-hotspot.map-custom-label{width:max-content!important;height:auto!important;min-height:18px;padding:3px 7px;background:#d8bd87;border:1px solid #624b29;border-radius:4px;box-shadow:0 2px 7px #0009;font-size:clamp(9px,1.6cqw,19px);text-shadow:none;color:#211b13}
 .map-hotspot.map-custom-label:hover,.map-hotspot.map-custom-label.is-selected{background:#f6d99d}
 
-/* New records share the same unobtrusive modal transition. */
-dialog.new-record-dialog{opacity:0;transition:opacity .2s ease,display .2s allow-discrete,overlay .2s allow-discrete}
-dialog.new-record-dialog[open]{opacity:1}
-dialog.new-record-dialog::backdrop{opacity:0;transition:opacity .2s ease,display .2s allow-discrete,overlay .2s allow-discrete}
-dialog.new-record-dialog[open]::backdrop{opacity:1}
-@starting-style{dialog.new-record-dialog[open],dialog.new-record-dialog[open]::backdrop{opacity:0}}
-@media(prefers-reduced-motion:reduce){dialog.new-record-dialog,dialog.new-record-dialog::backdrop{transition:none}}
+/* New and edited records share the same unobtrusive modal transition. */
+dialog.archive-editor-dialog{opacity:0;transition:opacity .2s ease,display .2s allow-discrete,overlay .2s allow-discrete}
+dialog.archive-editor-dialog[open]{opacity:1}
+dialog.archive-editor-dialog::backdrop{opacity:0;transition:opacity .2s ease,display .2s allow-discrete,overlay .2s allow-discrete}
+dialog.archive-editor-dialog[open]::backdrop{opacity:1}
+@starting-style{dialog.archive-editor-dialog[open],dialog.archive-editor-dialog[open]::backdrop{opacity:0}}
+@media(prefers-reduced-motion:reduce){dialog.archive-editor-dialog,dialog.archive-editor-dialog::backdrop{transition:none}}
 .map-place-modal-form .block-label:first-child{margin-top:0}
 
 .industry-branch-editor{margin-top:18px;border-top:1px solid var(--border);padding-top:14px}

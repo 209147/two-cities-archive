@@ -1,11 +1,11 @@
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 // Dialogs retain their scroll position between opens. Reset after native
 // autofocus so each new editing session starts at the first fields.
-export function openEditorAtTop(dialog,{newRecord=false}={}){
-  dialog.classList.toggle("new-record-dialog",newRecord);
-  if(newRecord){
-    const x=window.scrollX,y=window.scrollY;
-    dialog.addEventListener("close",()=>{if(!dialog.open)window.scrollTo({left:x,top:y,behavior:"instant"});},{once:true});
+export function openEditorAtTop(dialog,{win=globalThis.window}={}){
+  dialog.classList.add("archive-editor-dialog");
+  if(win){
+    const x=win.scrollX,y=win.scrollY;
+    dialog.addEventListener("close",()=>{if(!dialog.open)win.scrollTo({left:x,top:y,behavior:"instant"});},{once:true});
   }
   archiveModalScroll.open(dialog);
   dialog.querySelector(".dialog-header button")?.focus({preventScroll:true});
