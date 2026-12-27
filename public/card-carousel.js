@@ -5,7 +5,7 @@ export function swipePhotoStep(dx,dy){
 }
 
 // A card has its own position and only starts a timer on mouse hover.
-export function createCardCarousel({count,display,active=()=>true,canAdvance=()=>true,schedule=setInterval,cancel=clearInterval,interval=1500}){
+export function createCardCarousel({count,display,active=()=>true,canAdvance=()=>true,schedule=setInterval,cancel=clearInterval,interval=2000}){
   let index=0,timer=null;
   function select(next){
     if(next===index)return;

@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createCardCarousel,swipePhotoStep,installCardCarousel} from "../public/card-carousel.js";
 
-test("hover starts one 1.5-second timer, cycles in order, resets on exit",()=>{
+test("hover starts one 2-second timer, cycles in order, resets on exit",()=>{
   let tick,started=0,canceled=0;
   const frames=[];
-  const c=createCardCarousel({count:3,display:i=>frames.push(i),schedule:(fn,ms)=>{assert.equal(ms,1500);started++;tick=fn;return 1;},cancel:id=>{assert.equal(id,1);canceled++;}});
+  const c=createCardCarousel({count:3,display:i=>frames.push(i),schedule:(fn,ms)=>{assert.equal(ms,2000);started++;tick=fn;return 1;},cancel:id=>{assert.equal(id,1);canceled++;}});
   c.start();c.start();assert.equal(started,1);
   tick();tick();tick();tick();c.stop();
   assert.deepEqual(frames,[1,2,0,1,0]);assert.equal(canceled,1);
@@ -48,7 +48,7 @@ test("desktop hover works even with reduced animations and warms the next photo"
     const img={classList:{add(){},remove(){}},setAttribute(){},getBoundingClientRect(){},remove(){},addEventListener:(name,fn)=>events[name]=fn,set src(value){this.url=value;created.push(value);events.load();}};
     return img;
   }};
-  const win={matchMedia:query=>({matches:query.includes("reduce")||query.includes("any-hover")}),setInterval(fn,ms){assert.equal(ms,1500);tick=fn;timers++;return 1;},clearInterval(){clears++;},setTimeout(fn){fn();}};
+  const win={matchMedia:query=>({matches:query.includes("reduce")||query.includes("any-hover")}),setInterval(fn,ms){assert.equal(ms,2000);tick=fn;timers++;return 1;},clearInterval(){clears++;},setTimeout(fn){fn();}};
   installCardCarousel(card,portrait,[{url:"cover"},{url:"second",mime:"image/gif"}],{prepareImage(){},win,doc});
   handlers.pointerenter({pointerType:"mouse"});handlers.mouseenter();handlers.pointermove({pointerType:"mouse"});
   assert.equal(timers,1);assert.deepEqual(created,["second"]);assert.equal(shown.length,0);
