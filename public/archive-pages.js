@@ -1,7 +1,7 @@
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261227-map-no-area-buttons";
+import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261227-escape-layout";
 import {openEditorAtTop,scrollInlineEditorToTop} from "./editor-position.js?v=20261227-modal-scroll";
-import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
+import {enhanceSelect} from "./select-menu.js?v=20261227-escape-layout";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261227-cross-archive";
 
@@ -411,15 +411,11 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     draw();intro.append(heading,node("p","record-meta",groups?"點選集團展開，拖曳或點選卡片調整分類內的順序。":"拖曳卡片，或點選卡片再點目標位置。"));actions.append(cancel,save);toolbar.append(intro,actions);panel.append(toolbar,rows,message);return panel;
   }
   const orderCancel=new WeakMap();
-  document.addEventListener("keydown",e=>{
-    if(e.key!=="Escape"||e.defaultPrevented)return;
-    const dialog=e.target.closest?.("dialog[open]");
-    if(!dialog&&document.querySelector("dialog[open]"))return;
-    const scope=dialog||document;
+  function cancelOrder(scope=document){
     const panel=[...scope.querySelectorAll(".order-panel")].find(p=>p.getClientRects().length&&orderCancel.has(p));
-    if(!panel)return;
-    e.preventDefault();e.stopPropagation();orderCancel.get(panel)();
-  });
+    if(!panel)return false;
+    orderCancel.get(panel)();return true;
+  }
   function directoryOrderLabel(kind){return kind==="events"?"調整事件時間線順序":"調整"+ITEM_NAMES[kind]+"名錄順序";}
   function openDirectoryOrder(){
     const kind=active;
@@ -872,8 +868,34 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   });
   for(const dialog of profileDialogs())dialog.addEventListener("close",()=>{if(!dialog.open){profileRecords.delete(dialog);profileComments.delete(dialog);}});
   recordSearch.addEventListener("input",()=>{syncSearchIndicator();render();});
-  recordSearch.addEventListener("keydown",e=>{if(active!=="characters"&&e.key==="Escape"){e.preventDefault();setEventSearchOpen(false);}});
+  function cancelPageAction(){
+    if(active==="map")return map.cancelAction();
+    if(active==="characters")return false;
+    if(inlineEditing){if(mayClose("entryEditor"))closeInlineEditor();return true;}
+    if(!eventSearchPanel.hidden){
+      recordSearch.value="";syncSearchIndicator();setEventSearchOpen(false);render();return true;
+    }
+    if(expanded){
+      if(canCloseExpanded()){
+        const id=expanded.id;clearExpanded();render();
+        [...$("recordList").querySelectorAll("[data-entry-id]")].find(card=>card.dataset.entryId===id)?.focus({preventScroll:true});
+      }
+      return true;
+    }
+    if(recordSearch.value){recordSearch.value="";syncSearchIndicator();render();return true;}
+    if(active==="industries"){
+      const group=document.activeElement?.closest(".archive-category-panel");
+      const heading=group?.querySelector(".industry-group-heading[aria-expanded=true]");
+      if(heading&&!heading.disabled){heading.click();return true;}
+    }
+    return false;
+  }
+  function cancelModalEditor(){
+    const original=editing,kind=editingKind;
+    entryDialog.close();editing=null;editingKind=null;baseline="";
+    if(original&&kind)showEntry(kind,original);
+  }
   $("newArchiveEntry").addEventListener("click",()=>{if(active!=="characters"&&active!=="map")openEditor(active);});
-  return {activate,leaveForWelcome,render,mayClose,refresh,refreshMap:map.refresh,lookupCity,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
+  return {activate,leaveForWelcome,render,mayClose,cancelOrder,cancelPageAction,cancelModalEditor,cancelCategoryMenu:()=>categoryMenu.dismiss(),refresh,refreshMap:map.refresh,lookupCity,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
 }
 

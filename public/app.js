@@ -1,3 +1,4 @@
+import {handleArchiveEscape} from "./archive-escape.js?v=20261227-escape-layout";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {hasArchiveValue,showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {installCardCarousel} from "./card-carousel.js?v=20261227-gif-carousel-background";
@@ -5,9 +6,9 @@ import {initBackToTop} from "./back-to-top.js?v=20261227-compact-top";
 import {openEditorAtTop} from "./editor-position.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
-import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
-import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261227-map-no-area-buttons";
-import {initArchiveNavigation} from "./archive-navigation.js?v=20261227-map-reading";
+import {enhanceSelect} from "./select-menu.js?v=20261227-escape-layout";
+import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261227-escape-layout";
+import {initArchiveNavigation} from "./archive-navigation.js?v=20261227-escape-layout";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
 (() => {
@@ -475,8 +476,10 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   }
   async function remove(){
     if(!state.editing||state.saving||!confirm("確定刪除此人物及所有照片？此操作無法復原。"))return;
+    state.saving=true;$("saveCharacter").disabled=$("deleteCharacter").disabled=true;
     try{await api("/api/characters/"+encodeURIComponent(state.editing),{method:"DELETE"});$("editDialog").close();status("人物已刪除。");await refresh();}
     catch(e){formStatus(e.message,true);}
+    finally{state.saving=false;$("saveCharacter").disabled=$("deleteCharacter").disabled=false;}
   }
   function syncSearchIndicator(){
     const active=Boolean($("search").value.trim()),toggle=$("searchToggle");
@@ -490,7 +493,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   $("characterOrderButton").addEventListener("click",openCharacterOrder);
   $("searchToggle").addEventListener("click",()=>setSearchOpen($("searchPanel").hidden));
   $("search").addEventListener("input",()=>{syncSearchIndicator();render();});
-  $("search").addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();setSearchOpen(false);}});
+
   $("group").addEventListener("change",render);
   $("reset").addEventListener("click",()=>{$("search").value="";syncSearchIndicator();render();$("search").focus();});
   $("initialNav")?.addEventListener("click",()=>{location.hash="#edit";});
@@ -529,6 +532,13 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       const f=state.frameDraft,p=f.photo;
       if((f.frameX!==frameValue(p.frameX)||f.frameY!==frameValue(p.frameY)||f.frameZoom!==zoomValue(p.frameZoom))&&!confirm("尚未套用取景，確定關閉？"))return;
     }
+    if(dialog.id==="entryEditor"){archivePages.cancelModalEditor();return;}
+    if(dialog.id==="editDialog"){
+      const original=state.characters.find(c=>c.id===state.editing);
+      dialog.close();state.editing=null;state.editBaseline=null;
+      if(original)showDetail(original);
+      return;
+    }
     dialog.close();
   }
   document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>requestClose($(b.dataset.close))));
@@ -537,7 +547,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     const outside=e=>{const r=dialog.getBoundingClientRect();return e.target===dialog&&(e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom);};
     dialog.addEventListener("pointerdown",e=>{outsideDown=outside(e);});
     dialog.addEventListener("click",e=>{if(outsideDown&&outside(e))requestClose(dialog);outsideDown=false;});
-    dialog.addEventListener("cancel",e=>{e.preventDefault();requestClose(dialog);});
+    dialog.addEventListener("cancel",e=>{e.preventDefault();if(!archivePages.cancelOrder(dialog))requestClose(dialog);});
   }
   $("prevPhoto").addEventListener("click",()=>stepLightbox(-1));
   $("nextPhoto").addEventListener("click",()=>stepLightbox(1));
@@ -546,7 +556,28 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   $("lightbox").addEventListener("keydown",event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();stepLightbox(event.key==="ArrowLeft"?-1:1);}});
   const archivePages=initArchivePages({api,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,openProfile:(dialog,render)=>profileStack.open(dialog,render),activeProfiles:()=>profileStack.active(),renderCharacterCard:card,cancelCharacterOrder:()=>{if(characterOrderDraft){closeCharacterOrder();render();}},resetCharacterSearch:()=>{$("search").value="";syncSearchIndicator();setSearchOpen(false,false);render();},onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["entryEditor","entryDetail","entryDetail2"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   initBackToTop($("backToTop"));
-  initArchiveNavigation({activate:archivePages.activate});
+  const navigation=initArchiveNavigation({activate:archivePages.activate});
+  document.addEventListener("keydown",event=>handleArchiveEscape(event,[
+    ()=>{
+      const dialog=archiveModalScroll.active();
+      if(!dialog)return false;
+      if(!archivePages.cancelOrder(dialog))requestClose(dialog);
+      return true;
+    },
+    ()=>navigation.cancelMenu(),
+    ()=>groupMenu.dismiss()||archivePages.cancelCategoryMenu(),
+    ()=>{
+      if($("archiveShell").hidden||$("gate").hidden)return false;
+      if(!$("loginForm").querySelector("button").disabled){$("password").value="";location.hash="";}return true;
+    },
+    ()=>archivePages.cancelOrder(),
+    ()=>archivePages.cancelPageAction(),
+    ()=>{
+      if($("archiveShell").hidden||$("characterPanel").hidden||$("archive").hidden)return false;
+      if($("searchPanel").hidden&&!$("search").value)return false;
+      $("search").value="";syncSearchIndicator();setSearchOpen(false);render();return true;
+    }
+  ]));
   window.addEventListener("hashchange",syncMode);
   (async()=>{try{await syncMode();await Promise.all([...["factions","industries","events"].map(kind=>archivePages.refresh(kind)),archivePages.refreshMap()]);await refresh();}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0,true),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();

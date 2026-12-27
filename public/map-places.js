@@ -289,5 +289,12 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     appendMapBusinessRelations(detail,place,places,data(),openRecord);
     panel.append(detail);
   }
-  return {render,refresh,mayLeave,directory};
+  function cancelAction(){
+    if(panel.hidden)return false;
+    if(editing){if(mayLeave()){render();panel.querySelector(".map-place-detail")?.focus({preventScroll:true});}return true;}
+    if(mapZoom.scale>1){mapZoom=defaultMapZoom();render();return true;}
+    if(selected){closeDetail();return true;}
+    return false;
+  }
+  return {render,refresh,mayLeave,directory,cancelAction};
 }

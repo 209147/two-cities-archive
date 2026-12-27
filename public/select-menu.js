@@ -64,5 +64,5 @@ export function enhanceSelect(select){
   select.addEventListener("change",()=>{close(false);sync();});
   new MutationObserver(()=>{close(false);sync();}).observe(select,{childList:true,subtree:true,attributes:true});
   sync();
-  return {sync,focus:()=>trigger.focus({preventScroll:true}),hasFocus:()=>doc.activeElement===trigger,close:()=>close(false)};
+  return {sync,focus:()=>trigger.focus({preventScroll:true}),hasFocus:()=>doc.activeElement===trigger,close:()=>close(false),dismiss:()=>{if(menu.hidden||!wrap.getClientRects().length)return false;close(true);return true;}};
 }

@@ -469,3 +469,7 @@ html{scroll-padding-top:74px}
 html{scrollbar-gutter:stable}
 html:has(dialog[open]){overflow:hidden;overscroll-behavior:none}
 dialog.dialog{overscroll-behavior:contain}
+
+/* Give every archive masthead breathing room below the fixed navigation. */
+#archiveShell .hero{padding-top:42px}
+@media(max-width:580px){#archiveShell .hero{padding-top:25px}}

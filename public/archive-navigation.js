@@ -62,5 +62,5 @@ export function initArchiveNavigation({activate},doc=document,win=window){
     });
   });
   doc.addEventListener("pointerdown",e=>{if(!menu.hidden&&!$("archiveNavigation").contains(e.target))closeMenu();});
-  doc.addEventListener("keydown",e=>{if(e.key==="Escape"&&!menu.hidden){e.preventDefault();closeMenu(true);}});
+  return {cancelMenu:()=>{if(menu.hidden)return false;closeMenu(true);return true;}};
 }
