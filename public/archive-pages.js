@@ -212,17 +212,20 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     categorySelections[active]=categorySelect.value;render();categoryMenu.focus();
   });
   function categoryPanel(root,name,count,first,{collapse}={}){
-    const panel=node("section","group-panel archive-category-panel"),heading=node("div","group-title"),left=node("span","",name),right=node("div","group-title-actions");
+    const panel=node("section","group-panel archive-category-panel"),heading=node(collapse?"button":"div","group-title"+(collapse?" industry-group-heading":"")),left=node("span","",name),right=node(collapse?"span":"div","group-title-actions");
     if(count>0)left.append(document.createTextNode(" "),node("small","",count+" 筆"+ITEM_NAMES[active]));
     if(first&&active==="factions")right.append(categoryControl);
     if(collapse){
-      const toggle=btn("","button industry-group-toggle",collapse.toggle);
-      toggle.id=collapse.id+"-toggle";
-      toggle.setAttribute("aria-label",(collapse.closed?"展開":"收合")+name);
-      toggle.setAttribute("aria-expanded",String(!collapse.closed));
-      toggle.setAttribute("aria-controls",collapse.id);
-      toggle.disabled=collapse.disabled;
-      toggle.append(node("span","industry-group-chevron"));right.append(toggle);
+      heading.type="button";
+      heading.id=collapse.id+"-toggle";
+      heading.setAttribute("aria-label",(collapse.closed?"展開":"收合")+name);
+      heading.setAttribute("aria-expanded",String(!collapse.closed));
+      heading.setAttribute("aria-controls",collapse.id);
+      heading.disabled=collapse.disabled;
+      heading.addEventListener("click",collapse.toggle);
+      const indicator=node("span","button industry-group-toggle");
+      indicator.setAttribute("aria-hidden","true");
+      indicator.append(node("span","industry-group-chevron"));right.append(indicator);
     }
     heading.append(left,right);panel.append(heading);root.append(panel);return panel;
   }
