@@ -5,6 +5,7 @@ import {initScenes} from "./scenes.js?v=20261228-all-editors";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations} from "./map-places.js?v=20261228-all-editors";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
+import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261227-cross-archive";
 
@@ -242,6 +243,21 @@ export function relatedEventParts(value,entries,currentId){
     return (whole?[line]:line.split(/([、，,；;])/)).map(text=>({text,record:findNamedEntry(candidates,text,"title")}));
   });
 }
+// The site uses a shared editor password, so read receipts belong to the browser.
+export function createEventCommentReadStore(storage){
+  const memory=new Map(),key=id=>"two-cities:event-comments-read:"+id;
+  function read(id){
+    try{const raw=storage?.getItem(key(id));if(raw){const saved=JSON.parse(raw);if(Array.isArray(saved))return new Set(saved);}}catch{}
+    return memory.get(id)||new Set();
+  }
+  return {
+    unread(id,comments){const seen=read(id);return comments.some(c=>!seen.has(c.id));},
+    markRead(id,comments){
+      const seen=new Set(comments.map(c=>c.id));memory.set(id,seen);
+      try{storage?.setItem(key(id),JSON.stringify([...seen]));}catch{}
+    }
+  };
+}
 const $=id=>document.getElementById(id);
 const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
@@ -255,6 +271,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   const targets=()=>[...characters(),...["factions","industries","events"].flatMap(kind=>(list[kind]||[]).map(record=>({id:record.id,name:nameOf(kind,record),kind:({factions:"faction",industries:"industry",events:"event"})[kind]})))];
   const display=value=>decodeMentions(value||"",targets()).text;
   const profileRecords=new WeakMap(),profileComments=new WeakMap();
+  const commentsDialog=$("eventCommentsDialog");let commentPopup=null;
+  let commentStorage;try{commentStorage=window.localStorage;}catch{}
+  const commentRead=createEventCommentReadStore(commentStorage);
   const profileDialogs=()=>[$("entryDetail"),$("entryDetail2")];
   function preview(value){
     const decoded=decodeMentions(value||"",targets()),refs=findMentions(decoded.text,targets(),decoded.refs);
@@ -684,15 +703,14 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     openProfile(dialog,()=>{
       profileRecords.set(dialog,{kind,record});
       dialog.querySelector(".dialog-header h2").textContent=titleFor(kind);
-      if(kind==="map"){profileComments.delete(dialog);renderPlaceProfile(record,dialog.querySelector(".dialog-body"));}
+      if(kind==="map"){retireCommentProfile(dialog);renderPlaceProfile(record,dialog.querySelector(".dialog-body"));}
       else renderEntry(kind,record,dialog.querySelector(".dialog-body"),false);
     });
   }
   function renderEntry(kind,record,container,inline){
     const dialog=inline?null:container.closest("dialog");
     if(inline){detailGeneration++;commentField=null;commentBusy=false;}
-    else {profileRecords.set(dialog,{kind,record});profileComments.delete(dialog);}
-    const generation=detailGeneration;
+    else {retireCommentProfile(dialog);profileRecords.set(dialog,{kind,record});}
     container.replaceChildren();
     const root=inline?node("div","inline-entry-main"+(kind==="events"?" inline-event-main":"")):container;
     if(root!==container)container.append(root);
@@ -702,7 +720,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       collapse.setAttribute("aria-label","收合"+ITEM_NAMES[kind]+" "+nameOf(kind,record));heading.append(collapse);
     }
     if(kind!=="events"&&record.type)heading.append(node("p","entry-type",record.type));
-    if(kind==="events")heading.append(node("p","entry-type",record.time));
+    if(kind==="events"){
+      heading.append(node("p","entry-type",record.time));
+      if(canEdit()&&!inline){heading.classList.add("event-entry-heading");attachCommentButton(heading,record,dialog);}
+    }
     root.append(heading);
     if(kind==="factions"){
       const basics=meta(root,[["成立時間",record.established],["活動範圍",record.base],["現任首領",autoLeaderMentions(record.leader,characters())]]);
@@ -752,22 +773,81 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       section(root,"其他相關",record.otherRelated);
     }
     if(canEdit()){const actions=node("div","form-actions");actions.append(btn("編輯"+ITEM_NAMES[kind],"button button-gold",()=>{if(inline?commentBusy:profileComments.get(dialog)?.busy)return;if(orderBusy||dialog?.querySelector(".order-panel")){status("請先儲存或取消成員排序。",true);return;}openEditor(kind,record);}));root.append(actions);}
-    if(kind==="events"&&canEdit())appendComments(container,record,generation,dialog);
   }
-  async function appendComments(root,record,generation,dialog){
-    const context={busy:false,field:null};
-    if(dialog)profileComments.set(dialog,context);
-    const valid=()=>dialog?dialog.open&&profileComments.get(dialog)===context:generation===detailGeneration;
-    const isBusy=()=>dialog?context.busy:commentBusy;
-    const setBusy=value=>{if(dialog)context.busy=value;else if(valid())commentBusy=value;};
-    const block=node("section","section-block event-comments"),heading=node("h3","","留言版"),items=node("div","comment-list");block.append(heading,items);root.append(block);
+  function retireCommentProfile(dialog){
+    const context=profileComments.get(dialog);
+    if(commentPopup&&commentPopup===context)closeEventComments();
+    profileComments.delete(dialog);
+  }
+  function closeEventComments(){
+    if(commentsDialog.open)commentsDialog.close();
+    if(commentPopup){commentPopup.field=null;commentPopup.busy=false;commentPopup=null;}
+  }
+  function commentContextValid(context){
+    return canEdit()&&context.owner.open&&profileComments.get(context.owner)===context;
+  }
+  function setCommentBadge(context,comments){
+    context.badge.hidden=!commentRead.unread(context.record.id,comments);
+    context.button.setAttribute("aria-label",context.badge.hidden?"留言版":"留言版，有新留言");
+  }
+  async function refreshCommentBadge(context){
+    if(!commentContextValid(context)||context.checking||commentPopup===context)return;
+    context.checking=true;
+    try{
+      const data=await api("/api/events/"+context.record.id+"/comments");
+      if(commentContextValid(context)&&commentPopup!==context)setCommentBadge(context,data.comments||[]);
+    }catch(e){if(e.status===401&&commentContextValid(context))onUnauthorized();}
+    finally{context.checking=false;}
+  }
+  function attachCommentButton(heading,record,owner){
+    const context={record,owner,busy:false,field:null,checking:false};
+    const button=btn("","button button-outline event-comment-button",()=>openEventComments(context));
+    const icon=node("span","event-comment-icon"),badge=node("span","event-comment-badge","!");
+    icon.setAttribute("aria-hidden","true");badge.setAttribute("aria-hidden","true");badge.hidden=true;
+    button.append(icon,node("span","","留言版"),badge);
+    button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","eventCommentsDialog");button.setAttribute("aria-label","留言版");
+    Object.assign(context,{button,badge});profileComments.set(owner,context);heading.append(button);
+    // openProfile renders before showModal; wait until the profile is visible.
+    queueMicrotask(()=>refreshCommentBadge(context));
+  }
+  function openEventComments(context){
+    if(!commentContextValid(context))return;
+    if(commentsDialog.open){
+      if(!mayClose("eventCommentsDialog"))return;
+      closeEventComments();
+    }
+    commentPopup=context;context.field=null;context.busy=false;context.openToken=Symbol();
+    $("eventCommentsTitle").textContent="留言版｜"+context.record.title;
+    const root=$("eventCommentsContent");root.replaceChildren();
+    archiveModalScroll.open(commentsDialog);commentsDialog.scrollTop=0;
+    appendComments(root,context);
+  }
+  commentsDialog.addEventListener("close",()=>{
+    if(!commentsDialog.open&&commentPopup){const context=commentPopup;commentPopup=null;context.field=null;context.busy=false;refreshCommentBadge(context);}
+  });
+  function refreshOpenCommentBadges(){
+    if(document.hidden||!canEdit())return;
+    for(const dialog of profileDialogs()){const context=profileComments.get(dialog);if(context)refreshCommentBadge(context);}
+  }
+  window.setInterval(refreshOpenCommentBadges,20000);
+  document.addEventListener("visibilitychange",refreshOpenCommentBadges);
+  window.addEventListener("focus",refreshOpenCommentBadges);
+  async function appendComments(root,context){
+    const record=context.record,token=context.openToken;
+    const valid=()=>commentsDialog.open&&commentPopup===context&&context.openToken===token&&commentContextValid(context);
+    const isBusy=()=>context.busy;
+    const setBusy=value=>{if(valid())context.busy=value;};
+    const block=node("section","event-comments"),items=node("div","comment-list");block.append(items);root.append(block);
     const commentStatus=node("p","form-status");items.textContent="正在載入留言…";
     async function loadComments(){
       try{
         const data=await api("/api/events/"+record.id+"/comments");if(!valid())return;
+        const comments=data.comments||[];
+        if(archiveModalScroll.active()===commentsDialog&&!document.hidden)commentRead.markRead(record.id,comments);
+        setCommentBadge(context,comments);
         items.replaceChildren();
-        if(!data.comments?.length){items.append(node("p","record-meta","目前尚無留言。"));return;}
-        for(const c of data.comments){
+        if(!comments.length){items.append(node("p","record-meta","目前尚無留言。"));return;}
+        for(const c of comments){
           const row=node("article","event-comment"),top=node("div","comment-heading");top.append(node("time","record-meta",new Date(c.created_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false})));
           if(canEdit())top.append(btn("刪除","quiet-link comment-delete",async()=>{
             if(isBusy()||!canEdit()||!confirm("確定刪除這則留言？"))return;
@@ -781,7 +861,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       const form=node("form","comment-form"),body=node("textarea"),bodyLabel=node("label","block-label","留言");
       body.name="commentBody";body.rows=3;body.maxLength=8000;body.required=true;body.spellcheck=false;body.placeholder="輸入留言";bodyLabel.append(body);
       const submit=node("button","button button-gold","送出留言");submit.type="submit";
-      form.append(bodyLabel,submit,commentStatus);block.append(form);if(dialog)context.field=body;else commentField=body;initMentionEditor(body);setMentionValue(body,"");
+      form.append(bodyLabel,submit,commentStatus);block.append(form);context.field=body;initMentionEditor(body);setMentionValue(body,"");
       form.addEventListener("submit",async e=>{
         e.preventDefault();if(isBusy()||!canEdit())return;
         const value=getMentionValue(body);if(!value)return;
@@ -882,9 +962,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(id==="mapPlaceEditor")return map.mayClosePlace();
     if(id==="sceneEditor")return scenes.mayClose();
     if(id==="entryEditor"){if(busy)return false;if(editingKind&&signature()!==baseline&&!confirm("尚有未正式儲存的修改，確定離開並保留文字草稿？"))return false;}
-    if(id==="entryDetail"||id==="entryDetail2"){
-      if(orderBusy)return false;
-      const context=profileComments.get($(id));
+    if(id==="eventCommentsDialog"||id==="entryDetail"||id==="entryDetail2"){
+      if(id!=="eventCommentsDialog"&&orderBusy)return false;
+      const context=id==="eventCommentsDialog"?commentPopup:profileComments.get($(id));
       if(context?.busy)return false;
       if(context?.field?.value.trim()&&!confirm("尚有未送出的留言，確定關閉？"))return false;
     }
@@ -941,7 +1021,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     finally{busy=false;}
   });
   entryDialog.addEventListener("close",()=>{if(!entryDialog.open){entryDraft?.close();entryDraft=null;editing=null;editingKind=null;baseline="";}});
-  for(const dialog of profileDialogs())dialog.addEventListener("close",()=>{if(!dialog.open){profileRecords.delete(dialog);profileComments.delete(dialog);}});
+  for(const dialog of profileDialogs())dialog.addEventListener("close",()=>{if(!dialog.open){profileRecords.delete(dialog);retireCommentProfile(dialog);}});
   recordSearch.addEventListener("input",()=>{syncSearchIndicator();render();});
   function cancelPageAction(){
     if(active==="map")return map.cancelAction();

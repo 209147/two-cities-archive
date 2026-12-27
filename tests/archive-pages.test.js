@@ -262,5 +262,32 @@ test("event timeline cards open the shared profile dialog instead of an inline d
   const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
   assert.match(source,/card=archiveCard\(kind,entry,\(\)=>showEntry\(kind,entry\)\);\s*article.append\(card\);timeline.append\(article\);/);
   assert.match(source,/if\(onClick\)\{card.addEventListener\("click",onClick\);card.setAttribute\("aria-haspopup","dialog"\);\}/);
-  assert.match(source,/if\(kind==="events"&&canEdit\(\)\)appendComments\(container,record,generation,dialog\);/);
+  assert.match(source,/attachCommentButton\(heading,record,dialog\)/);
+});
+
+test("event comment read receipts track comment IDs per event and browser",async()=>{
+  const {createEventCommentReadStore}=await import("../public/archive-pages.js");
+  const values=new Map(),storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
+  const c1={id:"a"},c2={id:"b"},store=createEventCommentReadStore(storage);
+  assert.equal(store.unread("event-1",[]),false);
+  assert.equal(store.unread("event-1",[c1]),true);
+  store.markRead("event-1",[c1]);
+  assert.equal(store.unread("event-1",[c1]),false);
+  assert.equal(store.unread("event-1",[c1,c2]),true);
+  assert.equal(store.unread("event-2",[c1]),true);
+  store.markRead("event-1",[c1,c2]);
+  const reload=createEventCommentReadStore(storage);
+  assert.equal(reload.unread("event-1",[c1,c2]),false);
+  assert.equal(reload.unread("event-1",[c2]),false);
+  assert.equal(createEventCommentReadStore().unread("event-1",[c1]),true);
+});
+test("event comment popup is a separate native dialog and shares the modal scroll router",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
+  assert.match(html,/<dialog id="eventCommentsDialog" class="dialog event-comments-dialog"/);
+  assert.match(html,/data-close="eventCommentsDialog"/);
+  assert.match(source,/archiveModalScroll.open\(commentsDialog\)/);
+  assert.match(source,/commentRead.markRead\(record.id,comments\)/);
+  assert.match(source,/button.setAttribute\("aria-controls","eventCommentsDialog"\)/);
 });
