@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#101a21">
 <title>雙城之下｜世界圖鑑</title>
-<link rel="stylesheet" href="./styles.css?v=20261228-music-player">
-<script type="module" src="./app.js?v=20261228-music-player"></script>
+<link rel="stylesheet" href="./styles.css?v=20261228-music-disc">
+<script type="module" src="./app.js?v=20261228-music-disc"></script>
 </head>
 <body spellcheck="false">
 <main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
@@ -81,7 +81,7 @@
 <aside id="musicPlayer" class="music-player" aria-label="背景音樂">
 <button type="button" id="musicToggle" class="music-toggle" aria-label="展開音樂播放器" aria-expanded="false" aria-controls="musicPanel"><span class="music-note" aria-hidden="true">♫</span><span class="music-playing-dot" aria-hidden="true"></span></button>
 <section id="musicPanel" class="music-panel" hidden>
-<div class="music-heading"><span class="music-symbol" aria-hidden="true">♪</span><div class="music-title-wrap"><span class="music-label">背景音樂</span><strong id="musicTitle">正在載入音樂…</strong></div><button type="button" id="musicCollapse" class="music-icon" title="縮小播放器" aria-label="縮小播放器">−</button></div>
+<div class="music-heading"><span class="music-symbol" aria-hidden="true">♪</span><div class="music-title-wrap"><strong id="musicTitle">正在載入音樂…</strong></div><button type="button" id="musicCollapse" class="music-icon" title="縮小播放器" aria-label="縮小播放器">−</button></div>
 <div class="music-progress"><input type="range" id="musicSeek" min="0" max="1000" value="0" step="1" aria-label="播放進度" disabled><div class="music-time"><span id="musicElapsed">0:00</span><span id="musicDuration">0:00</span></div></div>
 <div class="music-controls">
 <button type="button" id="musicShuffle" class="music-icon" aria-label="隨機播放" aria-pressed="false" title="隨機播放">⇄</button>

@@ -142,6 +142,10 @@ export function initMusicPlayer({api,canEdit,openDialog,onUnauthorized},doc=docu
   }
   $("musicToggle").addEventListener("click",()=>setPanel(true,true));
   $("musicCollapse").addEventListener("click",()=>setPanel(false,true));
+  // Capture clicks outside the player without stealing the clicked control's focus/action.
+  doc.addEventListener("click",event=>{
+    if(!panel.hidden&&!player.contains(event.target))setPanel(false);
+  },true);
   $("musicPlay").addEventListener("click",()=>{
     if(!current)return;
     if(playing()||playPending&&desired){desired=false;blocked=false;audio.pause();render();}

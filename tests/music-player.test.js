@@ -73,6 +73,17 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   assert.equal(audio.plays,1);assert.equal(audio.paused,true);assert.equal(audio.src,"/api/music/audio/a");
   doc.emit("click");await new Promise(resolve=>setImmediate(resolve));
   assert.equal(audio.plays,2);assert.equal(audio.paused,false);
+  const player=get("musicPlayer"),panel=get("musicPanel");
+  player.contains=target=>[player,panel,get("musicToggle"),get("musicPlay"),get("musicListToggle"),get("musicCollapse")].includes(target);
+  get("musicToggle").emit("click");
+  assert.equal(panel.hidden,false);
+  doc.emit("click",{target:get("musicToggle")});
+  assert.equal(panel.hidden,false);
+  doc.emit("click",{target:get("musicPlay")});
+  assert.equal(panel.hidden,false,"internal controls do not collapse player");
+  doc.emit("click",{target:new Element()});
+  assert.equal(panel.hidden,true,"outside click collapses the player");
+  assert.equal(get("musicToggle").hidden,false);
   get("musicToggle").emit("click");get("musicCollapse").emit("click");
   assert.equal(audio.loads,1);assert.equal(audio.paused,false);
   get("musicPlay").emit("click");doc.emit("click");await new Promise(resolve=>setImmediate(resolve));
