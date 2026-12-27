@@ -1,8 +1,9 @@
+import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-branches";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {initScenes} from "./scenes.js?v=20261228-all-editors";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261228-all-editors";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations} from "./map-places.js?v=20261228-all-editors";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261227-cross-archive";
@@ -72,6 +73,30 @@ export function filterCharacterCategory(entries,selection){
   const category=CHARACTER_CATEGORIES.find(([key])=>key===field);
   if(colon<0||!category)return {name:"全部人物",entries};
   return {name:value||"未設定"+category[1],entries:entries.filter(c=>categoryValue(c[field])===value)};
+}
+export function characterDirectoryGroups(entries,dimension,orders={}){
+  const sorted=orderCharacters(entries);
+  if(!["city","family","faction"].includes(dimension))return [{key:"",name:"全部人物",entries:sorted}];
+  const groups=new Map(),catalog=new Map((orders[dimension]||[]).map((name,i)=>[name,i]));
+  const last={city:"海外",family:"無家族",faction:"中立"}[dimension];
+  for(const person of sorted){
+    const key=categoryValue(person[dimension]);
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(person);
+  }
+  const rank=key=>!key?Infinity:key===last?1e9:catalog.get(key)??1e8;
+  return [...groups].sort(([a],[b])=>rank(a)-rank(b)||compareNames(a,b)).map(([key,entries])=>({key,name:key||"未分類",entries}));
+}
+export function industryCityGroups(entries,places){
+  const sorted=orderArchiveEntries("industries",entries),matched=new Set(),groups=[];
+  const cities=[...mapCityOptions(places).filter(p=>p.name!=="海外"),{name:"海外",city:""}];
+  for(const city of cities){
+    const records=mapBusinessRelations(city,places,{industries:sorted}).industries;
+    if(records.length){groups.push({name:city.name,entries:records});records.forEach(record=>matched.add(record));}
+  }
+  const unmatched=sorted.filter(record=>!matched.has(record));
+  if(unmatched.length)groups.push({name:"未分類",entries:unmatched});
+  return groups;
 }
 export function industryCategoryOptions(entries,format=value=>value){
   const options=[{value:"owner",label:"依集團／勢力"},{value:"location",label:"依所在地"},{value:"",label:"不分區"}];
@@ -177,7 +202,7 @@ const $=id=>document.getElementById(id);
 const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
 
-export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,openProfile,activeProfiles,renderCharacterCard,cancelCharacterOrder,resetCharacterSearch,onCounts,status,onUnauthorized,compressPhoto}){
+export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,openProfile,activeProfiles,renderCharacterCard,cancelCharacterOrder,resetCharacterSearch,renderCharacters,onCounts,status,onUnauthorized,compressPhoto}){
   const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={industries:"owner"};
   const collapsedIndustryGroups=new Set(),searchCollapsedIndustryGroups=new Set(),collapsedFactionGroups=new Set(),searchCollapsedFactionGroups=new Set();let lastIndustryQuery="",lastFactionQuery="";
   let active="characters",editing=null,editingKind=null,busy=false,baseline="",commentBusy=false,commentField=null,detailGeneration=0,orderBusy=false,expanded=null;
@@ -194,6 +219,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     return text;
   }
   const tabs=[...document.querySelectorAll("[data-tab]")],entryForm=$("entryForm"),entryDialog=$("entryEditor");
+  const industryGrouping=$("industryGrouping"),industryTransition=createGroupTransition($("recordList"));
   const recordSearch=$("recordSearch"),recordControls=recordSearch.parentElement,recordHeading=$("recordHeading");
   const titleLine=node("div","title-line"),searchButton=btn("","button search-toggle",()=>setEventSearchOpen(eventSearchPanel.hidden));
   const eventSearchPanel=node("div","search-panel"),searchRow=node("div","search-row"),searchBox=node("div","search");
@@ -208,6 +234,17 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized});
   const map=initMapPlaces({api,canEdit,data:allData,openRecord:showEntry,richText,initMentionEditor,setMentionValue,getMentionValue,status});
 
+  function characterGroupOrder(){
+    const [factions,families]=factionFamilyGroups(list.factions||[]);
+    return {city:mapCityOptions(map.directory()).map(p=>p.name),family:families.entries.map(e=>e.name),faction:factions.entries.map(e=>e.name)};
+  }
+  industryGrouping.addEventListener("click",event=>{
+    const button=event.target.closest("[data-industry-group]");
+    if(!button)return;
+    const selection=button.dataset.industryGroup;
+    if(selection===categorySelections.industries){industryTransition.cancel();return;}
+    industryTransition.run(()=>{categorySelections.industries=selection;render();});
+  });
   function categoryPanel(root,name,count,first,{collapse}={}){
     const panel=node("section","group-panel archive-category-panel"),heading=node(collapse?"button":"div","group-title"+(collapse?" industry-group-heading":"")),left=node("span","",name),right=node("div","group-title-actions");
     if(count>0)left.append(document.createTextNode(" "),node("small","",count+" 筆"+(active==="factions"?name:ITEM_NAMES[active])));
@@ -247,7 +284,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   function resetPageState(){
     if(active==="characters"){cancelCharacterOrder?.();resetCharacterSearch?.();}
     else if(directoryDrafts[active]){directoryDrafts[active].remove();delete directoryDrafts[active];}
-    clearExpanded();if(active==="industries"){collapsedIndustryGroups.clear();searchCollapsedIndustryGroups.clear();}if(active==="factions"){collapsedFactionGroups.clear();searchCollapsedFactionGroups.clear();}$("recordSearch").value="";
+    clearExpanded();if(active==="industries"){industryTransition.cancel();categorySelections.industries="owner";collapsedIndustryGroups.clear();searchCollapsedIndustryGroups.clear();}if(active==="factions"){collapsedFactionGroups.clear();searchCollapsedFactionGroups.clear();}$("recordSearch").value="";
     setEventSearchOpen(false,false);syncSearchIndicator();
   }
   function leaveForWelcome(){
@@ -270,6 +307,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     $("timelineOrderControl").hidden=true;
     if(updateUrl){const url=new URL(location.href);url.searchParams.set("tab",kind);history.replaceState(null,"",url);}
     render();
+    if(kind==="characters")renderCharacters?.();
     if(kind==="map")map.refresh();
     else if(kind==="scenes")scenes.refresh();
     else if(load&&kind!=="characters"&&!pending[kind])refresh(kind);
@@ -409,6 +447,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   function openDirectoryOrder(){
     const kind=active;
     if(!canEdit()||!list[kind]?.length||directoryDrafts[kind]||pending[kind])return;
+    if(kind==="industries")industryTransition.cancel();
     recordSearch.value="";setEventSearchOpen(false,false);syncSearchIndicator();
     const items=orderArchiveEntries(kind,list[kind]);
     directoryDrafts[kind]=orderPanel(directoryOrderLabel(kind),items,async ids=>{
@@ -480,6 +519,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   }
   function render(){
     if(!canEdit()){for(const kind of Object.keys(directoryDrafts))delete directoryDrafts[kind];}
+    industryGrouping.hidden=active!=="industries"||!!directoryDrafts.industries;
+    for(const button of industryGrouping.querySelectorAll("[data-industry-group]"))button.setAttribute("aria-pressed",String(button.dataset.industryGroup===categorySelections.industries));
     directoryOrderButton.hidden=active==="characters"||!canEdit()||!list[active]||!!errors[active]||!!directoryDrafts[active];
     directoryOrderButton.disabled=!!pending[active]||!list[active]?.length;
     if(active==="map"){map.render();return;}
@@ -502,8 +543,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(kind==="factions"&&lastFactionQuery!==query){searchCollapsedFactionGroups.clear();lastFactionQuery=query;}
     const entries=list[kind].filter(entry=>!query||[...fieldsFor(kind).map(([key])=>display(entry[key])),kind==="industries"?industryBranchSearch(entry):""].join(" ").toLocaleLowerCase().includes(query));
     if(kind!=="events"){
-      const groups=kind==="factions"?factionFamilyGroups(entries):archiveCategoryGroups(kind,entries,categorySelections[kind],preview);
-      const count=groups.reduce((sum,g)=>sum+g.entries.length,0);
+      const groups=kind==="factions"?factionFamilyGroups(entries):categorySelections[kind]==="city"?industryCityGroups(entries,map.directory()):archiveCategoryGroups(kind,entries,categorySelections[kind],preview);
+      const count=entries.length;
       $("recordCount").textContent="共 "+count+" 筆"+label;
       if(!count){
         const panel=categoryPanel(root,groups[0]?.name||"全部"+label,0,true);
@@ -513,7 +554,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       for(const [index,group] of groups.entries()){
         if(!group.entries.length)continue;
         const industry=kind==="industries",selection=categorySelections[kind];
-        const grouped=!industry||["owner","location"].includes(selection);
+        const grouped=!industry||["owner","city","location"].includes(selection);
         const key=JSON.stringify([selection,group.name]),saved=industry?(query?searchCollapsedIndustryGroups:collapsedIndustryGroups):(query?searchCollapsedFactionGroups:collapsedFactionGroups);
         const groupId=kind+"-group-"+index;
         const closed=grouped&&saved.has(key);
@@ -872,6 +913,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     entryDraft?.close();entryDraft=null;entryDialog.close();editing=null;editingKind=null;baseline="";
   }
   $("newArchiveEntry").addEventListener("click",()=>{if(active==="scenes")scenes.openEditor();else if(active!=="characters"&&active!=="map")openEditor(active);});
-  return {activate,leaveForWelcome,render,mayClose,cancelOrder,cancelPageAction,cancelModalEditor,cancelCategoryMenu:()=>false,refresh,refreshMap:map.refresh,lookupCity,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
+  return {activate,leaveForWelcome,render,characterGroupOrder,mayClose,cancelOrder,cancelPageAction,cancelModalEditor,cancelCategoryMenu:()=>false,refresh,refreshMap:map.refresh,lookupCity,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
 }
 

@@ -562,3 +562,11 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .industry-branch-display-row{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1.4fr);gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:5px;align-items:center}
 .industry-branch-display-row strong{color:var(--gold2);overflow-wrap:anywhere}
 @media(max-width:580px){.industry-branch-row{grid-template-columns:1fr 1fr}.industry-branch-row button{justify-self:end;grid-column:1/-1}.industry-branch-display-row{grid-template-columns:1fr;gap:3px}}
+
+/* Shared directory grouping controls. */
+.archive-group-switch{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border:1px solid var(--border);border-radius:8px;background:var(--field);margin:0 0 14px;max-width:100%;width:max-content}
+.archive-group-switch button{min-width:0;white-space:nowrap;padding:8px 16px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--muted);font-size:13px;cursor:pointer;transition:background .16s,color .16s,border-color .16s}
+.archive-group-switch button:hover{background:#23343e;color:var(--gold2)}
+.archive-group-switch button[aria-pressed=true]{background:#263943;border-color:#82765e;color:var(--gold2);font-weight:650}
+.group-panel:has(>.cards[hidden])>.group-title{border-bottom:0}
+@media(max-width:580px){.archive-group-switch{width:100%;gap:3px}.archive-group-switch button{padding:9px 4px;font-size:12px}}

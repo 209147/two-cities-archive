@@ -192,3 +192,35 @@ test("industry branch search includes each name and location, without modifying 
   const copy=industryBranches(record);copy[0].name="改名";
   assert.equal(record.branches[0].name,"中城館");
 });
+
+test("character directory dimensions preserve manual card order and prioritize catalog groups",async()=>{
+  const {characterDirectoryGroups}=await import("../public/archive-pages.js");
+  const people=[
+    {id:"a",name:"甲",city:"臨港市",family:"霍家",faction:"盛方會",directoryOrder:2},
+    {id:"b",name:"乙",city:"京川市",family:"傅家",faction:"世鼎會",directoryOrder:1},
+    {id:"c",name:"丙",city:"臨港市",family:"霍家",faction:"盛方會",directoryOrder:0},
+    {id:"d",name:"丁",city:"海外",family:"無家族",faction:"中立"},
+    {id:"e",name:"戊"}
+  ];
+  const orders={city:["京川市","臨港市"],family:["傅家","霍家"],faction:["世鼎會","盛方會"]};
+  assert.deepEqual(characterDirectoryGroups(people,"all",orders)[0].entries.slice(0,3).map(p=>p.id),["c","b","a"]);
+  assert.deepEqual(characterDirectoryGroups(people,"city",orders).map(g=>g.name),["京川市","臨港市","海外","未分類"]);
+  assert.deepEqual(characterDirectoryGroups(people,"family",orders).map(g=>g.name),["傅家","霍家","無家族","未分類"]);
+  assert.deepEqual(characterDirectoryGroups(people,"faction",orders).map(g=>g.name),["世鼎會","盛方會","中立","未分類"]);
+  assert.deepEqual(characterDirectoryGroups(people,"city",orders)[1].entries.map(p=>p.id),["c","a"]);
+});
+test("industry city groups use geographic locations and branches without duplicating within a city",async()=>{
+  const {industryCityGroups}=await import("../public/archive-pages.js");
+  const {mapDirectory}=await import("../public/map-places.js");
+  const records=[
+    {id:"a",name:"A",location:"京川市・中城區",branches:[{name:"二店",location:"臨港市・月灣"},{name:"三店",location:"京川市・東城區"}],directoryOrder:1},
+    {id:"b",name:"B",location:"月灣",directoryOrder:0},
+    {id:"c",name:"C",location:"海外"},
+    {id:"d",name:"D",location:"不明"},
+    {id:"e",name:"E",location:"蘭洲市・南沙"}
+  ];
+  const places=mapDirectory([{name:"蘭洲市",city:""},{name:"南沙",city:"蘭洲市"}]);
+  assert.deepEqual(industryCityGroups(records,places).map(g=>[g.name,g.entries.map(e=>e.id)]),[
+    ["京川市",["a"]],["臨港市",["b","a"]],["蘭洲市",["e"]],["海外",["c"]],["未分類",["d"]]
+  ]);
+});
