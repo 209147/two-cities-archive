@@ -69,3 +69,13 @@ test("standalone events switch closes the menu and keeps the dropdown keyboard n
   assert.deepEqual(calls,["scenes","events","characters"]);
   assert.equal(nodes.archiveMenu.hidden,true);
 });
+
+test("archive switcher icon follows the current archive without becoming a menu tab",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  const pages=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
+  assert.match(html,/id="archiveMenuIcon" data-archive-icon="characters"/);
+  assert.match(pages,/\$\("archiveMenuIcon"\)\.dataset\.archiveIcon=kind==="events"\?"world":kind/);
+  for(const kind of ["map","characters","factions","industries","scenes","world"])assert.ok(css.includes("[data-archive-icon="+kind+"]"),kind);
+});
