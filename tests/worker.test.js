@@ -560,3 +560,81 @@ test("multiple tracks keep upload order, can be reordered, and partial uploads c
   assert.equal((await call(env,"/api/music/uploads/"+id,"DELETE",undefined,cookie)).status,200);
   assert.deepEqual(await list(),[b,a]);
 });
+
+class LocalR2 {
+  objects=new Map();
+  async put(key,bytes,options){this.objects.set(key,{bytes:new Uint8Array(bytes),options});return this.head(key);}
+  async head(key){const item=this.objects.get(key);return item?{size:item.bytes.length}:null;}
+  async get(key,options){const item=this.objects.get(key);if(!item)return null;const range=options?.range;
+    const bytes=range?item.bytes.slice(range.offset,range.offset+range.length):item.bytes;
+    return {size:item.bytes.length,body:new Response(bytes).body};
+  }
+  async delete(keys){for(const key of Array.isArray(keys)?keys:[keys])this.objects.delete(key);}
+}
+test("scene R2 staging, legacy compatibility, download, edit, expired and deleted image cleanup",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const stage=async()=>{const res=await call(env,"/api/scenes/photos/stage","POST",photo,cookie);assert.equal(res.status,201);return res.json();};
+  const legacy=await stage();
+  env.MEDIA=new LocalR2();
+  const expired=await stage();
+  env.DB.db.prepare("UPDATE staged_scene_photos SET created_at=0 WHERE id=?").run(expired.stageId);
+  const fresh=await stage();
+  assert.equal(env.MEDIA.objects.has("scenes/"+expired.stageId),false);
+  assert.equal(env.DB.db.prepare("SELECT payload FROM staged_scene_photos WHERE id=?").get(fresh.stageId).payload,"");
+  assert.equal(env.MEDIA.objects.size,1);
+  assert.equal((await call(env,"/api/scene-photos/"+fresh.stageId)).status,404);
+  const scene={name:"新舊照片混用",location:"臨港市"};
+  const save=await call(env,"/api/scenes","POST",{scene,photos:[legacy,fresh]},cookie);assert.equal(save.status,201);const {id}=await save.json();
+  for(const p of [legacy,fresh]){
+    const res=await call(env,"/api/scene-photos/"+p.stageId+"/download");
+    assert.equal(res.status,200);assert.match(res.headers.get("content-disposition"),/^attachment/);
+    assert.deepEqual(new Uint8Array(await res.arrayBuffer()),Uint8Array.from(atob(photo.data),c=>c.charCodeAt(0)));
+  }
+  assert.equal(env.DB.db.prepare("SELECT payload FROM scene_photos WHERE id=?").get(fresh.stageId).payload,"");
+  const another=await stage();
+  assert.equal((await call(env,"/api/scenes","POST",{scene:{...scene,id},photos:[{id:legacy.stageId},another]},cookie)).status,200);
+  assert.equal(env.MEDIA.objects.has("scenes/"+fresh.stageId),false);
+  assert.equal(env.MEDIA.objects.has("scenes/"+another.stageId),true);
+  assert.equal((await call(env,"/api/scenes/"+id,"DELETE",undefined,cookie)).status,200);
+  assert.equal(env.MEDIA.objects.size,0);
+});
+test("R2 music stores one raw file, plays legacy and new tracks with byte ranges, and removes abandoned uploads",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  // A format-validation fixture, not a recording.
+  const bytes=new Uint8Array(600000);bytes.set([73,68,51]);bytes[524288]=42;
+  const start=async title=>{
+    const r=await call(env,"/api/music/uploads","POST",{title,format:"mp3",size:bytes.length},cookie);assert.equal(r.status,201);return r.json();
+  };
+  const put=(id,part,data)=>worker.fetch(new Request(base+"/api/music/uploads/"+id+"/"+part,{method:"PUT",headers:{Origin:base,"X-Archive-Client":"1",Cookie:cookie},body:data}),env);
+  const complete=id=>call(env,"/api/music/uploads/"+id+"/complete","POST",{},cookie);
+  const legacy=await start("原有音樂");
+  for(let offset=0,part=0;offset<bytes.length;offset+=legacy.chunkBytes,part++)assert.equal((await put(legacy.id,part,bytes.slice(offset,offset+legacy.chunkBytes))).status,200);
+  assert.equal((await complete(legacy.id)).status,201);
+  env.MEDIA=new LocalR2();
+  const newer=await start("新音樂");
+  assert.equal(newer.chunkBytes,bytes.length);
+  assert.equal((await complete(newer.id)).status,409);
+  assert.equal((await put(newer.id,0,bytes)).status,200);
+  assert.equal((await complete(newer.id)).status,201);
+  assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS count FROM music_chunks WHERE track_id=?").get(newer.id).count,0);
+  assert.equal(env.MEDIA.objects.size,1);
+  for(const t of [legacy,newer]){
+    const audio=base+"/api/music/audio/"+t.id;
+    const res=await worker.fetch(new Request(audio,{headers:{Range:"bytes=524286-524290"}}),env);
+    assert.equal(res.status,206);assert.equal(res.headers.get("Content-Range"),"bytes 524286-524290/600000");
+    assert.deepEqual(new Uint8Array(await res.arrayBuffer()),bytes.slice(524286,524291));
+    assert.deepEqual(new Uint8Array(await (await worker.fetch(new Request(audio),env)).arrayBuffer()),bytes);
+  }
+  const expired=await start("未完成"),cancelled=await start("取消");
+  assert.equal((await put(expired.id,0,bytes)).status,200);
+  assert.equal((await put(cancelled.id,0,bytes)).status,200);
+  assert.equal((await call(env,"/api/music/uploads/"+cancelled.id,"DELETE",undefined,cookie)).status,200);
+  assert.equal(env.MEDIA.objects.has("music/"+cancelled.id),false);
+  env.DB.db.prepare("UPDATE music_tracks SET created_at=0 WHERE id=?").run(expired.id);
+  await start("觸發清理");
+  assert.equal(env.MEDIA.objects.has("music/"+expired.id),false);
+  const edit=await call(env,"/api/music/playlist","POST",{tracks:[{id:legacy.id,title:"保留音樂"}],removed:[newer.id]},cookie);
+  assert.equal(edit.status,200);assert.equal(env.MEDIA.objects.has("music/"+newer.id),false);
+  assert.equal(env.MEDIA.objects.size,0);
+  assert.equal((await call(env,"/api/music/audio/"+legacy.id)).status,200);
+});

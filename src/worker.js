@@ -1,4 +1,5 @@
 import {handleMusicApi} from "./music.js";
+import {sceneKey,removeMediaObjects} from "./media.js";
 const encoder = new TextEncoder();
 const LIMIT = 12;
 const MAX_GIF_BYTES = 102_400;
@@ -517,7 +518,16 @@ async function stageScenePhoto(req,env){
   if(!(p.mime==="image/jpeg"?raw.startsWith("\xff\xd8\xff"):p.mime==="image/png"?raw.startsWith("\x89PNG\r\n\x1a\n"):raw.startsWith("RIFF")&&raw.slice(8,12)==="WEBP"))fail(400,"圖片格式不正確。");
   await ensureScenes(env);
   const stageId=crypto.randomUUID(),now=Math.floor(Date.now()/1000);
-  await env.DB.batch([env.DB.prepare("DELETE FROM staged_scene_photos WHERE created_at<?").bind(now-86400),env.DB.prepare("INSERT INTO staged_scene_photos VALUES(?,?,?,?)").bind(stageId,p.mime,p.data,now)]);
+  const expired=await env.DB.prepare("DELETE FROM staged_scene_photos WHERE created_at<? RETURNING id, payload='' AS external").bind(now-86400).all();
+  await removeMediaObjects(env,(expired.results||[]).filter(p=>p.external).map(p=>sceneKey(p.id)));
+  // A blank payload is a storage marker; valid legacy base64 images are always non-empty.
+  if(env.MEDIA){
+    await env.MEDIA.put(sceneKey(stageId),Uint8Array.from(raw,c=>c.charCodeAt(0)),{httpMetadata:{contentType:p.mime}});
+    try{await env.DB.prepare("INSERT INTO staged_scene_photos VALUES(?,?,?,?)").bind(stageId,p.mime,"",now).run();}
+    catch(error){await removeMediaObjects(env,[sceneKey(stageId)]);throw error;}
+  }else{
+    await env.DB.prepare("INSERT INTO staged_scene_photos VALUES(?,?,?,?)").bind(stageId,p.mime,p.data,now).run();
+  }
   return json({stageId},201);
 }
 async function saveScene(req,env){
@@ -535,7 +545,7 @@ async function saveScene(req,env){
   const existing=scene.id!==undefined,id=existing?scene.id:crypto.randomUUID(),now=new Date().toISOString();
   if(typeof id!=="string"||!UUID.test(id))fail(400,"場景識別碼不正確。");
   if(existing&&!await env.DB.prepare("SELECT id FROM scenes WHERE id=?").bind(id).first())fail(404,"場景不存在。");
-  const old=(await env.DB.prepare("SELECT id FROM scene_photos WHERE scene_id=?").bind(id).all()).results;
+  const old=(await env.DB.prepare("SELECT id, payload='' AS external FROM scene_photos WHERE scene_id=?").bind(id).all()).results;
   for(const p of refs){
     if(p.staged){if(!await env.DB.prepare("SELECT id FROM staged_scene_photos WHERE id=?").bind(p.id).first())fail(400,"照片上傳已失效，請重新上傳。");}
     else if(!old.some(x=>x.id===p.id))fail(400,"照片不屬於此場景。");
@@ -546,22 +556,33 @@ async function saveScene(req,env){
     if(p.staged)stmts.push(db.prepare("INSERT INTO scene_photos(id,scene_id,position,mime,payload) SELECT id,?,?,mime,payload FROM staged_scene_photos WHERE id=?").bind(id,i,p.id),db.prepare("DELETE FROM staged_scene_photos WHERE id=?").bind(p.id));
     else stmts.push(db.prepare("UPDATE scene_photos SET position=? WHERE id=? AND scene_id=?").bind(i,p.id,id));
   });
-  await db.batch(stmts);return json({id},existing?200:201);
+  await db.batch(stmts);
+  await removeMediaObjects(env,old.filter(p=>p.external&&!refs.some(r=>!r.staged&&r.id===p.id)).map(p=>sceneKey(p.id)));
+  return json({id},existing?200:201);
 }
 async function getScenePhoto(env,id,download){
   if(!UUID.test(id))fail(404,"照片不存在。");
   await ensureScenes(env);
   const p=await env.DB.prepare("SELECT p.mime,p.payload,p.position,s.name FROM scene_photos p JOIN scenes s ON s.id=p.scene_id WHERE p.id=?").bind(id).first();
   if(!p)fail(404,"照片不存在。");
-  const raw=atob(p.payload),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
   const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[p.mime];
   const name=p.name+"-"+(p.position+1)+"."+ext;
-  return new Response(bytes,{headers:secureHeaders({"Content-Type":p.mime,"Content-Disposition":download?"attachment; filename*=UTF-8''"+encodeURIComponent(name).replace(/'/g,"%27"):"inline"})});
+  const headers=secureHeaders({"Content-Type":p.mime,"Content-Disposition":download?"attachment; filename*=UTF-8''"+encodeURIComponent(name).replace(/'/g,"%27"):"inline"});
+  if(p.payload===""){
+    if(!env.MEDIA)fail(503,"照片儲存服務暫時無法使用。");
+    const object=await env.MEDIA.get(sceneKey(id));
+    if(!object)fail(404,"照片不存在。");
+    headers["Content-Length"]=String(object.size);
+    return new Response(object.body,{headers});
+  }
+  return new Response(Uint8Array.from(atob(p.payload),c=>c.charCodeAt(0)),{headers});
 }
 async function deleteScene(env,id){
   if(!UUID.test(id))fail(404,"場景不存在。");
   await ensureScenes(env);
+  const photos=(await env.DB.prepare("SELECT id FROM scene_photos WHERE scene_id=? AND payload=''").bind(id).all()).results;
   await env.DB.batch([env.DB.prepare("DELETE FROM scene_photos WHERE scene_id=?").bind(id),env.DB.prepare("DELETE FROM scenes WHERE id=?").bind(id)]);
+  await removeMediaObjects(env,photos.map(p=>sceneKey(p.id)));
   return json({ok:true});
 }
 

@@ -1,4 +1,5 @@
-// Music is provided by the archive's editors. Split binary uploads into D1-safe chunks.
+// New uploads prefer a single R2 object. Existing D1 chunks remain readable.
+import {musicKey,removeMediaObjects} from "./media.js";
 export const MUSIC_CHUNK_BYTES=512*1024;
 export const MUSIC_MAX_BYTES=20*1024*1024;
 export const MUSIC_MAX_TRACKS=50;
@@ -16,6 +17,9 @@ async function ensureMusic(db){
     track_id TEXT NOT NULL REFERENCES music_tracks(id) ON DELETE CASCADE,
     part INTEGER NOT NULL, size INTEGER NOT NULL, payload TEXT NOT NULL,
     PRIMARY KEY(track_id,part)
+  )`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS music_r2_tracks (
+    track_id TEXT PRIMARY KEY REFERENCES music_tracks(id) ON DELETE CASCADE
   )`).run();
   ready.add(db);
 }
@@ -65,9 +69,10 @@ async function readChunk(req,expected,fail){
   if(offset!==expected)fail(400,"音樂分段不完整。");
   return result;
 }
-async function streamAudio(req,db,id,{fail,secureHeaders}){
+async function streamAudio(req,env,id,{fail,secureHeaders}){
+  const db=env.DB;
   validId(id,fail);
-  const track=await db.prepare("SELECT format,size FROM music_tracks WHERE id=? AND ready=1").bind(id).first();
+  const track=await db.prepare("SELECT format,size,EXISTS(SELECT 1 FROM music_r2_tracks WHERE track_id=music_tracks.id) AS external FROM music_tracks WHERE id=? AND ready=1").bind(id).first();
   if(!track)fail(404,"找不到音樂。");
   const range=musicRange(req.headers.get("Range"),track.size);
   const headers=secureHeaders({"Content-Type":FORMATS[track.format],"Accept-Ranges":"bytes","Cache-Control":"private, max-age=3600"});
@@ -76,6 +81,12 @@ async function streamAudio(req,db,id,{fail,secureHeaders}){
   headers["Content-Length"]=String(end-start+1);
   if(partial)headers["Content-Range"]="bytes "+start+"-"+end+"/"+track.size;
   if(req.method==="HEAD")return new Response(null,{status:partial?206:200,headers});
+  if(track.external){
+    if(!env.MEDIA)fail(503,"音樂儲存服務暫時無法使用。");
+    const object=await env.MEDIA.get(musicKey(id),partial?{range:{offset:start,length:end-start+1}}:undefined);
+    if(!object)fail(404,"找不到音樂檔案。");
+    return new Response(object.body,{status:partial?206:200,headers});
+  }
   let part=Math.floor(start/MUSIC_CHUNK_BYTES);
   const last=Math.floor(end/MUSIC_CHUNK_BYTES);
   const body=new ReadableStream({
@@ -107,41 +118,65 @@ export async function handleMusicApi(req,env,path,helpers){
     return json({tracks:rows.map(trackView)});
   }
   const audio=path.match(/^\/api\/music\/audio\/([^/]+)$/);
-  if(audio&&["GET","HEAD"].includes(method))return streamAudio(req,db,audio[1],helpers);
+  if(audio&&["GET","HEAD"].includes(method))return streamAudio(req,env,audio[1],helpers);
   if(!await validSession(req,env))fail(401,"請先輸入編輯密碼。");
   if(path==="/api/music/uploads"&&method==="POST"){
     const body=await parseJson(req),title=titleOf(body?.title,fail),format=body?.format,size=body?.size;
     if(!Object.hasOwn(FORMATS,format)||!Number.isInteger(size)||size<12||size>MUSIC_MAX_BYTES)fail(400,"支援 MP3、M4A、WAV、OGG，每首最多 20 MB。");
     const now=Date.now();
-    await db.prepare("DELETE FROM music_tracks WHERE ready=0 AND created_at<?").bind(now-86400000).run();
+    const expired=await db.prepare("DELETE FROM music_tracks WHERE ready=0 AND created_at<? RETURNING id").bind(now-86400000).all();
+    await removeMediaObjects(env,(expired.results||[]).map(t=>musicKey(t.id)));
     const count=await db.prepare("SELECT COUNT(*) AS count,COALESCE(SUM(size),0) AS size FROM music_tracks").first();
     if(count.count>=MUSIC_MAX_TRACKS)fail(400,"播放清單最多 50 首音樂（包含尚未完成的上傳）。");
     if(count.size+size>MUSIC_TOTAL_BYTES)fail(400,"音樂總容量最多 150 MB，請先移除不需要的音樂。");
     const id=crypto.randomUUID();
-    await db.prepare("INSERT INTO music_tracks(id,title,format,size,created_at) VALUES(?,?,?,?,?)").bind(id,title,format,size,now).run();
+    const insert=db.prepare("INSERT INTO music_tracks(id,title,format,size,created_at) VALUES(?,?,?,?,?)").bind(id,title,format,size,now);
+    if(env.MEDIA){
+      await db.batch([insert,db.prepare("INSERT INTO music_r2_tracks(track_id) VALUES(?)").bind(id)]);
+      // The existing client honors the server-provided chunk size, so a new R2 upload is a single PUT.
+      return json({id,chunkBytes:size},201);
+    }
+    await insert.run();
     return json({id,chunkBytes:MUSIC_CHUNK_BYTES},201);
   }
   const upload=path.match(/^\/api\/music\/uploads\/([^/]+)(?:\/(\d+|complete))?$/);
   if(upload){
     const [,id,part]=upload;validId(id,fail);
-    const track=await db.prepare("SELECT * FROM music_tracks WHERE id=? AND ready=0").bind(id).first();
+    const track=await db.prepare("SELECT *,EXISTS(SELECT 1 FROM music_r2_tracks WHERE track_id=music_tracks.id) AS external FROM music_tracks WHERE id=? AND ready=0").bind(id).first();
     if(!track)fail(404,"音樂上傳已完成或失效。");
     if(!part&&method==="DELETE"){
-      await db.prepare("DELETE FROM music_tracks WHERE id=? AND ready=0").bind(id).run();return json({ok:true});
+      const removed=await db.prepare("DELETE FROM music_tracks WHERE id=? AND ready=0 RETURNING id").bind(id).all();
+      if(track.external&&removed.results?.length)await removeMediaObjects(env,[musicKey(id)]);
+      return json({ok:true});
     }
-    const total=Math.ceil(track.size/MUSIC_CHUNK_BYTES);
+    if(track.external&&!env.MEDIA)fail(503,"音樂儲存服務暫時無法使用。");
+    const chunkBytes=track.external?track.size:MUSIC_CHUNK_BYTES;
+    const total=Math.ceil(track.size/chunkBytes);
     if(part==="complete"&&method==="POST"){
-      const count=await db.prepare("SELECT COUNT(*) AS count,COALESCE(SUM(size),0) AS size FROM music_chunks WHERE track_id=?").bind(id).first();
-      if(count.count!==total||count.size!==track.size)fail(409,"音樂尚未完整上傳。");
+      if(track.external){
+        const object=await env.MEDIA.head(musicKey(id));
+        if(!object||object.size!==track.size)fail(409,"音樂尚未完整上傳。");
+      }else{
+        const count=await db.prepare("SELECT COUNT(*) AS count,COALESCE(SUM(size),0) AS size FROM music_chunks WHERE track_id=?").bind(id).first();
+        if(count.count!==total||count.size!==track.size)fail(409,"音樂尚未完整上傳。");
+      }
       await db.prepare("UPDATE music_tracks SET ready=1,position=(SELECT COALESCE(MAX(position),-1)+1 FROM music_tracks WHERE ready=1) WHERE id=? AND ready=0").bind(id).run();
       return json({track:trackView(track)},201);
     }
     if(part&&method==="PUT"){
       const index=Number(part);
       if(!Number.isInteger(index)||index<0||index>=total)fail(400,"音樂分段編號不正確。");
-      const expected=Math.min(MUSIC_CHUNK_BYTES,track.size-index*MUSIC_CHUNK_BYTES);
+      const expected=Math.min(chunkBytes,track.size-index*chunkBytes);
       const bytes=await readChunk(req,expected,fail);
       if(index===0&&!isMusicHeader(bytes,track.format))fail(400,"音樂格式不正確，請確認檔案類型。");
+      if(track.external){
+        await env.MEDIA.put(musicKey(id),bytes,{httpMetadata:{contentType:FORMATS[track.format]}});
+        // A concurrent cancellation may have removed the pending row while bytes were uploading.
+        if(!await db.prepare("SELECT id FROM music_tracks WHERE id=?").bind(id).first()){
+          await removeMediaObjects(env,[musicKey(id)]);fail(404,"音樂上傳已失效。");
+        }
+        return json({ok:true});
+      }
       await db.prepare("INSERT INTO music_chunks(track_id,part,size,payload) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM music_tracks WHERE id=? AND ready=0) ON CONFLICT(track_id,part) DO UPDATE SET size=excluded.size,payload=excluded.payload").bind(id,index,bytes.length,bytesToBase64(bytes),id).run();
       return json({ok:true});
     }
@@ -154,6 +189,7 @@ export async function handleMusicApi(req,env,path,helpers){
     if(ids.some(id=>typeof id!=="string"||!UUID.test(id))||new Set(ids).size!==ids.length)fail(400,"播放清單資料不正確。");
     const rows=(await db.prepare("SELECT id FROM music_tracks WHERE ready=1").all()).results||[];
     if(rows.length!==ids.length||rows.some(row=>!ids.includes(row.id)))fail(409,"播放清單已變更，請重新開啟管理視窗。");
+    const external=(await db.prepare("SELECT track_id FROM music_r2_tracks WHERE track_id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(body.removed)).all()).results||[];
     const encoded=JSON.stringify(tracks);
     await db.batch([
       db.prepare(`UPDATE music_tracks SET
@@ -162,6 +198,7 @@ export async function handleMusicApi(req,env,path,helpers){
         WHERE ready=1 AND id IN (SELECT json_extract(value,'$.id') FROM json_each(?))`).bind(encoded,encoded,encoded),
       db.prepare("DELETE FROM music_tracks WHERE ready=1 AND id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(body.removed))
     ]);
+    await removeMediaObjects(env,external.map(t=>musicKey(t.track_id)));
     return json({ok:true});
   }
   fail(404,"找不到音樂功能。");
