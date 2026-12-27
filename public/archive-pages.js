@@ -712,6 +712,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(canEdit()&&!inline){heading.classList.add("event-entry-heading");attachCommentButton(heading,record,dialog);}
     }
     root.append(heading);
+    function appendEditActions(){
+      if(canEdit()){const actions=node("div","form-actions");actions.append(btn("編輯"+ITEM_NAMES[kind],"button button-gold",()=>{if(inline?commentBusy:profileComments.get(dialog)?.busy)return;if(orderBusy||dialog?.querySelector(".order-panel")){status("請先儲存或取消成員排序。",true);return;}openEditor(kind,record);}));root.append(actions);}
+    }
     if(kind==="factions"){
       const basics=meta(root,[["成立時間",record.established],["活動範圍",record.base],["現任首領",autoLeaderMentions(record.leader,characters())]]);
       const members=node("div","entry-meta-item"),memberHeading=node("div","member-order-heading");memberHeading.append(node("small","","勢力成員"));members.append(memberHeading);
@@ -731,6 +734,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         });
         memberHeading.append(reorder);
       }
+      appendEditActions();
       section(root,"勢力介紹",record.intro);section(root,"勢力經歷",record.history);
       section(root,"勢力架構",record.structure);section(root,"勢力據點",record.outposts);
     }else if(kind==="industries"){
@@ -742,6 +746,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         for(const branch of branches){const row=node("div","industry-branch-display-row");row.append(node("strong","",branch.name),richText(branch.location));list.append(row);}
         root.append(section);
       }
+      appendEditActions();
       section(root,"詳細介紹",record.intro);
     }else{
       meta(root,[["地點",record.location],["涉及人物",autoLeaderMentions(record.people,characters())]]);
@@ -755,11 +760,12 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       }).join("");
       related.append(richText(relatedText));
       }
+      appendEditActions();
       section(root,"事件背景",record.background);
       section(root,"詳細內容",record.details);
       section(root,"其他相關",record.otherRelated);
     }
-    if(canEdit()){const actions=node("div","form-actions");actions.append(btn("編輯"+ITEM_NAMES[kind],"button button-gold",()=>{if(inline?commentBusy:profileComments.get(dialog)?.busy)return;if(orderBusy||dialog?.querySelector(".order-panel")){status("請先儲存或取消成員排序。",true);return;}openEditor(kind,record);}));root.append(actions);}
+
   }
   function retireCommentProfile(dialog){
     const context=profileComments.get(dialog);
