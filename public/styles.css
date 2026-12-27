@@ -493,9 +493,9 @@ body :is(textarea:not([readonly]):not([disabled]),input:not([readonly]):not([dis
 .text-draft-bar .button{min-height:29px;font-size:11px;padding:4px 8px}
 
 /* A clearer archive switcher without adding another navigation layer. */
-.archive-menu-toggle{gap:9px;background:#192a34;border-color:#51646e;min-width:145px}
+.archive-menu-toggle{display:grid;grid-template-columns:19px max-content 19px;align-items:center;justify-content:center;gap:9px;background:#192a34;border-color:#51646e;min-width:145px}
 .archive-menu-toggle:hover,.archive-menu-toggle[aria-expanded=true]{background:#263943;border-color:var(--gold);color:var(--gold2)}
-.archive-menu-chevron{width:8px;height:8px;margin:0 1px 3px 3px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);transition:transform .18s ease;margin-left:auto}
+.archive-menu-chevron{width:8px;height:8px;justify-self:center;margin:0 0 3px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);transition:transform .18s ease}
 .archive-menu-toggle[aria-expanded=true] .archive-menu-chevron{transform:rotate(225deg);margin-bottom:-3px}
 .archive-menu{width:min(254px,calc(100vw - 30px));padding:8px;background:#1b2b35;border:1px solid #62717a;border-radius:8px;box-shadow:0 16px 36px #050b10b8}
 .archive-menu .archive-tabs{gap:4px}
@@ -520,14 +520,13 @@ body :is(textarea:not([readonly]):not([disabled]),input:not([readonly]):not([dis
 :is([data-tab=scenes],[data-archive-icon=scenes]) .archive-tab-symbol{border:1.5px solid currentColor;border-radius:2px;height:15px}
 :is([data-tab=scenes],[data-archive-icon=scenes]) .archive-tab-symbol::before{width:4px;height:4px;top:2px;right:2px;border:1px solid currentColor;border-radius:50%}
 :is([data-tab=scenes],[data-archive-icon=scenes]) .archive-tab-symbol::after{left:1px;right:1px;bottom:1px;height:8px;background:currentColor;clip-path:polygon(0 100%,35% 10%,55% 65%,75% 35%,100% 100%)}
-[data-tab=events] .archive-tab-symbol{height:16px;border:1.5px solid currentColor;border-radius:2px}
-[data-tab=events] .archive-tab-symbol::before{left:0;right:0;top:3px;border-bottom:1.5px solid currentColor}
-[data-tab=events] .archive-tab-symbol::after{width:2px;height:2px;left:4px;top:7px;background:currentColor;box-shadow:5px 0 currentColor,0 3px currentColor,5px 3px currentColor}
+[data-tab=events] .archive-tab-symbol{width:19px;height:19px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%222.5%22%20y%3D%223.5%22%20width%3D%2219%22%20height%3D%2217%22%20rx%3D%221.5%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M3%208.5h18%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3Cg%20fill%3D%22%23000%22%3E%3Ccircle%20cx%3D%229.5%22%20cy%3D%2212%22%20r%3D%221.1%22%2F%3E%3Ccircle%20cx%3D%2214.5%22%20cy%3D%2212%22%20r%3D%221.1%22%2F%3E%3Ccircle%20cx%3D%229.5%22%20cy%3D%2217%22%20r%3D%221.1%22%2F%3E%3Ccircle%20cx%3D%2214.5%22%20cy%3D%2217%22%20r%3D%221.1%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%222.5%22%20y%3D%223.5%22%20width%3D%2219%22%20height%3D%2217%22%20rx%3D%221.5%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M3%208.5h18%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3Cg%20fill%3D%22%23000%22%3E%3Ccircle%20cx%3D%229.5%22%20cy%3D%2212%22%20r%3D%221.1%22%2F%3E%3Ccircle%20cx%3D%2214.5%22%20cy%3D%2212%22%20r%3D%221.1%22%2F%3E%3Ccircle%20cx%3D%229.5%22%20cy%3D%2217%22%20r%3D%221.1%22%2F%3E%3Ccircle%20cx%3D%2214.5%22%20cy%3D%2217%22%20r%3D%221.1%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center/contain no-repeat}
+[data-tab=events] .archive-tab-symbol::before,[data-tab=events] .archive-tab-symbol::after{content:none}
 .archive-events-button{min-height:40px;gap:8px;background:#192a34;border-color:#51646e}
 .archive-events-button .archive-tab-icon{width:22px;height:22px;border:0;background:transparent;color:inherit}
 .archive-events-button:hover,.archive-events-button[aria-pressed=true]{background:#263943;border-color:var(--gold);color:var(--gold2)}
 .archive-events-button:focus-visible{outline:2px solid #e0c99f;outline-offset:2px}
-@media(max-width:580px){#archiveShell .nav{gap:6px;flex-wrap:wrap}.archive-navigation{gap:6px}.archive-menu-toggle{min-width:112px;gap:6px}.archive-events-button{min-height:36px;padding:7px 9px;font-size:12px;gap:5px}.archive-events-button .archive-tab-icon{width:19px;height:19px}.archive-menu .archive-tabs button{min-height:48px;font-size:14px}#archiveShell .nav-actions{margin-left:auto}}
+@media(max-width:580px){#archiveShell .nav{gap:6px;flex-wrap:wrap}.archive-navigation{gap:6px}.archive-menu-toggle{min-width:112px;gap:4px;padding-inline:8px}.archive-events-button{min-height:36px;padding:7px 9px;font-size:12px;gap:5px}.archive-events-button .archive-tab-icon{width:19px;height:19px}.archive-menu .archive-tabs button{min-height:48px;font-size:14px}#archiveShell .nav-actions{margin-left:auto}}
 @media(prefers-reduced-motion:reduce){.archive-menu-chevron,.archive-menu .archive-tabs button{transition:none}}
 
 .map-art-editor{width:min(1100px,calc(100% - 24px));max-width:1100px}
