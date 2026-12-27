@@ -59,9 +59,12 @@ test("desktop hover works even with reduced animations and warms the next photo"
 });
 
 // Transparent slide pixels must be painted on an opaque surface, never the previous photo.
-test("transparent carousel slides have an opaque backing and GIFs switch without fading",()=>{
+test("transparent carousel slides have an opaque backing and GIFs share the normal fade",()=>{
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   const slide=css.match(/\.card-carousel \.card-carousel-image\{([^}]+)\}/)?.[1];
   assert.match(slide,/background:radial-gradient\(ellipse at 50% 35%,#2c414d,#17252e 70%\)/);
-  assert.match(css,/\.card-carousel \.card-carousel-image\.is-gif\{transition:none\}/);
+  assert.match(slide,/transition:opacity \.32s ease/);
+  assert.doesNotMatch(css,/\.card-carousel \.card-carousel-image\.is-gif\s*\{/);
+  assert.match(css,/\.card-carousel \.card-carousel-image\.is-visible\{opacity:1\}/);
+  assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.card-carousel \.card-carousel-image\{transition:none\}\}/);
 });

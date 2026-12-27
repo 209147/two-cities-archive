@@ -324,7 +324,6 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .card-carousel{touch-action:pan-y pinch-zoom}
 .card-carousel .card-carousel-image{position:absolute;z-index:1;inset:0;width:100%;height:100%;background:radial-gradient(ellipse at 50% 35%,#2c414d,#17252e 70%);opacity:0;transition:opacity .32s ease;pointer-events:none}
 .card-carousel .card-carousel-image.is-visible{opacity:1}
-.card-carousel .card-carousel-image.is-gif{transition:none}
 .card-carousel .photo-number{z-index:2;pointer-events:none}
 @media(prefers-reduced-motion:reduce){.card-carousel .card-carousel-image{transition:none}}
 
