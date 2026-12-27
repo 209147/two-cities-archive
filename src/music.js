@@ -1,4 +1,4 @@
-// New uploads prefer a single R2 object. Existing D1 chunks remain readable.
+// D1 is the default for new uploads. Optional R2 support remains for earlier uploads.
 import {musicKey,removeMediaObjects} from "./media.js";
 export const MUSIC_CHUNK_BYTES=512*1024;
 export const MUSIC_MAX_BYTES=20*1024*1024;
@@ -124,14 +124,16 @@ export async function handleMusicApi(req,env,path,helpers){
     const body=await parseJson(req),title=titleOf(body?.title,fail),format=body?.format,size=body?.size;
     if(!Object.hasOwn(FORMATS,format)||!Number.isInteger(size)||size<12||size>MUSIC_MAX_BYTES)fail(400,"支援 MP3、M4A、WAV、OGG，每首最多 20 MB。");
     const now=Date.now();
+    const expiredExternal=(await db.prepare("SELECT track_id FROM music_r2_tracks JOIN music_tracks ON id=track_id WHERE ready=0 AND created_at<?").bind(now-86400000).all()).results||[];
     const expired=await db.prepare("DELETE FROM music_tracks WHERE ready=0 AND created_at<? RETURNING id").bind(now-86400000).all();
-    await removeMediaObjects(env,(expired.results||[]).map(t=>musicKey(t.id)));
+    const expiredIds=new Set((expired.results||[]).map(t=>t.id));
+    await removeMediaObjects(env,expiredExternal.filter(t=>expiredIds.has(t.track_id)).map(t=>musicKey(t.track_id)));
     const count=await db.prepare("SELECT COUNT(*) AS count,COALESCE(SUM(size),0) AS size FROM music_tracks").first();
     if(count.count>=MUSIC_MAX_TRACKS)fail(400,"播放清單最多 50 首音樂（包含尚未完成的上傳）。");
     if(count.size+size>MUSIC_TOTAL_BYTES)fail(400,"音樂總容量最多 150 MB，請先移除不需要的音樂。");
     const id=crypto.randomUUID();
     const insert=db.prepare("INSERT INTO music_tracks(id,title,format,size,created_at) VALUES(?,?,?,?,?)").bind(id,title,format,size,now);
-    if(env.MEDIA){
+    if(env.MEDIA&&env.MEDIA_UPLOADS==="1"){
       await db.batch([insert,db.prepare("INSERT INTO music_r2_tracks(track_id) VALUES(?)").bind(id)]);
       // The existing client honors the server-provided chunk size, so a new R2 upload is a single PUT.
       return json({id,chunkBytes:size},201);

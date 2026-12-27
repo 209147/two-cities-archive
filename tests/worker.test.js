@@ -575,7 +575,7 @@ test("scene R2 staging, legacy compatibility, download, edit, expired and delete
   const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
   const stage=async()=>{const res=await call(env,"/api/scenes/photos/stage","POST",photo,cookie);assert.equal(res.status,201);return res.json();};
   const legacy=await stage();
-  env.MEDIA=new LocalR2();
+  env.MEDIA=new LocalR2();env.MEDIA_UPLOADS="1";
   const expired=await stage();
   env.DB.db.prepare("UPDATE staged_scene_photos SET created_at=0 WHERE id=?").run(expired.stageId);
   const fresh=await stage();
@@ -610,7 +610,7 @@ test("R2 music stores one raw file, plays legacy and new tracks with byte ranges
   const legacy=await start("原有音樂");
   for(let offset=0,part=0;offset<bytes.length;offset+=legacy.chunkBytes,part++)assert.equal((await put(legacy.id,part,bytes.slice(offset,offset+legacy.chunkBytes))).status,200);
   assert.equal((await complete(legacy.id)).status,201);
-  env.MEDIA=new LocalR2();
+  env.MEDIA=new LocalR2();env.MEDIA_UPLOADS="1";
   const newer=await start("新音樂");
   assert.equal(newer.chunkBytes,bytes.length);
   assert.equal((await complete(newer.id)).status,409);
@@ -637,4 +637,20 @@ test("R2 music stores one raw file, plays legacy and new tracks with byte ranges
   assert.equal(edit.status,200);assert.equal(env.MEDIA.objects.has("music/"+newer.id),false);
   assert.equal(env.MEDIA.objects.size,0);
   assert.equal((await call(env,"/api/music/audio/"+legacy.id)).status,200);
+});
+
+test("D1 remains the default even with the legacy R2 binding present",async()=>{
+  const env=makeEnv();env.MEDIA=new LocalR2();
+  const login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const stage=await call(env,"/api/scenes/photos/stage","POST",photo,cookie);
+  assert.equal(stage.status,201);const {stageId}=await stage.json();
+  assert.equal(env.DB.db.prepare("SELECT payload FROM staged_scene_photos WHERE id=?").get(stageId).payload,photo.data);
+  const data=new TextEncoder().encode("ID3xxxxxxxxxxxx");
+  const start=await call(env,"/api/music/uploads","POST",{title:"D1 test",format:"mp3",size:data.length},cookie);
+  assert.equal(start.status,201);const {id,chunkBytes}=await start.json();assert.equal(chunkBytes,524288);
+  const put=await worker.fetch(new Request(base+"/api/music/uploads/"+id+"/0",{method:"PUT",headers:{Origin:base,"X-Archive-Client":"1",Cookie:cookie},body:data}),env);
+  assert.equal(put.status,200);
+  assert.equal((await call(env,"/api/music/uploads/"+id+"/complete","POST",{},cookie)).status,201);
+  assert.equal(env.MEDIA.objects.size,0);
+  assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM music_chunks WHERE track_id=?").get(id).n,1);
 });

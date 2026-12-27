@@ -521,7 +521,7 @@ async function stageScenePhoto(req,env){
   const expired=await env.DB.prepare("DELETE FROM staged_scene_photos WHERE created_at<? RETURNING id, payload='' AS external").bind(now-86400).all();
   await removeMediaObjects(env,(expired.results||[]).filter(p=>p.external).map(p=>sceneKey(p.id)));
   // A blank payload is a storage marker; valid legacy base64 images are always non-empty.
-  if(env.MEDIA){
+  if(env.MEDIA&&env.MEDIA_UPLOADS==="1"){
     await env.MEDIA.put(sceneKey(stageId),Uint8Array.from(raw,c=>c.charCodeAt(0)),{httpMetadata:{contentType:p.mime}});
     try{await env.DB.prepare("INSERT INTO staged_scene_photos VALUES(?,?,?,?)").bind(stageId,p.mime,"",now).run();}
     catch(error){await removeMediaObjects(env,[sceneKey(stageId)]);throw error;}
