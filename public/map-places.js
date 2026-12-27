@@ -136,7 +136,10 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
   }
   function selectCity(name){
     if(!mayLeave())return;
-    city=name;mapZoom=defaultMapZoom();selected=name?placeKey({name}):null;render();
+    city=name;mapZoom=defaultMapZoom();
+    const current=directory().find(p=>!p.city&&p.name===name);
+    // Cities with artwork are browsed by district. Unmapped custom cities still need access to their editable profile.
+    selected=current&&!current.bounds?placeKey(current):null;render();
   }
   const scrollBehavior=()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth";
   function scrollToMap(){
@@ -228,7 +231,6 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       heading.append(el("span","","行政區域"));
       if(canEdit()&&loaded)heading.append(button("＋ 新增區域","button button-outline",()=>beginEdit(null,false)));
       areas.append(heading);const choices=el("div","map-area-grid");
-      const cityButton=button(current.name+"全區","button button-outline",()=>selectPlace(current));cityButton.setAttribute("aria-pressed",String(placeKey(current)===selected));choices.append(cityButton);
       for(const area of places.filter(p=>p.city===current.name)){
         const b=button(area.name,"button button-outline",()=>selectPlace(area));b.setAttribute("aria-pressed",String(placeKey(area)===selected));choices.append(b);
       }
