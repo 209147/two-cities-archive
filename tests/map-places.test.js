@@ -102,3 +102,14 @@ test("whole map labels for the three cities are static, but district hotspots re
   assert.ok(mapHotspotPlaces(directory).every(p=>p.city));
   for(const name of ["京川市","臨港市","青陵市"])assert.equal(mapHotspotPlaces(directory,{name}).length,8);
 });
+
+test("only districts without an interactive map retain a separate selection entry",async()=>{
+  const {mapUnmappedDistricts}=await import("../public/map-places.js");
+  const directory=mapDirectory([{name:"北門",city:"青陵市"},{name:"新市",city:""},{name:"北區",city:"新市"}]);
+  const city=name=>directory.find(p=>!p.city&&p.name===name);
+  assert.deepEqual(mapUnmappedDistricts(directory,city("京川市")),[]);
+  assert.deepEqual(mapUnmappedDistricts(directory,city("臨港市")),[]);
+  assert.deepEqual(mapUnmappedDistricts(directory,city("青陵市")).map(p=>p.name),["北門"]);
+  assert.deepEqual(mapUnmappedDistricts(directory,city("新市")).map(p=>p.name),["北區"]);
+  assert.deepEqual(mapUnmappedDistricts(directory,null),[]);
+});

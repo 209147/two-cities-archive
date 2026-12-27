@@ -83,6 +83,11 @@ export function mapCityOptions(places){
 export function mapHotspotPlaces(places,current){
   return places.filter(p=>p.city&&p.x!==undefined&&(!current||p.city===current.name));
 }
+export function mapUnmappedDistricts(places,current){
+  if(!current)return [];
+  const mapped=new Set(current.bounds?mapHotspotPlaces(places,current):[]);
+  return places.filter(p=>p.city===current.name&&!mapped.has(p));
+}
 export const placeKey=place=>JSON.stringify([place.city||"",place.name]);
 export function mapDirectory(saved=[],characters=[]){
   const all=new Map(MAP_SEEDS.map(p=>[placeKey(p),{...p,seed:true}]));
@@ -246,7 +251,10 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     for(const p of [{name:"全地圖",value:""},...mapCityOptions(places).map(p=>({name:p.name,value:p.name}))]){
       const b=button(p.name,"button button-outline",()=>selectCity(p.value));b.setAttribute("aria-pressed",String(city===p.value));nav.append(b);
     }
-    if(canEdit()&&loaded)nav.append(button("＋ 新增城市","button button-gold",()=>beginEdit(null,true)));
+    if(canEdit()&&loaded){
+      nav.append(button("＋ 新增城市","button button-gold",()=>beginEdit(null,true)));
+      if(current)nav.append(button("＋ 新增區域","button button-outline",()=>beginEdit(null,false)));
+    }
     panel.append(nav);
     if(error){const warning=el("div","notice",error);warning.append(button("重新載入","button button-outline",refresh));panel.append(warning);}
 
@@ -254,17 +262,17 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     if(!loaded&&!error){const loading=el("p","map-loading","正在載入地點設定…");loading.setAttribute("role","status");map.append(loading);}
     if(!current||current.bounds)mapImage(map,places,current);
     else map.append(el("div","map-unmapped","尚未配置 "+current.name+" 的地圖"));
-    if(current){
+    panel.append(map);
+    const unmapped=mapUnmappedDistricts(places,current);
+    if(unmapped.length){
       const areas=el("section","map-area-selector group-panel"),heading=el("div","group-title");
-      heading.append(el("span","","行政區域"));
-      if(canEdit()&&loaded)heading.append(button("＋ 新增區域","button button-outline",()=>beginEdit(null,false)));
+      heading.append(el("span","","尚未標記的區域"));
       areas.append(heading);const choices=el("div","map-area-grid");
-      for(const area of places.filter(p=>p.city===current.name)){
+      for(const area of unmapped){
         const b=button(area.name,"button button-outline",()=>selectPlace(area));b.setAttribute("aria-pressed",String(placeKey(area)===selected));choices.append(b);
       }
       areas.append(choices);panel.append(areas);
     }
-    panel.append(map);
     if(editing){panel.append(editing.form);return;}
     if(!place)return;
     const detail=el("section","map-place-detail inline-entry"),heading=el("div","map-detail-heading");
