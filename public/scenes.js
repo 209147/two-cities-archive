@@ -2,6 +2,7 @@ import {MAP_SEEDS} from "./map-places.js?v=20261227-compact-world";
 import {openEditorAtTop} from "./editor-position.js?v=20261227-modal-scroll";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js";
+const SCENE_PHOTO_LIMIT=5;
 const cities=MAP_SEEDS.filter(p=>!p.city).map(p=>p.name);
 const $=id=>document.getElementById(id);
 function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;}
@@ -61,7 +62,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized}){
     render();return pending;
   }
   function renderDrafts(){
-    const list=$("sceneDrafts");list.replaceChildren();$("scenePhotoCount").textContent=drafts.length+" / 12 張";
+    const list=$("sceneDrafts");list.replaceChildren();$("scenePhotoCount").textContent=drafts.length+" / "+SCENE_PHOTO_LIMIT+" 張";
     drafts.forEach((p,i)=>{
       const item=node("div","scene-draft"),img=node("img");img.src=p.url||"data:"+p.mime+";base64,"+p.data;img.alt="場景照片 "+(i+1);
       const actions=node("div","scene-draft-actions"),up=button("‹","button button-outline",()=>{[drafts[i-1],drafts[i]]=[drafts[i],drafts[i-1]];renderDrafts();}),down=button("›","button button-outline",()=>{[drafts[i+1],drafts[i]]=[drafts[i],drafts[i+1]];renderDrafts();});
@@ -82,7 +83,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized}){
   function mayClose(){return !busy&&(signature()===baseline||confirm("尚有未儲存的修改，確定取消？"));}
   input.addEventListener("change",async()=>{
     if(busy)return;const files=[...input.files];input.value="";
-    const room=12-drafts.length;lock(true);formStatus("正在處理照片…");const errors=[];
+    const room=Math.max(0,SCENE_PHOTO_LIMIT-drafts.length);lock(true);formStatus("正在處理照片…");const errors=[];
     for(const file of files.slice(0,room)){
       try{
         if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("僅支援 JPG、PNG、WebP。");
@@ -92,13 +93,14 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized}){
         }else drafts.push(await compressPhoto(file));
       }catch(e){errors.push(file.name+"："+e.message);}
     }
-    if(files.length>room)errors.push("最多 12 張照片。");
+    if(files.length>room)errors.push("每個場景最多 5 張照片。");
     lock(false);renderDrafts();formStatus(errors.join(" / "));
   });
   form.addEventListener("submit",async e=>{
     e.preventDefault();if(busy||!canEdit())return;
     const scene={name:form.elements.name.value.trim(),location:sceneLocation(form.elements.location.value)};
     if(!scene.name||!form.elements.location.value.trim()){formStatus("請填寫場景名稱與所在地。");return;}
+    if(drafts.length>SCENE_PHOTO_LIMIT){formStatus("每個場景最多 5 張照片，請先移除多餘照片。");return;}
     if(editing)scene.id=editing.id;
     lock(true);formStatus("正在儲存場景…");
     try{

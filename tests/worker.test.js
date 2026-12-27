@@ -397,3 +397,16 @@ test("scene archive offers public original downloads and editor-only writes",asy
   assert.equal((await call(env,scene.photos[0].downloadUrl)).status,404);
   assert.deepEqual(await (await call(env,"/api/scenes")).json(),{entries:[]});
 });
+test("scenes accept five photos but reject six without affecting the character photo limit",async()=>{
+  const env=makeEnv();
+  const login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  const photos=[];
+  for(let i=0;i<6;i++)photos.push(await (await call(env,"/api/scenes/photos/stage","POST",photo,cookie)).json());
+  const scene={name:"測試場景",location:"京川市・雲麓"};
+  const rejected=await call(env,"/api/scenes","POST",{scene,photos},cookie);
+  assert.equal(rejected.status,400);
+  assert.match((await rejected.json()).error,/5 張/);
+  assert.equal((await call(env,"/api/scenes","POST",{scene,photos:photos.slice(0,5)},cookie)).status,201);
+  assert.equal((await (await call(env,"/api/scenes")).json()).entries[0].photos.length,5);
+});

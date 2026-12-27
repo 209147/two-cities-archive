@@ -376,6 +376,7 @@ async function writeMapPlace(req,env,remove=false){
   }
   return json({ok:true});
 }
+const SCENE_PHOTO_LIMIT=5;
 const scenesReady=new WeakSet();
 async function ensureScenes(env){
   if(scenesReady.has(env.DB))return;
@@ -408,7 +409,7 @@ async function stageScenePhoto(req,env){
 async function saveScene(req,env){
   const body=await parseJson(req),scene=body?.scene;
   if(!scene||typeof scene.name!=="string"||typeof scene.location!=="string"||!scene.name.trim()||!scene.location.trim()||scene.name.length>120||scene.location.length>240||/[\r\n\x00-\x1f]/.test(scene.name+scene.location))fail(400,"請填寫場景名稱與所在地。");
-  if(!Array.isArray(body.photos)||body.photos.length>LIMIT)fail(400,"照片最多 12 張。");
+  if(!Array.isArray(body.photos)||body.photos.length>SCENE_PHOTO_LIMIT)fail(400,"每個場景最多 5 張照片。");
   const refs=body.photos.map(p=>{
     if(!p||typeof p!=="object"||!!p.id===!!p.stageId)fail(400,"照片資料不正確。");
     const id=p.id||p.stageId;

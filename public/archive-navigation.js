@@ -1,4 +1,4 @@
-const KINDS=["characters","map","factions","industries","scenes","events"];
+const KINDS=["map","characters","factions","industries","scenes","events"];
 export function initialArchiveView(url,navigationType){
   if(navigationType==="reload")return null;
   const parsed=new URL(url);

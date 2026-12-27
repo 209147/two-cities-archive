@@ -16,3 +16,10 @@ test("refresh always returns to welcome, including direct archive URLs and edit 
     assert.equal(initialArchiveView(url,"reload"),null);
   assert.equal(initialArchiveView("https://example.com/?tab=map","navigate"),"map");
 });
+
+test("both archive navigation menus put the map first",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  const expected=["map","characters","factions","industries","scenes","events"];
+  for(const attr of ["data-enter","data-tab"])assert.deepEqual([...html.matchAll(new RegExp(attr+'="([^"]+)"',"g"))].map(m=>m[1]),expected);
+});
