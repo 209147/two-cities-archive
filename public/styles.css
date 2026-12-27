@@ -436,18 +436,12 @@ html{scrollbar-gutter:stable}
 .welcome-inner .stats b{font-size:25px}
 #archiveShell .hero{padding:14px 0 18px;margin-bottom:16px}
 #archiveShell .hero h1{font-size:clamp(28px,4vw,42px);letter-spacing:.14em}
-.industry-group-toggle{width:32px;min-height:32px;padding:0;border-color:var(--border);flex-shrink:0}
-.industry-group-heading{width:100%;border:0;border-bottom:1px solid var(--border);text-align:left;transition:background .16s ease}
+.industry-group-heading{width:100%;min-height:58px;border:0;border-bottom:1px solid var(--border);text-align:left;transition:background .16s ease}
 .industry-group-heading:hover:not(:disabled){background:#2a3d47}
-.industry-group-heading:hover:not(:disabled) .industry-group-toggle{border-color:var(--gold);background:var(--surface)}
 .industry-group-heading:focus-visible{outline-offset:-3px}
 .industry-group-heading:disabled{opacity:1;cursor:default}
-.industry-group-heading:disabled .industry-group-toggle{opacity:.55}
-.industry-group-chevron{display:block;width:8px;height:8px;transform:rotate(45deg);border-right:1px solid var(--gold2);border-bottom:1px solid var(--gold2);transition:transform .15s}
-.industry-group-heading[aria-expanded=true] .industry-group-chevron{transform:rotate(225deg)}
 .archive-category-panel:has(.industry-list[hidden])>.group-title{border-bottom:0}
-@media(max-width:580px){.welcome-inner .stats div{padding:2px 12px}.welcome-inner .stats b{font-size:23px}.welcome-intro{font-size:11px}.welcome-inner .welcome-rule{margin:16px auto 22px}.archive-category-panel .group-title-actions{gap:6px}.industry-group-toggle{width:30px}}
-@media(prefers-reduced-motion:reduce){.industry-group-chevron{transition:none}}
+@media(max-width:580px){.welcome-inner .stats div{padding:2px 12px}.welcome-inner .stats b{font-size:23px}.welcome-intro{font-size:11px}.welcome-inner .welcome-rule{margin:16px auto 22px}.archive-category-panel .group-title-actions{gap:6px}.industry-group-heading{min-height:52px}}
 
 /* A small bilingual archive masthead; keep every industry group header uniform. */
 #archiveShell .hero .eyebrow{margin:0 0 8px}

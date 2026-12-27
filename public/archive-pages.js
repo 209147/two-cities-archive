@@ -212,7 +212,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     categorySelections[active]=categorySelect.value;render();categoryMenu.focus();
   });
   function categoryPanel(root,name,count,first,{collapse}={}){
-    const panel=node("section","group-panel archive-category-panel"),heading=node(collapse?"button":"div","group-title"+(collapse?" industry-group-heading":"")),left=node("span","",name),right=node(collapse?"span":"div","group-title-actions");
+    const panel=node("section","group-panel archive-category-panel"),heading=node(collapse?"button":"div","group-title"+(collapse?" industry-group-heading":"")),left=node("span","",name),right=node("div","group-title-actions");
     if(count>0)left.append(document.createTextNode(" "),node("small","",count+" 筆"+ITEM_NAMES[active]));
     if(first&&active==="factions")right.append(categoryControl);
     if(collapse){
@@ -223,11 +223,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       heading.setAttribute("aria-controls",collapse.id);
       heading.disabled=collapse.disabled;
       heading.addEventListener("click",collapse.toggle);
-      const indicator=node("span","button industry-group-toggle");
-      indicator.setAttribute("aria-hidden","true");
-      indicator.append(node("span","industry-group-chevron"));right.append(indicator);
     }
-    heading.append(left,right);panel.append(heading);root.append(panel);return panel;
+    heading.append(left);if(right.childElementCount)heading.append(right);panel.append(heading);root.append(panel);return panel;
   }
   function syncSearchIndicator(){
     const hasQuery=Boolean(recordSearch.value.trim());
