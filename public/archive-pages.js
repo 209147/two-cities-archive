@@ -344,7 +344,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     tabs.forEach(tab=>{const selected=tab.dataset.tab===kind;tab.setAttribute(tab.dataset.tab==="events"?"aria-pressed":"aria-selected",String(selected));tab.tabIndex=0;});
     $("characterPanel").hidden=kind!=="characters";$("recordPanel").hidden=["characters","map","scenes"].includes(kind);$("scenePanel").hidden=kind!=="scenes";$("mapPanel").hidden=kind!=="map";
     $("recordPanel").setAttribute("aria-labelledby",kind==="events"?"tabEvents":kind==="industries"?"tabIndustries":"tabFactions");
-    $("footerTab").textContent=PAGE_NAMES[kind];$("archiveMenuLabel").textContent=kind==="events"?"圖鑑":PAGE_NAMES[kind];
+    $("footerTab").textContent=PAGE_NAMES[kind];$("archiveMenuLabel").textContent=kind==="events"?"世界圖鑑":PAGE_NAMES[kind];
     document.title="雙城之下｜"+PAGE_NAMES[kind];
     $("newCharacter").hidden=kind!=="characters";$("newArchiveEntry").hidden=kind==="characters"||kind==="map";
     $("newArchiveEntry").textContent=kind==="characters"||kind==="map"?"":"＋ 新增"+ITEM_NAMES[kind];
