@@ -1,3 +1,4 @@
+import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {waitForMapArtwork} from "./map-image-ready.js?v=20261227-map-label-load";
 import {cityMapArt,cityMapMarker,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261227-compact-world";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
@@ -158,10 +159,10 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
   const field=(name,label,required=false,textarea=false)=>{
     const wrap=el("label","block-label",label),input=el(textarea?"textarea":"input");input.name=name;input.required=required;input.maxLength=textarea?16000:120;if(textarea)input.rows=5;wrap.append(input);return [wrap,input];
   };
-  function resetEdit(){editing=null;signature="";}
+  function resetEdit(){editing?.draft?.close();editing=null;signature="";}
   function mayLeave(){
     if(busy)return false;
-    if(editing&&editing.signature()!==signature&&!confirm("尚有未儲存的地點修改，確定離開？"))return false;
+    if(editing&&editing.signature()!==signature&&!confirm("尚有未正式儲存的地點修改，確定離開並保留文字草稿？"))return false;
     resetEdit();return true;
   }
   async function refresh(){
@@ -209,9 +210,12 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     submit.type="submit";actions.append(submit,button("取消","button button-outline",()=>{if(mayLeave())render();}));
     const payload=()=>({name:name.value.trim(),city:parent,type:place?.type||"",intro:getMentionValue(intro),details:getMentionValue(details)});
     editing={form,signature:()=>JSON.stringify(payload())};signature=editing.signature();
+    editing.draft=bindTextDraft({form,key:draftKey("map",place?["place",placeKey(place)]:["new",parent]),
+      read:()=>({name:name.value,intro:getMentionValue(intro),details:getMentionValue(details)}),
+      write:values=>{if(!place)name.value=values.name;setMentionValue(intro,values.intro);setMentionValue(details,values.details);}});
     if(place?.saved)actions.append(button(place.seed||place.discovered?"清除自訂設定":"刪除地點","button button-danger",async()=>{
       if(busy||!confirm("確定移除此地點的自訂資料？"))return;
-      busy=true;try{await api("/api/map-places",{method:"DELETE",body:{name:place.name,city:place.city}});saved=saved.filter(r=>placeKey(r)!==placeKey(place));resetEdit();if(!directory().some(r=>placeKey(r)===selected))selected=parent?placeKey({name:parent}):null;if(!directory().some(r=>!r.city&&r.name===city))city="";render();status("地點資料已移除。");}catch(e){message.textContent=e.message;}finally{busy=false;}
+      busy=true;try{await api("/api/map-places",{method:"DELETE",body:{name:place.name,city:place.city}});saved=saved.filter(r=>placeKey(r)!==placeKey(place));editing?.draft?.complete();resetEdit();if(!directory().some(r=>placeKey(r)===selected))selected=parent?placeKey({name:parent}):null;if(!directory().some(r=>!r.city&&r.name===city))city="";render();status("地點資料已移除。");}catch(e){message.textContent=e.message;}finally{busy=false;}
     }));
     form.append(actions,message);
     form.addEventListener("submit",async e=>{
@@ -220,7 +224,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       if(!parent&&body.name===HIDDEN_CITY){message.textContent="海外不顯示於地圖圖鑑。";return;}
       if(!place&&directory().some(r=>placeKey(r)===key)){message.textContent="已有相同地點，請開啟該地點編輯。";return;}
       busy=true;submit.disabled=true;message.textContent="正在儲存…";
-      try{await api("/api/map-places",{method:"POST",body});saved=[...saved.filter(r=>placeKey(r)!==key),{...body,saved:true}];if(!place)city=body.city||body.name;selected=key;resetEdit();render();status("地點已儲存。");}
+      try{await api("/api/map-places",{method:"POST",body});saved=[...saved.filter(r=>placeKey(r)!==key),{...body,saved:true}];if(!place)city=body.city||body.name;selected=key;editing?.draft?.complete();resetEdit();render();status("地點已儲存。");}
       catch(err){message.textContent=err.message;message.classList.add("error");}finally{busy=false;submit.disabled=false;}
     });
     render();form.scrollIntoView({block:"nearest",behavior:"smooth"});

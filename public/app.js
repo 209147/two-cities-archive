@@ -1,3 +1,4 @@
+import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {installArchiveContextMenu} from "./context-menu.js?v=20261227-context-lock";
 import {handleArchiveEscape} from "./archive-escape.js?v=20261227-escape-layout";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
@@ -8,7 +9,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {enhanceSelect} from "./select-menu.js?v=20261227-escape-layout";
-import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261227-scene-five";
+import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261227-drafts";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261227-scene-five";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -221,6 +222,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     editor.refs.push({start:q.start,end:q.start+insert.length,id:character.id,name:character.name,...(character.kind?{kind:character.kind}:{})});
     editor.text=next;field.value=next;closeMentionMenu(editor);
     field.focus();field.setSelectionRange(q.start+insert.length,q.start+insert.length);
+    field.dispatchEvent(new Event("input",{bubbles:true}));
   }
   function highlightMention(editor,index){
     const count=editor.options.length;if(!count)return;
@@ -337,12 +339,17 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   function openLightbox(photos,i){if(!photos.length)return;state.lightbox=photos;state.lightboxIndex=i;photoWheel.reset();updateLightbox();archiveModalScroll.open($("lightbox"));}
   function stepLightbox(step){if(state.lightbox.length<2)return;state.lightboxIndex=wrapPhotoIndex(state.lightboxIndex,step,state.lightbox.length);updateLightbox();}
   function updateLightbox(){const p=state.lightbox[state.lightboxIndex];$("lightboxImage").src=safePhotoUrl(p?.url);$("lightboxTitle").textContent="人物照片 "+(state.lightboxIndex+1)+" / "+state.lightbox.length;$("prevPhoto").disabled=$("nextPhoto").disabled=state.lightbox.length<2;}
+  let characterDraft=null;
   function openEditor(c=null){
     if(!state.authorized||!mode())return;
+    characterDraft?.close();characterDraft=null;
     state.editing=c?.id||null;state.photos=(c?.photos||[]).filter(p=>p.mime!=="image/gif").map(p=>({id:p.id,url:p.url,mime:p.mime||"image/webp",frameX:frameValue(p.frameX),frameY:frameValue(p.frameY),frameZoom:zoomValue(p.frameZoom)}));state.gif=(c?.photos||[]).find(p=>p.mime==="image/gif")||null;state.saving=false;
     $("editTitle").textContent=c?"編輯人物":"新增人物";
     for(const f of fields)setMentionValue($("editForm").elements[f],c?.[f]||"");
     $("deleteCharacter").hidden=!c;$("photoInput").value="";$("gifInput").value="";formStatus();renderPhotos();renderGif();state.editBaseline=editSignature();
+    characterDraft=bindTextDraft({form:$("editForm"),key:draftKey("characters",c?.id||null),
+      read:()=>Object.fromEntries(fields.map(f=>[f,getMentionValue($("editForm").elements[f])])),
+      write:values=>{for(const f of fields)setMentionValue($("editForm").elements[f],values[f]||"");}});
     openEditorAtTop($("editDialog"));
   }
   function renderPhotos(){
@@ -463,6 +470,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       }
       formStatus("正在儲存人物…");
       const result=await api("/api/characters",{method:"POST",body:{character,photos}});
+      characterDraft?.complete();characterDraft=null;
       state.editing=result.id;
       const saved=orderedPhotos.map((p,i)=>{const id=photos[i].id||photos[i].stageId;return {id,url:"/api/photos/"+id,mime:p.mime,...(p.mime==="image/gif"?{}:{frameX:photos[i].frameX,frameY:photos[i].frameY,frameZoom:photos[i].frameZoom})};});
       const record={...state.characters.find(c=>c.id===result.id),...character,id:result.id,photos:saved};
@@ -479,7 +487,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   async function remove(){
     if(!state.editing||state.saving||!confirm("確定刪除此人物及所有照片？此操作無法復原。"))return;
     state.saving=true;$("saveCharacter").disabled=$("deleteCharacter").disabled=true;
-    try{await api("/api/characters/"+encodeURIComponent(state.editing),{method:"DELETE"});$("editDialog").close();status("人物已刪除。");await refresh();}
+    try{await api("/api/characters/"+encodeURIComponent(state.editing),{method:"DELETE"});characterDraft?.complete();characterDraft=null;$("editDialog").close();status("人物已刪除。");await refresh();}
     catch(e){formStatus(e.message,true);}
     finally{state.saving=false;$("saveCharacter").disabled=$("deleteCharacter").disabled=false;}
   }
@@ -520,6 +528,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   $("centerCover").addEventListener("click",()=>{if(state.frameDraft){state.frameDraft.frameX=50;state.frameDraft.frameY=50;state.frameDraft.frameZoom=100;updateCoverPreview();}});
   $("applyCover").addEventListener("click",()=>{const frame=state.frameDraft;if(frame){frame.photo.frameX=frame.frameX;frame.photo.frameY=frame.frameY;frame.photo.frameZoom=frame.frameZoom;renderPhotos();} $("coverDialog").close();});
   $("coverDialog").addEventListener("close",()=>{state.frameDraft=null;state.frameDrag=null;$("coverPreview").classList.remove("dragging");$("coverPreviewImage").removeAttribute("src");});
+  $("editDialog").addEventListener("close",()=>{if(!$("editDialog").open){characterDraft?.close();characterDraft=null;}});
   $("editForm").addEventListener("submit",save);$("deleteCharacter").addEventListener("click",remove);
   function editSignature(){
     return JSON.stringify([fields.map(f=>getMentionValue($("editForm").elements[f])),state.photos.map(p=>[p.id||"new",frameValue(p.frameX),frameValue(p.frameY),zoomValue(p.frameZoom)]),state.gif?.id||(state.gif?"new":null)]);
@@ -528,7 +537,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     if(!dialog.open||!archivePages.mayClose(dialog.id))return;
     if(dialog.id==="editDialog"){
       if(state.uploading||state.saving)return;
-      if(editSignature()!==state.editBaseline&&!confirm("尚有未儲存的修改，確定關閉？"))return;
+      if(editSignature()!==state.editBaseline&&!confirm("尚有未正式儲存的修改，確定離開？文字草稿將保留，照片變更不會保留。"))return;
     }
     if(dialog.id==="coverDialog"&&state.frameDraft){
       const f=state.frameDraft,p=f.photo;
@@ -537,7 +546,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     if(dialog.id==="entryEditor"){archivePages.cancelModalEditor();return;}
     if(dialog.id==="editDialog"){
       const original=state.characters.find(c=>c.id===state.editing);
-      dialog.close();state.editing=null;state.editBaseline=null;
+      characterDraft?.close();characterDraft=null;dialog.close();state.editing=null;state.editBaseline=null;
       if(original)showDetail(original);
       return;
     }

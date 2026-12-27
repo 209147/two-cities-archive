@@ -1,4 +1,5 @@
-import {MAP_SEEDS} from "./map-places.js?v=20261227-compact-world";
+import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
+import {MAP_SEEDS} from "./map-places.js?v=20261227-drafts";
 import {openEditorAtTop} from "./editor-position.js?v=20261227-modal-scroll";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js";
@@ -71,16 +72,22 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized}){
       actions.append(up,down,remove);item.append(img,actions);list.append(item);
     });
   }
+  let sceneDraft=null;
   function openEditor(record=null){
     if(!canEdit()||busy)return;
+    sceneDraft?.close();sceneDraft=null;
     editing=record;drafts=(record?.photos||[]).map(p=>({...p}));form.reset();
     form.elements.name.value=record?.name||"";form.elements.location.value=record?.location||"";
     $("sceneEditorTitle").textContent=record?"編輯場景":"新增場景";$("deleteScene").hidden=!record;formStatus("");
     const suggestions=$("sceneLocations");suggestions.replaceChildren();
     for(const p of MAP_SEEDS){const option=node("option");option.value=p.city?p.city+"・"+p.name:p.name;suggestions.append(option);}
-    renderDrafts();baseline=signature();openEditorAtTop(editor);
+    renderDrafts();baseline=signature();
+    sceneDraft=bindTextDraft({form,key:draftKey("scenes",record?.id||null),
+      read:()=>({name:form.elements.name.value,location:form.elements.location.value}),
+      write:values=>{form.elements.name.value=values.name;form.elements.location.value=values.location;}});
+    openEditorAtTop(editor);
   }
-  function mayClose(){return !busy&&(signature()===baseline||confirm("尚有未儲存的修改，確定取消？"));}
+  function mayClose(){return !busy&&(signature()===baseline||confirm("尚有未正式儲存的修改，確定離開？文字草稿將保留，照片變更不會保留。"));}
   input.addEventListener("change",async()=>{
     if(busy)return;const files=[...input.files];input.value="";
     const room=Math.max(0,SCENE_PHOTO_LIMIT-drafts.length);lock(true);formStatus("正在處理照片…");const errors=[];
@@ -106,16 +113,16 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized}){
     try{
       const photos=[];
       for(const p of drafts){if(p.id)photos.push({id:p.id});else photos.push(await api("/api/scenes/photos/stage",{method:"POST",body:{mime:p.mime,data:p.data}}));}
-      await api("/api/scenes",{method:"POST",body:{scene,photos}});editor.close();status("場景已儲存。");await refresh();
+      await api("/api/scenes",{method:"POST",body:{scene,photos}});sceneDraft?.complete();sceneDraft=null;editor.close();status("場景已儲存。");await refresh();
     }catch(e){handleError(e);}finally{lock(false);renderDrafts();}
   });
   $("deleteScene").addEventListener("click",async()=>{
     if(busy||!editing||!canEdit()||!confirm("確定刪除此場景及全部照片？"))return;
     lock(true);formStatus("正在刪除…");
-    try{await api("/api/scenes/"+editing.id,{method:"DELETE"});editor.close();status("場景已刪除。");await refresh();}
+    try{await api("/api/scenes/"+editing.id,{method:"DELETE"});sceneDraft?.complete();sceneDraft=null;editor.close();status("場景已刪除。");await refresh();}
     catch(e){handleError(e);}finally{lock(false);renderDrafts();}
   });
-  editor.addEventListener("close",()=>{if(!editor.open){drafts=[];editing=null;}});
+  editor.addEventListener("close",()=>{if(!editor.open){sceneDraft?.close();sceneDraft=null;drafts=[];editing=null;}});
   const pager=createWheelPager(step);
   function updateViewer(){
     const photos=viewRecord.photos,p=photos[index];$("sceneViewerTitle").textContent=viewRecord.name;$("sceneViewerLocation").textContent=sceneLocation(viewRecord.location);

@@ -516,3 +516,6 @@ body :is(textarea:not([readonly]):not([disabled]),input:not([readonly]):not([dis
 .scene-draft-actions .button{padding:4px 7px;min-height:30px;font-size:12px}
 @media(max-width:700px){.scene-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px}.scene-info{padding:10px 9px 5px}.scene-info h3{font-size:17px}.scene-actions{padding:5px 9px 10px}.scene-drafts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:340px){.scene-grid{grid-template-columns:1fr}}
+
+.text-draft-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px;margin:0 0 14px;padding:8px 10px;border:1px solid var(--border);border-radius:5px;color:var(--muted);background:#111c244d;font-size:12px}
+.text-draft-bar .button{min-height:29px;font-size:11px;padding:4px 8px}

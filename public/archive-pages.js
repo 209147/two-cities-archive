@@ -1,6 +1,7 @@
-import {initScenes} from "./scenes.js?v=20261227-scene-five";
+import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
+import {initScenes} from "./scenes.js?v=20261227-drafts";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261227-compact-world";
+import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261227-drafts";
 import {openEditorAtTop,scrollInlineEditorToTop} from "./editor-position.js?v=20261227-modal-scroll";
 import {enhanceSelect} from "./select-menu.js?v=20261227-escape-layout";
 import {compareNames} from "./format.js";
@@ -764,8 +765,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     control.addEventListener("focusout",e=>{if(!control.contains(e.relatedTarget))close();});
     updateToggle();return control;
   }
+  let entryDraft=null;
   function closeInlineEditor(repaint=true){
     if(!inlineEditing)return;
+    entryDraft?.close();entryDraft=null;
     const {host}=inlineEditing;
     entryDialog.append(entryForm);host.remove();inlineEditing=null;
     if(expanded?.panel){const main=expanded.panel.querySelector(".inline-entry-main");if(main)main.hidden=false;}
@@ -785,7 +788,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(!mayClose("entryEditor"))return;
     }
     if(inline&&!record&&expanded&&!canCloseExpanded())return;
-    closeInlineEditor(false);
+    closeInlineEditor(false);entryDraft?.close();entryDraft=null;
     if(inline&&!record)clearExpanded();
     editing=record;editingKind=kind;busy=false;formStatus();
     const root=$("entryFields");root.replaceChildren();
@@ -811,6 +814,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(type==="textarea"||key==="base"||(kind==="industries"&&key==="location")){initMentionEditor(field);setMentionValue(field,record?.[key]||"");}else field.value=record?.[key]||"";
     }
     baseline=signature();
+    entryDraft=bindTextDraft({form:entryForm,key:draftKey(kind,record?.id||null),
+      read:()=>Object.fromEntries(fieldsFor(kind).map(([key])=>[key,fieldValue(key)])),
+      write:values=>{for(const [key] of fieldsFor(kind))setMentionValue(entryForm.elements[key],values[key]||"");}});
     if(!inline){openEditorAtTop(entryDialog);return;}
     const host=node("section","inline-archive-editor"+(record?"":" inline-new-editor")),header=node("div","inline-editor-header");
     const label=(record?"編輯":"新增")+ITEM_NAMES[kind];
@@ -824,7 +830,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   }
   function mayClose(id){
     if(id==="sceneEditor")return scenes.mayClose();
-    if(id==="entryEditor"){if(busy)return false;if(editingKind&&signature()!==baseline&&!confirm("尚有未儲存的修改，確定關閉？"))return false;}
+    if(id==="entryEditor"){if(busy)return false;if(editingKind&&signature()!==baseline&&!confirm("尚有未正式儲存的修改，確定離開並保留文字草稿？"))return false;}
     if(id==="entryDetail"||id==="entryDetail2"){
       if(orderBusy)return false;
       const context=profileComments.get($(id));
@@ -843,6 +849,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     try{
       if(pending[kind])await pending[kind];
       const result=await api("/api/"+kind,{method:"POST",body});
+      entryDraft?.complete();entryDraft=null;
       const record={...editing,...body,id:result.id,created_at:editing?.created_at||new Date().toISOString()};
       const inline=Boolean(inlineEditing);
       list[kind]=[...(list[kind]||[]).filter(e=>e.id!==record.id),record];
@@ -868,10 +875,11 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   $("deleteEntry").addEventListener("click",async()=>{
     if(!editing||busy||!canEdit()||!confirm("確定刪除此"+ITEM_NAMES[editingKind]+"？"+(editingKind==="events"?"留言也會一併刪除。":"")))return;
     busy=true;const kind=editingKind;formStatus("正在刪除…");
-    try{await api("/api/"+kind+"/"+editing.id,{method:"DELETE"});finishEditor();status(ITEM_NAMES[kind]+"已刪除。");await refresh(kind);}
+    try{await api("/api/"+kind+"/"+editing.id,{method:"DELETE"});entryDraft?.complete();entryDraft=null;finishEditor();status(ITEM_NAMES[kind]+"已刪除。");await refresh(kind);}
     catch(err){formStatus(err.message,true);if(err.status===401)onUnauthorized();}
     finally{busy=false;}
   });
+  entryDialog.addEventListener("close",()=>{if(!entryDialog.open&&!inlineEditing){entryDraft?.close();entryDraft=null;}});
   for(const dialog of profileDialogs())dialog.addEventListener("close",()=>{if(!dialog.open){profileRecords.delete(dialog);profileComments.delete(dialog);}});
   recordSearch.addEventListener("input",()=>{syncSearchIndicator();render();});
   function cancelPageAction(){
@@ -898,7 +906,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   }
   function cancelModalEditor(){
     const original=editing,kind=editingKind;
-    entryDialog.close();editing=null;editingKind=null;baseline="";
+    entryDraft?.close();entryDraft=null;entryDialog.close();editing=null;editingKind=null;baseline="";
     if(original&&kind)showEntry(kind,original);
   }
   $("newArchiveEntry").addEventListener("click",()=>{if(active==="scenes")scenes.openEditor();else if(active!=="characters"&&active!=="map")openEditor(active);});
