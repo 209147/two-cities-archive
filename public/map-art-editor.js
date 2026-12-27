@@ -1,5 +1,5 @@
 import {cityMapArt,cityMapMarker} from "./city-map-art.js?v=20261227-compact-world";
-import {openEditorAtTop} from "./editor-position.js?v=20261227-modal-scroll";
+import {openEditorAtTop} from "./editor-position.js?v=20261228-new-dialogs";
 export function defaultCityMarkers(city){
   const art=cityMapArt(city);
   return art?Object.keys(art.plaques).map(name=>{const m=cityMapMarker(art,name);return {name,x:m.left,y:m.top};}):[];

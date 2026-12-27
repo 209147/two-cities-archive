@@ -6,6 +6,7 @@ test("each modal editor opens at top even after native autofocus restores a prio
   const focusArgs=[];
   const dialog={
     scrollTop:830,
+    classList:{toggle(){}},
     showModal(){this.scrollTop=460;},
     querySelector(selector){assert.equal(selector,".dialog-header button");return {focus:options=>focusArgs.push(options)};}
   };
@@ -24,4 +25,25 @@ test("inline editor aligns its own start and focuses the header without scrollin
   scrollInlineEditorToTop(host,header);
   assert.equal(header.tabIndex,-1);
   assert.deepEqual(calls,[["focus",{preventScroll:true}],["scroll",{block:"start",behavior:"instant"}]]);
+});
+
+test("new record dialogs restore the list position without scrolling edits",()=>{
+  const actions=[],listeners=[];
+  const previousWindow=globalThis.window;
+  globalThis.window={scrollX:12,scrollY:830,scrollTo:options=>actions.push(options)};
+  const dialog={open:false,scrollTop:200,
+    classList:{toggle:(name,on)=>actions.push([name,on])},
+    showModal(){this.open=true;this.scrollTop=100;},
+    querySelector(){return null;},
+    addEventListener:(name,fn,options)=>{assert.equal(name,"close");assert.equal(options.once,true);listeners.push(fn);}
+  };
+  try{
+    openEditorAtTop(dialog,{newRecord:true});
+    assert.equal(dialog.scrollTop,0);
+    dialog.open=false;listeners.shift()();
+    assert.deepEqual(actions,[["new-record-dialog",true],{left:12,top:830,behavior:"instant"}]);
+    openEditorAtTop(dialog);
+    assert.deepEqual(actions.at(-1),["new-record-dialog",false]);
+    assert.equal(listeners.length,0);
+  }finally{if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow;}
 });

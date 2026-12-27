@@ -5,11 +5,11 @@ import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {hasArchiveValue,showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {installCardCarousel} from "./card-carousel.js?v=20261227-carousel-2000";
 import {initBackToTop} from "./back-to-top.js?v=20261227-compact-top";
-import {openEditorAtTop} from "./editor-position.js?v=20261227-modal-scroll";
+import {openEditorAtTop} from "./editor-position.js?v=20261228-new-dialogs";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {enhanceSelect} from "./select-menu.js?v=20261227-escape-layout";
-import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261228-map-art";
+import {initArchivePages,orderCharacters,characterCategoryOptions,filterCharacterCategory} from "./archive-pages.js?v=20261228-new-dialogs";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261227-scene-five";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -350,7 +350,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     characterDraft=bindTextDraft({form:$("editForm"),key:draftKey("characters",c?.id||null),
       read:()=>Object.fromEntries(fields.map(f=>[f,getMentionValue($("editForm").elements[f])])),
       write:values=>{for(const f of fields)setMentionValue($("editForm").elements[f],values[f]||"");}});
-    openEditorAtTop($("editDialog"));
+    openEditorAtTop($("editDialog"),{newRecord:!c});
   }
   function renderPhotos(){
     const list=$("photoList");list.replaceChildren();$("photoCount").textContent=state.photos.length+" / "+MAX_PHOTOS+" 張";
@@ -456,6 +456,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     e.preventDefault();if(state.uploading||state.saving)return;
     state.saving=true;$("saveCharacter").disabled=true;formStatus("正在儲存人物與照片…");
     const controls=[...$("editForm").querySelectorAll("input,textarea,button")].filter(el=>!el.disabled);controls.forEach(el=>el.disabled=true);
+    const creating=!state.editing;
     const character=Object.fromEntries(fields.map(f=>[f,getMentionValue($("editForm").elements[f])]));
     if(state.editing)character.id=state.editing;
     try{
@@ -478,7 +479,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       let message="人物資料已儲存。",warning=false;
       try{await refresh();}catch(err){updateStats();render();archivePages.render();archivePages.refreshMembers();message="人物已儲存，但名錄重新載入失敗："+err.message;warning=true;}
       $("editDialog").close();
-      showDetail(state.characters.find(c=>c.id===record.id)||record);
+      if(!creating)showDetail(state.characters.find(c=>c.id===record.id)||record);
+      else{state.editing=null;state.editBaseline=null;}
       status(message,warning);
     }
     catch(e){formStatus(e.message,true);if(e.status===401){$("editDialog").close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}}

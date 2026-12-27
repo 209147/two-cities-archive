@@ -1,6 +1,6 @@
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {MAP_SEEDS} from "./map-places.js?v=20261228-map-art";
-import {openEditorAtTop} from "./editor-position.js?v=20261227-modal-scroll";
+import {MAP_SEEDS} from "./map-places.js?v=20261228-new-dialogs";
+import {openEditorAtTop} from "./editor-position.js?v=20261228-new-dialogs";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js";
 const SCENE_PHOTO_LIMIT=5;
@@ -85,7 +85,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized}){
     sceneDraft=bindTextDraft({form,key:draftKey("scenes",record?.id||null),
       read:()=>({name:form.elements.name.value,location:form.elements.location.value}),
       write:values=>{form.elements.name.value=values.name;form.elements.location.value=values.location;}});
-    openEditorAtTop(editor);
+    openEditorAtTop(editor,{newRecord:!record});
   }
   function mayClose(){return !busy&&(signature()===baseline||confirm("尚有未正式儲存的修改，確定離開？文字草稿將保留，照片變更不會保留。"));}
   input.addEventListener("change",async()=>{
@@ -113,7 +113,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized}){
     try{
       const photos=[];
       for(const p of drafts){if(p.id)photos.push({id:p.id});else photos.push(await api("/api/scenes/photos/stage",{method:"POST",body:{mime:p.mime,data:p.data}}));}
-      await api("/api/scenes",{method:"POST",body:{scene,photos}});sceneDraft?.complete();sceneDraft=null;editor.close();status("場景已儲存。");await refresh();
+      await api("/api/scenes",{method:"POST",body:{scene,photos}});sceneDraft?.complete();sceneDraft=null;status("場景已儲存。");if(!editing){await refresh();editor.close();}else{editor.close();await refresh();}
     }catch(e){handleError(e);}finally{lock(false);renderDrafts();}
   });
   $("deleteScene").addEventListener("click",async()=>{

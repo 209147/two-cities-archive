@@ -1,8 +1,8 @@
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes} from "./scenes.js?v=20261228-map-art";
+import {initScenes} from "./scenes.js?v=20261228-new-dialogs";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261228-map-art";
-import {openEditorAtTop,scrollInlineEditorToTop} from "./editor-position.js?v=20261227-modal-scroll";
+import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261228-new-dialogs";
+import {openEditorAtTop,scrollInlineEditorToTop} from "./editor-position.js?v=20261228-new-dialogs";
 import {enhanceSelect} from "./select-menu.js?v=20261227-escape-layout";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261227-cross-archive";
@@ -782,14 +782,12 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   function openEditor(kind,record=null){
     if(!canEdit()||busy)return;
     if(directoryDrafts[kind]){status("請先儲存或取消名錄排序。",true);return;}
-    const inline=kind==="industries"||kind==="events";
+    const inline=!!record&&(kind==="industries"||kind==="events");
     if(inlineEditing){
       if(inlineEditing.kind===kind&&inlineEditing.id===(record?.id||null)){entryForm.querySelector("input,textarea")?.focus();return;}
       if(!mayClose("entryEditor"))return;
     }
-    if(inline&&!record&&expanded&&!canCloseExpanded())return;
     closeInlineEditor(false);entryDraft?.close();entryDraft=null;
-    if(inline&&!record)clearExpanded();
     editing=record;editingKind=kind;busy=false;formStatus();
     const root=$("entryFields");root.replaceChildren();
     $("entryEditorTitle").textContent=(record?"編輯":"新增")+ITEM_NAMES[kind];
@@ -817,7 +815,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     entryDraft=bindTextDraft({form:entryForm,key:draftKey(kind,record?.id||null),
       read:()=>Object.fromEntries(fieldsFor(kind).map(([key])=>[key,fieldValue(key)])),
       write:values=>{for(const [key] of fieldsFor(kind))setMentionValue(entryForm.elements[key],values[key]||"");}});
-    if(!inline){openEditorAtTop(entryDialog);return;}
+    if(!inline){openEditorAtTop(entryDialog,{newRecord:!record});return;}
     const host=node("section","inline-archive-editor"+(record?"":" inline-new-editor")),header=node("div","inline-editor-header");
     const label=(record?"編輯":"新增")+ITEM_NAMES[kind];
     header.append(node("h3","",label),btn("取消","button button-outline",()=>{if(mayClose("entryEditor"))closeInlineEditor();}));
@@ -830,6 +828,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   }
   function mayClose(id){
     if(id==="mapArtEditor")return map.mayCloseArt();
+    if(id==="mapPlaceEditor")return map.mayClosePlace();
     if(id==="sceneEditor")return scenes.mayClose();
     if(id==="entryEditor"){if(busy)return false;if(editingKind&&signature()!==baseline&&!confirm("尚有未正式儲存的修改，確定離開並保留文字草稿？"))return false;}
     if(id==="entryDetail"||id==="entryDetail2"){
@@ -852,13 +851,14 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       const result=await api("/api/"+kind,{method:"POST",body});
       entryDraft?.complete();entryDraft=null;
       const record={...editing,...body,id:result.id,created_at:editing?.created_at||new Date().toISOString()};
-      const inline=Boolean(inlineEditing);
+      const inline=Boolean(inlineEditing),creating=!editing;
       list[kind]=[...(list[kind]||[]).filter(e=>e.id!==record.id),record];
       status(ITEM_NAMES[kind]+"資料已儲存。");
       await refresh(kind,{keepCachedOnError:true});
       const updated=list[kind]?.find(e=>e.id===record.id)||record;
       if(!list[kind]?.some(e=>e.id===record.id))list[kind]=[...(list[kind]||[]),record];
       finishEditor();
+      if(creating){editing=null;editingKind=null;baseline="";render();return;}
       if(kind==="factions"&&active==="factions"&&categorySelections.factions)categorySelections.factions="type:"+categoryValue(updated.type);
       if(kind==="industries"&&categorySelections.industries.includes(":")){const field=categorySelections.industries.split(":")[0];if(["owner","location"].includes(field))categorySelections.industries=field+":"+categoryValue(preview(updated[field]||""));}
       if(inline){
