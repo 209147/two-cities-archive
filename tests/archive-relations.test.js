@@ -41,3 +41,12 @@ test("automatic text links respect duplicate names, English boundaries, and expl
   assert.deepEqual(get("events",pinned).characters,[person]);
   assert.deepEqual(get("characters",duplicate).events,[]);
 });
+
+test("character profile city stays plain text while faction and family may link",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
+  const profile=app.split("function renderCharacterDetail(c,dialog){")[1].split("if(meta.childElementCount)")[0];
+  assert.match(profile,/\["city","family","faction","age","persona"\]/);
+  assert.doesNotMatch(profile,/lookupCity|showEntry\("map"/);
+  assert.match(profile,/f==="faction"\|\|f==="family"/);
+});

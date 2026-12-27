@@ -316,7 +316,6 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       if(!showArchiveField(c[f],editable))continue;
       const d=el("div",f==="persona"?"detail-persona":""),value=f==="persona"?richText(c[f]||"未設定"):el("span","",c[f]||"未設定");
       d.append(el("small","",labels[f]),value);meta.append(d);
-      if(f==="city"){const city=archivePages.lookupCity(c.city);if(city){const link=button(c.city,"character-mention",()=>archivePages.showEntry("map",city));link.setAttribute("aria-label","查看地點 "+city.name);value.replaceWith(link);}}
       if((f==="faction"||f==="family")&&c[f])archivePages.lookupFaction(c[f]).then(record=>{
         if(!record||!value.isConnected)return;
         const link=button(c[f],"character-mention",()=>archivePages.openFaction(record));
