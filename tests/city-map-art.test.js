@@ -19,3 +19,15 @@ test("all 24 districts have calibrated markers in dedicated map assets",()=>{
   assert.equal(cityMapArt(undefined),null);
   assert.equal(cityMapArt("未設定"),null);
 });
+
+test("compact overview has all 24 named interactive plaques and separate static city titles",async()=>{
+  const {OVERVIEW_MAP_ART:art}=await import("../public/city-map-art.js");
+  assert.ok(existsSync(new URL("../public/"+art.src.slice(2),import.meta.url)));
+  assert.deepEqual(Object.keys(art.plaques).sort(),MAP_SEEDS.filter(p=>p.city).map(p=>p.name).sort());
+  assert.deepEqual(Object.keys(art.cityLabels).sort(),MAP_SEEDS.filter(p=>!p.city).map(p=>p.name).sort());
+  for(const name of Object.keys(art.plaques)){
+    const m=cityMapMarker(art,name);
+    assert.ok(m.left>0&&m.left<100&&m.top>0&&m.top<100&&m.width>0&&m.height>0);
+  }
+  for(const name of Object.keys(art.cityLabels))assert.equal(cityMapMarker(art,name),null);
+});

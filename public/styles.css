@@ -481,3 +481,8 @@ dialog.dialog{overscroll-behavior:contain}
 /* Reveal the interactive text only after the map image has decoded. */
 .map-image-frame:not(.map-art-ready) .map-hotspot{visibility:hidden;pointer-events:none}
 .map-art-error{position:absolute;inset:0;display:grid;place-content:center;gap:12px;text-align:center;color:var(--muted);background:var(--field)}
+
+/* Overview plaques scale to the shared three-city artwork rather than the single-city view. */
+.map-hotspot.map-overview-label{font-size:clamp(5px,calc(1.06cqw - .5px),19px);min-width:0;min-height:0;letter-spacing:0}
+.map-static-city-label{position:absolute;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;color:#f1e6cf;font-family:"Noto Serif TC","PMingLiU","Songti TC",serif;font-size:clamp(10px,2.65cqw,32px);letter-spacing:.13em;text-shadow:0 2px 4px #000,0 0 8px #000;line-height:1}
+.map-image-frame:not(.map-art-ready) .map-static-city-label{visibility:hidden}

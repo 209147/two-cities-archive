@@ -1,5 +1,5 @@
 import {waitForMapArtwork} from "./map-image-ready.js?v=20261227-map-label-load";
-import {cityMapArt,cityMapMarker} from "./city-map-art.js?v=20261227-haiyan-coast";
+import {cityMapArt,cityMapMarker,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261227-compact-world";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {defaultMapZoom,installMapZoom} from "./map-zoom.js?v=20261227-map-reading";
 // Coordinates are relative to the approved preview artwork, not real-world geography.
@@ -226,18 +226,24 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     render();form.scrollIntoView({block:"nearest",behavior:"smooth"});
   }
   function mapImage(root,places,current){
-    const art=cityMapArt(current?.name);
+    const art=current?cityMapArt(current.name):OVERVIEW_MAP_ART;
+    const overview=!current;
     const bounds=art?[0,0,art.width,art.height]:(current?.bounds||[0,0,WIDTH,HEIGHT]);
     const [x,y,w,h]=bounds;
     const frame=el("div","map-image-frame");frame.style.aspectRatio=w+" / "+h;
     const scene=el("div","map-zoom-scene");frame.append(scene);
-    const image=el("img","map-image");const source=art?art.src:"./map-three-cities-coast.webp";image.alt=art?current.name+"夜景地圖":"三城夜景地圖：京川市、臨港市與青陵市";image.draggable=false;
+    const image=el("img","map-image");const source=art?art.src:"./map-three-cities-coast.webp";image.alt=current?current.name+"夜景地圖":"三城夜景地圖：京川市、臨港市與青陵市";image.draggable=false;
     image.style.width=((art?art.width:WIDTH)/w*100)+"%";image.style.height=((art?art.height:HEIGHT)/h*100)+"%";image.style.left=(-x/w*100)+"%";image.style.top=(-y/h*100)+"%";
     scene.append(image);
+    if(overview)for(const [name,[cx,cy]] of Object.entries(art.cityLabels)){
+      const cityLabel=el("span","map-static-city-label",name);
+      cityLabel.style.left=cx/art.width*100+"%";cityLabel.style.top=cy/art.height*100+"%";
+      scene.append(cityLabel);
+    }
     for(const p of mapHotspotPlaces(places,current)){
       const marker=art?cityMapMarker(art,p.name):{left:(p.x-x)/w*100,top:(p.y-y)/h*100,width:96/w*100,height:36/h*100};
       if(!marker)continue;
-      const hot=button(p.name,"map-hotspot"+(art?" map-city-label":"")+(selected===placeKey(p)?" is-selected":""),()=>selectPlace(p,{toggle:true}));
+      const hot=button(p.name,"map-hotspot"+(art?" map-city-label":"")+(overview?" map-overview-label":"")+(selected===placeKey(p)?" is-selected":""),()=>selectPlace(p,{toggle:true}));
       hot.style.left=marker.left+"%";hot.style.top=marker.top+"%";
       hot.style.width=marker.width+"%";hot.style.height=marker.height+"%";
       hot.setAttribute("aria-label","查看"+(p.city?p.city+"・":"")+p.name);hot.setAttribute("aria-expanded",String(selected===placeKey(p)));if(selected===placeKey(p))hot.setAttribute("aria-controls","mapPlaceDetail");hot.title=p.name;scene.append(hot);
