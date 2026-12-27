@@ -256,3 +256,11 @@ test("industry regional sections are ordered by city and district, and cross-reg
     ["京川市・中城區",["b","a"]],["京川市・東城區",["a"]],["京川市・未指定地區",["e"]],["臨港市・月灣",["a","b"]],["青陵市・陵央",["c"]],["蘭洲市・南沙",["d"]],["海外",["f"]],["未分類",["g"]]
   ]);
 });
+
+test("event timeline cards open the shared profile dialog instead of an inline disclosure",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
+  assert.match(source,/card=archiveCard\(kind,entry,\(\)=>showEntry\(kind,entry\)\);\s*article.append\(card\);timeline.append\(article\);/);
+  assert.match(source,/if\(onClick\)\{card.addEventListener\("click",onClick\);card.setAttribute\("aria-haspopup","dialog"\);\}/);
+  assert.match(source,/if\(kind==="events"&&canEdit\(\)\)appendComments\(container,record,generation,dialog\);/);
+});

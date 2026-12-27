@@ -555,7 +555,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   function archiveCard(kind,entry,onClick,{hideOwner=false,hideLocation=false}={}){
     const card=node("button",kind==="events"?"timeline-card":"faction-card");card.type="button";
     card.setAttribute("aria-label","查看"+ITEM_NAMES[kind]+" "+nameOf(kind,entry));
-    if(onClick){card.addEventListener("click",onClick);if(kind!=="events")card.setAttribute("aria-haspopup","dialog");}
+    if(onClick){card.addEventListener("click",onClick);card.setAttribute("aria-haspopup","dialog");}
     if(kind==="events"){
       card.append(node("div","timeline-time",entry.time),node("h3","timeline-title",entry.title));
       if(entry.location)card.append(node("p","record-meta",preview(entry.location)));
@@ -635,9 +635,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(!entries.length){const message=query?"沒有符合搜尋條件的"+label+"。":canEdit()?"尚無"+label+"，點擊「新增"+label+"」建立第一筆紀錄。":"目前尚無"+label+"紀錄。";root.append(node("div","group-panel empty",message));return;}
       const timeline=node("div","event-timeline");
       for(const entry of orderArchiveEntries(kind,entries)){
-        const article=node("article","timeline-item"),card=archiveCard(kind,entry,()=>toggleInline(kind,entry));
-        const open=prepareInlineCard(card,kind,entry);
-        article.append(card);if(open)article.append(inlineDetail(kind,entry));timeline.append(article);
+        const article=node("article","timeline-item"),card=archiveCard(kind,entry,()=>showEntry(kind,entry));
+        article.append(card);timeline.append(article);
       }
       root.append(timeline);
     }
