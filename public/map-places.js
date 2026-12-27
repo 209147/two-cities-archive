@@ -1,5 +1,5 @@
 import {waitForMapArtwork} from "./map-image-ready.js?v=20261227-map-label-load";
-import {cityMapArt,cityMapMarker} from "./city-map-art.js?v=20261227-map-label-load";
+import {cityMapArt,cityMapMarker} from "./city-map-art.js?v=20261227-four-city-links";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {defaultMapZoom,installMapZoom} from "./map-zoom.js?v=20261227-map-reading";
 // Coordinates are relative to the approved preview artwork, not real-world geography.
