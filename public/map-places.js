@@ -1,5 +1,5 @@
 import {waitForMapArtwork} from "./map-image-ready.js?v=20261227-map-label-load";
-import {cityMapArt,cityMapMarker} from "./city-map-art.js?v=20261227-connected-mainland";
+import {cityMapArt,cityMapMarker} from "./city-map-art.js?v=20261227-haiyan-coast";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {defaultMapZoom,installMapZoom} from "./map-zoom.js?v=20261227-map-reading";
 // Coordinates are relative to the approved preview artwork, not real-world geography.
@@ -231,7 +231,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     const [x,y,w,h]=bounds;
     const frame=el("div","map-image-frame");frame.style.aspectRatio=w+" / "+h;
     const scene=el("div","map-zoom-scene");frame.append(scene);
-    const image=el("img","map-image");const source=art?art.src:"./map-three-cities-land.webp";image.alt=art?current.name+"夜景地圖":"三城夜景地圖：京川市、臨港市與青陵市";image.draggable=false;
+    const image=el("img","map-image");const source=art?art.src:"./map-three-cities-coast.webp";image.alt=art?current.name+"夜景地圖":"三城夜景地圖：京川市、臨港市與青陵市";image.draggable=false;
     image.style.width=((art?art.width:WIDTH)/w*100)+"%";image.style.height=((art?art.height:HEIGHT)/h*100)+"%";image.style.left=(-x/w*100)+"%";image.style.top=(-y/h*100)+"%";
     scene.append(image);
     for(const p of mapHotspotPlaces(places,current)){
