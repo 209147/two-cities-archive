@@ -410,3 +410,28 @@ test("scenes accept five photos but reject six without affecting the character p
   assert.equal((await call(env,"/api/scenes","POST",{scene,photos:photos.slice(0,5)},cookie)).status,201);
   assert.equal((await (await call(env,"/api/scenes")).json()).entries[0].photos.length,5);
 });
+
+test("city artwork is public, editor-only to change, independently versioned and removable",async()=>{
+  const env=makeEnv(),city="蘭洲市",body={city,revision:null,image:{...photo,width:1600,height:900},markers:[{name:"南沙",x:26,y:48}]};
+  assert.deepEqual(await (await call(env,"/api/map-art")).json(),{maps:[]});
+  assert.equal((await call(env,"/api/map-art","POST",body)).status,401);
+  const login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  assert.equal((await call(env,"/api/map-places","POST",{name:city,city:"",intro:"城市資訊"},cookie)).status,200);
+  const create=await call(env,"/api/map-art","POST",body,cookie);
+  assert.equal(create.status,200);const first=(await create.json()).map;
+  assert.equal(first.width,1600);assert.equal(first.markers[0].name,"南沙");
+  const image=await call(env,first.src);
+  assert.equal(image.status,200);assert.equal(image.headers.get("content-type"),"image/webp");
+  assert.equal(await image.text(),atob(photo.data));
+  assert.equal((await call(env,"/api/map-art","POST",body,cookie)).status,409);
+  assert.equal((await call(env,"/api/map-art","POST",{city,revision:first.revision,markers:[{name:"帆汀",x:101,y:0}]},cookie)).status,400);
+  const change=await call(env,"/api/map-art","POST",{city,revision:first.revision,markers:[{name:"帆汀",x:50,y:60}]},cookie);
+  assert.equal(change.status,200);const updated=(await change.json()).map;
+  assert.equal(updated.src,first.src);assert.notEqual(updated.revision,first.revision);
+  assert.equal((await call(env,"/api/map-art","DELETE",{city,revision:first.revision},cookie)).status,409);
+  assert.equal((await call(env,"/api/map-art","DELETE",{city,revision:updated.revision},cookie,"https://evil.example")).status,403);
+  assert.equal((await call(env,"/api/map-art","DELETE",{city,revision:updated.revision},cookie)).status,200);
+  assert.equal((await call(env,first.src)).status,404);
+  assert.equal((await (await call(env,"/api/map-places")).json()).places.find(p=>p.name===city).intro,"城市資訊");
+});

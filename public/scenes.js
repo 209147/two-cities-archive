@@ -1,5 +1,5 @@
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {MAP_SEEDS} from "./map-places.js?v=20261227-drafts";
+import {MAP_SEEDS} from "./map-places.js?v=20261228-map-art";
 import {openEditorAtTop} from "./editor-position.js?v=20261227-modal-scroll";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js";

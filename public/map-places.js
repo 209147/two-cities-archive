@@ -1,6 +1,7 @@
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {waitForMapArtwork} from "./map-image-ready.js?v=20261227-map-label-load";
 import {cityMapArt,cityMapMarker,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261227-compact-world";
+import {initMapArtEditor,resolveCityArtwork,artworkMarker} from "./map-art-editor.js?v=20261228-map-art";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {defaultMapZoom,installMapZoom} from "./map-zoom.js?v=20261227-map-reading";
 // Coordinates are relative to the approved preview artwork, not real-world geography.
@@ -86,8 +87,9 @@ export function mapCityOptions(places){
 export function mapHotspotPlaces(places,current){
   return places.filter(p=>p.city&&p.x!==undefined&&(!current||p.city===current.name));
 }
-export function mapUnmappedDistricts(places,current){
+export function mapUnmappedDistricts(places,current,art){
   if(!current)return [];
+  if(art!==undefined)return places.filter(p=>p.city===current.name&&!artworkMarker(art,p.name));
   const mapped=new Set(current.bounds?mapHotspotPlaces(places,current):[]);
   return places.filter(p=>p.city===current.name&&!mapped.has(p));
 }
@@ -156,6 +158,9 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
   const panel=document.getElementById("mapPanel");
   let saved=[],loaded=false,pending=null,error="",city="",selected=null,editing=null,busy=false,signature="",mapZoom=defaultMapZoom();
   const directory=()=>mapDirectory(saved,data().characters);
+  let artRecords=new Map(),artLoaded=false,artError="";
+  const artwork=name=>resolveCityArtwork(name,artRecords.get(name));
+  const artEditor=initMapArtEditor({api,canEdit,status,onSaved:(name,record)=>{if(record)artRecords.set(name,record);else artRecords.delete(name);mapZoom=defaultMapZoom();render();}});
   const field=(name,label,required=false,textarea=false)=>{
     const wrap=el("label","block-label",label),input=el(textarea?"textarea":"input");input.name=name;input.required=required;input.maxLength=textarea?16000:120;if(textarea)input.rows=5;wrap.append(input);return [wrap,input];
   };
@@ -167,7 +172,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
   }
   async function refresh(){
     if(pending)return pending;
-    pending=(async()=>{try{const result=await api("/api/map-places");saved=result.places||[];loaded=true;error="";}catch(e){error=e.message;}finally{pending=null;if(!panel.hidden)render();}})();
+    pending=(async()=>{try{const [places,art]=await Promise.allSettled([api("/api/map-places"),api("/api/map-art")]);if(places.status==="fulfilled"){saved=places.value.places||[];loaded=true;error="";}else error=places.reason.message;if(art.status==="fulfilled"){artRecords=new Map((art.value.maps||[]).map(m=>[m.city,m]));artLoaded=true;artError="";}else artError=art.reason.message;}finally{pending=null;if(!panel.hidden)render();}})();
     return pending;
   }
   function selectCity(name){
@@ -175,7 +180,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     city=name;mapZoom=defaultMapZoom();
     const current=directory().find(p=>!p.city&&p.name===name);
     // Cities with artwork are browsed by district. Unmapped custom cities still need access to their editable profile.
-    selected=current&&!current.bounds?placeKey(current):null;render();
+    selected=current&&!artwork(current.name)?placeKey(current):null;render();
   }
   const scrollBehavior=()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth";
   function scrollToMap(){
@@ -230,7 +235,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     render();form.scrollIntoView({block:"nearest",behavior:"smooth"});
   }
   function mapImage(root,places,current){
-    const art=current?cityMapArt(current.name):OVERVIEW_MAP_ART;
+    const art=current?artwork(current.name):OVERVIEW_MAP_ART;
     const overview=!current;
     const bounds=art?[0,0,art.width,art.height]:(current?.bounds||[0,0,WIDTH,HEIGHT]);
     const [x,y,w,h]=bounds;
@@ -244,10 +249,10 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       cityLabel.style.left=cx/art.width*100+"%";cityLabel.style.top=cy/art.height*100+"%";
       scene.append(cityLabel);
     }
-    for(const p of mapHotspotPlaces(places,current)){
-      const marker=art?cityMapMarker(art,p.name):{left:(p.x-x)/w*100,top:(p.y-y)/h*100,width:96/w*100,height:36/h*100};
+    for(const p of (current?places.filter(p=>p.city===current.name):mapHotspotPlaces(places,current))){
+      const marker=art?(current?artworkMarker(art,p.name):cityMapMarker(art,p.name)):{left:(p.x-x)/w*100,top:(p.y-y)/h*100,width:96/w*100,height:36/h*100};
       if(!marker)continue;
-      const hot=button(p.name,"map-hotspot"+(art?" map-city-label":"")+(overview?" map-overview-label":"")+(selected===placeKey(p)?" is-selected":""),()=>selectPlace(p,{toggle:true}));
+      const hot=button(p.name,"map-hotspot"+(art?" map-city-label":"")+(marker.custom?" map-custom-label":"")+(overview?" map-overview-label":"")+(selected===placeKey(p)?" is-selected":""),()=>selectPlace(p,{toggle:true}));
       hot.style.left=marker.left+"%";hot.style.top=marker.top+"%";
       hot.style.width=marker.width+"%";hot.style.height=marker.height+"%";
       hot.setAttribute("aria-label","查看"+(p.city?p.city+"・":"")+p.name);hot.setAttribute("aria-expanded",String(selected===placeKey(p)));if(selected===placeKey(p))hot.setAttribute("aria-controls","mapPlaceDetail");hot.title=p.name;scene.append(hot);
@@ -265,6 +270,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     if(panel.hidden)return;
     if(!canEdit()&&editing)resetEdit();
     const places=directory(),current=places.find(p=>!p.city&&p.name===city),place=places.find(p=>placeKey(p)===selected);
+    const currentArt=current?artwork(current.name):null;
     panel.replaceChildren();
     const header=el("div","section-heading"),title=el("div","heading-title");title.append(el("h2","",city||"雙城地圖"));header.append(title);panel.append(header);
     const nav=el("nav","map-nav");nav.setAttribute("aria-label","地圖城市");
@@ -273,17 +279,18 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     }
     if(canEdit()&&loaded){
       nav.append(button("＋ 新增城市","button button-gold",()=>beginEdit(null,true)));
-      if(current)nav.append(button("＋ 新增區域","button button-outline",()=>beginEdit(null,false)));
+      if(current){nav.append(button("＋ 新增區域","button button-outline",()=>beginEdit(null,false)));if(artLoaded)nav.append(button(currentArt?"編輯地圖":"上傳地圖","button button-gold",()=>{if(mayLeave()){render();artEditor.open(current.name,directory(),artRecords.get(current.name));}}));}
     }
     panel.append(nav);
     if(error){const warning=el("div","notice",error);warning.append(button("重新載入","button button-outline",refresh));panel.append(warning);}
 
+    if(artError){const warning=el("div","notice","地圖圖片設定載入失敗："+artError);warning.append(button("重新載入","button button-outline",refresh));panel.append(warning);}
     const map=el("section","map-board");
     if(!loaded&&!error){const loading=el("p","map-loading","正在載入地點設定…");loading.setAttribute("role","status");map.append(loading);}
-    if(!current||current.bounds)mapImage(map,places,current);
+    if(!current||currentArt)mapImage(map,places,current);
     else map.append(el("div","map-unmapped","尚未配置 "+current.name+" 的地圖"));
     panel.append(map);
-    const unmapped=mapUnmappedDistricts(places,current);
+    const unmapped=mapUnmappedDistricts(places,current,currentArt);
     if(unmapped.length){
       const areas=el("section","map-area-selector group-panel"),heading=el("div","group-title");
       heading.append(el("span","","尚未標記的區域"));
@@ -316,5 +323,5 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     if(selected){closeDetail();return true;}
     return false;
   }
-  return {render,refresh,mayLeave,directory,cancelAction};
+  return {render,refresh,mayLeave,directory,cancelAction,mayCloseArt:artEditor.mayClose};
 }

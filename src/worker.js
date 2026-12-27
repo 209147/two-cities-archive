@@ -376,6 +376,76 @@ async function writeMapPlace(req,env,remove=false){
   }
   return json({ok:true});
 }
+const mapArtReady=new WeakSet();
+async function ensureMapArt(env){
+  if(mapArtReady.has(env.DB))return;
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS map_art (
+    city TEXT PRIMARY KEY, revision TEXT NOT NULL, image_id TEXT UNIQUE,
+    mime TEXT, payload TEXT, width INTEGER, height INTEGER, markers TEXT NOT NULL
+  )`).run();
+  mapArtReady.add(env.DB);
+}
+function mapArtMeta(row){
+  return {city:row.city,revision:row.revision,src:row.image_id?"/api/map-art/image/"+row.image_id:null,width:row.width,height:row.height,markers:JSON.parse(row.markers)};
+}
+async function listMapArt(env){
+  await ensureMapArt(env);
+  const rows=(await env.DB.prepare("SELECT city,revision,image_id,width,height,markers FROM map_art ORDER BY city").all()).results||[];
+  return json({maps:rows.map(mapArtMeta)});
+}
+function cleanMapMarkers(value){
+  if(!Array.isArray(value)||value.length>200)fail(400,"行政區標記最多 200 個。");
+  const seen=new Set();
+  return value.map(marker=>{
+    const name=typeof marker?.name==="string"?marker.name.trim():"";
+    if(!name||name.length>120||/[\r\n\x00-\x1f]/.test(name)||seen.has(name)||
+       typeof marker.x!=="number"||typeof marker.y!=="number"||
+       !Number.isFinite(marker.x)||!Number.isFinite(marker.y)||marker.x<0||marker.x>100||marker.y<0||marker.y>100)fail(400,"行政區標記資料不正確。");
+    seen.add(name);return {name,x:Math.round(marker.x*10000)/10000,y:Math.round(marker.y*10000)/10000};
+  });
+}
+async function writeMapArt(req,env,remove=false){
+  const body=await parseJson(req),city=typeof body?.city==="string"?body.city.trim():"";
+  if(!city||city==="海外"||city.length>120||/[\r\n\x00-\x1f]/.test(city))fail(400,"城市名稱不正確。");
+  if(body.revision!==null&&(typeof body.revision!=="string"||!UUID.test(body.revision)))fail(400,"地圖版本不正確。");
+  await ensureMapArt(env);
+  const db=env.DB,old=await db.prepare("SELECT city,revision,image_id,width,height,markers FROM map_art WHERE city=?").bind(city).first();
+  if((old?.revision||null)!==body.revision)fail(409,"其他編輯者已更新此地圖，請重新開啟編輯器。");
+  if(remove){
+    if(old){const r=await db.prepare("DELETE FROM map_art WHERE city=? AND revision=?").bind(city,old.revision).run();if((r.meta?.changes??r.changes)===0)fail(409,"地圖已更新，請重新開啟。");}
+    return json({ok:true});
+  }
+  const markers=JSON.stringify(cleanMapMarkers(body.markers)),revision=crypto.randomUUID();
+  let imageId=old?.image_id||null,width=old?.width??null,height=old?.height??null,mime=null,payload=null;
+  const replace=Object.hasOwn(body,"image");
+  if(replace){
+    if(body.image===null){imageId=null;width=height=null;}
+    else{
+      const p=body.image;
+      if(!p||p.mime!=="image/webp"||p.id||!Number.isInteger(p.width)||!Number.isInteger(p.height)||p.width<1||p.height<1||p.width>3200||p.height>3200)fail(400,"地圖圖片格式或尺寸不正確。");
+      const validated=validatePhoto(p);if(!validated.data)fail(400,"缺少地圖圖片。");
+      imageId=validated.id;mime=validated.mime;payload=validated.data;width=p.width;height=p.height;
+    }
+  }
+  let result;
+  if(old){
+    result=replace?await db.prepare("UPDATE map_art SET revision=?,image_id=?,mime=?,payload=?,width=?,height=?,markers=? WHERE city=? AND revision=?").bind(revision,imageId,mime,payload,width,height,markers,city,old.revision).run():
+      await db.prepare("UPDATE map_art SET revision=?,markers=? WHERE city=? AND revision=?").bind(revision,markers,city,old.revision).run();
+  }else{
+    result=await db.prepare("INSERT OR IGNORE INTO map_art(city,revision,image_id,mime,payload,width,height,markers) VALUES(?,?,?,?,?,?,?,?)").bind(city,revision,imageId,mime,payload,width,height,markers).run();
+  }
+  if((result.meta?.changes??result.changes)===0)fail(409,"地圖已更新，請重新開啟。");
+  return json({map:mapArtMeta({city,revision,image_id:imageId,width,height,markers})});
+}
+async function getMapArtImage(env,id){
+  if(!UUID.test(id))fail(404,"地圖不存在。");
+  await ensureMapArt(env);
+  const row=await env.DB.prepare("SELECT mime,payload FROM map_art WHERE image_id=?").bind(id).first();
+  if(!row?.payload)fail(404,"地圖不存在。");
+  const raw=atob(row.payload),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+  return new Response(bytes,{headers:secureHeaders({"Content-Type":row.mime,"Content-Disposition":"inline"})});
+}
+
 const SCENE_PHOTO_LIMIT=5;
 const scenesReady=new WeakSet();
 async function ensureScenes(env){
@@ -460,6 +530,8 @@ async function api(req,env,path){
   if(path==="/api/scenes"&&method==="GET")return listScenes(env);
   const scenePhoto=path.match(/^\/api\/scene-photos\/([0-9a-fA-F-]{36})(\/download)?$/);
   if(scenePhoto&&method==="GET")return getScenePhoto(env,scenePhoto[1],!!scenePhoto[2]);
+  if(path==="/api/map-art"&&method==="GET")return listMapArt(env);
+  if(path.startsWith("/api/map-art/image/")&&method==="GET")return getMapArtImage(env,path.slice(19));
   if(path==="/api/map-places"&&method==="GET")return listMapPlaces(env);
   if(path==="/api/characters"&&method==="GET")return json({characters:await listCharacters(env)});
   if(path.startsWith("/api/photos/")&&method==="GET")return getPhoto(env,path.slice(12));
@@ -470,6 +542,7 @@ async function api(req,env,path){
   if(path==="/api/scenes/photos/stage"&&method==="POST")return stageScenePhoto(req,env);
   if(path==="/api/scenes"&&method==="POST")return saveScene(req,env);
   if(path.startsWith("/api/scenes/")&&method==="DELETE")return deleteScene(env,path.slice(12));
+  if(path==="/api/map-art"&&["POST","DELETE"].includes(method))return writeMapArt(req,env,method==="DELETE");
   if(path==="/api/map-places"&&["POST","DELETE"].includes(method))return writeMapPlace(req,env,method==="DELETE");
   if(commentPath&&!commentPath[2]&&method==="GET")return listComments(env,commentPath[1]);
   const orderPath=path.match(/^\/api\/(factions|industries|events)\/order$/);

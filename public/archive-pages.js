@@ -1,7 +1,7 @@
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes} from "./scenes.js?v=20261227-drafts";
+import {initScenes} from "./scenes.js?v=20261228-map-art";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261227-drafts";
+import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261228-map-art";
 import {openEditorAtTop,scrollInlineEditorToTop} from "./editor-position.js?v=20261227-modal-scroll";
 import {enhanceSelect} from "./select-menu.js?v=20261227-escape-layout";
 import {compareNames} from "./format.js";
@@ -829,6 +829,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     scrollInlineEditorToTop(host,header);
   }
   function mayClose(id){
+    if(id==="mapArtEditor")return map.mayCloseArt();
     if(id==="sceneEditor")return scenes.mayClose();
     if(id==="entryEditor"){if(busy)return false;if(editingKind&&signature()!==baseline&&!confirm("尚有未正式儲存的修改，確定離開並保留文字草稿？"))return false;}
     if(id==="entryDetail"||id==="entryDetail2"){
