@@ -23,3 +23,13 @@ test("both archive navigation menus put the map first",async()=>{
   const expected=["map","characters","factions","industries","scenes","events"];
   for(const attr of ["data-enter","data-tab"])assert.deepEqual([...html.matchAll(new RegExp(attr+'="([^"]+)"',"g"))].map(m=>m[1]),expected);
 });
+
+test("menu switcher shows an explicit expand marker and six labelled archive icons",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(html,/id="archiveMenuLabel"[^>]*>[^<]+<\/span><span class="archive-menu-chevron" aria-hidden="true"/);
+  assert.equal((html.match(/class="archive-tab-icon" aria-hidden="true"/g)||[]).length,6);
+  assert.match(css,/archive-menu-toggle\[aria-expanded=true\] \.archive-menu-chevron/);
+  assert.match(css,/archive-menu \.archive-tabs button\[aria-selected=true\]::after/);
+});
