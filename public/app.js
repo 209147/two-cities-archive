@@ -1,3 +1,4 @@
+import {installArchiveContextMenu} from "./context-menu.js?v=20261227-context-lock";
 import {handleArchiveEscape} from "./archive-escape.js?v=20261227-escape-layout";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {hasArchiveValue,showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
@@ -13,6 +14,7 @@ import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
 (() => {
   "use strict";
+  installArchiveContextMenu();
   const $ = id => document.getElementById(id);
   const MAX_PHOTOS = 12;
   const headingControls = $("headingControls");

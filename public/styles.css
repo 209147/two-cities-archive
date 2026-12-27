@@ -486,3 +486,7 @@ dialog.dialog{overscroll-behavior:contain}
 .map-hotspot.map-overview-label{font-size:clamp(5px,calc(1.06cqw - .5px),19px);min-width:0;min-height:0;letter-spacing:0}
 .map-static-city-label{position:absolute;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;color:#f1e6cf;font-family:"Noto Serif TC","PMingLiU","Songti TC",serif;font-size:clamp(10px,2.65cqw,32px);letter-spacing:.13em;text-shadow:0 2px 4px #000,0 0 8px #000;line-height:1}
 .map-image-frame:not(.map-art-ready) .map-static-city-label{visibility:hidden}
+
+/* Limit native long-press callouts without disabling scrolling or edit controls. */
+body{-webkit-touch-callout:none}
+body :is(textarea:not([readonly]):not([disabled]),input:not([readonly]):not([disabled]),[contenteditable]:not([contenteditable="false"])){-webkit-touch-callout:default}
