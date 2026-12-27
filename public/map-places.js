@@ -165,12 +165,11 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     name.value=place?.name||"";name.readOnly=!!place;form.append(nameWrap);
     const parent=place?.city??(addingCity?"":city);
     if(parent)form.append(el("p","record-meta","所屬城市："+parent));
-    const [typeWrap,type]=field("type","地點類型");type.value=place?.type||"";form.append(typeWrap);
     const [introWrap,intro]=field("intro",parent?"區域介紹":"城市介紹",false,true);form.append(introWrap);initMentionEditor(intro);setMentionValue(intro,place?.intro||"");
     const [detailsWrap,details]=field("details","地理環境／重要地標",false,true);form.append(detailsWrap);initMentionEditor(details);setMentionValue(details,place?.details||"");
     const actions=el("div","form-actions"),submit=el("button","button button-gold","儲存地點"),message=el("p","form-status");
     submit.type="submit";actions.append(submit,button("取消","button button-outline",()=>{if(mayLeave())render();}));
-    const payload=()=>({name:name.value.trim(),city:parent,type:type.value.trim(),intro:getMentionValue(intro),details:getMentionValue(details)});
+    const payload=()=>({name:name.value.trim(),city:parent,type:place?.type||"",intro:getMentionValue(intro),details:getMentionValue(details)});
     editing={form,signature:()=>JSON.stringify(payload())};signature=editing.signature();
     if(place?.saved)actions.append(button(place.seed||place.discovered?"清除自訂設定":"刪除地點","button button-danger",async()=>{
       if(busy||!confirm("確定移除此地點的自訂資料？"))return;
@@ -240,7 +239,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     if(!place)return;
     const detail=el("section","map-place-detail inline-entry"),heading=el("div","map-detail-heading");
     detail.id="mapPlaceDetail";detail.tabIndex=-1;detail.setAttribute("aria-label",place.name+"介紹");
-    const titleBlock=el("div");titleBlock.append(el("h3","entry-name",place.name));const subtitle=[place.city,place.type].filter(Boolean).join(" · ");if(subtitle)titleBlock.append(el("p","entry-type",subtitle));heading.append(titleBlock);
+    const titleBlock=el("div");titleBlock.append(el("h3","entry-name",place.name));const subtitle=place.city;if(subtitle)titleBlock.append(el("p","entry-type",subtitle));heading.append(titleBlock);
     const detailActions=el("div","map-detail-actions");
     if(canEdit()&&loaded)detailActions.append(button("編輯"+(place.city?"區域":"城市"),"button button-gold",()=>beginEdit(place)));
     detailActions.append(button("收合","button button-outline",closeDetail));heading.append(detailActions);

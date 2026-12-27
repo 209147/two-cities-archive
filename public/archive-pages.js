@@ -1,5 +1,5 @@
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261227-three-city-map";
+import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261227-hide-place-type";
 import {openEditorAtTop,scrollInlineEditorToTop} from "./editor-position.js?v=20261226-editor-top";
 import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
 import {compareNames} from "./format.js";
@@ -580,7 +580,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     container.replaceChildren();
     const heading=node("div","entry-heading");
     heading.append(node("h3","entry-name",record.city?record.name:record.name+"全區"));
-    if(record.city||record.type)heading.append(node("p","entry-type",[record.city,record.type].filter(Boolean).join(" · ")));
+    if(record.city)heading.append(node("p","entry-type",record.city));
     container.append(heading);
     section(container,record.city?"區域介紹":"城市介紹",record.intro);
     section(container,"地理環境／重要地標",record.details);
