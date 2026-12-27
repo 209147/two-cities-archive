@@ -1,5 +1,5 @@
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261227-twin-districts";
+import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261227-three-city-map";
 import {openEditorAtTop,scrollInlineEditorToTop} from "./editor-position.js?v=20261226-editor-top";
 import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
 import {compareNames} from "./format.js";

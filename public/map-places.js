@@ -1,10 +1,11 @@
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {defaultMapZoom,installMapZoom} from "./map-zoom.js?v=20261227-map-reading";
-// Coordinates are relative to the user's original 1536 × 983 map, not real-world geography.
-const WIDTH=1536,HEIGHT=983;
+// Coordinates are relative to the approved preview artwork, not real-world geography.
+const WIDTH=1619,HEIGHT=971;
 const cities=[
-  {name:"京川市",city:"",x:286,y:146,bounds:[210,20,1160,468]},
-  {name:"臨港市",city:"",x:1274,y:749,bounds:[185,490,1351,435]}
+  {name:"京川市",city:"",x:1004,y:205,bounds:[775,175,844,382]},
+  {name:"臨港市",city:"",x:1429,y:730,bounds:[690,550,929,380]},
+  {name:"青陵市",city:"",x:242,y:99,bounds:[12,50,790,448]}
 ];
 const DISTRICT_DETAILS={
   "京川市":{
@@ -29,15 +30,14 @@ const DISTRICT_DETAILS={
   }
 };
 const districts=[
-  ["京川市","雲麓",603,141],["京川市","新原",1074,127],["京川市","白巷",449,265],
-  ["京川市","中城區",834,260],["京川市","景山",1159,247],["京川市","明溪",478,375],
-  ["京川市","和光",800,389],["京川市","東城區",1053,345],
-  ["臨港市","長平",413,563],["臨港市","海晏",946,562],["臨港市","東岬",1387,573],
-  ["臨港市","舊城區",594,628],["臨港市","月灣",850,646],["臨港市","重港區",368,709],
-  ["臨港市","遠津",525,753],["臨港市","南埠",713,756]
+  ["京川市","雲麓",1049,296],["京川市","新原",1350,285],["京川市","白巷",939,383],
+  ["京川市","中城區",1195,383],["京川市","景山",1411,371],["京川市","明溪",957,455],
+  ["京川市","和光",1183,470],["京川市","東城區",1348,439],
+  ["臨港市","長平",861,619],["臨港市","海晏",1204,622],["臨港市","東岬",1503,628],
+  ["臨港市","舊城區",992,672],["臨港市","月灣",1172,686],["臨港市","重港區",829,732],
+  ["臨港市","遠津",945,769],["臨港市","南埠",1086,774]
 ].map(([city,name,x,y])=>({city,name,x,y,details:DISTRICT_DETAILS[city][name]}));
-export const MAP_SEEDS=[...cities,...districts];
-// Qingling's district records are available before its map artwork is approved.
+// Qingling retains its editable descriptions and now has calibrated hotspots.
 export const QINGLING_DISTRICTS=[
   ["陵央","市政府、行政機關、金融機構、企業辦公大樓、商業中心、高級酒店。","青陵的現代化市中心，聚集地方企業、政府機關及主要商業設施，雖不及京川繁華，卻是青陵主要的經濟與行政核心。"],
   ["蒼梧","山麓莊園、百年祖宅、宗族祠堂、私人山林、古老世家。","位於青陵北部山區，環境清幽，土地多由歷史悠久的家族世代持有，青陵最具底蘊的幾個世家皆在此設有祖宅。\n外地富商即使擁有雄厚財力，也未必能在此取得土地。"],
@@ -47,7 +47,11 @@ export const QINGLING_DISTRICTS=[
   ["文祥","書院、博物館、古籍收藏館、文化研究機構、傳統工藝。","青陵的文化與教育核心，保留多所歷史悠久的書院及私人藏書樓，聚集學者、藝術家與傳統工藝世家。"],
   ["久駒","一般住宅、學校、醫院、公園、傳統市場、社區商圈。","青陵居民主要生活區域，生活節奏緩慢，具有濃厚的地方人情味。"],
   ["落啼","傳統製造業、農產品加工、木材加工、物流園區、現代工業。","青陵的主要實業發展區，兼具傳統產業與現代化製造業，是地方經濟的重要支柱。"]
-].map(([name,details,intro])=>({name,city:"青陵市",intro,details}));
+].map(([name,details,intro],index)=>{
+  const [x,y]=[[421,267],[466,145],[647,218],[228,194],[201,297],[254,398],[444,399],[622,358]][index];
+  return {name,city:"青陵市",intro,details,x,y};
+});
+export const MAP_SEEDS=[...cities,...districts,...QINGLING_DISTRICTS];
 const CITY_ORDER=["京川市","臨港市","青陵市"];
 const HIDDEN_CITY="海外";
 export function mapCityOptions(places){
@@ -57,8 +61,6 @@ export function mapCityOptions(places){
 export const placeKey=place=>JSON.stringify([place.city||"",place.name]);
 export function mapDirectory(saved=[],characters=[]){
   const all=new Map(MAP_SEEDS.map(p=>[placeKey(p),{...p,seed:true}]));
-  all.set(placeKey({name:"青陵市"}),{name:"青陵市",city:"",discovered:true});
-  for(const district of QINGLING_DISTRICTS)all.set(placeKey(district),{...district,seed:true});
   for(const person of characters){
     const name=String(person.city||"").trim();
     if(name&&name!==HIDDEN_CITY&&!all.has(placeKey({name})))all.set(placeKey({name}),{name,city:"",discovered:true});
@@ -191,13 +193,13 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     const [x,y,w,h]=bounds;
     const frame=el("div","map-image-frame");frame.style.aspectRatio=w+" / "+h;
     const scene=el("div","map-zoom-scene");frame.append(scene);
-    const image=el("img","map-image");image.src="./world-map.webp";image.alt="雙城夜景地圖：京川市與臨港市";image.draggable=false;
+    const image=el("img","map-image");image.src="./three-cities-map.webp";image.alt="三城夜景地圖：京川市、臨港市與青陵市";image.draggable=false;
     image.style.width=(WIDTH/w*100)+"%";image.style.height=(HEIGHT/h*100)+"%";image.style.left=(-x/w*100)+"%";image.style.top=(-y/h*100)+"%";
     scene.append(image);
     for(const p of places.filter(p=>p.x!==undefined&&(!current||p.city===current.name))){
       const hot=button(p.name,"map-hotspot"+(p.city?"":" map-city-hotspot")+(selected===placeKey(p)?" is-selected":""),()=>selectPlace(p,{toggle:true}));
       hot.style.left=((p.x-x)/w*100)+"%";hot.style.top=((p.y-y)/h*100)+"%";
-      hot.style.width=((p.city?106:170)/w*100)+"%";hot.style.height=((p.city?42:56)/h*100)+"%";
+      hot.style.width=((p.city?96:145)/w*100)+"%";hot.style.height=((p.city?36:50)/h*100)+"%";
       hot.setAttribute("aria-label","查看"+(p.city?p.city+"・":"")+p.name);hot.setAttribute("aria-expanded",String(selected===placeKey(p)));if(selected===placeKey(p))hot.setAttribute("aria-controls","mapPlaceDetail");hot.title=p.name;scene.append(hot);
     }
     root.append(frame);

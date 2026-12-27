@@ -5,14 +5,15 @@ test("map preserves supplied city and district names, and custom descriptions do
   const saved=[{name:"月灣",city:"臨港市",intro:"港灣娛樂區",saved:true},{name:"北門",city:"青陵市",saved:true}];
   const entries=mapDirectory(saved,[{city:"青陵市"},{city:"京川市"},{city:"海外"}]);
   const bay=entries.find(p=>p.name==="月灣");
-  assert.equal(bay.intro,"港灣娛樂區");assert.equal(bay.x,850);assert.equal(bay.seed,true);
+  assert.equal(bay.intro,"港灣娛樂區");assert.equal(bay.x,1172);assert.equal(bay.seed,true);
   assert.equal(entries.filter(p=>p.name==="京川市").length,1);
-  assert.ok(entries.some(p=>p.name==="青陵市"&&!p.city&&!p.bounds));
+  assert.ok(entries.some(p=>p.name==="青陵市"&&!p.city&&p.bounds));
   assert.ok(entries.some(p=>p.name==="北門"&&p.city==="青陵市"));
-  assert.equal(MAP_SEEDS.length,18);
+  assert.equal(MAP_SEEDS.length,27);
   for(const district of MAP_SEEDS.filter(p=>p.city)){
     const [x,y,w,h]=MAP_SEEDS.find(p=>p.name===district.city).bounds;
     assert.ok(district.x>=x&&district.x<=x+w&&district.y>=y&&district.y<=y+h);
+    assert.ok(x>=0&&y>=0&&x+w<=1619&&y+h<=971);
   }
 });
 test("automatic relations distinguish city-level characters, area locations, and ambiguous district names",()=>{
@@ -55,14 +56,14 @@ test("map business index shows only geographically matched factions and industri
   assert.deepEqual(mapBusinessRelations(city,directory,data).factions.map(r=>r.id),["f","g"]);
 });
 
-test("Qingling has eight editable district descriptions without premature image coordinates",()=>{
+test("Qingling has eight editable district descriptions with calibrated image coordinates",()=>{
   const expected=["陵央","蒼梧","辭寧","茗香","棲霧","文祥","久駒","落啼"];
   const directory=mapDirectory();
   assert.deepEqual(QINGLING_DISTRICTS.map(p=>p.name),expected);
   assert.deepEqual(directory.filter(p=>p.city==="青陵市").map(p=>p.name),expected);
   for(const district of directory.filter(p=>p.city==="青陵市")){
     assert.ok(district.seed&&district.intro&&district.details);
-    assert.equal(district.x,undefined);
+    assert.ok(Number.isFinite(district.x)&&Number.isFinite(district.y));
   }
   const revised=mapDirectory([{name:"陵央",city:"青陵市",intro:"自訂介紹",saved:true}]);
   const central=revised.find(p=>p.name==="陵央");
