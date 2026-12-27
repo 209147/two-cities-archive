@@ -1,12 +1,12 @@
 // Dedicated city illustrations are separate from the overview map's coordinates.
 // Each plaque is calibrated in the native image's pixel coordinates.
 export const CITY_MAP_ART={
-  "京川市":{src:"./map-jingchuan.webp",width:1672,height:941,plaques:{
+  "京川市":{src:"./map-jingchuan-land.webp",width:1672,height:941,plaques:{
     "雲麓":[595,241,176,60],"新原":[1249,226,170,56],"白巷":[356,461,160,55],
     "中城區":[894,452,175,56],"景山":[1374,440,161,54],"明溪":[388,640,171,55],
     "和光":[858,665,163,55],"東城區":[1262,595,166,55]
   }},
-  "臨港市":{src:"./map-lingang-four-links.webp",width:1672,height:941,plaques:{
+  "臨港市":{src:"./map-lingang-land.webp",width:1671,height:941,plaques:{
     "長平":[343,193,149,52],"海晏":[952,215,148,52],"東岬":[1487,236,149,52],
     "舊城區":[565,322,150,52],"月灣":[899,362,146,52],"重港區":[274,448,151,52],
     "遠津":[476,547,145,51],"南埠":[728,546,146,52]
