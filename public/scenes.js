@@ -1,0 +1,130 @@
+import {MAP_SEEDS} from "./map-places.js?v=20261227-compact-world";
+import {openEditorAtTop} from "./editor-position.js?v=20261227-modal-scroll";
+import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
+import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js";
+const cities=MAP_SEEDS.filter(p=>!p.city).map(p=>p.name);
+const $=id=>document.getElementById(id);
+function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;}
+function button(text,cls,fn){const el=node("button",cls,text);el.type="button";el.addEventListener("click",fn);return el;}
+export function sceneLocation(value){
+  const location=String(value||"").trim();
+  for(const city of cities){
+    if(location.startsWith(city)){
+      const district=location.slice(city.length).replace(/^[\s・·．／/，、-]+/,"").trim();
+      return district?city+"・"+district:city;
+    }
+  }
+  return location||"未設定所在地";
+}
+export function groupScenes(entries){
+  const groups=new Map();
+  for(const e of entries){const name=sceneLocation(e.location);if(!groups.has(name))groups.set(name,[]);groups.get(name).push(e);}
+  const rank=name=>{const i=cities.findIndex(c=>name===c||name.startsWith(c+"・"));return i<0?cities.length:i;};
+  return [...groups].sort(([a],[b])=>rank(a)-rank(b)||a.localeCompare(b,"zh-Hant")).map(([name,entries])=>({name,entries}));
+}
+export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized}){
+  const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
+  let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,index=0;
+  const signature=()=>JSON.stringify([form.elements.name.value,form.elements.location.value,drafts.map(p=>p.id||p.data)]);
+  const formStatus=(msg)=>{$("sceneStatus").textContent=msg;};
+  const lock=value=>{busy=value;[...form.querySelectorAll("button,input")].forEach(el=>el.disabled=value);};
+  function handleError(e){formStatus(e.message);if(e.status===401){editor.close();onUnauthorized();}}
+  function render(){
+    root.replaceChildren();
+    const heading=node("div","section-heading"),title=node("div","heading-title");
+    title.append(node("h2","","場景名錄"),node("p","",error?"載入失敗":entries===null?"載入中…":"共 "+entries.length+" 個場景"));heading.append(title);root.append(heading);
+    if(error){const p=node("div","group-panel empty",error);p.append(node("p","",""),button("重新載入","button button-outline",refresh));root.append(p);return;}
+    if(!entries||!entries.length){root.append(node("div","group-panel empty",entries?"尚未收錄場景":"正在載入場景資料…"));return;}
+    for(const group of groupScenes(entries)){
+      const panel=node("section","group-panel"),header=node("div","group-title"),label=node("span","",group.name);
+      label.append(document.createTextNode(" "),node("small","",group.entries.length+" 個場景"));header.append(label);
+      const grid=node("div","scene-grid");
+      for(const record of group.entries){
+        const card=node("article","scene-card"),preview=button("","scene-preview",()=>openViewer(record)),photos=record.photos||[];
+        preview.setAttribute("aria-label","查看場景 "+record.name);preview.disabled=!photos.length;
+        if(photos.length){const img=node("img");img.src=photos[0].url;img.alt=record.name;img.loading="lazy";img.draggable=false;preview.append(img);if(photos.length>1)preview.append(node("span","scene-count",photos.length+" 張照片"));}
+        else preview.append(node("span","scene-placeholder","尚無場景照片"));
+        const info=node("div","scene-info");info.append(node("h3","",record.name),node("p","",sceneLocation(record.location)));
+        const actions=node("div","scene-actions");
+        if(photos.length===1)actions.append(downloadLink(photos[0],"下載照片"));
+        else if(photos.length>1)actions.append(button("瀏覽／下載照片","button button-outline",()=>openViewer(record)));
+        if(canEdit())actions.append(button("編輯","button button-outline",()=>openEditor(record)));
+        card.append(preview,info);if(actions.childElementCount)card.append(actions);grid.append(card);
+      }
+      panel.append(header,grid);root.append(panel);
+    }
+  }
+  function downloadLink(photo,text){const a=node("a","button button-outline",text);a.href=photo.downloadUrl;a.download="";return a;}
+  async function refresh(){
+    if(pending)return pending;
+    error="";pending=(async()=>{try{const data=await api("/api/scenes");entries=Array.isArray(data.entries)?data.entries:[];}catch(e){error=e.message;}finally{pending=null;render();}})();
+    render();return pending;
+  }
+  function renderDrafts(){
+    const list=$("sceneDrafts");list.replaceChildren();$("scenePhotoCount").textContent=drafts.length+" / 12 張";
+    drafts.forEach((p,i)=>{
+      const item=node("div","scene-draft"),img=node("img");img.src=p.url||"data:"+p.mime+";base64,"+p.data;img.alt="場景照片 "+(i+1);
+      const actions=node("div","scene-draft-actions"),up=button("‹","button button-outline",()=>{[drafts[i-1],drafts[i]]=[drafts[i],drafts[i-1]];renderDrafts();}),down=button("›","button button-outline",()=>{[drafts[i+1],drafts[i]]=[drafts[i],drafts[i+1]];renderDrafts();});
+      up.disabled=busy||i===0;down.disabled=busy||i===drafts.length-1;up.setAttribute("aria-label","向前移動");down.setAttribute("aria-label","向後移動");
+      const remove=button("移除","button button-outline",()=>{drafts.splice(i,1);renderDrafts();});remove.disabled=busy;
+      actions.append(up,down,remove);item.append(img,actions);list.append(item);
+    });
+  }
+  function openEditor(record=null){
+    if(!canEdit()||busy)return;
+    editing=record;drafts=(record?.photos||[]).map(p=>({...p}));form.reset();
+    form.elements.name.value=record?.name||"";form.elements.location.value=record?.location||"";
+    $("sceneEditorTitle").textContent=record?"編輯場景":"新增場景";$("deleteScene").hidden=!record;formStatus("");
+    const suggestions=$("sceneLocations");suggestions.replaceChildren();
+    for(const p of MAP_SEEDS){const option=node("option");option.value=p.city?p.city+"・"+p.name:p.name;suggestions.append(option);}
+    renderDrafts();baseline=signature();openEditorAtTop(editor);
+  }
+  function mayClose(){return !busy&&(signature()===baseline||confirm("尚有未儲存的修改，確定取消？"));}
+  input.addEventListener("change",async()=>{
+    if(busy)return;const files=[...input.files];input.value="";
+    const room=12-drafts.length;lock(true);formStatus("正在處理照片…");const errors=[];
+    for(const file of files.slice(0,room)){
+      try{
+        if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("僅支援 JPG、PNG、WebP。");
+        if(file.size<=1080000){
+          const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(Error("讀取照片失敗。"));reader.readAsDataURL(file);});
+          drafts.push({mime:file.type,data});
+        }else drafts.push(await compressPhoto(file));
+      }catch(e){errors.push(file.name+"："+e.message);}
+    }
+    if(files.length>room)errors.push("最多 12 張照片。");
+    lock(false);renderDrafts();formStatus(errors.join(" / "));
+  });
+  form.addEventListener("submit",async e=>{
+    e.preventDefault();if(busy||!canEdit())return;
+    const scene={name:form.elements.name.value.trim(),location:sceneLocation(form.elements.location.value)};
+    if(!scene.name||!form.elements.location.value.trim()){formStatus("請填寫場景名稱與所在地。");return;}
+    if(editing)scene.id=editing.id;
+    lock(true);formStatus("正在儲存場景…");
+    try{
+      const photos=[];
+      for(const p of drafts){if(p.id)photos.push({id:p.id});else photos.push(await api("/api/scenes/photos/stage",{method:"POST",body:{mime:p.mime,data:p.data}}));}
+      await api("/api/scenes",{method:"POST",body:{scene,photos}});editor.close();status("場景已儲存。");await refresh();
+    }catch(e){handleError(e);}finally{lock(false);renderDrafts();}
+  });
+  $("deleteScene").addEventListener("click",async()=>{
+    if(busy||!editing||!canEdit()||!confirm("確定刪除此場景及全部照片？"))return;
+    lock(true);formStatus("正在刪除…");
+    try{await api("/api/scenes/"+editing.id,{method:"DELETE"});editor.close();status("場景已刪除。");await refresh();}
+    catch(e){handleError(e);}finally{lock(false);renderDrafts();}
+  });
+  editor.addEventListener("close",()=>{if(!editor.open){drafts=[];editing=null;}});
+  const pager=createWheelPager(step);
+  function updateViewer(){
+    const photos=viewRecord.photos,p=photos[index];$("sceneViewerTitle").textContent=viewRecord.name;$("sceneViewerLocation").textContent=sceneLocation(viewRecord.location);
+    $("sceneViewerImage").src=p.url;$("sceneViewerImage").alt=viewRecord.name+" "+(index+1);
+    $("sceneViewerCount").textContent=(index+1)+" / "+photos.length;
+    $("sceneDownload").href=p.downloadUrl;$("scenePrev").hidden=$("sceneNext").hidden=photos.length<2;
+  }
+  function openViewer(record){if(!record.photos?.length)return;viewRecord=record;index=0;pager.reset();updateViewer();archiveModalScroll.open(viewer);viewer.scrollTop=0;}
+  function step(delta){if(!viewer.open||!viewRecord)return;index=wrapPhotoIndex(index,delta,viewRecord.photos.length);updateViewer();}
+  $("scenePrev").addEventListener("click",()=>step(-1));$("sceneNext").addEventListener("click",()=>step(1));
+  viewer.addEventListener("wheel",e=>{if(viewRecord?.photos.length>1)pager.handle(e);},{passive:false});
+  viewer.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();step(e.key==="ArrowLeft"?-1:1);}});
+  return {render,refresh,openEditor,mayClose};
+}

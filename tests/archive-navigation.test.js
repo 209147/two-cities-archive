@@ -4,7 +4,7 @@ import {initialArchiveView} from "../public/archive-navigation.js";
 test("root opens welcome, while explicit links and edit mode preserve direct access",()=>{
   const root="https://example.com/";
   assert.equal(initialArchiveView(root),null);
-  for(const tab of ["characters","map","factions","industries","events"])
+  for(const tab of ["characters","map","factions","industries","scenes","events"])
     assert.equal(initialArchiveView(root+"?tab="+tab),tab);
   assert.equal(initialArchiveView(root+"#edit"),"characters");
   assert.equal(initialArchiveView(root+"?tab=map#edit"),"map");

@@ -376,12 +376,89 @@ async function writeMapPlace(req,env,remove=false){
   }
   return json({ok:true});
 }
+const scenesReady=new WeakSet();
+async function ensureScenes(env){
+  if(scenesReady.has(env.DB))return;
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS scenes (id TEXT PRIMARY KEY,name TEXT NOT NULL,location TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_photos (id TEXT PRIMARY KEY,scene_id TEXT NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,position INTEGER NOT NULL,mime TEXT NOT NULL,payload TEXT NOT NULL)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS scene_photos_scene ON scene_photos(scene_id,position)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS staged_scene_photos (id TEXT PRIMARY KEY,mime TEXT NOT NULL,payload TEXT NOT NULL,created_at INTEGER NOT NULL)")
+  ]);
+  scenesReady.add(env.DB);
+}
+async function listScenes(env){
+  await ensureScenes(env);
+  const entries=(await env.DB.prepare("SELECT id,name,location,created_at FROM scenes ORDER BY created_at,id").all()).results;
+  const photos=(await env.DB.prepare("SELECT id,scene_id,mime FROM scene_photos ORDER BY position,id").all()).results;
+  const byScene=new Map(entries.map(e=>[e.id,Object.assign(e,{photos:[]})]));
+  for(const p of photos)byScene.get(p.scene_id)?.photos.push({id:p.id,mime:p.mime,url:"/api/scene-photos/"+p.id,downloadUrl:"/api/scene-photos/"+p.id+"/download"});
+  return json({entries});
+}
+async function stageScenePhoto(req,env){
+  const p=await parseJson(req);
+  if(!p||!["image/jpeg","image/png","image/webp"].includes(p.mime)||typeof p.data!=="string"||p.data.length>MAX_IMAGE_B64||p.data.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(p.data))fail(400,"圖片格式或大小不正確。");
+  let raw;try{raw=atob(p.data);}catch{fail(400,"圖片格式不正確。");}
+  if(!(p.mime==="image/jpeg"?raw.startsWith("\xff\xd8\xff"):p.mime==="image/png"?raw.startsWith("\x89PNG\r\n\x1a\n"):raw.startsWith("RIFF")&&raw.slice(8,12)==="WEBP"))fail(400,"圖片格式不正確。");
+  await ensureScenes(env);
+  const stageId=crypto.randomUUID(),now=Math.floor(Date.now()/1000);
+  await env.DB.batch([env.DB.prepare("DELETE FROM staged_scene_photos WHERE created_at<?").bind(now-86400),env.DB.prepare("INSERT INTO staged_scene_photos VALUES(?,?,?,?)").bind(stageId,p.mime,p.data,now)]);
+  return json({stageId},201);
+}
+async function saveScene(req,env){
+  const body=await parseJson(req),scene=body?.scene;
+  if(!scene||typeof scene.name!=="string"||typeof scene.location!=="string"||!scene.name.trim()||!scene.location.trim()||scene.name.length>120||scene.location.length>240||/[\r\n\x00-\x1f]/.test(scene.name+scene.location))fail(400,"請填寫場景名稱與所在地。");
+  if(!Array.isArray(body.photos)||body.photos.length>LIMIT)fail(400,"照片最多 12 張。");
+  const refs=body.photos.map(p=>{
+    if(!p||typeof p!=="object"||!!p.id===!!p.stageId)fail(400,"照片資料不正確。");
+    const id=p.id||p.stageId;
+    if(typeof id!=="string"||!UUID.test(id))fail(400,"照片識別碼不正確。");
+    return {id,staged:!!p.stageId};
+  });
+  if(new Set(refs.map(p=>p.id)).size!==refs.length)fail(400,"照片不可重複。");
+  await ensureScenes(env);
+  const existing=scene.id!==undefined,id=existing?scene.id:crypto.randomUUID(),now=new Date().toISOString();
+  if(typeof id!=="string"||!UUID.test(id))fail(400,"場景識別碼不正確。");
+  if(existing&&!await env.DB.prepare("SELECT id FROM scenes WHERE id=?").bind(id).first())fail(404,"場景不存在。");
+  const old=(await env.DB.prepare("SELECT id FROM scene_photos WHERE scene_id=?").bind(id).all()).results;
+  for(const p of refs){
+    if(p.staged){if(!await env.DB.prepare("SELECT id FROM staged_scene_photos WHERE id=?").bind(p.id).first())fail(400,"照片上傳已失效，請重新上傳。");}
+    else if(!old.some(x=>x.id===p.id))fail(400,"照片不屬於此場景。");
+  }
+  const db=env.DB,stmts=[existing?db.prepare("UPDATE scenes SET name=?,location=?,updated_at=? WHERE id=?").bind(scene.name.trim(),scene.location.trim(),now,id):db.prepare("INSERT INTO scenes VALUES(?,?,?,?,?)").bind(id,scene.name.trim(),scene.location.trim(),now,now)];
+  for(const p of old)if(!refs.some(r=>!r.staged&&r.id===p.id))stmts.push(db.prepare("DELETE FROM scene_photos WHERE id=? AND scene_id=?").bind(p.id,id));
+  refs.forEach((p,i)=>{
+    if(p.staged)stmts.push(db.prepare("INSERT INTO scene_photos(id,scene_id,position,mime,payload) SELECT id,?,?,mime,payload FROM staged_scene_photos WHERE id=?").bind(id,i,p.id),db.prepare("DELETE FROM staged_scene_photos WHERE id=?").bind(p.id));
+    else stmts.push(db.prepare("UPDATE scene_photos SET position=? WHERE id=? AND scene_id=?").bind(i,p.id,id));
+  });
+  await db.batch(stmts);return json({id},existing?200:201);
+}
+async function getScenePhoto(env,id,download){
+  if(!UUID.test(id))fail(404,"照片不存在。");
+  await ensureScenes(env);
+  const p=await env.DB.prepare("SELECT p.mime,p.payload,p.position,s.name FROM scene_photos p JOIN scenes s ON s.id=p.scene_id WHERE p.id=?").bind(id).first();
+  if(!p)fail(404,"照片不存在。");
+  const raw=atob(p.payload),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+  const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[p.mime];
+  const name=p.name+"-"+(p.position+1)+"."+ext;
+  return new Response(bytes,{headers:secureHeaders({"Content-Type":p.mime,"Content-Disposition":download?"attachment; filename*=UTF-8''"+encodeURIComponent(name).replace(/'/g,"%27"):"inline"})});
+}
+async function deleteScene(env,id){
+  if(!UUID.test(id))fail(404,"場景不存在。");
+  await ensureScenes(env);
+  await env.DB.batch([env.DB.prepare("DELETE FROM scene_photos WHERE scene_id=?").bind(id),env.DB.prepare("DELETE FROM scenes WHERE id=?").bind(id)]);
+  return json({ok:true});
+}
+
 async function api(req,env,path){
   const method=req.method;
   if(!["GET","HEAD"].includes(method))checkMutation(req);
   const entryPath=path.match(/^\/api\/(factions|industries|events)(?:\/([0-9a-fA-F-]{36}))?$/);
   const commentPath=path.match(/^\/api\/events\/([0-9a-fA-F-]{36})\/comments(?:\/([0-9a-fA-F-]{36}))?$/);
   if(entryPath&&!entryPath[2]&&method==="GET")return json({entries:await listEntries(env,entryPath[1])});
+  if(path==="/api/scenes"&&method==="GET")return listScenes(env);
+  const scenePhoto=path.match(/^\/api\/scene-photos\/([0-9a-fA-F-]{36})(\/download)?$/);
+  if(scenePhoto&&method==="GET")return getScenePhoto(env,scenePhoto[1],!!scenePhoto[2]);
   if(path==="/api/map-places"&&method==="GET")return listMapPlaces(env);
   if(path==="/api/characters"&&method==="GET")return json({characters:await listCharacters(env)});
   if(path.startsWith("/api/photos/")&&method==="GET")return getPhoto(env,path.slice(12));
@@ -389,6 +466,9 @@ async function api(req,env,path){
   if(path==="/api/login"&&method==="POST")return login(req,env);
   if(path==="/api/logout"&&method==="POST")return json({authorized:false},200,{"Set-Cookie":sessionCookie(req,"",0)});
   if(!await validSession(req,env))fail(401,"請先輸入編輯密碼。");
+  if(path==="/api/scenes/photos/stage"&&method==="POST")return stageScenePhoto(req,env);
+  if(path==="/api/scenes"&&method==="POST")return saveScene(req,env);
+  if(path.startsWith("/api/scenes/")&&method==="DELETE")return deleteScene(env,path.slice(12));
   if(path==="/api/map-places"&&["POST","DELETE"].includes(method))return writeMapPlace(req,env,method==="DELETE");
   if(commentPath&&!commentPath[2]&&method==="GET")return listComments(env,commentPath[1]);
   const orderPath=path.match(/^\/api\/(factions|industries|events)\/order$/);

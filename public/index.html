@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#101a21">
 <title>雙城之下｜世界圖鑑</title>
-<link rel="stylesheet" href="./styles.css?v=20261227-context-lock">
-<script type="module" src="./app.js?v=20261227-context-lock"></script>
+<link rel="stylesheet" href="./styles.css?v=20261227-scenes">
+<script type="module" src="./app.js?v=20261227-scenes"></script>
 </head>
 <body spellcheck="false">
 <main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
@@ -22,6 +22,7 @@
 <button type="button" data-enter="map">地圖圖鑑<span aria-hidden="true">›</span></button>
 <button type="button" data-enter="factions">勢力圖鑑<span aria-hidden="true">›</span></button>
 <button type="button" data-enter="industries">產業圖鑑<span aria-hidden="true">›</span></button>
+<button type="button" data-enter="scenes">場景圖鑑<span aria-hidden="true">›</span></button>
 <button type="button" data-enter="events">事件紀錄<span aria-hidden="true">›</span></button>
 </nav>
 <div class="stats" id="stats"><div><b>—</b><span>人物檔案</span></div><div><b>—</b><span>已收錄勢力</span></div><div><b>—</b><span>已收錄產業</span></div></div>
@@ -37,6 +38,7 @@
 <button type="button" id="tabMap" role="tab" aria-controls="mapPanel" aria-selected="false" data-tab="map">地圖圖鑑</button>
 <button type="button" id="tabFactions" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="factions">勢力圖鑑</button>
 <button type="button" id="tabIndustries" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="industries">產業圖鑑</button>
+<button type="button" id="tabScenes" role="tab" aria-controls="scenePanel" aria-selected="false" data-tab="scenes">場景圖鑑</button>
 <button type="button" id="tabEvents" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="events">事件紀錄</button>
 </nav>
 </div></div>
@@ -67,6 +69,7 @@
 <div class="record-controls"><input id="recordSearch" type="search" spellcheck="false" aria-label="搜尋紀錄" placeholder="搜尋名稱或關鍵字"><label id="timelineOrderControl" class="group" hidden>排序 <select id="timelineOrder"><option value="asc">時間正序</option><option value="desc">時間倒序</option></select></label></div></div>
 <div id="recordList" aria-live="polite"></div>
 </section>
+<section id="scenePanel" role="tabpanel" aria-labelledby="tabScenes" hidden></section>
 <section id="mapPanel" role="tabpanel" aria-labelledby="tabMap" hidden></section>
 </div>
 </main>
@@ -102,6 +105,11 @@
 <dialog id="entryDetail" class="dialog detail-dialog"><header class="dialog-header"><h2 id="entryDetailTitle">資料檔案</h2><button class="icon-button" type="button" data-close="entryDetail" aria-label="關閉">×</button></header><div class="dialog-body" id="entryDetailContent"></div></dialog>
 <dialog id="entryDetail2" class="dialog detail-dialog"><header class="dialog-header"><h2 id="entryDetailTitle2">資料檔案</h2><button class="icon-button" type="button" data-close="entryDetail2" aria-label="關閉">×</button></header><div class="dialog-body" id="entryDetailContent2"></div></dialog>
 <dialog id="entryEditor" class="dialog"><header class="dialog-header"><h2 id="entryEditorTitle">新增紀錄</h2><button class="icon-button" type="button" data-close="entryEditor" aria-label="關閉">×</button></header><form id="entryForm" class="dialog-body"><div id="entryFields"></div><div class="form-actions"><button id="saveEntry" type="submit" class="button button-gold">儲存</button><button id="deleteEntry" type="button" class="button button-danger" hidden>刪除</button></div><p class="form-status" id="entryStatus" role="status"></p></form></dialog>
+<dialog id="sceneEditor" class="dialog"><header class="dialog-header"><h2 id="sceneEditorTitle">新增場景</h2><button type="button" class="icon-button" data-close="sceneEditor" aria-label="取消編輯">×</button></header>
+<form id="sceneForm" class="dialog-body"><div class="form-grid"><label>場景名稱 <span class="required">*</span><input name="name" required maxlength="120" spellcheck="false"></label><label>所在地 <span class="required">*</span><input name="location" list="sceneLocations" required maxlength="240" placeholder="例如：京川市・雲麓"><datalist id="sceneLocations"></datalist></label></div>
+<div class="block-label"><div class="label-line"><span>場景照片</span><small id="scenePhotoCount">0 / 12 張</small></div><div class="photo-help">支援 JPG、PNG、WebP；大圖會自動壓縮。</div><div id="sceneDrafts" class="scene-drafts"></div><label class="upload-area" for="sceneInput"><span class="upload-plus">＋</span><span>選擇照片</span></label><input id="sceneInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden></div>
+<div class="form-actions"><button type="submit" class="button button-gold">儲存場景</button><button type="button" id="deleteScene" class="button button-danger" hidden>刪除場景</button></div><p class="form-status" id="sceneStatus" role="status"></p></form></dialog>
+<dialog id="sceneViewer" class="dialog scene-viewer"><header class="dialog-header"><h2 id="sceneViewerTitle">場景照片</h2><button type="button" class="icon-button" data-close="sceneViewer" aria-label="關閉">×</button></header><div class="dialog-body"><p id="sceneViewerLocation" class="scene-viewer-location"></p><div class="scene-viewer-image"><img id="sceneViewerImage" alt="場景照片" draggable="false"></div><div class="scene-viewer-controls"><button type="button" id="scenePrev" class="button button-outline" aria-label="上一張">‹</button><span id="sceneViewerCount"></span><button type="button" id="sceneNext" class="button button-outline" aria-label="下一張">›</button><a id="sceneDownload" class="button button-gold" download>下載照片</a></div></div></dialog>
 </body>
 </html>
 
