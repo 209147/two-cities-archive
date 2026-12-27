@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#101a21">
 <title>雙城之下｜世界圖鑑</title>
-<link rel="stylesheet" href="./styles.css?v=20261228-event-nav">
-<script type="module" src="./app.js?v=20261228-event-dialog"></script>
+<link rel="stylesheet" href="./styles.css?v=20261228-event-comments-popup">
+<script type="module" src="./app.js?v=20261228-event-comments-popup"></script>
 </head>
 <body spellcheck="false">
 <main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
@@ -133,6 +133,7 @@
 <dialog id="lightbox" class="dialog lightbox"><header class="dialog-header"><h2 id="lightboxTitle">人物照片</h2><button class="icon-button" data-close="lightbox" aria-label="關閉">×</button></header><div class="lightbox-body"><button id="prevPhoto" class="photo-nav" aria-label="上一張">‹</button><img id="lightboxImage" alt="人物照片"><button id="nextPhoto" class="photo-nav" aria-label="下一張">›</button></div></dialog>
 <dialog id="entryDetail" class="dialog detail-dialog"><header class="dialog-header"><h2 id="entryDetailTitle">資料檔案</h2><button class="icon-button" type="button" data-close="entryDetail" aria-label="關閉">×</button></header><div class="dialog-body" id="entryDetailContent"></div></dialog>
 <dialog id="entryDetail2" class="dialog detail-dialog"><header class="dialog-header"><h2 id="entryDetailTitle2">資料檔案</h2><button class="icon-button" type="button" data-close="entryDetail2" aria-label="關閉">×</button></header><div class="dialog-body" id="entryDetailContent2"></div></dialog>
+<dialog id="eventCommentsDialog" class="dialog event-comments-dialog" aria-labelledby="eventCommentsTitle"><header class="dialog-header"><h2 id="eventCommentsTitle">留言版</h2><button type="button" class="icon-button" data-close="eventCommentsDialog" aria-label="關閉留言版">×</button></header><div class="dialog-body" id="eventCommentsContent"></div></dialog>
 <dialog id="entryEditor" class="dialog"><header class="dialog-header"><h2 id="entryEditorTitle">新增紀錄</h2><button class="icon-button" type="button" data-close="entryEditor" aria-label="關閉">×</button></header><form id="entryForm" class="dialog-body"><div id="entryFields"></div><div class="form-actions"><button id="saveEntry" type="submit" class="button button-gold">儲存</button><button id="deleteEntry" type="button" class="button button-danger" hidden>刪除</button></div><p class="form-status" id="entryStatus" role="status"></p></form></dialog>
 <dialog id="sceneEditor" class="dialog"><header class="dialog-header"><h2 id="sceneEditorTitle">新增場景</h2><button type="button" class="icon-button" data-close="sceneEditor" aria-label="取消編輯">×</button></header>
 <form id="sceneForm" class="dialog-body"><div class="form-grid"><label>場景名稱 <span class="required">*</span><input name="name" required maxlength="120" spellcheck="false"></label><label>所在地 <span class="required">*</span><input name="location" list="sceneLocations" required maxlength="240" placeholder="例如：京川市・雲麓"><datalist id="sceneLocations"></datalist></label></div>

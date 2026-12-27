@@ -657,3 +657,25 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
  #adminbar .action-row{flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:reduce){.music-panel{animation:none}}
+
+/* Match the two archive navigation controls, regardless of icon height. */
+.archive-menu-toggle,.archive-events-button{height:40px;min-height:40px;padding-block:0}
+@media(max-width:580px){.archive-menu-toggle,.archive-events-button{height:36px;min-height:36px;padding-block:0}}
+
+/* Event comments sit beside the event heading and open in their own modal. */
+.event-entry-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:0 14px}
+.event-entry-heading .entry-name{min-width:0}
+.event-entry-heading .entry-type{grid-column:1;grid-row:2}
+.event-comment-button{position:relative;grid-column:2;grid-row:1/3;align-self:start;min-height:36px;padding:7px 12px;gap:8px;background:#192a34;border-color:#51646e;color:var(--gold2)}
+.event-comment-icon{position:relative;display:block;width:19px;height:14px;border:1.5px solid currentColor;border-radius:4px;flex-shrink:0}
+.event-comment-icon::before{content:"";position:absolute;left:4px;bottom:-4px;width:5px;height:5px;border-left:1.5px solid currentColor;border-bottom:1.5px solid currentColor;background:#192a34;transform:skewY(-32deg)}
+.event-comment-icon::after{content:"";position:absolute;left:3px;top:5px;width:2px;height:2px;border-radius:50%;background:currentColor;box-shadow:4px 0 currentColor,8px 0 currentColor}
+.event-comment-badge{position:absolute;top:-7px;right:-7px;min-width:19px;height:19px;display:grid;place-items:center;font:700 13px/1 system-ui,sans-serif;color:white;background:#ba343d;border:1px solid #f18b92;border-radius:50%;box-shadow:0 2px 6px #0007}
+.event-comment-badge[hidden]{display:none}
+.event-comments-dialog{width:min(530px,calc(100% - 24px));max-height:80vh;max-height:80dvh}
+.event-comments-dialog::backdrop{background:#070d137d;backdrop-filter:blur(2px)}
+.event-comments-dialog .dialog-header h2{min-width:0;overflow-wrap:anywhere}
+.event-comments-dialog .event-comments{margin:0}
+.event-comments-dialog .comment-list{max-height:42vh;max-height:42dvh;overflow:auto;overscroll-behavior:contain}
+.event-comments-dialog .comment-form .block-label textarea{min-height:90px;max-height:180px}
+@media(max-width:580px){.event-entry-heading{gap:0 10px}.event-comment-button{min-height:32px;font-size:12px;padding:6px 9px;gap:6px}.event-comments-dialog .dialog-body{padding:16px}.event-comments-dialog .dialog-header{padding:12px 16px}}
