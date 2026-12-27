@@ -163,3 +163,14 @@ test("industry menu supports grouped views and exact value filters; group counts
   assert.deepEqual(archiveCategoryGroups("industries",records,"")[0].entries.map(e=>e.id),["2","3","4","1"]);
   assert.deepEqual(archiveCategoryGroups("industries",records,"location:京川市")[0].entries.map(e=>e.id),["3","1"]);
 });
+
+test("industry group reordering preserves other group positions and rejects cross-group moves",async()=>{
+  const {moveGroupedOrderItem,archiveCategoryGroups}=await import("../public/archive-pages.js");
+  const entries=[{id:"a",owner:"甲",name:"A"},{id:"b",owner:"乙",name:"B"},{id:"c",owner:"甲",name:"C"},{id:"d",owner:"乙",name:"D"},{id:"e",owner:"甲",name:"E"}];
+  const groupOf=item=>item.owner;
+  const moved=moveGroupedOrderItem(entries,0,4,groupOf);
+  assert.deepEqual(moved.map(x=>x.id),["c","b","e","d","a"]);
+  assert.equal(moveGroupedOrderItem(entries,0,1,groupOf),entries);
+  const saved=moved.map((item,directoryOrder)=>({...item,directoryOrder}));
+  assert.deepEqual(archiveCategoryGroups("industries",saved,"owner").map(g=>g.entries.map(x=>x.id)),[["b","d"],["c","e","a"]]);
+});

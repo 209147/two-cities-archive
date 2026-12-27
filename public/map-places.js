@@ -90,7 +90,10 @@ export function mapDirectory(saved=[],characters=[]){
   for(const record of saved){
     if(record.city===HIDDEN_CITY||(!record.city&&record.name===HIDDEN_CITY))continue;
     const key=placeKey(record),previous=all.get(key);
-    all.set(key,{...previous,...record});
+    const merged={...previous,...record};
+    // Older saved district records may predate the introductions. Keep nonblank edits.
+    if(!String(merged.intro||"").trim()&&DISTRICT_INTROS[record.city]?.[record.name])merged.intro=DISTRICT_INTROS[record.city][record.name];
+    all.set(key,merged);
     if(record.city&&!all.has(placeKey({name:record.city})))all.set(placeKey({name:record.city}),{name:record.city,city:"",discovered:true});
   }
   return [...all.values()];

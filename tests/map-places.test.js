@@ -90,4 +90,7 @@ test("all sixteen twin-city districts include supplied geographic details while 
   assert.equal(revised.details,"自訂內容");
   assert.equal(revised.intro,"自訂介紹");
   assert.equal(revised.x,bay.x);
+  const blank=mapDirectory([{name:"月灣",city:"臨港市",intro:" ",details:"自訂內容",saved:true}]).find(p=>p.name==="月灣");
+  assert.equal(blank.intro,bay.intro);
+  assert.equal(blank.details,"自訂內容");
 });

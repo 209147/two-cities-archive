@@ -458,3 +458,9 @@ html{scroll-padding-top:74px}
 .map-board,.map-place-detail{scroll-margin-top:8px}
 #archiveShell .order-panel .order-toolbar{top:59px}
 @media(max-width:580px){#archiveShell .order-panel .order-toolbar{top:51px}}
+
+/* Industry sorting keeps the directory grouped by its recorded owner. */
+.industry-order-groups{display:grid;gap:12px;padding:14px}
+.industry-order-groups .group-panel{margin:0}
+.industry-order-groups .industry-list[hidden]{display:none}
+@media(max-width:580px){.industry-order-groups{padding:8px;gap:8px}}

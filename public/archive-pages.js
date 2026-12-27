@@ -1,5 +1,5 @@
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261227-district-intros";
+import {initMapPlaces,placeKey,appendMapBusinessRelations} from "./map-places.js?v=20261227-district-intros-v2";
 import {openEditorAtTop,scrollInlineEditorToTop} from "./editor-position.js?v=20261226-editor-top";
 import {enhanceSelect} from "./select-menu.js?v=20261226-profile-stack2";
 import {compareNames} from "./format.js";
@@ -83,6 +83,15 @@ export function industryCategoryOptions(entries,format=value=>value){
 export function moveOrderItem(items,from,to){
   if(!Number.isInteger(from)||!Number.isInteger(to)||from===to||from<0||to<0||from>=items.length||to>=items.length)return items;
   const next=[...items];next.splice(to,0,next.splice(from,1)[0]);return next;
+}
+// Reorder only the matching group's slots; other groups retain their exact positions.
+export function moveGroupedOrderItem(items,from,to,groupOf){
+  if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=items.length||to>=items.length||from===to)return items;
+  const group=groupOf(items[from]);
+  if(groupOf(items[to])!==group)return items;
+  const slots=items.map((item,i)=>groupOf(item)===group?i:-1).filter(i=>i>=0);
+  const moved=moveOrderItem(slots.map(i=>items[i]),slots.indexOf(from),slots.indexOf(to));
+  const next=[...items];slots.forEach((slot,i)=>{next[slot]=moved[i];});return next;
 }
 export function archiveCategoryGroups(kind,entries,selection,format=value=>value){
   const sorted=orderArchiveEntries(kind,entries);
@@ -313,9 +322,13 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(!list.events)throw Error(errors.events||"無法載入事件");
     return eventsForCharacter(list.events,character,characters(),targets());
   }
-  function orderPanel(title,items,onSave,onCancel,{kind="characters"}={}){
-    const panel=node("section","group-panel order-panel"),heading=node("h3","",title),rows=node("div",kind==="characters"?"cards order-card-grid":kind==="industries"?"industry-list order-card-grid":"faction-grid order-card-grid"),actions=node("div","order-actions"),message=node("p","form-status"),toolbar=node("div","order-toolbar"),intro=node("div","order-intro");
+  function orderPanel(title,items,onSave,onCancel,{kind="characters",groups=null}={}){
+    const panel=node("section","group-panel order-panel"),heading=node("h3","",title),rows=node("div",groups?"industry-order-groups":kind==="characters"?"cards order-card-grid":kind==="industries"?"industry-list order-card-grid":"faction-grid order-card-grid"),actions=node("div","order-actions"),message=node("p","form-status"),toolbar=node("div","order-toolbar"),intro=node("div","order-intro");
     let saving=false,dragId=null,selectedId=null,draft=[...items];
+    const groupIds=new Map(groups?.flatMap((group,i)=>group.entries.map(item=>[item.id,i]))||[]);
+    const groupOf=item=>groupIds.get(item.id);
+    const closedGroups=new Set(groups?.map((_,i)=>i)||[]);
+    const canMoveTo=(id,item)=>!groups||groupIds.get(id)===groupOf(item);
     panel.tabIndex=-1;panel.setAttribute("aria-label",title);
     message.setAttribute("role","status");
     const save=btn("儲存順序","button button-gold",async()=>{
@@ -331,15 +344,15 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     const clearDrag=()=>{dragId=null;rows.querySelectorAll(".is-dragging,.is-drop-target").forEach(c=>c.classList.remove("is-dragging","is-drop-target"));};
     function move(from,to){
       if(saving)return;
-      const next=moveOrderItem(draft,from,to);
+      const next=groups?moveGroupedOrderItem(draft,from,to,groupOf):moveOrderItem(draft,from,to);
       if(next===draft)return;
       const item=draft[from];draft=next;selectedId=null;draw(item.id);
-      message.classList.remove("error");message.textContent=label(item)+" 已移至第 "+(to+1)+" 位（尚未儲存）";
+      message.classList.remove("error");message.textContent=label(item)+" 已移至"+(groups?"分類內":"")+"第 "+(groups?draft.slice(0,to+1).filter(x=>groupOf(x)===groupOf(item)).length:to+1)+" 位（尚未儲存）";
     }
     function draw(focusId){
       rows.replaceChildren();
-      draft.forEach((item,i)=>{
-        const card=kind==="characters"?renderCharacterCard(item,{reorder:true}):archiveCard(kind,item);
+      const renderCard=(item,i,target)=>{
+        const card=kind==="characters"?renderCharacterCard(item,{reorder:true}):archiveCard(kind,item,undefined,{hideOwner:!!groups});
         card.classList.add("order-card");card.dataset.orderId=item.id;card.draggable=!saving;card.disabled=saving;
         card.setAttribute("aria-label","移動 "+label(item));card.setAttribute("aria-pressed",String(selectedId===item.id));
         card.title="拖曳調整順序，或點擊後選擇目標卡片";
@@ -353,32 +366,49 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         });
         card.addEventListener("dragend",clearDrag);
         card.addEventListener("dragover",e=>{
-          if(!dragId||saving)return;
+          if(!dragId||saving||!canMoveTo(dragId,item))return;
           e.preventDefault();e.dataTransfer.dropEffect="move";
           rows.querySelectorAll(".is-drop-target").forEach(c=>c.classList.remove("is-drop-target"));
           if(dragId!==item.id)card.classList.add("is-drop-target");
         });
         card.addEventListener("dragleave",e=>{if(!card.contains(e.relatedTarget))card.classList.remove("is-drop-target");});
         card.addEventListener("drop",e=>{
-          if(!dragId||saving)return;
+          if(!dragId||saving||!canMoveTo(dragId,item))return;
           e.preventDefault();const from=draft.findIndex(x=>x.id===dragId);clearDrag();move(from,i);
         });
         card.addEventListener("click",()=>{
           if(saving)return;
-          if(selectedId&&selectedId!==item.id){move(draft.findIndex(x=>x.id===selectedId),i);return;}
+          if(selectedId&&selectedId!==item.id&&canMoveTo(selectedId,item)){move(draft.findIndex(x=>x.id===selectedId),i);return;}
           selectedId=selectedId===item.id?null:item.id;
           rows.querySelectorAll(".order-card").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.orderId===selectedId)));
           message.classList.remove("error");message.textContent=selectedId?"已選擇 "+label(item)+"，再點擊目標卡片。":"";
         });
         card.addEventListener("keydown",e=>{
           if(saving||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return;
-          e.preventDefault();move(i,i+(["ArrowLeft","ArrowUp"].includes(e.key)?-1:1));
+          e.preventDefault();const step=["ArrowLeft","ArrowUp"].includes(e.key)?-1:1;
+          let to=i+step;
+          if(groups)while(to>=0&&to<draft.length&&groupOf(draft[to])!==groupOf(item))to+=step;
+          move(i,to);
         });
-        rows.append(card);
-        if(focusId===item.id)card.focus({preventScroll:true});
+        target.append(card);
+      };
+      if(groups)groups.forEach((group,index)=>{
+        const section=node("section","group-panel archive-category-panel"),grid=node("div","industry-list order-card-grid"),title=node("span","",group.name);
+        title.append(document.createTextNode(" "),node("small","",group.entries.length+" 筆產業"));
+        const toggle=btn("","group-title industry-group-heading",()=>{
+          if(closedGroups.has(index))closedGroups.delete(index);else closedGroups.add(index);
+          if(selectedId&&groupIds.get(selectedId)===index){selectedId=null;grid.querySelectorAll("[aria-pressed=true]").forEach(c=>c.setAttribute("aria-pressed","false"));message.textContent="";}
+          grid.hidden=closedGroups.has(index);toggle.setAttribute("aria-expanded",String(!grid.hidden));
+        });
+        toggle.append(title);grid.id="industry-order-group-"+index;toggle.setAttribute("aria-controls",grid.id);
+        grid.hidden=closedGroups.has(index);toggle.setAttribute("aria-expanded",String(!grid.hidden));
+        draft.forEach((item,i)=>{if(groupOf(item)===index)renderCard(item,i,grid);});
+        section.append(toggle,grid);rows.append(section);
       });
+      else draft.forEach((item,i)=>renderCard(item,i,rows));
+      if(focusId)[...rows.querySelectorAll(".order-card")].find(card=>card.dataset.orderId===focusId)?.focus({preventScroll:true});
     }
-    draw();intro.append(heading,node("p","record-meta","拖曳卡片，或點選卡片再點目標位置。"));actions.append(cancel,save);toolbar.append(intro,actions);panel.append(toolbar,rows,message);return panel;
+    draw();intro.append(heading,node("p","record-meta",groups?"點選集團展開，拖曳或點選卡片調整分類內的順序。":"拖曳卡片，或點選卡片再點目標位置。"));actions.append(cancel,save);toolbar.append(intro,actions);panel.append(toolbar,rows,message);return panel;
   }
   const orderCancel=new WeakMap();
   document.addEventListener("keydown",e=>{
@@ -399,7 +429,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     directoryDrafts[kind]=orderPanel(directoryOrderLabel(kind),items,async ids=>{
       await api("/api/"+kind+"/order",{method:"POST",body:{ids}});
       delete directoryDrafts[kind];await refresh(kind);status(ITEM_NAMES[kind]+"順序已儲存。");
-    },()=>{delete directoryDrafts[kind];render();directoryOrderButton.focus({preventScroll:true});},{kind});
+    },()=>{delete directoryDrafts[kind];render();directoryOrderButton.focus({preventScroll:true});},{kind,groups:kind==="industries"?archiveCategoryGroups(kind,items,"owner",preview):null});
     render();directoryDrafts[kind].focus({preventScroll:true});
   }
   function canCloseExpanded(){
