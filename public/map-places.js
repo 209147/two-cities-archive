@@ -1,4 +1,5 @@
-import {cityMapArt,cityMapMarker} from "./city-map-art.js?v=20261227-city-map-detail";
+import {waitForMapArtwork} from "./map-image-ready.js?v=20261227-map-label-load";
+import {cityMapArt,cityMapMarker} from "./city-map-art.js?v=20261227-map-label-load";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {defaultMapZoom,installMapZoom} from "./map-zoom.js?v=20261227-map-reading";
 // Coordinates are relative to the approved preview artwork, not real-world geography.
@@ -230,7 +231,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     const [x,y,w,h]=bounds;
     const frame=el("div","map-image-frame");frame.style.aspectRatio=w+" / "+h;
     const scene=el("div","map-zoom-scene");frame.append(scene);
-    const image=el("img","map-image");image.src=art?art.src:"./three-cities-map.webp";image.alt=art?current.name+"夜景地圖":"三城夜景地圖：京川市、臨港市與青陵市";image.draggable=false;
+    const image=el("img","map-image");const source=art?art.src:"./three-cities-map.webp";image.alt=art?current.name+"夜景地圖":"三城夜景地圖：京川市、臨港市與青陵市";image.draggable=false;
     image.style.width=((art?art.width:WIDTH)/w*100)+"%";image.style.height=((art?art.height:HEIGHT)/h*100)+"%";image.style.left=(-x/w*100)+"%";image.style.top=(-y/h*100)+"%";
     scene.append(image);
     for(const p of mapHotspotPlaces(places,current)){
@@ -241,6 +242,11 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       hot.style.width=marker.width+"%";hot.style.height=marker.height+"%";
       hot.setAttribute("aria-label","查看"+(p.city?p.city+"・":"")+p.name);hot.setAttribute("aria-expanded",String(selected===placeKey(p)));if(selected===placeKey(p))hot.setAttribute("aria-controls","mapPlaceDetail");hot.title=p.name;scene.append(hot);
     }
+    frame.setAttribute("aria-busy","true");
+    waitForMapArtwork(image,source,{
+      onReady:()=>{frame.classList.add("map-art-ready");frame.setAttribute("aria-busy","false");},
+      onError:()=>{frame.setAttribute("aria-busy","false");const message=el("div","map-art-error","地圖暫時無法載入");message.append(button("重新載入","button button-outline",render));frame.append(message);}
+    });
     root.append(frame);
     // The frame is attached below; initialize after layout, including preserved zoom.
     requestAnimationFrame(()=>{if(frame.isConnected)installMapZoom(frame,scene,{initial:mapZoom,onChange:view=>{mapZoom=view;}});});
