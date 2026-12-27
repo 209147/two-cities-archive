@@ -103,6 +103,11 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   get("musicManage").emit("click");
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(get("musicManager").hidden,false,"management opens inside the player");
+  assert.equal(get("musicSave").disabled,false,"unchanged playlists can be confirmed");
+  get("musicSave").emit("click");await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(get("musicManager").hidden,true);
+  assert.equal(savedPlaylist,undefined,"no-op confirmation skips database write");
+  get("musicManage").emit("click");await new Promise(resolve=>setImmediate(resolve));
   const title=get("musicManagerRows").children[0].children[1];
   title.value="編輯曲名";title.emit("input");
   assert.equal(get("musicSave").disabled,false);
