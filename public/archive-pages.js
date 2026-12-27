@@ -341,10 +341,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(!mayLeave())return false;
       resetPageState();active=kind;setSearchMode(kind);
     }else if(kind!=="characters"&&kind!=="map"&&recordSearch.parentElement!==searchBox)setSearchMode(kind);
-    tabs.forEach(tab=>{const selected=tab.dataset.tab===kind;tab.setAttribute("aria-selected",String(selected));tab.tabIndex=0;});
+    tabs.forEach(tab=>{const selected=tab.dataset.tab===kind;tab.setAttribute(tab.dataset.tab==="events"?"aria-pressed":"aria-selected",String(selected));tab.tabIndex=0;});
     $("characterPanel").hidden=kind!=="characters";$("recordPanel").hidden=["characters","map","scenes"].includes(kind);$("scenePanel").hidden=kind!=="scenes";$("mapPanel").hidden=kind!=="map";
     $("recordPanel").setAttribute("aria-labelledby",kind==="events"?"tabEvents":kind==="industries"?"tabIndustries":"tabFactions");
-    $("footerTab").textContent=PAGE_NAMES[kind];$("archiveMenuLabel").textContent=PAGE_NAMES[kind];
+    $("footerTab").textContent=PAGE_NAMES[kind];$("archiveMenuLabel").textContent=kind==="events"?"圖鑑":PAGE_NAMES[kind];
     document.title="雙城之下｜"+PAGE_NAMES[kind];
     $("newCharacter").hidden=kind!=="characters";$("newArchiveEntry").hidden=kind==="characters"||kind==="map";
     $("newArchiveEntry").textContent=kind==="characters"||kind==="map"?"":"＋ 新增"+ITEM_NAMES[kind];

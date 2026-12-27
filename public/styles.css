@@ -389,7 +389,7 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 @keyframes welcome-in{from{opacity:0}to{opacity:1}}
 #archiveShell .nav{justify-content:space-between;gap:12px;align-items:center;padding-top:16px;min-height:58px}
 #archiveShell .topbar .nav-actions{top:0}
-.archive-navigation{position:relative;z-index:10;flex-shrink:0}
+.archive-navigation{position:relative;z-index:10;flex-shrink:0;display:flex;align-items:center;gap:8px}
 .archive-menu-toggle{gap:10px;min-height:40px}
 .hamburger{display:block;width:17px;height:12px;border-top:1px solid currentColor;border-bottom:1px solid currentColor;position:relative}
 .hamburger::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid currentColor}
@@ -527,7 +527,11 @@ body :is(textarea:not([readonly]):not([disabled]),input:not([readonly]):not([dis
 [data-tab=events] .archive-tab-symbol{height:16px;border:1.5px solid currentColor;border-radius:2px}
 [data-tab=events] .archive-tab-symbol::before{left:0;right:0;top:3px;border-bottom:1.5px solid currentColor}
 [data-tab=events] .archive-tab-symbol::after{width:2px;height:2px;left:4px;top:7px;background:currentColor;box-shadow:5px 0 currentColor,0 3px currentColor,5px 3px currentColor}
-@media(max-width:580px){.archive-menu-toggle{min-width:135px;gap:8px}.archive-menu .archive-tabs button{min-height:48px;font-size:14px}}
+.archive-events-button{min-height:40px;gap:8px;background:#192a34;border-color:#51646e}
+.archive-events-button .archive-tab-icon{width:22px;height:22px;border:0;background:transparent;color:inherit}
+.archive-events-button:hover,.archive-events-button[aria-pressed=true]{background:#263943;border-color:var(--gold);color:var(--gold2)}
+.archive-events-button:focus-visible{outline:2px solid #e0c99f;outline-offset:2px}
+@media(max-width:580px){#archiveShell .nav{gap:6px;flex-wrap:wrap}.archive-navigation{gap:6px}.archive-menu-toggle{min-width:112px;gap:6px}.archive-events-button{min-height:36px;padding:7px 9px;font-size:12px;gap:5px}.archive-events-button .archive-tab-icon{width:19px;height:19px}.archive-menu .archive-tabs button{min-height:48px;font-size:14px}#archiveShell .nav-actions{margin-left:auto}}
 @media(prefers-reduced-motion:reduce){.archive-menu-chevron,.archive-menu .archive-tabs button{transition:none}}
 
 .map-art-editor{width:min(1100px,calc(100% - 24px));max-width:1100px}
