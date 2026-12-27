@@ -179,7 +179,7 @@ const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addE
 
 export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,openProfile,activeProfiles,renderCharacterCard,cancelCharacterOrder,resetCharacterSearch,onCounts,status,onUnauthorized,compressPhoto}){
   const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={industries:"owner"};
-  const expandedIndustryGroups=new Set(),searchCollapsedIndustryGroups=new Set(),expandedFactionGroups=new Set(),searchCollapsedFactionGroups=new Set();let lastIndustryQuery="",lastFactionQuery="";
+  const collapsedIndustryGroups=new Set(),searchCollapsedIndustryGroups=new Set(),collapsedFactionGroups=new Set(),searchCollapsedFactionGroups=new Set();let lastIndustryQuery="",lastFactionQuery="";
   let active="characters",editing=null,editingKind=null,busy=false,baseline="",commentBusy=false,commentField=null,detailGeneration=0,orderBusy=false,expanded=null;
   const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:kind==="industries"?INDUSTRY_FIELDS:EVENT_FIELDS;
   const nameOf=(kind,record)=>kind==="events"?record.title:record.name;
@@ -247,7 +247,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   function resetPageState(){
     if(active==="characters"){cancelCharacterOrder?.();resetCharacterSearch?.();}
     else if(directoryDrafts[active]){directoryDrafts[active].remove();delete directoryDrafts[active];}
-    clearExpanded();if(active==="industries"){expandedIndustryGroups.clear();searchCollapsedIndustryGroups.clear();}if(active==="factions"){expandedFactionGroups.clear();searchCollapsedFactionGroups.clear();}$("recordSearch").value="";
+    clearExpanded();if(active==="industries"){collapsedIndustryGroups.clear();searchCollapsedIndustryGroups.clear();}if(active==="factions"){collapsedFactionGroups.clear();searchCollapsedFactionGroups.clear();}$("recordSearch").value="";
     setEventSearchOpen(false,false);syncSearchIndicator();
   }
   function leaveForWelcome(){
@@ -312,11 +312,11 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     return eventsForCharacter(list.events,character,characters(),targets());
   }
   function orderPanel(title,items,onSave,onCancel,{kind="characters",groups=null}={}){
-    const panel=node("section","group-panel order-panel"),heading=node("h3","",title),rows=node("div",groups?"industry-order-groups":kind==="characters"?"cards order-card-grid":kind==="industries"?"industry-list order-card-grid":"faction-grid order-card-grid"),actions=node("div","order-actions"),message=node("p","form-status"),toolbar=node("div","order-toolbar"),intro=node("div","order-intro");
+    const panel=node("section","group-panel order-panel"),heading=node("h3","",title),rows=node("div",groups?"industry-order-groups":kind==="characters"?"cards order-card-grid":"faction-grid order-card-grid"),actions=node("div","order-actions"),message=node("p","form-status"),toolbar=node("div","order-toolbar"),intro=node("div","order-intro");
     let saving=false,dragId=null,selectedId=null,draft=[...items];
     const groupIds=new Map(groups?.flatMap((group,i)=>group.entries.map(item=>[item.id,i]))||[]);
     const groupOf=item=>groupIds.get(item.id);
-    const closedGroups=new Set(groups?.map((_,i)=>i)||[]);
+    const closedGroups=new Set();
     const canMoveTo=(id,item)=>!groups||groupIds.get(id)===groupOf(item);
     panel.tabIndex=-1;panel.setAttribute("aria-label",title);
     message.setAttribute("role","status");
@@ -382,7 +382,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         target.append(card);
       };
       if(groups)groups.forEach((group,index)=>{
-        const section=node("section","group-panel archive-category-panel"),grid=node("div",kind==="factions"?"faction-grid order-card-grid":"industry-list order-card-grid"),title=node("span","",group.name);
+        const section=node("section","group-panel archive-category-panel"),grid=node("div","faction-grid order-card-grid"),title=node("span","",group.name);
         title.append(document.createTextNode(" "),node("small","",group.entries.length+" 筆"+(kind==="factions"?group.name:"產業")));
         const toggle=btn("","group-title industry-group-heading",()=>{
           if(closedGroups.has(index))closedGroups.delete(index);else closedGroups.add(index);
@@ -458,22 +458,18 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     return panel;
   }
   function archiveCard(kind,entry,onClick,{hideOwner=false,hideLocation=false}={}){
-    const card=node("button",kind==="events"?"timeline-card":kind==="industries"?"faction-card industry-row":"faction-card");card.type="button";
+    const card=node("button",kind==="events"?"timeline-card":"faction-card");card.type="button";
     card.setAttribute("aria-label","查看"+ITEM_NAMES[kind]+" "+nameOf(kind,entry));
-    if(onClick)card.addEventListener("click",onClick);
+    if(onClick){card.addEventListener("click",onClick);if(kind!=="events")card.setAttribute("aria-haspopup","dialog");}
     if(kind==="events"){
       card.append(node("div","timeline-time",entry.time),node("h3","timeline-title",entry.title));
       if(entry.location)card.append(node("p","record-meta",preview(entry.location)));
       if(entry.people)card.append(node("p","record-meta","涉及人物："+preview(entry.people)));
     }else if(kind==="industries"){
-      const main=node("div","industry-row-main"),metadata=node("div","industry-row-meta");
-      main.append(node("h3","faction-name",entry.name));
-      if(entry.type)main.append(node("p","faction-type",entry.type));
-      const values=[!hideOwner&&entry.owner?preview(entry.owner):"",!hideLocation&&entry.location?preview(entry.location):""].filter(Boolean);
-      for(const value of values)metadata.append(node("span","record-meta",value));
-      const arrow=node("span",onClick?"industry-chevron":"industry-drag-handle");
-      arrow.setAttribute("aria-hidden","true");
-      card.append(main,metadata,arrow);
+      if(showArchiveField(entry.type,canEdit()))card.append(node("div","faction-type",entry.type||"類型未設定"));
+      card.append(node("h3","faction-name",entry.name));
+      if(!hideOwner&&entry.owner)card.append(node("p","record-meta",preview(entry.owner)));
+      if(!hideLocation&&entry.location)card.append(node("p","record-meta",preview(entry.location)));
     }else{
       if(showArchiveField(entry.type,canEdit()))card.append(node("div","faction-type",entry.type||"類型未設定"));
       card.append(node("h3","faction-name",entry.name));
@@ -518,28 +514,23 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         if(!group.entries.length)continue;
         const industry=kind==="industries",selection=categorySelections[kind];
         const grouped=!industry||["owner","location"].includes(selection);
-        const key=JSON.stringify([selection,group.name]),saved=industry?(query?searchCollapsedIndustryGroups:expandedIndustryGroups):(query?searchCollapsedFactionGroups:expandedFactionGroups);
-        const groupId=kind+"-group-"+index,containsExpanded=industry&&expanded?.kind===kind&&group.entries.some(e=>e.id===expanded.id);
-        const editingGroup=false;
-        if(containsExpanded){if(query)saved.delete(key);else saved.add(key);}
-        const closed=grouped&&(query?saved.has(key):!saved.has(key));
-        const collapse=grouped?{id:groupId,closed,disabled:editingGroup,toggle:()=>{
-          if(editingGroup)return;
-          if(closed){if(query)saved.delete(key);else saved.add(key);}
-          else{if(containsExpanded){if(!canCloseExpanded())return;clearExpanded();}if(query)saved.add(key);else saved.delete(key);}
+        const key=JSON.stringify([selection,group.name]),saved=industry?(query?searchCollapsedIndustryGroups:collapsedIndustryGroups):(query?searchCollapsedFactionGroups:collapsedFactionGroups);
+        const groupId=kind+"-group-"+index;
+        const closed=grouped&&saved.has(key);
+        const collapse=grouped?{id:groupId,closed,disabled:false,toggle:()=>{
+          if(closed)saved.delete(key);else saved.add(key);
           render();$(groupId+"-toggle")?.focus({preventScroll:true});
         }}:undefined;
         const panel=categoryPanel(root,group.name,group.entries.length,index===0,{collapse});
-        const grid=node("div",industry?"industry-list":"faction-grid");
+        const grid=node("div","faction-grid");
         if(grouped){grid.id=groupId;grid.hidden=closed;}
         panel.append(grid);
         for(const entry of group.entries){
-          const card=archiveCard(kind,entry,()=>industry?toggleInline(kind,entry):showEntry(kind,entry),{
+          const card=archiveCard(kind,entry,()=>showEntry(kind,entry),{
             hideOwner:industry&&(selection==="owner"||selection.startsWith("owner:")),
             hideLocation:industry&&(selection==="location"||selection.startsWith("location:"))
           });
           grid.append(card);
-          if(industry&&prepareInlineCard(card,kind,entry))grid.append(inlineDetail(kind,entry));
         }
       }
     }else{
