@@ -1,5 +1,6 @@
+import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-editor-suggestions";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {MAP_SEEDS} from "./map-places.js?v=20261228-ui-polish";
+import {MAP_SEEDS} from "./map-places.js?v=20261228-editor-suggestions";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js";
@@ -62,9 +63,12 @@ export function shouldPageScenePhoto(event,viewer){
   const vertical=Math.abs(event.deltaY)>=Math.abs(event.deltaX);
   return !vertical||viewer.scrollHeight<=viewer.clientHeight+2;
 }
-export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],lookupFaction=async()=>undefined,openFaction=()=>{}}){
+export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),lookupFaction=async()=>undefined,openFaction=()=>{}}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
   let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,index=0,grouping="faction",orderDraft=null;
+  let affiliationNames=[];
+  const locationPicker=attachSuggestedInput(form.elements.location,()=>[...getLocations(),...(entries||[]).map(e=>sceneLocation(e.location))],{label:"所在地"});
+  const affiliationPicker=attachSuggestedInput(form.elements.affiliation,()=>[...affiliationNames,...(entries||[]).map(e=>e.affiliation)],{label:"隸屬"});
   const collapsedGroups=new Set(),searchCollapsedGroups=new Set();let previousQuery="";
   const signature=()=>JSON.stringify([form.elements.name.value,form.elements.location.value,form.elements.affiliation.value,drafts.map(p=>[p.id||p.data,p.caption||""])]);
   const formStatus=(msg)=>{$("sceneStatus").textContent=msg;};
@@ -137,12 +141,16 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   }
   function sceneCard(record,reorder=false){
     const card=node(reorder?"button":"article","scene-card"+(reorder?" scene-order-card":"")),preview=reorder?node("div","scene-preview"):button("","scene-preview",()=>openViewer(record)),photos=record.photos||[];
-    if(reorder)card.type="button";else{preview.setAttribute("aria-label","查看場景 "+record.name);preview.disabled=!photos.length;}
+    if(reorder)card.type="button";else{
+      preview.setAttribute("aria-label","查看場景 "+record.name);
+      card.classList.add("scene-card-clickable");preview.setAttribute("aria-haspopup","dialog");
+      card.addEventListener("click",event=>{if(!event.target.closest("button,a,input,select,textarea,[role=button]"))openViewer(record);});
+    }
     if(photos.length){
       const img=node("img");img.src=photos[0].url;img.alt=record.name;img.loading="lazy";img.draggable=false;preview.append(img);
       if(photos.length>1){
         preview.append(node("span","scene-count",photos.length+" 張照片"));
-        if(!reorder)installCardCarousel(preview,preview,photos,{prepareImage(){}});
+        if(!reorder)installCardCarousel(card,preview,photos,{prepareImage(){}});
       }
     }else preview.append(node("span","scene-placeholder","尚無場景照片"));
     const info=node("div","scene-info");info.append(node("h3","",record.name),node("p","",sceneLocation(record.location)));
@@ -150,7 +158,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     card.append(preview,info);
     if(!reorder){
       const actions=node("div","scene-actions");
-      if(photos.length)actions.append(button("瀏覽照片","button button-outline",()=>openViewer(record)));
+      actions.append(button(photos.length?"瀏覽照片":"查看場景","button button-outline",()=>openViewer(record)));
       if(canEdit())actions.append(button("編輯","button button-outline",()=>openEditor(record)));
       if(actions.childElementCount)card.append(actions);
     }
@@ -182,11 +190,8 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     editing=record;drafts=(record?.photos||[]).map(p=>({...p}));form.reset();
     form.elements.name.value=record?.name||"";form.elements.location.value=record?.location||"";form.elements.affiliation.value=record?.affiliation||"";
     $("sceneEditorTitle").textContent=record?"編輯場景":"新增場景";$("deleteScene").hidden=!record;formStatus("");
-    const suggestions=$("sceneLocations");suggestions.replaceChildren();
-    for(const p of MAP_SEEDS){const option=node("option");option.value=p.city?p.city+"・"+p.name:p.name;suggestions.append(option);}
-    const affiliationList=$("sceneAffiliations");
-    const setSuggestions=names=>{affiliationList.replaceChildren();for(const name of [...new Set([...names,...(entries||[]).map(e=>e.affiliation)].filter(Boolean))]){const option=node("option");option.value=name;affiliationList.append(option);}};
-    setSuggestions([]);loadAffiliations().then(setSuggestions).catch(()=>{});
+    locationPicker.close();affiliationPicker.close();
+    loadAffiliations().then(names=>{affiliationNames=names;affiliationPicker.refresh();}).catch(()=>{});
     renderDrafts();baseline=signature();
     const readCaptions=()=>JSON.stringify(Object.fromEntries(drafts.filter(p=>p.id).map(p=>[p.id,p.caption||""]).sort(([a],[b])=>a.localeCompare(b))));
     sceneDraft=bindTextDraft({form,key:draftKey("scenes",record?.id||null),
@@ -239,9 +244,13 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   editor.addEventListener("close",()=>{if(!editor.open){sceneDraft?.close();sceneDraft=null;drafts=[];editing=null;}});
   const pager=createWheelPager(step);
   function updateViewer(){
-    const photos=viewRecord.photos,p=photos[index];$("sceneViewerTitle").textContent=viewRecord.name;$("sceneViewerLocation").textContent=sceneLocation(viewRecord.location);
-
-    $("sceneViewerImage").src=p.url;$("sceneViewerImage").alt=viewRecord.name+" "+(index+1);
+    const photos=viewRecord.photos||[],p=photos[index];$("sceneViewerTitle").textContent=viewRecord.name;$("sceneViewerLocation").textContent=sceneLocation(viewRecord.location);
+    const image=$("sceneViewerImage"),empty=$("sceneViewerEmpty");image.parentElement.hidden=!p;empty.hidden=!!p;
+    $("sceneViewerCount").parentElement.hidden=!p;
+    if(!p){
+      image.removeAttribute("src");$("sceneViewerCaption").hidden=true;$("sceneDownload").removeAttribute("href");return;
+    }
+    image.src=p.url;image.alt=viewRecord.name+" "+(index+1);
     const description=String(p.caption||"").trim(),caption=$("sceneViewerCaption");
     caption.textContent=description;caption.hidden=!description;
     $("sceneViewerCount").textContent=(index+1)+" / "+photos.length;
@@ -249,14 +258,14 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     $("sceneDownload").href=p.downloadUrl;$("scenePrev").hidden=$("sceneNext").hidden=photos.length<2;
   }
   function openViewer(record){
-    if(!record.photos?.length)return;viewRecord=record;index=0;pager.reset();
+    viewRecord=record;index=0;pager.reset();
     const affiliation=String(record.affiliation||"").trim();$("sceneViewerAffiliation").hidden=!affiliation;
     renderSceneAffiliation($("sceneViewerAffiliationValue"),affiliation,lookupFaction,openFaction);
-    mountSceneThumbnails($("sceneThumbnails"),record.photos,i=>{index=i;updateViewer();});updateViewer();archiveModalScroll.open(viewer);viewer.scrollTop=0;}
-  function step(delta){if(!viewer.open||!viewRecord)return;index=wrapPhotoIndex(index,delta,viewRecord.photos.length);updateViewer();}
+    mountSceneThumbnails($("sceneThumbnails"),record.photos||[],i=>{index=i;updateViewer();});updateViewer();archiveModalScroll.open(viewer);viewer.scrollTop=0;}
+  function step(delta){if(!viewer.open||!viewRecord?.photos?.length)return;index=wrapPhotoIndex(index,delta,viewRecord.photos.length);updateViewer();}
   viewer.addEventListener("close",()=>{if(!viewer.open){$("sceneThumbnails").replaceChildren();$("sceneThumbnails").hidden=true;viewRecord=null;}});
   $("scenePrev").addEventListener("click",()=>step(-1));$("sceneNext").addEventListener("click",()=>step(1));
-  viewer.addEventListener("wheel",e=>{if(viewRecord?.photos.length>1&&shouldPageScenePhoto(e,viewer))pager.handle(e);},{passive:false});
+  viewer.addEventListener("wheel",e=>{if(viewRecord?.photos?.length>1&&shouldPageScenePhoto(e,viewer))pager.handle(e);},{passive:false});
   viewer.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();step(e.key==="ArrowLeft"?-1:1);}});
   return {render,refresh,openEditor,mayClose,cancelAction,closeOrder};
 }

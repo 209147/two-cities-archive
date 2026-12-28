@@ -57,10 +57,11 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
     const old=selected();
     select.replaceChildren();
     for(const name of regions){const o=document.createElement("option");o.value=name;o.textContent=name+(exists(name)?" · 已標記":" · 未標記");select.append(o);}
+    if(!regions.length){const placeholder=document.createElement("option");placeholder.textContent="尚無行政區";placeholder.value="";select.append(placeholder);}
     if(regions.includes(old))select.value=old;
     $("mapArtRemoveMarker").disabled=busy||!exists(selected());
     $("mapArtMarkerCount").textContent=markers.filter(m=>regions.includes(m.name)).length+" / "+regions.length+" 個行政區已標記";
-    select.disabled=busy||!regions.length||!source;
+    select.disabled=busy||!regions.length;
   }
   function drawMarkers(){
     layer.replaceChildren();

@@ -36,7 +36,7 @@ test("scene cards reuse the character carousel while keeping image hover geometr
   const {readFileSync}=await import("node:fs");
   const js=readFileSync(new URL("../public/scenes.js",import.meta.url),"utf8");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(js,/installCardCarousel\(preview,preview,photos/);
+  assert.match(js,/installCardCarousel\(card,preview,photos/);
   assert.doesNotMatch(css,/\.scene-preview:hover img/);
   assert.match(css,/\.scene-preview img\{[^}]*position:absolute;[^}]*pointer-events:none/);
   assert.match(css,/\.scene-count\{[^}]*z-index:2;[^}]*pointer-events:none/);

@@ -226,10 +226,13 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 /* Editable group suggestions with an explicit, reliable dropdown. */
 .suggested-field{min-width:0}
 .suggestion-control,.suggestion-input{position:relative;min-width:0}
-.suggestion-control{margin-top:6px}.suggestion-input input{display:block;font-size:14px;font-weight:500;letter-spacing:normal}
+.suggestion-control{margin-top:6px}.suggestion-input input{display:block;margin:0;font-size:14px;font-weight:500;letter-spacing:normal}
 .suggestion-input:has(.suggestion-toggle:not([hidden])) input{padding-right:38px}
 .suggestion-toggle{position:absolute;right:5px;top:4px;bottom:4px;width:29px;border:0;border-radius:4px;color:var(--gold2);background:transparent;font-size:18px;cursor:pointer}
 .suggestion-toggle:hover,.suggestion-toggle[aria-expanded=true]{background:var(--surface2)}
+.suggestion-toggle:disabled{opacity:.35;cursor:default}
+.industry-branch-row:has(.suggestion-menu:not([hidden])){align-items:start}
+.industry-branch-row:has(.suggestion-menu:not([hidden]))>button{margin-top:25px}
 .suggestion-menu{margin-top:4px;padding:4px;max-height:180px;overflow:auto;background:var(--field);border:1px solid var(--border);border-radius:5px}
 .suggestion-option{display:block;width:100%;border:0;background:transparent;text-align:left;color:var(--text);padding:8px 10px;border-radius:3px;overflow-wrap:anywhere;cursor:pointer}
 .suggestion-option:hover,.suggestion-option:focus-visible{background:var(--surface2);color:var(--gold2)}
@@ -560,7 +563,7 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .industry-branch-display{display:grid;gap:8px}
 .industry-branch-display-row{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1.4fr);gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:5px;align-items:center}
 .industry-branch-display-row strong{color:var(--gold2);overflow-wrap:anywhere}
-@media(max-width:580px){.industry-branch-row{grid-template-columns:1fr 1fr}.industry-branch-row button{justify-self:end;grid-column:1/-1}.industry-branch-display-row{grid-template-columns:1fr;gap:3px}}
+@media(max-width:580px){.industry-branch-row{grid-template-columns:1fr 1fr}.industry-branch-row>button{justify-self:end;grid-column:1/-1}.industry-branch-display-row{grid-template-columns:1fr;gap:3px}}
 
 /* Shared directory grouping controls. */
 .archive-group-switch{--group-button-width:84px;display:inline-grid;grid-auto-flow:column;grid-auto-columns:var(--group-button-width);gap:4px;padding:4px;border:1px solid var(--border);border-radius:8px;background:var(--field);margin:0 0 14px;max-width:100%;width:max-content}
@@ -793,3 +796,13 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .scene-order-card{padding:0;text-align:left;color:var(--text);width:100%}
 .order-panel>.event-timeline{margin:14px;padding-left:25px}
 .map-place-content[hidden]{display:none}
+
+/* Consistent directory card affordance, including the whole scene card. */
+.scene-card-clickable{cursor:pointer}
+.scene-card:not(.scene-order-card),.faction-card,.timeline-card{transition:border-color .2s ease,transform .2s ease,box-shadow .2s ease,background .2s ease}
+@media(hover:hover){
+  .scene-card-clickable:hover,.faction-card:not(:disabled):hover,.timeline-card:not(:disabled):hover{border-color:#aa9475;transform:translateY(-3px);box-shadow:0 10px 24px #0005}
+}
+.scene-card-clickable:focus-within,.faction-card:focus-visible,.timeline-card:focus-visible{border-color:#aa9475;box-shadow:0 10px 24px #0005}
+#mapArtRegion:disabled{appearance:none}
+@media(prefers-reduced-motion:reduce){.scene-card,.card,.faction-card,.timeline-card{transition:none!important}.scene-card:hover,.card:hover,.faction-card:hover,.timeline-card:hover{transform:none!important}}

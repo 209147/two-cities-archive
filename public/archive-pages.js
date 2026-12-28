@@ -1,9 +1,10 @@
+import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-editor-suggestions";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-branches";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-editor-suggestions";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes} from "./scenes.js?v=20261228-directory-city-audit";
+import {initScenes} from "./scenes.js?v=20261228-editor-suggestions";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations} from "./map-places.js?v=20261228-single-map-detail";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations} from "./map-places.js?v=20261228-editor-suggestions";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {compareNames} from "./format.js";
@@ -314,7 +315,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   directoryOrderButton.id="archiveOrderButton";directoryOrderButton.hidden=true;
   recordHeading.before(titleLine);titleLine.append(recordHeading,searchButton,eventSearchPanel);recordHeading.closest(".section-heading").append(directoryOrderButton);
   const allData=()=>({characters:characters(),factions:list.factions||[],industries:list.industries||[],events:list.events||[]});
-  const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized,lookupFaction,openFaction,orderPanel,loadAffiliations:async()=>{if(!list.factions)await refresh("factions");return (list.factions||[]).map(f=>f.name);}});
+  const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized,lookupFaction,openFaction,orderPanel,getLocations:()=>locationSuggestions(map.directory()),loadAffiliations:async()=>{if(!list.factions)await refresh("factions");return (list.factions||[]).map(f=>f.name);}});
   const map=initMapPlaces({api,canEdit,data:allData,openRecord:showEntry,richText,initMentionEditor,setMentionValue,getMentionValue,status});
 
   function characterGroupOrder(){
@@ -946,42 +947,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     return fields;
   }
   function signature(){return JSON.stringify([editorValues(editingKind),editingKind==="factions"&&emblemChange!==undefined]);}
-  function suggestedInput(field,getNames){
-    const control=node("div","suggestion-control"),inputRow=node("div","suggestion-input"),menu=node("div","suggestion-menu");
-    const menuId="suggestions-"+field.name;
-    menu.id=menuId;menu.hidden=true;menu.setAttribute("role","group");menu.setAttribute("aria-label","既有選項");
-    field.autocomplete="off";
-    const toggle=btn("▾","suggestion-toggle",()=>{if(menu.hidden)show(true);else close();});
-    toggle.setAttribute("aria-label","顯示既有選項");toggle.setAttribute("aria-controls",menuId);toggle.setAttribute("aria-expanded","false");
-    inputRow.append(field,toggle);control.append(inputRow,menu);
-    function names(){return [...new Set(getNames().map(value=>String(value||"").trim()).filter(Boolean))].sort(compareNames);}
-    function updateToggle(){toggle.hidden=!names().length;}
-    function close(){menu.hidden=true;toggle.setAttribute("aria-expanded","false");}
-    function show(all=false){
-      const values=names();updateToggle();
-      if(!values.length){close();return;}
-      const query=field.value.trim().toLocaleLowerCase();
-      const matches=all?values:values.filter(value=>value.toLocaleLowerCase().includes(query));
-      menu.replaceChildren();menu.hidden=false;toggle.setAttribute("aria-expanded","true");
-      for(const value of matches){
-        const option=btn(value,"suggestion-option",()=>{field.value=value;field.dispatchEvent(new Event("input",{bubbles:true}));close();field.focus();});
-        menu.append(option);
-      }
-      if(!matches.length)menu.append(node("p","suggestion-empty","找不到符合的選項，可自行輸入。"));
-    }
-    field.addEventListener("focus",updateToggle);
-    field.addEventListener("input",()=>show(false));
-    field.addEventListener("keydown",e=>{if(e.key==="ArrowDown"){e.preventDefault();if(menu.hidden)show(true);menu.querySelector("button")?.focus();}});
-    control.addEventListener("keydown",e=>{
-      if(e.key==="Escape"&&!menu.hidden){e.preventDefault();e.stopPropagation();close();field.focus();}
-      else if((e.key==="ArrowDown"||e.key==="ArrowUp")&&!menu.hidden&&menu.contains(document.activeElement)){
-        const options=[...menu.querySelectorAll("button")],index=options.indexOf(document.activeElement);
-        if(index>=0){e.preventDefault();options[(index+(e.key==="ArrowDown"?1:-1)+options.length)%options.length]?.focus();}
-      }
-    });
-    control.addEventListener("focusout",e=>{if(!control.contains(e.relatedTarget))close();});
-    updateToggle();return control;
-  }
   let entryDraft=null;
   function openEditor(kind,record=null){
     if(!canEdit()||busy)return;
@@ -1002,12 +967,11 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(key==="leader")field.placeholder="輸入人物姓名（可用、分隔），或輸入 # 搜尋人物";
       if(key==="relatedEvents")field.placeholder="每行填寫一個事件名稱，或以、分隔";
       if(key==="time")field.placeholder="例如：2026-12-26 23:30 或劇情時間";
+      wrapper.append(field);(type==="textarea"?root:basic).append(wrapper);
       if((kind==="factions"&&key==="name")||(kind==="industries"&&key==="owner")){
-        const box=node("div","suggested-field");field.id="entry-field-"+key;wrapper.htmlFor=field.id;
-        const getNames=()=>[...characters().flatMap(c=>[c.faction,c.family]),...(list.factions||[]).map(f=>f.name),...(kind==="industries"?(list.industries||[]).map(i=>i.owner):[])];
-        box.append(wrapper,suggestedInput(field,getNames));basic.append(box);
-      }else{
-        wrapper.append(field);(type==="textarea"?root:basic).append(wrapper);
+        attachSuggestedInput(field,()=>[...characters().flatMap(c=>[c.faction,c.family]),...(list.factions||[]).map(f=>f.name),...(kind==="industries"?(list.industries||[]).map(i=>i.owner):[])],{label});
+      }else if(kind==="industries"&&key==="location"){
+        attachSuggestedInput(field,()=>locationSuggestions(map.directory()),{label,mention:true});
       }
       if(type==="textarea"||key==="base"||(kind==="industries"&&key==="location")){initMentionEditor(field);setMentionValue(field,record?.[key]||"");}else field.value=record?.[key]||"";
     }
@@ -1015,7 +979,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(kind==="industries"){
       const branchHost=node("div");
       basic.after(branchHost);
-      branchEditor=createIndustryBranchEditor({container:branchHost,form:entryForm,branches:industryBranches(record),locations:map.directory().map(p=>p.city?p.city+"・"+p.name:p.name)});
+      branchEditor=createIndustryBranchEditor({container:branchHost,form:entryForm,branches:industryBranches(record),locations:()=>locationSuggestions(map.directory())});
     }
     baseline=signature();
     entryDraft=bindTextDraft({form:entryForm,key:draftKey(kind,record?.id||null),
@@ -1116,6 +1080,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     entryDraft?.close();entryDraft=null;entryDialog.close();editing=null;editingKind=null;baseline="";
   }
   $("newArchiveEntry").addEventListener("click",()=>{if(active==="scenes")scenes.openEditor();else if(active!=="characters"&&active!=="map")openEditor(active);});
-  return {activate,leaveForWelcome,render,characterGroupOrder,mayClose,cancelOrder,cancelPageAction,cancelModalEditor,cancelCategoryMenu:()=>false,refresh,refreshMap:map.refresh,lookupCity,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
+  return {activate,leaveForWelcome,render,characterGroupOrder,characterSuggestions:field=>[...(characterGroupOrder()[field]||[]),...characters().map(c=>c[field])],mayClose,cancelOrder,cancelPageAction,cancelModalEditor,cancelCategoryMenu:()=>false,refresh,refreshMap:map.refresh,lookupCity,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
 }
 
