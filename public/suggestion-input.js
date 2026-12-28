@@ -1,5 +1,5 @@
-import {positionFloatingMenu} from "./floating-menu.js?v=20261228-floating-branches";
-// Editable suggestions: the explicit arrow always opens the entire current list.
+import {positionFloatingMenu} from "./floating-menu.js?v=20261228-search-regions";
+// Editable suggestions: a complete selected value opens the whole list; a partial keyword filters it.
 let sequence=0;
 const dialogCleanup=new WeakSet(),controls=new WeakMap();
 const searchable=value=>String(value??"").normalize("NFKC").toLocaleLowerCase().replace(/[\s・·．\.／/，、-]+/g,"");
@@ -11,6 +11,9 @@ export function suggestionOptions(values,query="",all=false){
   }
   const q=searchable(query);
   return [...unique].filter(value=>all||searchable(value).includes(q));
+}
+export function showAllSuggestions(values,value){
+  const query=searchable(value);return !query||(values||[]).some(option=>searchable(option)===query);
 }
 export function locationSuggestions(places){
   const available=(places||[]).filter(p=>p?.name),names=available.filter(p=>!p.city).map(p=>p.name);
@@ -27,7 +30,7 @@ export function appendMultiValue(text,value,separator){
   const current=String(text||"").trimEnd().replace(separator==="\n"?/\r?\n+$/:/[、，,；;]+$/,"").trimEnd();
   return current?current+separator+value:value;
 }
-export function attachSuggestedInput(field,getValues,{label,mention=false,multipleSeparator=null}={}){
+export function attachSuggestedInput(field,getValues,{label,mention=false,multipleSeparator=null,onMultiSelect=null}={}){
   const doc=field.ownerDocument,make=(tag,cls,text)=>{
     const el=doc.createElement(tag);el.className=cls;if(text!==undefined)el.textContent=text;return el;
   };
@@ -51,10 +54,11 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
     row.classList.add("suggestion-multiple");menu.classList.add("suggestion-multi-menu");
     queryInput=make("input","suggestion-search");queryInput.type="search";queryInput.placeholder="搜尋"+label;queryInput.setAttribute("aria-label","搜尋"+label);queryInput.autocomplete="off";
     optionsList=make("div","suggestion-options");menu.append(queryInput,optionsList);
-    queryInput.addEventListener("input",e=>{e.stopPropagation();render();});
+    queryInput.addEventListener("input",e=>{e.stopPropagation();if(!e.isComposing)render();});
+    queryInput.addEventListener("compositionend",render);
     queryInput.addEventListener("keydown",e=>{if(e.key==="Enter")e.preventDefault();if(e.key==="ArrowDown"){e.preventDefault();optionsList.querySelector("button")?.focus();}});
   }
-  let showAll=true;
+  let showAll=true,composing=false,selecting=false;
   function close(){menu.hidden=true;toggle.setAttribute("aria-expanded","false");}
   function render(){
     if(field.disabled||field.readOnly){close();return;}
@@ -69,35 +73,43 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
       option.addEventListener("pointerdown",e=>e.preventDefault());
       option.addEventListener("click",()=>{
         if(multi){
-          const next=appendMultiValue(field.value,value,multipleSeparator);
+          const next=appendMultiValue(field.value,onMultiSelect?"#"+value:value,multipleSeparator);
           if(field.maxLength>0&&next.length>field.maxLength)return;
           if(next!==field.value){
-            field.value=next;field.dispatchEvent(new Event("input",{bubbles:true}));field.dispatchEvent(new Event("change",{bubbles:true}));
+            if(!onMultiSelect||!onMultiSelect(value))field.value=next;
+            field.dispatchEvent(new Event("input",{bubbles:true}));field.dispatchEvent(new Event("change",{bubbles:true}));
           }
           option.setAttribute("aria-pressed","true");return;
         }
         field.value=value;close();field.focus({preventScroll:true});
+        selecting=true;
         field.dispatchEvent(new Event("input",{bubbles:true}));
         field.dispatchEvent(new Event("change",{bubbles:true}));
-        close();
+        selecting=false;close();
       });
       optionsList.append(option);
     }
     if(!values.length)optionsList.append(make("p","suggestion-empty",showAll?"尚無既有選項，可自行輸入。":"找不到符合的選項，可自行輸入。"));
-    menu.hidden=false;toggle.setAttribute("aria-expanded","true");positionFloatingMenu(menu,row,multi?280:210);
+    menu.hidden=false;toggle.setAttribute("aria-expanded","true");optionsList.scrollTop=0;positionFloatingMenu(menu,row,multi?280:210);
   }
   function open(all=true){
     for(const item of field.closest("dialog")?.querySelectorAll(".suggestion-control")||[])if(item!==control)controls.get(item)?.();
     if(multi&&menu.hidden)queryInput.value="";
     if(mention&&control.querySelector(".mention-menu:not([hidden])"))toggle.focus({preventScroll:true});
-    showAll=all;render();
+    showAll=all&&(multi||showAllSuggestions(getValues(),field.value));render();
   }
   toggle.addEventListener("pointerdown",e=>e.preventDefault());
-  toggle.addEventListener("click",()=>{if(menu.hidden){open(true);if(multi)queryInput.focus({preventScroll:true});}else close();});
-  field.addEventListener("input",e=>{
-    if(multi)return;
-    if(e.isComposing||doc.activeElement!==field||(mention&&field.value.includes("#"))){close();return;}
+  toggle.addEventListener("click",()=>{if(menu.hidden){if(!multi)field.focus({preventScroll:true});open(true);if(multi)queryInput.focus({preventScroll:true});}else{close();field.focus({preventScroll:true});}});
+  function filterTypedValue(){
+    if(multi||selecting||composing)return;
+    if(mention&&field.value.includes("#")){close();return;}
     open(false);
+  }
+  field.addEventListener("compositionstart",()=>{composing=true;});
+  field.addEventListener("compositionend",()=>{composing=false;if(doc.activeElement===field)filterTypedValue();});
+  field.addEventListener("input",e=>{
+    if(e.isComposing||doc.activeElement!==field)return;
+    filterTypedValue();
   });
   field.addEventListener("keydown",e=>{
     if(e.isComposing||e.defaultPrevented||(mention&&control.querySelector(".mention-menu:not([hidden])")))return;

@@ -99,3 +99,10 @@ test("scene section order follows the faction directory, then geographic distric
   assert.deepEqual(groupScenes(records,"faction",["盛方會","世鼎會"]).map(g=>g.name),["盛方會","世鼎會","未隸屬"]);
   assert.deepEqual(groupScenes(records,"region",["京川市・中城區","京川市・雲麓","京川市","臨港市・月灣","臨港市","蘭洲市"]).map(g=>g.name),["京川市・中城區","京川市・雲麓","臨港市・月灣","蘭洲市"]);
 });
+
+test("a scene appears once in each primary or branch region, with independent ranks",()=>{
+  const a={name:"甲",affiliation:"盛方會",location:"京川市・中城區",branches:[{name:"分部",location:"臨港市・月灣"},{name:"另店",location:"臨港市・月灣"}],regionOrders:{"京川市・中城區":1,"臨港市・月灣":0}};
+  const b={name:"乙",affiliation:"盛方會",location:"臨港市・月灣",branches:[{name:"分部",location:"京川市・中城區"}],regionOrders:{"京川市・中城區":0,"臨港市・月灣":1}};
+  assert.deepEqual(groupScenes([a,b],"region").map(g=>[g.name,g.entries.map(e=>e.name)]),[["京川市・中城區",["乙","甲"]],["臨港市・月灣",["甲","乙"]]]);
+  assert.equal(groupScenes([a,b],"faction")[0].entries.length,2);
+});

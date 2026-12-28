@@ -1,4 +1,4 @@
-import {attachSuggestedInput} from "./suggestion-input.js?v=20261228-floating-branches";
+import {attachSuggestedInput} from "./suggestion-input.js?v=20261228-search-regions";
 // Branches remain part of one industry record rather than separately counted entries.
 export const MAX_INDUSTRY_BRANCHES=30;
 export function industryBranches(record){

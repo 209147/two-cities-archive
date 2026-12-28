@@ -819,3 +819,9 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .scene-card:not(:has(.scene-actions)) .scene-info{padding-bottom:14px}
 .scene-viewer-branches{margin:14px 0}
 @media(max-width:480px){.scene-field-grid{gap:12px}}
+
+/* Searchable fixed-choice menus keep their options and the form layout independent. */
+.archive-select-menu{top:var(--floating-top,calc(100% + 5px));max-height:var(--floating-max-height,280px);display:flex;flex-direction:column;overflow:hidden;gap:4px}
+.archive-select-menu[data-side="above"]{transform:translateY(-100%)}
+.map-art-toolbar .archive-select{width:170px;max-width:65vw}
+.scene-branch-label{color:var(--gold2);overflow-wrap:anywhere}

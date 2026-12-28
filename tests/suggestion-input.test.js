@@ -52,3 +52,26 @@ test("scene editor persists branch rows and no redundant preview button",()=>{
   assert.match(source("scenes.js"),/industryBranchSearch\(record\)/);
   assert.doesNotMatch(source("scenes.js"),/瀏覽照片/);
 });
+
+test("partial location keywords, including Chinese IME commits, narrow the dropdown",async()=>{
+  const {showAllSuggestions}=await import("../public/suggestion-input.js");
+  const values=["京川市・雲麓","蘭洲市・雲港","臨港市・重港區"];
+  assert.deepEqual(suggestionOptions(values,"雲"),values.slice(0,2));
+  assert.equal(showAllSuggestions(values,"雲"),false);
+  assert.equal(showAllSuggestions(values,"京川市・雲麓"),true);
+  assert.equal(showAllSuggestions(values,""),true);
+  assert.match(source("suggestion-input.js"),/compositionend.*filterTypedValue/);
+  assert.match(source("suggestion-input.js"),/field.focus\(\{preventScroll:true\}\);open\(true\)/);
+  assert.match(source("select-menu.js"),/query.addEventListener\("compositionend",render\)/);
+});
+test("multi-selection creates visible hashtags and pins the exact chosen archive target",async()=>{
+  const {tagArchiveChoices}=await import("../public/archive-pages.js");
+  const {decodeMentions}=await import("../public/mentions.js");
+  const targets=[{id:"12345678-1234-1234-1234-123456789abc",name:"京川龍蛇之爭",kind:"event"},{id:"12345678-1234-1234-1234-123456789abd",name:"霍家家族內鬥",kind:"event"}];
+  const tagged=tagArchiveChoices("京川龍蛇之爭\n霍家家族內鬥\n其他說明",targets);
+  const decoded=decodeMentions(tagged,targets);
+  assert.equal(decoded.text,"#京川龍蛇之爭\n#霍家家族內鬥\n其他說明");
+  assert.equal(decoded.refs.length,2);
+  assert.equal(tagArchiveChoices(tagged,targets),tagged);
+  assert.match(source("archive-pages.js"),/onMultiSelect:value=>pickMention/);
+});

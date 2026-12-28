@@ -1,3 +1,4 @@
+import {sceneRegionNames} from "../public/scene-regions.js";
 import {handleMusicApi} from "./music.js";
 import {sceneKey,removeMediaObjects} from "./media.js";
 const encoder = new TextEncoder();
@@ -547,14 +548,30 @@ async function listScenes(env){
   const entries=(await env.DB.prepare("SELECT s.id,s.name,s.location,s.created_at,COALESCE(a.affiliation,'') AS affiliation,COALESCE(b.branches,'[]') AS branches FROM scenes s LEFT JOIN scene_affiliations a ON a.scene_id=s.id LEFT JOIN scene_branches b ON b.scene_id=s.id ORDER BY s.created_at,s.id").all()).results;
   const photos=(await env.DB.prepare("SELECT p.id,p.scene_id,p.mime,COALESCE(c.caption,'') AS caption FROM scene_photos p LEFT JOIN scene_photo_captions c ON c.photo_id=p.id ORDER BY p.position,p.id").all()).results;
   const orders=(await env.DB.prepare("SELECT dimension,ids FROM scene_directory_order").all()).results;
-  const ranks=orders.map(row=>[row.dimension,new Map(JSON.parse(row.ids).map((id,i)=>[id,i]))]);
-  const byScene=new Map(entries.map(e=>[e.id,Object.assign(e,{branches:JSON.parse(e.branches),photos:[],groupOrders:Object.fromEntries(ranks.filter(([,map])=>map.has(e.id)).map(([dimension,map])=>[dimension,map.get(e.id)]))})]));
+  const ranks=orders.filter(row=>row.dimension!=="region-groups").map(row=>[row.dimension,new Map(JSON.parse(row.ids).map((id,i)=>[id,i]))]);
+  const regionRanks=JSON.parse(orders.find(row=>row.dimension==="region-groups")?.ids||"[]").map(({name,ids})=>[name,new Map(ids.map((id,i)=>[id,i]))]);
+  const byScene=new Map(entries.map(e=>[e.id,Object.assign(e,{branches:JSON.parse(e.branches),photos:[],regionOrders:Object.fromEntries(regionRanks.filter(([,map])=>map.has(e.id)).map(([name,map])=>[name,map.get(e.id)])),groupOrders:Object.fromEntries(ranks.filter(([,map])=>map.has(e.id)).map(([dimension,map])=>[dimension,map.get(e.id)]))})]));
   for(const p of photos)byScene.get(p.scene_id)?.photos.push({id:p.id,mime:p.mime,caption:p.caption,url:"/api/scene-photos/"+p.id,downloadUrl:"/api/scene-photos/"+p.id+"/download"});
   return json({entries});
 }
 async function saveSceneOrder(req,env){
   await ensureScenes(env);
   const body=await parseJson(req),ids=body?.ids,dimension=body?.dimension;
+  if(dimension==="region"&&Array.isArray(body.groups)){
+    const rows=(await env.DB.prepare("SELECT s.id,s.location,COALESCE(b.branches,'[]') AS branches FROM scenes s LEFT JOIN scene_branches b ON b.scene_id=s.id").all()).results;
+    const expected=new Map();
+    for(const row of rows)for(const name of sceneRegionNames({...row,branches:JSON.parse(row.branches)})){if(!expected.has(name))expected.set(name,new Set());expected.get(name).add(row.id);}
+    const seen=new Set();
+    if(body.groups.length!==expected.size)fail(409,"場景地區已有變動，請重新載入。");
+    for(const group of body.groups){
+      if(!group||typeof group.name!=="string"||seen.has(group.name)||!Array.isArray(group.ids)||new Set(group.ids).size!==group.ids.length||group.ids.some(id=>typeof id!=="string"||!UUID.test(id)))fail(400,"排序資料不正確。");
+      seen.add(group.name);const members=expected.get(group.name);
+      if(!members||group.ids.length!==members.size||group.ids.some(id=>!members.has(id)))fail(409,"場景地區已有變動，請重新載入。");
+    }
+    const groups=body.groups.map(({name,ids})=>({name,ids}));
+    await env.DB.prepare("INSERT INTO scene_directory_order(dimension,ids) VALUES(?,?) ON CONFLICT(dimension) DO UPDATE SET ids=excluded.ids").bind("region-groups",JSON.stringify(groups)).run();
+    return json({ok:true});
+  }
   if(!["faction","region"].includes(dimension)||!Array.isArray(ids)||ids.length>10000||ids.some(id=>typeof id!=="string"||!UUID.test(id))||new Set(ids).size!==ids.length)fail(400,"排序資料不正確。");
   const known=new Set((await env.DB.prepare("SELECT id FROM scenes").all()).results.map(e=>e.id));
   if(ids.length!==known.size||ids.some(id=>!known.has(id)))fail(409,"場景名錄已有變動，請重新載入。");

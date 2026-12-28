@@ -1,9 +1,9 @@
-import {industryBranches} from "./industry-branches.js?v=20261228-floating-branches";
+import {industryBranches} from "./industry-branches.js?v=20261228-search-regions";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {waitForMapArtwork} from "./map-image-ready.js?v=20261227-map-label-load";
 import {cityMapArt,cityMapMarker,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261227-compact-world";
-import {initMapArtEditor,resolveCityArtwork,artworkMarker} from "./map-art-editor.js?v=20261228-floating-branches";
+import {initMapArtEditor,resolveCityArtwork,artworkMarker} from "./map-art-editor.js?v=20261228-search-regions";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {defaultMapZoom,installMapZoom} from "./map-zoom.js?v=20261227-map-reading";
 // Coordinates are relative to the approved preview artwork, not real-world geography.

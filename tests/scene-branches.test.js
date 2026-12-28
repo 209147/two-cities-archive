@@ -40,3 +40,15 @@ test("scene branch rows persist, survive legacy edits, validate and clear indepe
   assert.deepEqual(await read(),[]);
   assert.equal(env.DB.db.prepare("SELECT count(*) AS n FROM scene_branches").get().n,0);
 });
+
+test("scene regional order saves each branch region independently and rejects stale memberships",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const create=async(name,location,branch)=> (await (await call(env,"/api/scenes","POST",{scene:{name,location,branches:[{name:"分部",location:branch}]},photos:[]},cookie)).json()).id;
+  const a=await create("甲","京川市・中城區","臨港市・月灣"), b=await create("乙","臨港市・月灣","京川市・中城區");
+  const save=groups=>call(env,"/api/scenes/order","POST",{dimension:"region",groups},cookie);
+  assert.equal((await save([{name:"京川市・中城區",ids:[a,b]},{name:"臨港市・月灣",ids:[b,a]}])).status,200);
+  const records=(await (await call(env,"/api/scenes")).json()).entries;
+  assert.deepEqual(records.find(r=>r.id===a).regionOrders,{"京川市・中城區":0,"臨港市・月灣":1});
+  assert.deepEqual(records.find(r=>r.id===b).regionOrders,{"京川市・中城區":1,"臨港市・月灣":0});
+  assert.equal((await save([{name:"京川市・中城區",ids:[a]},{name:"臨港市・月灣",ids:[a,b]}])).status,409);
+});

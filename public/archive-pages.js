@@ -1,10 +1,10 @@
-import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-floating-branches";
+import {attachSuggestedInput,locationSuggestions,appendMultiValue} from "./suggestion-input.js?v=20261228-search-regions";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-floating-branches";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-search-regions";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes} from "./scenes.js?v=20261228-floating-branches";
+import {initScenes} from "./scenes.js?v=20261228-search-regions";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261228-floating-branches";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261228-search-regions";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {compareNames} from "./format.js";
@@ -257,6 +257,19 @@ export function relatedEventParts(value,entries,currentId){
     const whole=findNamedEntry(candidates,line,"title");
     return (whole?[line]:line.split(/([、，,；;])/)).map(text=>({text,record:findNamedEntry(candidates,text,"title")}));
   });
+}
+// Upgrade only whole, unambiguous names; keep existing pinned IDs and free text.
+export function tagArchiveChoices(value,candidates){
+  const tag=part=>{
+    const name=part.trim().replace(/^#/,""),matches=candidates.filter(target=>target.name===name);
+    if(matches.length!==1)return part;
+    const encoded=encodeMentions("#"+name,matches);
+    if(!encoded.startsWith("#["))return part;
+    return part.match(/^\s*/)[0]+encoded+part.match(/\s*$/)[0];
+  };
+  return String(value||"").split(/(\r?\n)/).map(line=>{
+    const whole=tag(line);return whole!==line?whole:line.split(/([、，,；;])/).map(tag).join("");
+  }).join("");
 }
 export function eventCommentLabel(comments){
   const count=Array.isArray(comments)?comments.length:0;
@@ -952,6 +965,15 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     $("entryEditorTitle").textContent=(record?"編輯":"新增")+ITEM_NAMES[kind];
     $("saveEntry").textContent="儲存"+ITEM_NAMES[kind];$("deleteEntry").textContent="刪除"+ITEM_NAMES[kind];$("deleteEntry").hidden=!record;
     const basic=node("div","form-grid");root.append(basic);
+    const choices=key=>key==="people"?characters():key==="relatedEvents"?(list.events||[]).filter(e=>e.id!==record?.id).map(e=>archiveMentionTarget("events",e)):[];
+    const taggedValue=(key,value)=>kind==="events"&&["people","relatedEvents"].includes(key)?tagArchiveChoices(value,choices(key)):value;
+    const pickMention=(field,key,value,separator)=>{
+      const targets=choices(key).filter(t=>t.name===value);
+      if(targets.length!==1)return false;
+      const token=encodeMentions("#"+value,targets);
+      if(!token.startsWith("#["))return false;
+      setMentionValue(field,appendMultiValue(getMentionValue(field),token,separator));return true;
+    };
     for(const [key,label,max,type,required] of fieldsFor(kind)){
       const field=node(type==="textarea"?"textarea":"input"),wrapper=node("label",type==="textarea"?"block-label":"",label);
       if(required)wrapper.append(node("span","required"," *"));
@@ -968,11 +990,11 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       }else if(kind==="industries"&&key==="location"){
         attachSuggestedInput(field,()=>locationSuggestions(map.directory()),{label,mention:true});
       }else if(kind==="events"&&key==="people"){
-        attachSuggestedInput(field,()=>orderCharacters(characters()).map(person=>person.name),{label,multipleSeparator:"、",mention:true});
+        attachSuggestedInput(field,()=>orderCharacters(characters()).map(person=>person.name),{label,multipleSeparator:"、",mention:true,onMultiSelect:value=>pickMention(field,key,value,"、")});
       }else if(kind==="events"&&key==="relatedEvents"){
-        attachSuggestedInput(field,()=>orderArchiveEntries("events",(list.events||[]).filter(e=>e.id!==record?.id)).map(e=>e.title),{label,multipleSeparator:"\n",mention:true});
+        attachSuggestedInput(field,()=>orderArchiveEntries("events",(list.events||[]).filter(e=>e.id!==record?.id)).map(e=>e.title),{label,multipleSeparator:"\n",mention:true,onMultiSelect:value=>pickMention(field,key,value,"\n")});
       }
-      if(type==="textarea"||key==="base"||(kind==="industries"&&key==="location")){initMentionEditor(field);setMentionValue(field,record?.[key]||"");}else field.value=record?.[key]||"";
+      if(type==="textarea"||key==="base"||(kind==="industries"&&key==="location")){initMentionEditor(field);setMentionValue(field,taggedValue(key,record?.[key]||""));}else field.value=record?.[key]||"";
     }
     if(kind==="factions"){const emblemHost=node("div");basic.after(emblemHost);addEmblemEditor(emblemHost,record);}
     if(kind==="industries"){
@@ -983,7 +1005,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     baseline=signature();
     entryDraft=bindTextDraft({form:entryForm,key:draftKey(kind,record?.id||null),
       read:()=>editorValues(kind),
-      write:values=>{for(const [key] of fieldsFor(kind))setMentionValue(entryForm.elements[key],values[key]||"");if(kind==="industries"){try{branchEditor.write(JSON.parse(values.branches||"[]"));}catch{branchEditor.write(industryBranches(record));}}}});
+      write:values=>{for(const [key] of fieldsFor(kind))setMentionValue(entryForm.elements[key],taggedValue(key,values[key]||""));if(kind==="industries"){try{branchEditor.write(JSON.parse(values.branches||"[]"));}catch{branchEditor.write(industryBranches(record));}}}});
     openEditorAtTop(entryDialog);
   }
   function mayClose(id){

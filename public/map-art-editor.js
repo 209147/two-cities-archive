@@ -1,3 +1,4 @@
+import {enhanceSelect} from "./select-menu.js?v=20261228-search-regions";
 import {cityMapArt,cityMapMarker} from "./city-map-art.js?v=20261227-compact-world";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 export function defaultCityMarkers(city){
@@ -43,6 +44,7 @@ async function prepareMapImage(file){
 }
 export function initMapArtEditor({api,canEdit,status,onSaved}){
   const $=id=>document.getElementById(id),dialog=$("mapArtEditor"),file=$("mapArtFile"),select=$("mapArtRegion"),stage=$("mapArtStage"),img=$("mapArtPreview"),layer=$("mapArtMarkers"),message=$("mapArtStatus");
+  const regionMenu=enhanceSelect(select);
   let city="",regions=[],existing=null,markers=[],draftImage=undefined,source=null,baseline="",busy=false,drag=null,reset=false;
   const signature=()=>JSON.stringify([draftImage===undefined?"keep":draftImage===null?"reset":draftImage.data,markers,reset]);
   const say=text=>{message.textContent=text;};
@@ -61,7 +63,7 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
     if(regions.includes(old))select.value=old;
     $("mapArtRemoveMarker").disabled=busy||!exists(selected());
     $("mapArtMarkerCount").textContent=markers.filter(m=>regions.includes(m.name)).length+" / "+regions.length+" 個行政區已標記";
-    select.disabled=busy||!regions.length;
+    select.disabled=busy||!regions.length;regionMenu.sync();
   }
   function drawMarkers(){
     layer.replaceChildren();
