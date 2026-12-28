@@ -309,7 +309,8 @@ test("two persona GIFs remain in original order while character ordering include
   assert.equal(group.entries.length,1);
   const {readFileSync}=await import("node:fs");
   const js=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
-  assert.match(js,/characterPersonaPhotos\(person\)\.forEach\(\(_,personaIndex\)=>grid\.append\(card\(person,\{persona:true,personaIndex\}\)\)\)/);
-  assert.match(js,/persona\?openLightbox\(personaPhotos,personaIndex\)/);
+  assert.match(js,/grid\.append\(card\(person,\{persona:characterGrouping==="persona"\}\)\)/);
+  assert.match(js,/personaPhotos\.forEach\(\(photo,i\)=>/);
+  assert.match(js,/persona\?openLightbox\(personaPhotos,Number\(event.target.dataset.personaIndex\|\|0\)\)/);
   assert.match(js,/orderedPhotos=\[\.\.\.state\.photos,\.\.\.state\.gifs\]/);
 });

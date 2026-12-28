@@ -770,3 +770,16 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .detail-meta>.detail-faction{grid-column:2;grid-row:2}
 
 .gif-upload[hidden]{display:none}
+
+/* One persona card per character, with both GIFs visible and individually selectable. */
+.persona-portrait.persona-pair{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:3px;padding:3px}
+.persona-pair img{min-width:0;min-height:0;cursor:zoom-in}
+.persona-pair .photo-number{pointer-events:none}
+/* Reuse scene thumbnail styling; a scrollable single row fits up to 14 photos. */
+.lightbox:has(.lightbox-thumbnails:not([hidden])) .lightbox-body img{max-height:calc(94vh - 158px);max-height:calc(94dvh - 158px)}
+.lightbox-thumbnails{margin:0;padding:8px 12px 10px;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;background:#091016;border-top:1px solid var(--border);scrollbar-width:thin}
+.lightbox-thumbnails .lightbox-thumbnail{flex:0 0 64px;max-width:none;aspect-ratio:1}
+.lightbox-thumbnails .lightbox-thumbnail:first-child{margin-left:auto}
+.lightbox-thumbnails .lightbox-thumbnail:last-child{margin-right:auto}
+.lightbox-thumbnail.gif-thumbnail img{object-fit:contain}
+@media(max-width:580px){.lightbox-thumbnails{padding:6px 8px 8px;gap:5px}.lightbox-thumbnails .lightbox-thumbnail{flex-basis:54px}.lightbox:has(.lightbox-thumbnails:not([hidden])) .lightbox-body img{max-height:calc(94dvh - 145px)}}

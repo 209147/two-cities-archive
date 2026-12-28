@@ -118,12 +118,17 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     return wrap;
   }
   function placeholder(){const p=el("div","placeholder");p.append(el("span","person-icon"),el("span","","尚未設定照片"));return p;}
-  function card(c,{reorder=false,persona=false,personaIndex=0}={}){
+  function card(c,{reorder=false,persona=false}={}){
     const b=el("button","card");b.type="button";b.setAttribute("aria-label","查看 "+c.name);
     const picture=persona?el("div","portrait persona-portrait"):portrait(c);
     const personaPhotos=persona?characterPersonaPhotos(c):[];
-    if(persona){const photo=personaPhotos[personaIndex],url=safePhotoUrl(photo?.url);if(url){const img=el("img");img.src=url;img.alt=c.name+" 人素 "+(personaIndex+1);img.loading="lazy";picture.append(img);}
-      if(personaPhotos.length>1){picture.append(el("span","photo-number",reorder?personaPhotos.length+" 張人素":(personaIndex+1)+" / "+personaPhotos.length));b.setAttribute("aria-label","查看 "+c.name+" 人素 "+(personaIndex+1));}
+    if(persona){
+      picture.classList.toggle("persona-pair",personaPhotos.length>1);
+      personaPhotos.forEach((photo,i)=>{
+        const url=safePhotoUrl(photo.url);if(!url)return;
+        const img=el("img");img.src=url;img.alt=c.name+" 人素 "+(i+1);img.loading="lazy";img.dataset.personaIndex=String(i);picture.append(img);
+      });
+      if(personaPhotos.length>1)picture.append(el("span","photo-number",personaPhotos.length+" 張人素"));
     }
     b.append(picture);
     if(!persona&&!reorder&&safePhotoUrl(c.photos?.[0]?.url)){
@@ -137,7 +142,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     if(persona&&hasArchiveValue(c.persona))info.append(el("div","card-meta",decodeMentions(c.persona,mentionTargets()).text));
     if(!persona&&showArchiveField(affiliation,editable))info.append(el("div","card-meta",affiliation||"所屬未設定"));
     b.append(info);
-    if(!reorder)b.addEventListener("click",()=>persona?openLightbox(personaPhotos,personaIndex):showDetail(c));return b;
+    if(!reorder)b.addEventListener("click",event=>persona?openLightbox(personaPhotos,Number(event.target.dataset.personaIndex||0)):showDetail(c));return b;
   }
   let characterOrderDraft=null;
   function closeCharacterOrder(){
@@ -187,8 +192,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       }}:null));
       if(grouped){grid.id=id;grid.hidden=closed;}
       for(const person of group.entries){
-        if(characterGrouping==="persona")characterPersonaPhotos(person).forEach((_,personaIndex)=>grid.append(card(person,{persona:true,personaIndex})));
-        else grid.append(card(person));
+        grid.append(card(person,{persona:characterGrouping==="persona"}));
       }
       panel.append(grid);root.append(panel);
     }
@@ -361,9 +365,36 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
 
   }
   const photoWheel=createWheelPager(stepLightbox);
-  function openLightbox(photos,i){if(!photos.length)return;state.lightbox=photos;state.lightboxIndex=i;photoWheel.reset();updateLightbox();archiveModalScroll.open($("lightbox"));}
+  function mountLightboxThumbnails(){
+    const strip=$("lightboxThumbnails");strip.replaceChildren();strip.hidden=state.lightbox.length<2;
+    if(strip.hidden)return;
+    state.lightbox.forEach((photo,i)=>{
+      const thumb=button("","scene-thumbnail lightbox-thumbnail",()=>{state.lightboxIndex=i;updateLightbox();});
+      thumb.setAttribute("aria-label","查看第 "+(i+1)+" 張照片");
+      const img=el("img");img.src=safePhotoUrl(photo.url);img.alt="";img.loading="lazy";img.draggable=false;
+      if(photo.mime==="image/gif")thumb.classList.add("gif-thumbnail");
+      thumb.append(img);strip.append(thumb);
+    });
+  }
+  function openLightbox(photos,i){
+    if(!photos.length)return;state.lightbox=photos;state.lightboxIndex=i;photoWheel.reset();
+    mountLightboxThumbnails();updateLightbox();archiveModalScroll.open($("lightbox"));$("lightbox").scrollTop=0;selectLightboxThumbnail();
+  }
   function stepLightbox(step){if(state.lightbox.length<2)return;state.lightboxIndex=wrapPhotoIndex(state.lightboxIndex,step,state.lightbox.length);updateLightbox();}
-  function updateLightbox(){const p=state.lightbox[state.lightboxIndex];$("lightboxImage").src=safePhotoUrl(p?.url);$("lightboxTitle").textContent="人物照片 "+(state.lightboxIndex+1)+" / "+state.lightbox.length;$("prevPhoto").disabled=$("nextPhoto").disabled=state.lightbox.length<2;}
+  function selectLightboxThumbnail(){
+    const strip=$("lightboxThumbnails");
+    [...strip.children].forEach((thumb,i)=>thumb.setAttribute("aria-pressed",String(i===state.lightboxIndex)));
+    const active=strip.children[state.lightboxIndex];if(!active||!strip.clientWidth)return;
+    const bounds=strip.getBoundingClientRect(),rect=active.getBoundingClientRect();
+    if(rect.left<bounds.left)strip.scrollLeft+=rect.left-bounds.left-3;
+    else if(rect.right>bounds.right)strip.scrollLeft+=rect.right-bounds.right+3;
+  }
+  function updateLightbox(){
+    const p=state.lightbox[state.lightboxIndex];$("lightboxImage").src=safePhotoUrl(p?.url);
+    $("lightboxTitle").textContent="人物照片 "+(state.lightboxIndex+1)+" / "+state.lightbox.length;
+    $("prevPhoto").disabled=$("nextPhoto").disabled=state.lightbox.length<2;
+    selectLightboxThumbnail();
+  }
   let characterDraft=null;
   function openEditor(c=null){
     if(!state.authorized||!mode())return;
@@ -609,6 +640,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   }
   $("prevPhoto").addEventListener("click",()=>stepLightbox(-1));
   $("nextPhoto").addEventListener("click",()=>stepLightbox(1));
+  $("lightbox").addEventListener("close",()=>{if(!$("lightbox").open){$("lightboxThumbnails").replaceChildren();$("lightboxThumbnails").hidden=true;}});
   $("lightbox").addEventListener("wheel",event=>photoWheel.handle(event),{passive:false});
   document.addEventListener("wheel",event=>archiveModalScroll.wheel(event,{photoDialog:$("lightbox"),photoWheel:e=>photoWheel.handle(e)}),{passive:false});
   $("lightbox").addEventListener("keydown",event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();stepLightbox(event.key==="ArrowLeft"?-1:1);}});

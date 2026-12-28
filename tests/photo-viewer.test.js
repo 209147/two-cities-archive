@@ -30,3 +30,15 @@ test("wheel direction and cooldown; reset for new photo viewer",()=>{
   assert.equal(event(510,-100),true);
   assert.deepEqual(steps,[1,-1,1,-1]);
 });
+
+test("character lightbox mounts clickable thumbnails, tracks active selection, and hides a single image strip",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const js=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  assert.match(html,/id="lightboxThumbnails"[^>]+aria-label="照片預覽" hidden/);
+  assert.match(js,/strip.hidden=state.lightbox.length<2/);
+  assert.match(js,/state.lightbox.forEach\(\(photo,i\)=>/);
+  assert.match(js,/state.lightboxIndex=i;updateLightbox\(\)/);
+  assert.match(js,/thumb.setAttribute\("aria-pressed",String\(i===state.lightboxIndex\)\)/);
+  assert.match(js,/mountLightboxThumbnails\(\);updateLightbox\(\)/);
+});
