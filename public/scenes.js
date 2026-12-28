@@ -24,7 +24,7 @@ export function groupScenes(entries,dimension="region"){
   const groups=new Map();
   for(const e of entries){const name=dimension==="faction"?(String(e.affiliation||"").trim()||"未隸屬"):sceneLocation(e.location);if(!groups.has(name))groups.set(name,[]);groups.get(name).push(e);}
   const rank=name=>{if(dimension==="faction")return name==="未隸屬"?1:0;const i=cities.findIndex(c=>name===c||name.startsWith(c+"・"));return i<0?cities.length:i;};
-  return [...groups].sort(([a],[b])=>rank(a)-rank(b)||a.localeCompare(b,"zh-Hant")).map(([name,entries])=>({name,entries}));
+  return [...groups].sort(([a],[b])=>rank(a)-rank(b)||a.localeCompare(b,"zh-Hant")).map(([name,entries])=>({name,entries:entries.sort((a,b)=>(a.groupOrders?.[dimension]??Infinity)-(b.groupOrders?.[dimension]??Infinity))}));
 }
 // Build once per opened scene so changing photos preserves keyboard focus.
 export function mountSceneThumbnails(container,photos,onSelect){
@@ -62,9 +62,9 @@ export function shouldPageScenePhoto(event,viewer){
   const vertical=Math.abs(event.deltaY)>=Math.abs(event.deltaX);
   return !vertical||viewer.scrollHeight<=viewer.clientHeight+2;
 }
-export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,loadAffiliations=async()=>[],lookupFaction=async()=>undefined,openFaction=()=>{}}){
+export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],lookupFaction=async()=>undefined,openFaction=()=>{}}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
-  let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,index=0,grouping="faction";
+  let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,index=0,grouping="faction",orderDraft=null;
   const collapsedGroups=new Set(),searchCollapsedGroups=new Set();let previousQuery="";
   const signature=()=>JSON.stringify([form.elements.name.value,form.elements.location.value,form.elements.affiliation.value,drafts.map(p=>[p.id||p.data,p.caption||""])]);
   const formStatus=(msg)=>{$("sceneStatus").textContent=msg;};
@@ -79,6 +79,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,load
   searchPanel.id="sceneSearchPanel";searchPanel.hidden=true;search.type="search";search.placeholder="搜尋場景、隸屬或所在地";search.setAttribute("aria-label",search.placeholder);search.spellcheck=false;
   searchBox.append(search);searchRow.append(searchBox,button("清除","button button-outline",()=>{search.value="";render();search.focus();}));searchPanel.append(searchRow);
   titleLine.append(node("h2","","場景名錄"),searchToggle,searchPanel);title.append(titleLine,count);heading.append(title);
+  const orderButton=button("調整場景名錄順序","button button-outline directory-order-button",openOrder);orderButton.hidden=true;heading.append(orderButton);
   const tabs=node("div","archive-group-switch scene-grouping"),results=node("div");tabs.setAttribute("role","group");tabs.setAttribute("aria-label","場景分區");
   for(const [value,label] of [["faction","勢力"],["region","地區"]]){
     const tab=button(label,"",()=>{if(grouping!==value){grouping=value;render();}});tab.dataset.sceneGroup=value;tabs.append(tab);
@@ -95,7 +96,22 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,load
     if(header){header.click();return true;}
     return false;
   }
+  function closeOrder(){orderDraft?.remove();orderDraft=null;results.hidden=false;tabs.hidden=false;searchToggle.hidden=false;}
+  function openOrder(){
+    if(!canEdit()||!entries?.length||orderDraft||pending||error)return;
+    search.value="";setSearchOpen(false,false);
+    const dimension=grouping,groups=groupScenes(entries,dimension),items=groups.flatMap(g=>g.entries);
+    orderDraft=orderPanel("調整場景名錄順序",items,async ids=>{
+      await api("/api/scenes/order",{method:"POST",body:{dimension,ids}});closeOrder();await refresh();status("場景名錄順序已儲存。");
+    },()=>{closeOrder();render();orderButton.focus({preventScroll:true});},{kind:"scenes",groups,renderItem:record=>sceneCard(record,true),viewLabel:dimension==="faction"?"勢力":"地區"});
+    results.before(orderDraft);render();orderDraft.focus({preventScroll:true});
+  }
   function render(){
+    if(!canEdit()&&orderDraft)closeOrder();
+    orderButton.hidden=!canEdit()||!entries?.length||!!orderDraft||!!error;orderButton.disabled=!!pending;
+    tabs.hidden=results.hidden=!!orderDraft;
+    searchToggle.hidden=!!orderDraft;
+    if(orderDraft){count.textContent="共 "+entries.length+" 個場景";return;}
     results.replaceChildren();
     const query=search.value.trim().toLocaleLowerCase();
     if(query!==previousQuery){searchCollapsedGroups.clear();previousQuery=query;}
@@ -115,27 +131,30 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,load
       });
       header.setAttribute("aria-controls",grid.id);header.setAttribute("aria-expanded",String(!grid.hidden));
       label.append(document.createTextNode(" "),node("small","",group.entries.length+" 個場景"));header.append(label);
-      for(const record of group.entries){
-        const card=node("article","scene-card"),preview=button("","scene-preview",()=>openViewer(record)),photos=record.photos||[];
-        preview.setAttribute("aria-label","查看場景 "+record.name);preview.disabled=!photos.length;
-        if(photos.length){
-          const img=node("img");img.src=photos[0].url;img.alt=record.name;img.loading="lazy";img.draggable=false;preview.append(img);
-          if(photos.length>1){
-            preview.append(node("span","scene-count",photos.length+" 張照片"));
-            // Reuse the character-gallery hover and touch carousel on the photo button.
-            installCardCarousel(preview,preview,photos,{prepareImage(){}});
-          }
-        }
-        else preview.append(node("span","scene-placeholder","尚無場景照片"));
-        const info=node("div","scene-info");info.append(node("h3","",record.name),node("p","",sceneLocation(record.location)));
-        if(record.affiliation?.trim())info.append(node("p","scene-affiliation","隸屬："+record.affiliation));
-        const actions=node("div","scene-actions");
-        if(photos.length)actions.append(button("瀏覽照片","button button-outline",()=>openViewer(record)));
-        if(canEdit())actions.append(button("編輯","button button-outline",()=>openEditor(record)));
-        card.append(preview,info);if(actions.childElementCount)card.append(actions);grid.append(card);
-      }
+      for(const record of group.entries)grid.append(sceneCard(record));
       panel.append(header,grid);results.append(panel);
     }
+  }
+  function sceneCard(record,reorder=false){
+    const card=node(reorder?"button":"article","scene-card"+(reorder?" scene-order-card":"")),preview=reorder?node("div","scene-preview"):button("","scene-preview",()=>openViewer(record)),photos=record.photos||[];
+    if(reorder)card.type="button";else{preview.setAttribute("aria-label","查看場景 "+record.name);preview.disabled=!photos.length;}
+    if(photos.length){
+      const img=node("img");img.src=photos[0].url;img.alt=record.name;img.loading="lazy";img.draggable=false;preview.append(img);
+      if(photos.length>1){
+        preview.append(node("span","scene-count",photos.length+" 張照片"));
+        if(!reorder)installCardCarousel(preview,preview,photos,{prepareImage(){}});
+      }
+    }else preview.append(node("span","scene-placeholder","尚無場景照片"));
+    const info=node("div","scene-info");info.append(node("h3","",record.name),node("p","",sceneLocation(record.location)));
+    if(record.affiliation?.trim())info.append(node("p","scene-affiliation","隸屬："+record.affiliation));
+    card.append(preview,info);
+    if(!reorder){
+      const actions=node("div","scene-actions");
+      if(photos.length)actions.append(button("瀏覽照片","button button-outline",()=>openViewer(record)));
+      if(canEdit())actions.append(button("編輯","button button-outline",()=>openEditor(record)));
+      if(actions.childElementCount)card.append(actions);
+    }
+    return card;
   }
   async function refresh(){
     if(pending)return pending;
@@ -158,6 +177,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,load
   let sceneDraft=null;
   function openEditor(record=null){
     if(!canEdit()||busy)return;
+    if(orderDraft){status("請先儲存或取消名錄排序。",true);return;}
     sceneDraft?.close();sceneDraft=null;
     editing=record;drafts=(record?.photos||[]).map(p=>({...p}));form.reset();
     form.elements.name.value=record?.name||"";form.elements.location.value=record?.location||"";form.elements.affiliation.value=record?.affiliation||"";
@@ -238,5 +258,5 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,load
   $("scenePrev").addEventListener("click",()=>step(-1));$("sceneNext").addEventListener("click",()=>step(1));
   viewer.addEventListener("wheel",e=>{if(viewRecord?.photos.length>1&&shouldPageScenePhoto(e,viewer))pager.handle(e);},{passive:false});
   viewer.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();step(e.key==="ArrowLeft"?-1:1);}});
-  return {render,refresh,openEditor,mayClose,cancelAction};
+  return {render,refresh,openEditor,mayClose,cancelAction,closeOrder};
 }

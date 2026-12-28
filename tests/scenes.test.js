@@ -77,3 +77,14 @@ test("scene photo paging yields to vertical reading when the viewer overflows",a
   assert.equal(shouldPageScenePhoto({deltaX:0,deltaY:50},overflow),false);
   assert.equal(shouldPageScenePhoto({deltaX:80,deltaY:5},overflow),true);
 });
+
+test("scene affiliation and region ranks are independent with stable new-record fallback",()=>{
+  const records=[
+    {id:"a",name:"A",location:"京川市",affiliation:"世鼎會",groupOrders:{faction:1,region:0}},
+    {id:"b",name:"B",location:"京川市",affiliation:"世鼎會",groupOrders:{faction:0,region:1}},
+    {id:"c",name:"C",location:"京川市",affiliation:"世鼎會"},
+  ];
+  assert.deepEqual(groupScenes(records,"faction")[0].entries.map(e=>e.id),["b","a","c"]);
+  assert.deepEqual(groupScenes(records,"region")[0].entries.map(e=>e.id),["a","b","c"]);
+  assert.deepEqual(records.map(e=>e.id),["a","b","c"]);
+});

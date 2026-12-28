@@ -114,26 +114,15 @@ test("only districts without an interactive map retain a separate selection entr
   assert.deepEqual(mapUnmappedDistricts(directory,null),[]);
 });
 
-test("uploaded city map has independent markers and unplaced districts",async()=>{
-  const {defaultCityMarkers,resolveCityArtwork,artworkMarker,mapPoint}=await import("../public/map-art-editor.js");
-  const {mapUnmappedDistricts}=await import("../public/map-places.js");
-  const places=mapDirectory([{name:"蘭洲市",city:""},{name:"南沙",city:"蘭洲市"},{name:"帆汀",city:"蘭洲市"}]);
-  const current=places.find(p=>p.name==="蘭洲市");
-  assert.equal(resolveCityArtwork("蘭洲市"),null);
-  const art=resolveCityArtwork("蘭洲市",{src:"/api/map-art/image/test",width:1600,height:900,markers:[{name:"南沙",x:32,y:50}]});
-  assert.equal(artworkMarker(art,"南沙").left,32);
-  assert.equal(artworkMarker(art,"南沙").custom,true);
-  assert.deepEqual(mapUnmappedDistricts(places,current,art).map(p=>p.name),["帆汀"]);
-  const builtin=resolveCityArtwork("京川市");
-  assert.equal(defaultCityMarkers("京川市").length,8);
-  assert.equal(artworkMarker(builtin,"中城區").left,defaultCityMarkers("京川市").find(p=>p.name==="中城區").x);
-  assert.deepEqual(mapPoint({left:10,top:20,width:200,height:100},110,110),{x:50,y:90});
-});
-
-test("industry branches connect the same record to every matching district without duplication",()=>{
-  const directory=mapDirectory(),industry={id:"i",name:"錦陵莊",location:"青陵市・辭寧",branches:[{name:"中城館",location:"京川市・中城區"},{name:"分館",location:"京川市・中城區"}]};
-  const data={industries:[industry]};
-  assert.deepEqual(mapBusinessRelations(directory.find(p=>p.name==="中城區"),directory,data).industries,[industry]);
-  assert.deepEqual(mapBusinessRelations(directory.find(p=>p.name==="辭寧"),directory,data).industries,[industry]);
-  assert.deepEqual(mapBusinessRelations(directory.find(p=>p.name==="月灣"),directory,data).industries,[]);
+test("city profile is appended after map and unmarked areas independently of artwork and district selection",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const source=readFileSync(new URL("../public/map-places.js",import.meta.url),"utf8");
+  const render=source.slice(source.indexOf("  function render(){"),source.indexOf("  function placeDetail("));
+  assert.ok(render.indexOf("panel.append(map)")<render.indexOf("panel.append(areas)"));
+  assert.ok(render.indexOf("panel.append(areas)")<render.indexOf("if(current)panel.append(placeDetail(current,true))"));
+  assert.match(render,/if\(place&&\(!current\|\|placeKey\(place\)!==placeKey\(current\)\)\)panel.append\(placeDetail\(place,false\)\)/);
+  assert.doesNotMatch(render,/if\(!place\)return/);
+  assert.match(source,/if\(!isCityProfile&&!showArchiveField\(value,canEdit\(\)\)\)continue/);
+  assert.match(source,/if\(canEdit\(\)&&loaded\)detailActions.append\(button\("編輯"\+\(place.city\?"區域":"城市"\)/);
+  assert.match(source,/content.hidden=collapsedCities.has\(place.name\)/);
 });

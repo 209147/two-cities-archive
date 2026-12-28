@@ -535,6 +535,7 @@ async function ensureScenes(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_photos (id TEXT PRIMARY KEY,scene_id TEXT NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,position INTEGER NOT NULL,mime TEXT NOT NULL,payload TEXT NOT NULL)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS scene_photos_scene ON scene_photos(scene_id,position)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_photo_captions (photo_id TEXT PRIMARY KEY REFERENCES scene_photos(id) ON DELETE CASCADE, caption TEXT NOT NULL)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_directory_order (dimension TEXT PRIMARY KEY, ids TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_affiliations (scene_id TEXT PRIMARY KEY REFERENCES scenes(id) ON DELETE CASCADE, affiliation TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS staged_scene_photos (id TEXT PRIMARY KEY,mime TEXT NOT NULL,payload TEXT NOT NULL,created_at INTEGER NOT NULL)")
   ]);
@@ -544,9 +545,20 @@ async function listScenes(env){
   await ensureScenes(env);
   const entries=(await env.DB.prepare("SELECT s.id,s.name,s.location,s.created_at,COALESCE(a.affiliation,'') AS affiliation FROM scenes s LEFT JOIN scene_affiliations a ON a.scene_id=s.id ORDER BY s.created_at,s.id").all()).results;
   const photos=(await env.DB.prepare("SELECT p.id,p.scene_id,p.mime,COALESCE(c.caption,'') AS caption FROM scene_photos p LEFT JOIN scene_photo_captions c ON c.photo_id=p.id ORDER BY p.position,p.id").all()).results;
-  const byScene=new Map(entries.map(e=>[e.id,Object.assign(e,{photos:[]})]));
+  const orders=(await env.DB.prepare("SELECT dimension,ids FROM scene_directory_order").all()).results;
+  const ranks=orders.map(row=>[row.dimension,new Map(JSON.parse(row.ids).map((id,i)=>[id,i]))]);
+  const byScene=new Map(entries.map(e=>[e.id,Object.assign(e,{photos:[],groupOrders:Object.fromEntries(ranks.filter(([,map])=>map.has(e.id)).map(([dimension,map])=>[dimension,map.get(e.id)]))})]));
   for(const p of photos)byScene.get(p.scene_id)?.photos.push({id:p.id,mime:p.mime,caption:p.caption,url:"/api/scene-photos/"+p.id,downloadUrl:"/api/scene-photos/"+p.id+"/download"});
   return json({entries});
+}
+async function saveSceneOrder(req,env){
+  await ensureScenes(env);
+  const body=await parseJson(req),ids=body?.ids,dimension=body?.dimension;
+  if(!["faction","region"].includes(dimension)||!Array.isArray(ids)||ids.length>10000||ids.some(id=>typeof id!=="string"||!UUID.test(id))||new Set(ids).size!==ids.length)fail(400,"排序資料不正確。");
+  const known=new Set((await env.DB.prepare("SELECT id FROM scenes").all()).results.map(e=>e.id));
+  if(ids.length!==known.size||ids.some(id=>!known.has(id)))fail(409,"場景名錄已有變動，請重新載入。");
+  await env.DB.prepare("INSERT INTO scene_directory_order(dimension,ids) VALUES(?,?) ON CONFLICT(dimension) DO UPDATE SET ids=excluded.ids").bind(dimension,JSON.stringify(ids)).run();
+  return json({ok:true});
 }
 async function stageScenePhoto(req,env){
   const p=await parseJson(req);
@@ -666,6 +678,7 @@ async function api(req,env,path){
   if(path==="/api/logout"&&method==="POST")return json({authorized:false},200,{"Set-Cookie":sessionCookie(req,"",0)});
   if(!await validSession(req,env))fail(401,"請先輸入編輯密碼。");
   if(path==="/api/scenes/photos/stage"&&method==="POST")return stageScenePhoto(req,env);
+  if(path==="/api/scenes/order"&&method==="POST")return saveSceneOrder(req,env);
   if(path==="/api/scenes"&&method==="POST")return saveScene(req,env);
   if(path.startsWith("/api/scenes/")&&method==="DELETE")return deleteScene(env,path.slice(12));
   if(path==="/api/map-art"&&["POST","DELETE"].includes(method))return writeMapArt(req,env,method==="DELETE");

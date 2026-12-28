@@ -782,3 +782,8 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .lightbox-thumbnails .lightbox-thumbnail:last-child{margin-right:auto}
 .lightbox-thumbnail.gif-thumbnail img{object-fit:contain}
 @media(max-width:580px){.lightbox-thumbnails{padding:6px 8px 8px;gap:5px}.lightbox-thumbnails .lightbox-thumbnail{flex-basis:54px}.lightbox:has(.lightbox-thumbnails:not([hidden])) .lightbox-body{height:min(76dvh,calc(94dvh - 145px))}}
+
+/* Directory order keeps the source view layout. */
+.scene-order-card{padding:0;text-align:left;color:var(--text);width:100%}
+.order-panel>.event-timeline{margin:14px;padding-left:25px}
+.map-place-content[hidden]{display:none}

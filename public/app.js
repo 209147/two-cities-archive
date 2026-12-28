@@ -10,7 +10,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos} from "./archive-pages.js?v=20261228-faction-regions";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos} from "./archive-pages.js?v=20261228-directory-city-audit";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -158,7 +158,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     const groups=["faction","family","city"].includes(dimension)?characterDirectoryGroups(state.characters,dimension,archivePages.characterGroupOrder()):null;
     characterOrderDraft=archivePages.orderPanel("調整人物名錄順序",items,async ids=>{
       await api("/api/characters/order",{method:"POST",body:{ids,dimension}});closeCharacterOrder();await refresh();status("人物名錄順序已儲存。");
-    },()=>{closeCharacterOrder();render();$("characterOrderButton").focus({preventScroll:true});},{groups,characterPersona:dimension==="persona"});
+    },()=>{closeCharacterOrder();render();$("characterOrderButton").focus({preventScroll:true});},{groups,characterPersona:dimension==="persona",viewLabel:{all:"全部人物",faction:"勢力",family:"家族",city:"城市",persona:"人素"}[dimension]});
     $("characters").before(characterOrderDraft);render();characterOrderDraft.focus({preventScroll:true});
   }
   function render(){

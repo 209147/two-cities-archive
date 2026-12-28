@@ -159,6 +159,7 @@ export function appendMapBusinessRelations(root,place,directory,data,openRecord)
 export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionEditor,setMentionValue,getMentionValue,status}){
   const panel=document.getElementById("mapPanel"),placeDialog=document.getElementById("mapPlaceEditor"),placeBody=document.getElementById("mapPlaceEditorBody");
   let saved=[],loaded=false,pending=null,error="",city="",selected=null,editing=null,busy=false,signature="",mapZoom=defaultMapZoom();
+  const collapsedCities=new Set();
   const directory=()=>mapDirectory(saved,data().characters);
   const searchPanel=el("div","search-panel"),searchRow=el("div","search-row"),searchBox=el("div","search"),search=el("input"),searchResults=el("div","map-search-results");
   const searchToggle=button("","button search-toggle",()=>setMapSearchOpen(searchPanel.hidden));
@@ -204,9 +205,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
   function selectCity(name){
     if(!mayLeave())return;
     city=name;mapZoom=defaultMapZoom();
-    const current=directory().find(p=>!p.city&&p.name===name);
-    // Cities with artwork are browsed by district. Unmapped custom cities still need access to their editable profile.
-    selected=current&&!artwork(current.name)?placeKey(current):null;render();
+    selected=null;render();
   }
   const scrollBehavior=()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth";
   function scrollToMap(){
@@ -222,8 +221,9 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     // Selecting a hotspot opens an inline detail without changing the current map view.
     selected=toggle&&selected===key?null:key;mapZoom=defaultMapZoom();render();
     if(selected&&scroll){
-      const detail=panel.querySelector(".map-place-detail");
-      requestAnimationFrame(()=>{const current=panel.querySelector(".map-place-detail");if(panel.hidden||!current||current.id!==detail?.id||selected!==key)return;current.focus({preventScroll:true});current.scrollIntoView({block:"start",behavior:scrollBehavior()});});
+      const targetId=city===place.name&&!place.city?"mapCityDetail":"mapPlaceDetail";
+      if(targetId==="mapCityDetail"){collapsedCities.delete(place.name);render();}
+      requestAnimationFrame(()=>{const detail=document.getElementById(targetId);if(panel.hidden||!detail||selected!==key)return;detail.focus({preventScroll:true});detail.scrollIntoView({block:"start",behavior:scrollBehavior()});});
     }
   }
   function closeDetail(){if(!mayLeave())return;selected=null;render();scrollToMap();}
@@ -328,20 +328,31 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       }
       areas.append(choices);panel.append(areas);
     }
-    if(!place)return;
+    // The city profile is independent of map artwork, district markers and selection.
+    if(current)panel.append(placeDetail(current,true));
+    if(place&&(!current||placeKey(place)!==placeKey(current)))panel.append(placeDetail(place,false));
+  }
+  function placeDetail(place,isCityProfile){
     const detail=el("section","map-place-detail inline-entry"),heading=el("div","map-detail-heading");
-    detail.id="mapPlaceDetail";detail.tabIndex=-1;detail.setAttribute("aria-label",place.name+"介紹");
+    detail.id=isCityProfile?"mapCityDetail":"mapPlaceDetail";detail.tabIndex=-1;detail.setAttribute("aria-label",place.name+"介紹");
     const titleBlock=el("div");titleBlock.append(el("h3","entry-name",place.name));const subtitle=place.city;if(subtitle)titleBlock.append(el("p","entry-type",subtitle));heading.append(titleBlock);
-    const detailActions=el("div","map-detail-actions");
+    const detailActions=el("div","map-detail-actions"),content=el("div","map-place-content");
     if(canEdit()&&loaded)detailActions.append(button("編輯"+(place.city?"區域":"城市"),"button button-gold",()=>beginEdit(place)));
-    detailActions.append(button("收合","button button-outline",closeDetail));heading.append(detailActions);
-    detail.append(heading);
+    if(isCityProfile){
+      content.id="mapCityDetailContent";content.hidden=collapsedCities.has(place.name);
+      const toggle=button(content.hidden?"展開":"收合","button button-outline",()=>{
+        if(content.hidden)collapsedCities.delete(place.name);else collapsedCities.add(place.name);
+        content.hidden=collapsedCities.has(place.name);toggle.textContent=content.hidden?"展開":"收合";toggle.setAttribute("aria-expanded",String(!content.hidden));
+      });
+      toggle.setAttribute("aria-controls",content.id);toggle.setAttribute("aria-expanded",String(!content.hidden));detailActions.append(toggle);
+    }else detailActions.append(button("收合","button button-outline",closeDetail));
+    heading.append(detailActions);detail.append(heading,content);
     for(const [label,value] of [[place.city?"區域介紹":"城市介紹",place.intro],["地理環境／重要地標",place.details]]){
-      if(!showArchiveField(value,canEdit()))continue;
-      const section=el("section","section-block");section.append(el("h3","",label),richText(value||"尚未設定"));detail.append(section);
+      if(!isCityProfile&&!showArchiveField(value,canEdit()))continue;
+      const section=el("section","section-block");section.append(el("h3","",label),richText(value||"尚未設定"));content.append(section);
     }
-    appendMapBusinessRelations(detail,place,places,data(),openRecord);
-    panel.append(detail);
+    appendMapBusinessRelations(content,place,directory(),data(),openRecord);
+    return detail;
   }
   function cancelAction(){
     if(panel.hidden)return false;
