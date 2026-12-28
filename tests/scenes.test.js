@@ -115,3 +115,15 @@ test("a scene appears once in each primary or branch region, with independent ra
   assert.deepEqual(groupScenes([a,b],"region").map(g=>[g.name,g.entries.map(e=>e.name)]),[["京川市・中城區",["乙","甲"]],["臨港市・月灣",["甲","乙"]]]);
   assert.equal(groupScenes([a,b],"faction")[0].entries.length,2);
 });
+
+test("scene viewer edit sits beside download, including when no photo is available",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  const js=readFileSync(new URL("../public/scenes.js",import.meta.url),"utf8");
+  const scene=html.split('<dialog id="sceneViewer"')[1].split("</dialog>")[0];
+  assert.doesNotMatch(scene.split("</header>")[0],/sceneViewerEdit/);
+  assert.match(scene,/<div class="scene-viewer-actions"><button[^>]*id="sceneViewerEdit" hidden>編輯<\/button><a id="sceneDownload"/);
+  assert.match(css,/\.scene-viewer-actions\{margin-left:auto\}/);
+  assert.match(js,/\$\("sceneDownload"\).hidden=!p;\$\("sceneViewerControls"\).hidden=!p&&!canEdit\(\)/);
+});

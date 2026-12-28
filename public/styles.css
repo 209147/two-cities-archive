@@ -481,7 +481,9 @@ body :is(textarea:not([readonly]):not([disabled]),input:not([readonly]):not([dis
 .scene-viewer-image{margin:12px 0;display:grid;place-items:center;background:#0c171f;border-radius:5px;overflow:hidden}
 .scene-viewer-image img{display:block;width:100%;max-height:65dvh;object-fit:contain}
 .scene-viewer-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.scene-viewer-controls a{margin-left:auto}
+.scene-viewer-pager,.scene-viewer-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.scene-viewer-actions{margin-left:auto}
+.scene-viewer-actions .button{white-space:nowrap}
 .scene-drafts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
 .scene-draft{border:1px solid var(--border);border-radius:5px;overflow:hidden}
 .scene-draft img{width:100%;aspect-ratio:16/10;display:block;object-fit:cover}
@@ -820,8 +822,6 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .scene-card .scene-info h3{min-width:0;flex:1}
 .scene-card-edit{flex:0 0 auto;white-space:nowrap;font-size:12px;min-height:34px;padding:6px 10px}
 @media(max-width:700px){.scene-card .scene-info{gap:5px}.scene-card-edit{padding:6px 8px}}
-.scene-viewer-header-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
-.scene-viewer-header-actions .button{white-space:nowrap}
 .scene-viewer-branches{margin:14px 0}
 @media(max-width:480px){.scene-field-grid{gap:12px}}
 

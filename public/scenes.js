@@ -257,6 +257,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     const photos=viewRecord.photos||[],p=photos[index];$("sceneViewerTitle").textContent=viewRecord.name;$("sceneViewerLocation").textContent=sceneLocation(viewRecord.location);
     const image=$("sceneViewerImage"),empty=$("sceneViewerEmpty");image.parentElement.hidden=!p;empty.hidden=!!p;
     $("sceneViewerCount").parentElement.hidden=!p;
+    $("sceneDownload").hidden=!p;$("sceneViewerControls").hidden=!p&&!canEdit();
     if(!p){
       image.removeAttribute("src");$("sceneViewerCaption").hidden=true;$("sceneDownload").removeAttribute("href");return;
     }
