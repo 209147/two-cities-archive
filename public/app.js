@@ -317,7 +317,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     }else top.append(portrait(c));
     const editable=mode()&&state.authorized;
     const title=el("h3","detail-name",c.name);
-    for(const value of [c.alias,c.age].filter(hasArchiveValue))title.append(el("span","detail-name-extra","．"+value));
+    for(const value of [c.alias,c.age].filter(hasArchiveValue))title.append(el("span","detail-name-extra"," ⸝ "+value));
     info.append(title);
     if(showArchiveField(c.role,editable))info.append(el("p","detail-role",c.role||"身分未設定"));
     const meta=el("div","detail-meta");
