@@ -37,6 +37,7 @@ test("Markdown heading colors are distinct from archive field headings and body 
   assert.match(css,/\.section-block h3\{[^}]*color:var\(--gold2\)/);
   assert.match(css,/\.rich-text\{[^}]*color:#d0d9dd/);
   assert.match(css,/--markdown-heading:var\(--mention\);--mention:#B8A17B;/);
+  assert.match(css,/--mention-hover:var\(--mention\);/);
   assert.match(css,/--quote:#b7c3ca;--quote-border:#657982/);
   assert.match(css,/\.character-mention\{[^}]*color:var\(--mention\)/);
   assert.match(css,/\.character-mention:hover,\.character-mention:focus-visible\{[^}]*color:var\(--mention-hover\)/);
