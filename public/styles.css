@@ -838,4 +838,16 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .suggestion-chip-field .suggestion-chip-input{flex:1 1 140px;min-width:72px;width:auto;min-height:28px;padding:3px 4px!important;border:none;background:transparent;box-shadow:none;outline:none;margin:0}
 .suggestion-chip-field .suggestion-chip-input:focus{outline:none;box-shadow:none}
 .suggestion-custom{color:var(--gold2);border-top:1px solid var(--border)}
-@media(hover:none){.suggestion-chip-remove{opacity:1}}
+/* Touch users explicitly open the keyboard; the picker itself never requires typing. */
+.suggestion-keyboard,.archive-select-keyboard{display:none}
+.archive-select-search-row{display:flex;gap:4px;align-items:center;flex-shrink:0}
+.archive-select-search-row .suggestion-search{min-width:0;flex:1}
+@media(max-width:700px),(hover:none),(any-pointer:coarse){
+  .suggestion-chip-remove{opacity:1;flex-basis:24px;width:24px;height:24px;font-size:18px;line-height:24px;touch-action:manipulation}
+  .suggestion-keyboard,.archive-select-keyboard{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:4px;background:var(--surface2);color:var(--gold2);font-size:19px;cursor:pointer;touch-action:manipulation}
+  .suggestion-keyboard{position:absolute;right:38px;top:5px}
+  .suggestion-input:not(.suggestion-chip-field):has(.suggestion-toggle:not([hidden])) :is(input,textarea){padding-right:76px}
+  .suggestion-chip-field{padding-right:75px}
+  .suggestion-chip-field .suggestion-chip-input{flex-basis:110px}
+  .archive-select-keyboard{flex:0 0 32px}
+}

@@ -1,4 +1,4 @@
-import {enhanceSelect} from "./select-menu.js?v=20261228-multi-chips";
+import {enhanceSelect} from "./select-menu.js?v=20261228-mobile-picker";
 import {cityMapArt,cityMapMarker} from "./city-map-art.js?v=20261227-compact-world";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 export function defaultCityMarkers(city){

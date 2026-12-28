@@ -61,7 +61,7 @@ test("partial location keywords, including Chinese IME commits, narrow the dropd
   assert.equal(showAllSuggestions(values,"京川市・雲麓"),true);
   assert.equal(showAllSuggestions(values,""),true);
   assert.match(source("suggestion-input.js"),/compositionend.*filterTypedValue/);
-  assert.match(source("suggestion-input.js"),/field.focus\(\{preventScroll:true\}\);open\(true\)/);
+  assert.match(source("suggestion-input.js"),/typingInput.focus\(\{preventScroll:true\}\);open\(true\)/);
   assert.match(source("select-menu.js"),/query.addEventListener\("compositionend",render\)/);
 });
 test("multi-selection creates visible hashtags and pins the exact chosen archive target",async()=>{
@@ -92,4 +92,26 @@ test("removable selection chips retain separators and unrelated tagged values",a
   const {normalizeCityScope}=await import("../public/archive-pages.js");
   assert.equal(normalizeCityScope("京川市・青陵市、海外",["京川市","青陵市"]),"京川市、青陵市、海外");
   assert.equal(normalizeCityScope("雙城",["京川市","臨港市"]),"雙城");
+});
+
+test("touch pickers suppress implicit keyboards while preserving explicit text search",async()=>{
+  const {mobileSuggestionMode}=await import("../public/suggestion-input.js");
+  assert.equal(mobileSuggestionMode({defaultView:{matchMedia:q=>({matches:q.includes("any-pointer: coarse")})}}),true);
+  assert.equal(mobileSuggestionMode({defaultView:{matchMedia:()=>({matches:false})}}),false);
+  assert.equal(mobileSuggestionMode({}),false);
+  const picker=source("suggestion-input.js");
+  assert.match(picker,/typingInput.inputMode="none"/);
+  assert.match(picker,/mobileTyping=true;typingInput.inputMode="text";typingInput.focus/);
+  assert.match(picker,/function focusAfterChoice\(\)\{if\(mobileSuggestionMode\(doc\)\)focusPicker/);
+  assert.match(picker,/if\(multi\)\{addMulti\(value\);focusAfterChoice\(\);render/);
+  assert.match(source("styles.css"),/@media\(max-width:700px\),\(hover:none\),\(any-pointer:coarse\)\{\s*\.suggestion-chip-remove\{opacity:1/);
+  assert.match(source("select-menu.js"),/if\(mobileSuggestionMode\(doc\)\)\{lockKeyboard\(\);trigger.focus/);
+});
+test("event location chips use map options and retain custom locations",async()=>{
+  const {normalizeLocationChoices}=await import("../public/suggestion-input.js");
+  const locations=["京川市","京川市・雲麓","臨港市","臨港市・月灣"];
+  assert.equal(normalizeLocationChoices("京川市．雲麓、臨港市 · 月灣\n海外某處",locations),"京川市・雲麓\n臨港市・月灣\n海外某處");
+  assert.equal(normalizeLocationChoices("海外、未知地點",locations),"海外、未知地點");
+  assert.equal(appendMultiValue("京川市・雲麓","臨港市・月灣","\n"),"京川市・雲麓\n臨港市・月灣");
+  assert.match(source("archive-pages.js"),/kind==="events"&&key==="location"\)\{\s*attachSuggestedInput\(field,\(\)=>locationSuggestions\(map.directory\(\)\),\{label,multipleSeparator:"\\n"\}/);
 });

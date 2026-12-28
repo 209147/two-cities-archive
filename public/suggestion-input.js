@@ -1,8 +1,20 @@
-import {positionFloatingMenu} from "./floating-menu.js?v=20261228-multi-chips";
+import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
 // Editable suggestions: a complete selected value opens the whole list; a partial keyword filters it.
 let sequence=0;
 const dialogCleanup=new WeakSet(),controls=new WeakMap();
 const searchable=value=>String(value??"").normalize("NFKC").toLocaleLowerCase().replace(/[\s・·．\.／/，、-]+/g,"");
+export function mobileSuggestionMode(doc){
+  return !!doc.defaultView?.matchMedia?.("(max-width: 700px), (hover: none), (any-pointer: coarse)").matches;
+}
+export function normalizeLocationChoices(text,locations){
+  const canonical=new Map(locations.map(value=>[searchable(value),value]));
+  return String(text||"").split(/\r?\n/).flatMap(line=>{
+    const value=line.trim();if(!value)return [];
+    if(canonical.has(searchable(value)))return [canonical.get(searchable(value))];
+    const parts=value.split(/[、，,；;]+/).map(part=>canonical.get(searchable(part)));
+    return parts.length>1&&parts.every(Boolean)?parts:[value];
+  }).join("\n");
+}
 export function suggestionOptions(values,query="",all=false){
   const unique=new Set();
   for(const raw of values||[]){
@@ -52,7 +64,7 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
   const doc=field.ownerDocument,make=(tag,cls,text)=>{
     const el=doc.createElement(tag);el.className=cls;if(text!==undefined)el.textContent=text;return el;
   };
-  const id=++sequence,control=make("div","suggestion-control"),row=make("div","suggestion-input"),menu=make("div","suggestion-menu"),toggle=make("button","suggestion-toggle","▾");
+  const id=++sequence,control=make("div","suggestion-control"),row=make("div","suggestion-input"),menu=make("div","suggestion-menu"),toggle=make("button","suggestion-toggle","▾"),keyboard=make("button","suggestion-keyboard","⌨︎");
   const parent=field.parentElement;
   label=label||parent?.textContent.trim()||field.name;
   if(!field.id)field.id="suggestion-field-"+id;
@@ -65,7 +77,8 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
   toggle.type="button";menu.id="suggestions-"+id;menu.hidden=true;
   menu.setAttribute("role","group");menu.setAttribute("aria-label",label+"選項");
   toggle.setAttribute("aria-label","顯示"+label+"選項");toggle.setAttribute("aria-controls",menu.id);toggle.setAttribute("aria-expanded","false");
-  row.append(field,toggle);control.append(row,menu);
+  keyboard.type="button";keyboard.setAttribute("aria-label","開啟鍵盤，搜尋或輸入"+label);keyboard.title="開啟鍵盤";
+  row.append(field,keyboard,toggle);control.append(row,menu);
   const multi=multipleSeparator!==null;
   let queryInput=null,chipList=null,optionsList=menu;
   if(multi){
@@ -74,18 +87,37 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
     queryInput.type="text";queryInput.id="suggestion-query-"+id;queryInput.placeholder="輸入或選擇"+label;queryInput.setAttribute("aria-label","搜尋或新增"+label);queryInput.autocomplete="off";
     field.hidden=true;field.tabIndex=-1;field.setAttribute("aria-hidden","true");
     if(parent?.tagName==="LABEL")parent.htmlFor=queryInput.id;
-    chipList.append(queryInput);row.insertBefore(chipList,toggle);
+    chipList.append(queryInput);row.insertBefore(chipList,keyboard);
     queryInput.addEventListener("input",e=>{e.stopPropagation();if(!e.isComposing)open(false);});
     queryInput.addEventListener("compositionend",()=>open(false));
     queryInput.addEventListener("keydown",e=>{
       if(e.isComposing)return;
-      if(e.key==="Enter"){e.preventDefault();commitTyped();open(true);}
+      if(e.key==="Enter"){e.preventDefault();commitTyped();focusAfterChoice();open(true);}
       else if(e.key==="ArrowDown"){e.preventDefault();if(menu.hidden)open(true);optionsList.querySelector("button")?.focus();}
     });
     field.addEventListener("input",syncChips);
     field.addEventListener("archive-value-change",syncChips);
-    row.addEventListener("click",e=>{if(e.target===row||e.target===chipList)queryInput.focus({preventScroll:true});});
+    row.addEventListener("click",e=>{if(e.target===row||e.target===chipList||e.target.classList.contains("suggestion-chip-text")){if(mobileSuggestionMode(doc)){focusPicker();open(true);}else queryInput.focus({preventScroll:true});}});
   }
+  const typingInput=queryInput||field;
+  let mobileTyping=false;
+  function lockKeyboard(){
+    mobileTyping=false;
+    if(mobileSuggestionMode(doc))typingInput.inputMode="none";
+  }
+  function focusPicker(){lockKeyboard();toggle.focus({preventScroll:true});}
+  function focusAfterChoice(){if(mobileSuggestionMode(doc))focusPicker();else typingInput.focus({preventScroll:true});}
+  if(mobileSuggestionMode(doc))lockKeyboard();
+  typingInput.addEventListener("blur",lockKeyboard);
+  typingInput.addEventListener("pointerdown",e=>{if(mobileSuggestionMode(doc)&&!mobileTyping)e.preventDefault();});
+  typingInput.addEventListener("click",()=>{
+    if(mobileSuggestionMode(doc)&&!mobileTyping){focusPicker();open(true);}
+  });
+  keyboard.addEventListener("pointerdown",e=>e.preventDefault());
+  keyboard.addEventListener("click",()=>{
+    if(field.disabled||field.readOnly)return;
+    mobileTyping=true;typingInput.inputMode="text";typingInput.focus({preventScroll:true});open(true);
+  });
   function emitChanged(){field.dispatchEvent(new Event("input",{bubbles:true}));field.dispatchEvent(new Event("change",{bubbles:true}));}
   function syncChips(){
     if(!multi)return;
@@ -97,7 +129,7 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
       remove.addEventListener("pointerdown",e=>e.preventDefault());
       remove.addEventListener("click",()=>{
         if(field.disabled||field.readOnly)return;
-        field.value=removeMultiValue(field.value,multipleSeparator,index);emitChanged();queryInput.focus({preventScroll:true});if(!menu.hidden)render();
+        field.value=removeMultiValue(field.value,multipleSeparator,index);emitChanged();focusAfterChoice();if(!menu.hidden)render();
       });
       chipList.insertBefore(chip,queryInput);
     });
@@ -131,8 +163,8 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
       }
       option.addEventListener("pointerdown",e=>e.preventDefault());
       option.addEventListener("click",()=>{
-        if(multi){addMulti(value);queryInput.focus({preventScroll:true});render();return;}
-        field.value=value;close();field.focus({preventScroll:true});
+        if(multi){addMulti(value);focusAfterChoice();render();return;}
+        field.value=value;close();focusAfterChoice();
         selecting=true;
         field.dispatchEvent(new Event("input",{bubbles:true}));
         field.dispatchEvent(new Event("change",{bubbles:true}));
@@ -142,7 +174,7 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
     }
     if(multi&&queryInput.value.trim()&&!values.some(v=>searchable(v)===searchable(queryInput.value.trim().replace(/^#/,"")))){
       const custom=make("button","suggestion-option suggestion-custom","新增「"+queryInput.value.trim()+"」");custom.type="button";
-      custom.addEventListener("pointerdown",e=>e.preventDefault());custom.addEventListener("click",()=>{commitTyped();queryInput.focus({preventScroll:true});render();});optionsList.append(custom);
+      custom.addEventListener("pointerdown",e=>e.preventDefault());custom.addEventListener("click",()=>{commitTyped();focusAfterChoice();render();});optionsList.append(custom);
     }
     if(!optionsList.children.length)optionsList.append(make("p","suggestion-empty",showAll?"尚無既有選項，可自行輸入。":"找不到符合的選項，可自行輸入。"));
     menu.hidden=false;toggle.setAttribute("aria-expanded","true");optionsList.scrollTop=0;positionFloatingMenu(menu,row,multi?280:210);
@@ -153,7 +185,7 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
     showAll=all&&(multi||showAllSuggestions(getValues(),field.value));render();
   }
   toggle.addEventListener("pointerdown",e=>e.preventDefault());
-  toggle.addEventListener("click",()=>{if(menu.hidden){if(!multi)field.focus({preventScroll:true});open(true);if(multi)queryInput.focus({preventScroll:true});}else{close();(queryInput||field).focus({preventScroll:true});}});
+  toggle.addEventListener("click",()=>{if(mobileSuggestionMode(doc)){focusPicker();if(menu.hidden)open(true);else close();}else if(menu.hidden){typingInput.focus({preventScroll:true});open(true);}else{close();typingInput.focus({preventScroll:true});}});
   function filterTypedValue(){
     if(multi||selecting||composing)return;
     if(mention&&field.value.includes("#")){close();return;}
@@ -171,7 +203,7 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
   });
   control.addEventListener("keydown",e=>{
     if(e.defaultPrevented||menu.hidden||e.isComposing)return;
-    if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close();(queryInput||field).focus({preventScroll:true});}
+    if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close();focusAfterChoice();}
     else if(["ArrowDown","ArrowUp","Home","End"].includes(e.key)&&optionsList.contains(doc.activeElement)){
       const options=[...optionsList.querySelectorAll("button")],index=options.indexOf(doc.activeElement);
       if(index<0)return;

@@ -1,10 +1,10 @@
-import {attachSuggestedInput,locationSuggestions,appendMultiValue} from "./suggestion-input.js?v=20261228-multi-chips";
+import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20261228-mobile-picker";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-multi-chips";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-mobile-picker";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes} from "./scenes.js?v=20261228-multi-chips";
+import {initScenes} from "./scenes.js?v=20261228-mobile-picker";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261228-multi-chips";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261228-mobile-picker";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {compareNames} from "./format.js";
@@ -974,7 +974,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     $("saveEntry").textContent="儲存"+ITEM_NAMES[kind];$("deleteEntry").textContent="刪除"+ITEM_NAMES[kind];$("deleteEntry").hidden=!record;
     const basic=node("div","form-grid");root.append(basic);
     const choices=key=>key==="people"?characters():key==="relatedEvents"?(list.events||[]).filter(e=>e.id!==record?.id).map(e=>archiveMentionTarget("events",e)):[];
-    const taggedValue=(key,value)=>kind==="events"&&["people","relatedEvents"].includes(key)?tagArchiveChoices(value,choices(key)):kind==="factions"&&key==="base"?normalizeCityScope(value,mapCityOptions(map.directory()).map(p=>p.name)):value;
+    const taggedValue=(key,value)=>kind==="events"&&key==="location"?normalizeLocationChoices(value,locationSuggestions(map.directory())):kind==="events"&&["people","relatedEvents"].includes(key)?tagArchiveChoices(value,choices(key)):kind==="factions"&&key==="base"?normalizeCityScope(value,mapCityOptions(map.directory()).map(p=>p.name)):value;
     const pickMention=(field,key,value,separator)=>{
       const targets=choices(key).filter(t=>t.name===value);
       if(targets.length!==1)return false;
@@ -1001,6 +1001,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         attachSuggestedInput(field,()=>mapCityOptions(map.directory()).map(p=>p.name),{label,multipleSeparator:"、"});
       }else if(kind==="industries"&&key==="location"){
         attachSuggestedInput(field,()=>locationSuggestions(map.directory()),{label,mention:true});
+      }else if(kind==="events"&&key==="location"){
+        attachSuggestedInput(field,()=>locationSuggestions(map.directory()),{label,multipleSeparator:"\n"});
       }else if(kind==="events"&&key==="people"){
         attachSuggestedInput(field,()=>orderCharacters(characters()).map(person=>person.name),{label,multipleSeparator:"、",mention:true,onMultiSelect:value=>pickMention(field,key,value,"、")});
       }else if(kind==="events"&&key==="relatedEvents"){

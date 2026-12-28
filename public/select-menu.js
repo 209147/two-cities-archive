@@ -1,5 +1,5 @@
-import {suggestionOptions} from "./suggestion-input.js?v=20261228-multi-chips";
-import {positionFloatingMenu} from "./floating-menu.js?v=20261228-multi-chips";
+import {suggestionOptions,mobileSuggestionMode} from "./suggestion-input.js?v=20261228-mobile-picker";
+import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
 // Keep the original select as the data source, while rendering a themed keyboard-accessible menu.
 export function enhanceSelect(select){
   const doc=select.ownerDocument,wrap=doc.createElement("span"),trigger=doc.createElement("button"),value=doc.createElement("span"),arrow=doc.createElement("span"),menu=doc.createElement("div");
@@ -7,7 +7,13 @@ export function enhanceSelect(select){
   wrap.className="archive-select";trigger.className="archive-select-trigger";trigger.type="button";
   value.className="archive-select-value";arrow.className="archive-select-arrow";arrow.setAttribute("aria-hidden","true");
   menu.className="archive-select-menu";menu.id=select.id+"-menu";menu.setAttribute("role","listbox");menu.setAttribute("aria-label",label);menu.hidden=true;
-  const query=doc.createElement("input"),options=doc.createElement("div");query.type="search";query.className="suggestion-search";query.placeholder="搜尋"+label;query.setAttribute("aria-label","搜尋"+label);options.className="suggestion-options";menu.append(query,options);
+  const query=doc.createElement("input"),options=doc.createElement("div");query.type="search";query.className="suggestion-search";query.placeholder="搜尋"+label;query.setAttribute("aria-label","搜尋"+label);options.className="suggestion-options";const searchRow=doc.createElement("div"),keyboard=doc.createElement("button");searchRow.className="archive-select-search-row";keyboard.type="button";keyboard.className="archive-select-keyboard";keyboard.textContent="⌨︎";keyboard.setAttribute("aria-label","開啟鍵盤，搜尋"+label);searchRow.append(query,keyboard);menu.append(searchRow,options);
+  let mobileTyping=false;
+  function lockKeyboard(){mobileTyping=false;if(mobileSuggestionMode(doc))query.inputMode="none";}
+  lockKeyboard();query.addEventListener("blur",lockKeyboard);
+  query.addEventListener("pointerdown",e=>{if(mobileSuggestionMode(doc)&&!mobileTyping)e.preventDefault();});
+  keyboard.addEventListener("pointerdown",e=>e.preventDefault());
+  keyboard.addEventListener("click",()=>{mobileTyping=true;query.inputMode="text";query.focus({preventScroll:true});});
   trigger.setAttribute("aria-haspopup","listbox");trigger.setAttribute("aria-controls",menu.id);trigger.setAttribute("aria-expanded","false");trigger.append(value,arrow);
   select.before(wrap);wrap.append(select,trigger,menu);select.hidden=true;select.tabIndex=-1;select.setAttribute("aria-hidden","true");
   let items=[],active=-1;
@@ -51,7 +57,7 @@ export function enhanceSelect(select){
   }
   function open(){
     if(select.disabled)return;
-    query.value="";render();query.focus({preventScroll:true});
+    query.value="";render();if(mobileSuggestionMode(doc)){lockKeyboard();trigger.focus({preventScroll:true});}else query.focus({preventScroll:true});
   }
   query.addEventListener("input",e=>{if(!e.isComposing)render();});
   query.addEventListener("compositionend",render);
