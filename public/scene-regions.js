@@ -1,3 +1,4 @@
+export const SCENE_PHOTO_LIMIT=16;
 // Shared by the directory and its order-validation API.
 const cities=["京川市","臨港市","青陵市","蘭洲市"];
 export function sceneLocation(value){

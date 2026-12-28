@@ -95,3 +95,16 @@ test("neutral industry affiliation is inherited without requiring a faction reco
   assert.deepEqual(sceneAffiliationOptions([]),["中立"]);
   assert.deepEqual(sceneAffiliationOptions(["世鼎會","中立"]),["世鼎會","中立"]);
 });
+test("industry inline scene photo upload shares the sixteen-photo limit with the scene API",async()=>{
+  const req=await setup(),photos=[];
+  for(let i=0;i<17;i++){
+    const stage=await (await req("/api/scenes/photos/stage","POST",{mime:"image/webp",data:btoa("RIFFxxxxWEBPxxxxxxx")})).json();
+    photos.push({stageId:stage.stageId,caption:String(i+1)});
+  }
+  const input={...newIndustry("十六張場景"),sceneDraft:{scene:{location:"臨港市・月灣"},photos}};
+  assert.equal((await req("/api/industries","POST",input)).status,400);
+  assert.equal((await (await req("/api/industries")).json()).entries.length,0);
+  const industryId=await create(req,"/api/industries",{...input,sceneDraft:{...input.sceneDraft,photos:photos.slice(0,16)}});
+  const [scene]=await scenes(req);assert.equal(scene.industryId,industryId);assert.equal(scene.photos.length,16);
+  assert.equal(scene.photos[15].caption,"16");
+});

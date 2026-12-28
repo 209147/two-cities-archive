@@ -1,4 +1,4 @@
-import {sceneRegionNames} from "../public/scene-regions.js";
+import {sceneRegionNames,SCENE_PHOTO_LIMIT} from "../public/scene-regions.js";
 import {handleMusicApi} from "./music.js";
 import {sceneKey,removeMediaObjects} from "./media.js";
 const encoder = new TextEncoder();
@@ -545,7 +545,6 @@ async function getMapArtImage(env,id){
   return new Response(bytes,{headers:secureHeaders({"Content-Type":row.mime,"Content-Disposition":"inline"})});
 }
 
-const SCENE_PHOTO_LIMIT=8;
 const scenesReady=new WeakSet();
 async function ensureScenes(env){
   if(scenesReady.has(env.DB))return;
@@ -645,7 +644,7 @@ async function prepareSceneWrite(env,body,newIndustryId=null){
       return {name:b.name.trim(),location:b.location.trim()};
     });
   }
-  if(!Array.isArray(body.photos)||body.photos.length>SCENE_PHOTO_LIMIT)fail(400,"每個場景最多 8 張照片。");
+  if(!Array.isArray(body.photos)||body.photos.length>SCENE_PHOTO_LIMIT)fail(400,"每個場景最多 "+SCENE_PHOTO_LIMIT+" 張照片。");
   const refs=body.photos.map(p=>{
     if(!p||typeof p!=="object"||!!p.id===!!p.stageId)fail(400,"照片資料不正確。");
     const id=p.id||p.stageId;

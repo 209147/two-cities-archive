@@ -407,18 +407,18 @@ test("scene archive offers public original downloads and editor-only writes",asy
   assert.equal((await call(env,scene.photos[0].downloadUrl)).status,404);
   assert.deepEqual(await (await call(env,"/api/scenes")).json(),{entries:[]});
 });
-test("scenes accept eight photos but reject nine without affecting the character photo limit",async()=>{
+test("scenes accept sixteen photos but reject seventeen without affecting the character photo limit",async()=>{
   const env=makeEnv();
   const login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
   const cookie=login.headers.get("set-cookie").split(";")[0];
   const photos=[];
-  for(let i=0;i<9;i++)photos.push(await (await call(env,"/api/scenes/photos/stage","POST",photo,cookie)).json());
+  for(let i=0;i<17;i++)photos.push(await (await call(env,"/api/scenes/photos/stage","POST",photo,cookie)).json());
   const scene={name:"測試場景",location:"京川市・雲麓"};
   const rejected=await call(env,"/api/scenes","POST",{scene,photos},cookie);
   assert.equal(rejected.status,400);
-  assert.match((await rejected.json()).error,/8 張/);
-  assert.equal((await call(env,"/api/scenes","POST",{scene,photos:photos.slice(0,8)},cookie)).status,201);
-  assert.equal((await (await call(env,"/api/scenes")).json()).entries[0].photos.length,8);
+  assert.match((await rejected.json()).error,/16 張/);
+  assert.equal((await call(env,"/api/scenes","POST",{scene,photos:photos.slice(0,16)},cookie)).status,201);
+  assert.equal((await (await call(env,"/api/scenes")).json()).entries[0].photos.length,16);
 });
 
 test("city artwork is public, editor-only to change, independently versioned and removable",async()=>{
@@ -781,4 +781,22 @@ test("faction city-specific directory order is independent of category order and
   assert.deepEqual(records.find(e=>e.id===a).regionOrders,{[k]:0,[l]:1});
   assert.deepEqual(records.find(e=>e.id===b).regionOrders,{[k]:1,[l]:0});
   assert.equal((await call(env,"/api/factions/order","POST",{dimension:"region",groups:[{key:k,ids:[a]}]},cookie)).status,409);
+});
+
+test("scene directory order is authenticated, validates complete lists and saves each grouping independently",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const create=async name=>{const response=await call(env,"/api/scenes","POST",{scene:{name,location:"京川市",affiliation:"世鼎會"},photos:[]},cookie);assert.equal(response.status,201);return (await response.json()).id;};
+  const a=await create("A"),b=await create("B"),c=await create("C");
+  const save=(dimension,ids,auth=cookie)=>call(env,"/api/scenes/order","POST",{dimension,ids},auth);
+  assert.equal((await save("faction",[b,a,c],"")).status,401);
+  assert.equal((await save("faction",[b,a,c])).status,200);
+  assert.equal((await save("region",[c,a,b])).status,200);
+  assert.equal((await save("faction",[a,b,c])).status,200);
+  assert.equal((await save("region",[a,b])).status,409);
+  assert.equal((await save("region",[a,a,b])).status,400);
+  assert.equal((await save("all",[a,b,c])).status,400);
+  const records=(await (await call(env,"/api/scenes")).json()).entries;
+  assert.deepEqual(records.find(e=>e.id===a).groupOrders,{faction:0,region:1});
+  assert.deepEqual(records.find(e=>e.id===b).groupOrders,{faction:1,region:2});
+  assert.deepEqual(records.find(e=>e.id===c).groupOrders,{faction:2,region:0});
 });
