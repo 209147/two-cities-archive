@@ -1,7 +1,7 @@
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-branches";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes} from "./scenes.js?v=20261228-scene-captions";
+import {initScenes} from "./scenes.js?v=20261228-scene-faction-link";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations} from "./map-places.js?v=20261228-all-editors";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
@@ -290,7 +290,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   directoryOrderButton.id="archiveOrderButton";directoryOrderButton.hidden=true;
   recordHeading.before(titleLine);titleLine.append(recordHeading,searchButton,eventSearchPanel);recordHeading.closest(".section-heading").append(directoryOrderButton);
   const allData=()=>({characters:characters(),factions:list.factions||[],industries:list.industries||[],events:list.events||[]});
-  const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized,loadAffiliations:async()=>{if(!list.factions)await refresh("factions");return (list.factions||[]).map(f=>f.name);}});
+  const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized,lookupFaction,openFaction,loadAffiliations:async()=>{if(!list.factions)await refresh("factions");return (list.factions||[]).map(f=>f.name);}});
   const map=initMapPlaces({api,canEdit,data:allData,openRecord:showEntry,richText,initMentionEditor,setMentionValue,getMentionValue,status});
 
   function characterGroupOrder(){

@@ -721,3 +721,7 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .scene-viewer-caption{margin:0 0 14px;padding:10px 13px;border-left:2px solid var(--gold);background:var(--field);color:var(--text);border-radius:0 4px 4px 0;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
 .scene-viewer-caption[hidden]{display:none}
 @media(max-width:580px){.scene-thumbnails{flex-wrap:wrap}.scene-thumbnail{flex:0 1 calc((100% - 15px)/4)}.scene-caption-label{padding-inline:6px}}
+
+/* Scene affiliation links use the same gold profile-link treatment as the archives. */
+.scene-affiliation-link{text-decoration:underline;text-decoration-color:#a6937359;text-underline-offset:3px}
+.scene-affiliation-link:hover,.scene-affiliation-link:focus-visible{text-decoration-color:var(--gold2)}

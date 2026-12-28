@@ -41,3 +41,20 @@ test("scene cards reuse the character carousel while keeping image hover geometr
   assert.match(css,/\.scene-preview img\{[^}]*position:absolute;[^}]*pointer-events:none/);
   assert.match(css,/\.scene-count\{[^}]*z-index:2;[^}]*pointer-events:none/);
 });
+
+test("scene affiliation links open an exact matched faction and keep unknown names plain",async()=>{
+  const {renderSceneAffiliation}=await import("../public/scenes.js");
+  const {findNamedEntry}=await import("../public/archive-pages.js");
+  const factions=[{id:"a",name:"世鼎會"},{id:"b",name:"霍家"}];
+  const doc={createElement:()=>({attrs:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,fn){this[k]=fn;}})};
+  const container={ownerDocument:doc,children:[],set textContent(value){this.text=value;this.children=[];},replaceChildren(...nodes){this.children=nodes;}};
+  const opened=[],lookup=async name=>findNamedEntry(factions,name),open=record=>opened.push(record.id);
+  await renderSceneAffiliation(container," 世鼎會 ",lookup,open);
+  assert.equal(container.children[0].textContent,"世鼎會");
+  assert.equal(container.children[0].attrs["aria-haspopup"],"dialog");
+  container.children[0].click();assert.deepEqual(opened,["a"]);
+  await renderSceneAffiliation(container,"霍家",lookup,open);container.children[0].click();assert.deepEqual(opened,["a","b"]);
+  await renderSceneAffiliation(container,"世鼎",lookup,open);assert.equal(container.text,"世鼎");assert.equal(container.children.length,0);
+  let finish;const pending=renderSceneAffiliation(container,"世鼎會",()=>new Promise(resolve=>{finish=resolve;}),open);
+  await renderSceneAffiliation(container,"未隸屬",lookup,open);finish(factions[0]);await pending;assert.equal(container.children.length,0);
+});
