@@ -3,7 +3,7 @@ import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocat
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-picker-scroll";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes} from "./scenes.js?v=20261228-picker-scroll";
+import {initScenes} from "./scenes.js?v=20261228-industry-scenes";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261228-picker-scroll";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
@@ -332,7 +332,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   directoryOrderButton.id="archiveOrderButton";directoryOrderButton.hidden=true;
   recordHeading.before(titleLine);titleLine.append(recordHeading,searchButton,eventSearchPanel);recordHeading.closest(".section-heading").append(directoryOrderButton);
   const allData=()=>({characters:characters(),factions:list.factions||[],industries:list.industries||[],events:list.events||[]});
-  const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized,lookupFaction,openFaction,orderPanel,getLocations:()=>locationSuggestions(map.directory()),getRegionOrder:()=>regionDirectoryOrder(map.directory()),loadMapDirectory:()=>map.refresh(),loadAffiliations:async()=>{if(!list.factions)await refresh("factions");return factionFamilyGroups(list.factions||[]).flatMap(g=>g.entries.map(f=>f.name));}});
+  const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized,lookupFaction,openFaction,orderPanel,onChange:refreshIndustrySceneSections,getLocations:()=>locationSuggestions(map.directory()),getRegionOrder:()=>regionDirectoryOrder(map.directory()),loadMapDirectory:()=>map.refresh(),loadAffiliations:async()=>{if(!list.factions)await refresh("factions");return factionFamilyGroups(list.factions||[]).flatMap(g=>g.entries.map(f=>f.name));}});
   const map=initMapPlaces({api,canEdit,data:allData,openRecord:showEntry,richText,initMentionEditor,setMentionValue,getMentionValue,status});
 
   function characterGroupOrder(){
@@ -421,6 +421,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     else if(kind==="scenes")scenes.refresh();
     else if(load&&kind!=="characters"&&!pending[kind])refresh(kind);
     if(load&&kind==="industries"&&!list.factions&&!pending.factions)refresh("factions");
+    if(load&&kind==="industries")scenes.load();
     return true;
   }
   function refresh(kind,{keepCachedOnError=false}={}){
@@ -759,6 +760,43 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       else renderEntry(kind,record,dialog.querySelector(".dialog-body"),false);
     });
   }
+  const industrySceneRecords=new WeakMap();
+  function openIndustrySceneEditor(record){
+    const affiliation=resolveIndustryFaction(list.factions||[],display(record.owner))?.name||"";
+    return scenes.openIndustryEditor({...record,location:display(record.location),affiliation,branches:industryBranches(record).map(b=>({...b,location:display(b.location)}))});
+  }
+  function drawIndustrySceneSection(host){
+    const record=industrySceneRecords.get(host);if(!record)return;
+    const scene=scenes.forIndustry(record.id),photos=scene?.photos||[],editable=canEdit();
+    host.replaceChildren();host.hidden=!editable&&!photos.length;
+    const heading=node("div","industry-scene-heading");
+    heading.append(node("h3","","場景照片"+(photos.length?"（"+photos.length+" 張）":"")));
+    if(editable)heading.append(btn(scene?"編輯場景照片":"＋ 添加場景照片","button button-outline",()=>openIndustrySceneEditor(record)));
+    host.append(heading);
+    if(photos.length){
+      const gallery=node("div","industry-scene-gallery");
+      photos.forEach((photo,i)=>{
+        const thumb=btn("","industry-scene-thumb",()=>scenes.openViewer(scene,i));
+        thumb.setAttribute("aria-label","查看場景照片 "+(i+1));thumb.setAttribute("aria-haspopup","dialog");
+        const img=node("img");img.src=photo.url;img.alt=record.name+" 場景 "+(i+1);img.loading="lazy";img.draggable=false;
+        thumb.append(img);gallery.append(thumb);
+      });
+      host.append(gallery);
+    }else if(editable)host.append(node("p","record-meta","場景照片與場景圖鑑共用。"));
+  }
+  function refreshIndustrySceneSections(){
+    for(const host of document.querySelectorAll(".industry-scene-section[data-industry-id]"))drawIndustrySceneSection(host);
+  }
+  function appendIndustrySceneSection(root,record){
+    const host=node("section","section-block industry-scene-section");root.append(host);
+    if(!record?.id){
+      const heading=node("div","industry-scene-heading"),saveAndAdd=node("button","button button-outline","儲存並添加場景照片");
+      saveAndAdd.type="submit";saveAndAdd.dataset.addIndustryScene="true";heading.append(node("h3","","場景照片"),saveAndAdd);host.append(heading);return host;
+    }
+    host.dataset.industryId=record.id;industrySceneRecords.set(host,record);drawIndustrySceneSection(host);
+    scenes.load().then(ok=>{if(host.isConnected){drawIndustrySceneSection(host);if(!ok&&canEdit())host.append(node("p","record-meta","場景資料暫時無法載入。"));}});
+    return host;
+  }
   function renderEntry(kind,record,container,inline){
     const dialog=inline?null:container.closest("dialog");
     if(inline){detailGeneration++;commentField=null;commentBusy=false;}
@@ -816,6 +854,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       }
       appendEditActions();
       section(root,"詳細介紹",record.intro);
+      appendIndustrySceneSection(root,record);
     }else{
       meta(root,[["地點",record.location],["涉及人物",autoLeaderMentions(record.people,characters())]]);
       if(showArchiveField(record.relatedEvents,canEdit())){
@@ -1016,6 +1055,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       const branchHost=node("div");
       basic.after(branchHost);
       branchEditor=createIndustryBranchEditor({container:branchHost,form:entryForm,branches:industryBranches(record),locations:()=>locationSuggestions(map.directory())});
+      appendIndustrySceneSection(root,record);
     }
     mountEditorTextTabs(entryForm,ARCHIVE_TEXT_TABS[kind]);
     baseline=signature();
@@ -1040,7 +1080,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   entryForm.addEventListener("submit",async e=>{
     e.preventDefault();if(busy||!canEdit()||!editingKind)return;
     busy=true;$("saveEntry").disabled=true;formStatus("正在儲存…");
-    const kind=editingKind,body=editorValues(kind);
+    const kind=editingKind,body=editorValues(kind),addIndustryScene=kind==="industries"&&e.submitter?.dataset.addIndustryScene==="true";
     if(kind==="industries")body.branches=JSON.parse(body.branches);
     if(kind==="factions"){body.leader=autoLeaderMentions(body.leader,characters());if(emblemChange!==undefined)body.emblem=emblemChange;}
     if(editing){body.id=editing.id;if(kind==="events"&&editing.sortTime)body.sortTime=editing.sortTime;if(kind==="factions")for(const key of ["size","scope","members"])if(Object.hasOwn(editing,key))body[key]=editing[key];}
@@ -1069,6 +1109,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       }
       render();entryDialog.close();
       editing=null;editingKind=null;baseline="";
+      if(kind==="industries"){if(addIndustryScene)await openIndustrySceneEditor(updated);else scenes.refresh();}
 
     }
     catch(err){formStatus(err.message,true);if(err.status===401)onUnauthorized();}

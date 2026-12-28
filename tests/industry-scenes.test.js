@@ -1,0 +1,53 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {readFileSync} from "node:fs";
+import worker from "../src/worker.js";
+class D1 {
+  constructor(){this.db=new DatabaseSync(":memory:");this.db.exec("PRAGMA foreign_keys=ON");this.db.exec(readFileSync(new URL("../migrations/0001_archive.sql",import.meta.url),"utf8"));}
+  prepare(sql){const db=this.db,build=(params=[])=>({bind:(...ps)=>build(ps),first:async()=>db.prepare(sql).get(...params)??null,all:async()=>({results:db.prepare(sql).all(...params)}),run:async()=>db.prepare(sql).run(...params)});return build();}
+  async batch(stmts){this.db.exec("BEGIN");try{const results=[];for(const s of stmts)results.push(await s.all());this.db.exec("COMMIT");return results;}catch(e){this.db.exec("ROLLBACK");throw e;}}
+}
+async function setup(){
+  const env={DB:new D1(),EDIT_PASSWORD:crypto.randomUUID(),SESSION_SECRET:crypto.randomUUID()+crypto.randomUUID(),ASSETS:{fetch:async()=>new Response("static")}};
+  const origin="https://archive.example";let cookie="";
+  async function request(path,method="GET",body){
+    const headers={"Origin":origin,"X-Archive-Client":"1","CF-Connecting-IP":"192.0.2.2",Cookie:cookie};
+    if(body!==undefined)headers["Content-Type"]="application/json";
+    return worker.fetch(new Request(origin+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}),env);
+  }
+  const login=await request("/api/login","POST",{password:env.EDIT_PASSWORD});assert.equal(login.status,200);cookie=login.headers.get("set-cookie").split(";")[0];return request;
+}
+const newIndustry=(name)=>({name,location:"臨港市・月灣"});
+const newScene=(name)=>({name,location:"臨港市・月灣"});
+async function create(request,path,body){const r=await request(path,"POST",body);assert.equal(r.status,201,await r.clone().text());return (await r.json()).id;}
+async function scenes(request){return (await (await request("/api/scenes")).json()).entries;}
+test("industry and scene use one shared photo record, including automatic matching and renames",async()=>{
+  const req=await setup();
+  const industryId=await create(req,"/api/industries",newIndustry("VANTA"));
+  const stage=await (await req("/api/scenes/photos/stage","POST",{mime:"image/webp",data:btoa("RIFFxxxxWEBPxxxxxxx")})).json();
+  const sceneId=await create(req,"/api/scenes",{scene:newScene("VANTA"),photos:[{stageId:stage.stageId,caption:"入口"}]});
+  let scene=(await scenes(req))[0];assert.equal(scene.industryId,industryId);
+  const photo=scene.photos[0];assert.equal(photo.caption,"入口");assert.equal((await req(photo.url)).status,200);
+  // Saving from the industry side updates exactly the same scene and photo.
+  assert.equal((await req("/api/scenes","POST",{scene:{...newScene("VANTA"),id:sceneId,industryId},photos:[{id:photo.id,caption:"更新入口"}]})).status,200);
+  assert.equal((await req("/api/industries","POST",{...newIndustry("VANTA 新名"),id:industryId})).status,200);
+  assert.equal((await req("/api/scenes","POST",{scene:{...newScene("VANTA 場景新名"),id:sceneId},photos:[{id:photo.id}]})).status,200);
+  scene=(await scenes(req))[0];assert.equal(scene.industryId,industryId);assert.equal(scene.photos[0].id,photo.id);assert.equal(scene.photos[0].caption,"更新入口");
+  assert.equal((await req("/api/industries/"+industryId,"DELETE")).status,200);
+  scene=(await scenes(req))[0];assert.equal(scene.industryId,null);assert.equal(scene.photos[0].id,photo.id);
+});
+test("explicit industry upload creates one scene; ambiguous names are not linked automatically",async()=>{
+  const req=await setup();
+  const a=await create(req,"/api/industries",newIndustry("同名"));
+  const b=await create(req,"/api/industries",newIndustry("同名"));
+  const id=await create(req,"/api/scenes",{scene:newScene("同名"),photos:[]});
+  assert.equal((await scenes(req))[0].industryId,null);
+  const linked=await req("/api/scenes","POST",{scene:{...newScene("同名"),id,industryId:a},photos:[]});assert.equal(linked.status,200);
+  assert.equal((await req("/api/scenes","POST",{scene:{...newScene("第二個場景"),industryId:a},photos:[]})).status,409);
+  assert.equal((await req("/api/scenes","POST",{scene:{...newScene("同名"),id,industryId:b},photos:[]})).status,409);
+  const second=await create(req,"/api/scenes",{scene:{...newScene("第二個場景"),industryId:b},photos:[]});
+  assert.equal((await scenes(req)).find(s=>s.id===second).industryId,b);
+  assert.equal((await req("/api/scenes/"+second,"DELETE")).status,200);
+  const industries=(await (await req("/api/industries")).json()).entries;assert.equal(industries.length,2);
+});

@@ -61,10 +61,10 @@ export function shouldPageScenePhoto(event,viewer){
   const vertical=Math.abs(event.deltaY)>=Math.abs(event.deltaX);
   return !vertical||viewer.scrollHeight<=viewer.clientHeight+2;
 }
-export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),getRegionOrder=()=>regionDirectoryOrder(MAP_SEEDS),loadMapDirectory=async()=>{},lookupFaction=async()=>undefined,openFaction=()=>{}}){
+export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),getRegionOrder=()=>regionDirectoryOrder(MAP_SEEDS),loadMapDirectory=async()=>{},lookupFaction=async()=>undefined,openFaction=()=>{},onChange=()=>{}}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
   let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,index=0,grouping="faction",orderDraft=null;
-  let affiliationNames=[];
+  let affiliationNames=[],editingIndustryId=null;
   const groupsFor=(records,dimension)=>groupScenes(records,dimension,dimension==="faction"?affiliationNames:getRegionOrder());
   const sceneLocations=()=>[...getLocations(),...(entries||[]).flatMap(e=>[e.location,...industryBranches(e).map(b=>b.location)]).filter(Boolean).map(sceneLocation)];
   const locationPicker=attachSuggestedInput(form.elements.location,sceneLocations,{label:"所在地"});
@@ -163,7 +163,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   }
   async function refresh(){
     if(pending)return pending;
-    error="";pending=(async()=>{try{const [data]=await Promise.all([api("/api/scenes"),loadAffiliations().then(names=>{affiliationNames=names;affiliationPicker.refresh();}).catch(()=>{}),loadMapDirectory().catch(()=>{})]);entries=Array.isArray(data.entries)?data.entries:[];}catch(e){error=e.message;}finally{pending=null;render();}})();
+    error="";pending=(async()=>{try{const [data]=await Promise.all([api("/api/scenes"),loadAffiliations().then(names=>{affiliationNames=names;affiliationPicker.refresh();}).catch(()=>{}),loadMapDirectory().catch(()=>{})]);entries=Array.isArray(data.entries)?data.entries:[];}catch(e){error=e.message;}finally{pending=null;render();onChange();}})();
     render();return pending;
   }
   function renderDrafts(){
@@ -180,18 +180,19 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     });
   }
   let sceneDraft=null;
-  function openEditor(record=null){
-    if(!canEdit()||busy)return;
+  function openEditor(record=null,industry=null){
+    if(!canEdit()||busy||editor.open)return;
     if(orderDraft){status("請先儲存或取消名錄排序。",true);return;}
     sceneDraft?.close();sceneDraft=null;
-    editing=record;drafts=(record?.photos||[]).map(p=>({...p}));form.reset();
-    form.elements.name.value=record?.name||"";form.elements.location.value=record?.location||"";form.elements.affiliation.value=record?.affiliation||"";branchEditor.write(industryBranches(record));
+    editing=record;editingIndustryId=industry?.id||record?.industryId||null;drafts=(record?.photos||[]).map(p=>({...p}));form.reset();
+    const source=record||industry;
+    form.elements.name.value=source?.name||"";form.elements.location.value=source?.location||"";form.elements.affiliation.value=source?.affiliation||"";branchEditor.write(industryBranches(source));
     $("sceneEditorTitle").textContent=record?"編輯場景":"新增場景";$("deleteScene").hidden=!record;formStatus("");
     locationPicker.close();affiliationPicker.close();
     loadAffiliations().then(names=>{affiliationNames=names;affiliationPicker.refresh();}).catch(()=>{});
     renderDrafts();baseline=signature();
     const readCaptions=()=>JSON.stringify(Object.fromEntries(drafts.filter(p=>p.id).map(p=>[p.id,p.caption||""]).sort(([a],[b])=>a.localeCompare(b))));
-    sceneDraft=bindTextDraft({form,key:draftKey("scenes",record?.id||null),
+    sceneDraft=bindTextDraft({form,key:draftKey("scenes",record?.id||(industry?"industry-"+industry.id:null)),
       read:()=>({name:form.elements.name.value,location:form.elements.location.value,affiliation:form.elements.affiliation.value,branches:JSON.stringify(branchEditor.read()),photoCaptions:readCaptions()}),
       write:values=>{
         form.elements.name.value=values.name;form.elements.location.value=values.location;form.elements.affiliation.value=values.affiliation||"";
@@ -224,6 +225,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     if(!scene.name||!form.elements.location.value.trim()){formStatus("請填寫場景名稱與所在地。");return;}
     if(drafts.length>SCENE_PHOTO_LIMIT){formStatus("每個場景最多 8 張照片，請先移除多餘照片。");return;}
     if(editing)scene.id=editing.id;
+    if(editingIndustryId)scene.industryId=editingIndustryId;
     lock(true);formStatus("正在儲存場景…");
     try{
       const photos=[];
@@ -240,7 +242,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     try{await api("/api/scenes/"+editing.id,{method:"DELETE"});sceneDraft?.complete();sceneDraft=null;await refresh();editor.close();status("場景已刪除。");}
     catch(e){handleError(e);}finally{lock(false);renderDrafts();}
   });
-  editor.addEventListener("close",()=>{if(!editor.open){sceneDraft?.close();sceneDraft=null;drafts=[];editing=null;}});
+  editor.addEventListener("close",()=>{if(!editor.open){sceneDraft?.close();sceneDraft=null;drafts=[];editing=null;editingIndustryId=null;}});
   const pager=createWheelPager(step);
   function updateViewer(){
     const photos=viewRecord.photos||[],p=photos[index];$("sceneViewerTitle").textContent=viewRecord.name;$("sceneViewerLocation").textContent=sceneLocation(viewRecord.location);
@@ -256,8 +258,8 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     selectSceneThumbnail($("sceneThumbnails"),index);
     $("sceneDownload").href=p.downloadUrl;$("scenePrev").hidden=$("sceneNext").hidden=photos.length<2;
   }
-  function openViewer(record){
-    viewRecord=record;index=0;pager.reset();$("sceneViewerEdit").hidden=!canEdit();
+  function openViewer(record,initialIndex=0){
+    viewRecord=record;index=wrapPhotoIndex(initialIndex,0,(record.photos||[]).length);pager.reset();$("sceneViewerEdit").hidden=!canEdit();
     const affiliation=String(record.affiliation||"").trim();$("sceneViewerAffiliation").hidden=!affiliation;
     renderSceneAffiliation($("sceneViewerAffiliationValue"),affiliation,lookupFaction,openFaction);
     const branches=industryBranches(record),branchList=$("sceneViewerBranchList");branchList.replaceChildren();$("sceneViewerBranches").hidden=!branches.length;
@@ -272,5 +274,13 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   $("scenePrev").addEventListener("click",()=>step(-1));$("sceneNext").addEventListener("click",()=>step(1));
   viewer.addEventListener("wheel",e=>{if(viewRecord?.photos?.length>1&&shouldPageScenePhoto(e,viewer))pager.handle(e);},{passive:false});
   viewer.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();step(e.key==="ArrowLeft"?-1:1);}});
-  return {render,refresh,openEditor,mayClose,cancelAction,closeOrder};
+  const forIndustry=id=>(entries||[]).find(scene=>scene.industryId===id);
+  async function load(){if(entries===null||error)await refresh();return !error&&entries!==null;}
+  async function openIndustryEditor(industry){
+    if(!canEdit())return;
+    await refresh();
+    if(error||entries===null){status("場景資料無法載入，請重新整理後再試。",true);return;}
+    openEditor(forIndustry(industry.id)||null,industry);
+  }
+  return {render,refresh,load,forIndustry,openIndustryEditor,openEditor,openViewer,mayClose,cancelAction,closeOrder};
 }
