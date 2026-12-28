@@ -36,9 +36,9 @@ test("Markdown heading colors are distinct from archive field headings and body 
   assert.match(css,/\.rich-text h3\.rich-line,\.rich-text h4\.rich-line,\.rich-text h5\.rich-line\{[^}]*color:var\(--markdown-heading\)/);
   assert.match(css,/\.section-block h3\{[^}]*color:var\(--gold2\)/);
   assert.match(css,/\.rich-text\{[^}]*color:#d0d9dd/);
-  assert.match(css,/--markdown-heading:#fff3df;--mention:#91c6e5;/);
-  assert.match(css,/--quote:var\(--mention\);--quote-border:var\(--mention\)/);
+  assert.match(css,/--markdown-heading:#f1f2ef;--mention:#b0cad9;/);
+  assert.match(css,/--quote:#b7c3ca;--quote-border:#657982/);
   assert.match(css,/\.character-mention\{[^}]*color:var\(--mention\)/);
   assert.match(css,/\.character-mention:hover,\.character-mention:focus-visible\{[^}]*color:var\(--mention-hover\)/);
-  assert.match(css,/\.rich-text blockquote\.rich-line\{[^}]*border-left:3px solid var\(--quote-border\);[^}]*color:var\(--quote\)/);
+  assert.match(css,/\.rich-text blockquote\.rich-line\{[^}]*border-left:2px solid var\(--quote-border\);[^}]*color:var\(--quote\)/);
 });
