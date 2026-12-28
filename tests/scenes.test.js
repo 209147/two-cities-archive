@@ -199,4 +199,5 @@ test("scene file heading links to its stable industry association and ignores st
   assert.match(scene,/<h2>場景檔案<\/h2>/);
   assert.match(scene,/<h3 class="entry-name" id="sceneViewerTitle">/);
   assert.match(css,/\.scene-viewer-image\{[^}]*height:min\(calc\(\(100cqw - 76px\) \* \.6125\)/);
+  assert.match(css,/\.scene-viewer>\.dialog-body>\.scene-viewer-image\{flex-shrink:1;min-height:120px/);
 });
