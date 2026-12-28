@@ -159,3 +159,13 @@ test("scene viewer keeps the bottom count hidden while retaining thumbnail selec
   assert.match(js,/\$\("sceneViewerCount"\).parentElement.hidden=true/);
   assert.match(js,/selectSceneThumbnail\(\$\("sceneThumbnails"\),index\)/);
 });
+
+test("scene and character viewers use the same dark surface with no inset scene image frame",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(css,/\.lightbox,\.scene-viewer\{background:#091016\}/);
+  assert.match(css,/\.scene-viewer>\.dialog-body\{[^}]*background:inherit;padding:12px/);
+  assert.match(css,/\.scene-viewer-image\{[^}]*background:transparent;border-radius:0/);
+  assert.match(css,/\.scene-viewer-caption\{[^}]*background:transparent/);
+  assert.match(css,/#sceneThumbnails\{[^}]*border-top:1px solid var\(--border\)/);
+});
