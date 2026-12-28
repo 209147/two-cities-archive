@@ -141,7 +141,7 @@ test("scene viewer reserves fixed side arrow columns and scrolls sixteen thumbna
   assert.match(css,/\.scene-viewer-image\{[^}]*grid-template-columns:30px minmax\(0,1fr\) 30px;[^}]*flex:0 0 auto;min-height:0/);
   assert.match(css,/\.scene-viewer-image img\{grid-column:2;grid-row:1;[^}]*height:100%;[^}]*object-fit:contain/);
   assert.match(css,/\.scene-viewer\{[^}]*max-height:90dvh;overflow:hidden/);
-  assert.match(css,/\.scene-viewer-caption-slot\{height:40px;[^}]*overflow-y:auto/);
+  assert.match(css,/\.scene-viewer-caption-slot\{height:48px;[^}]*overflow-y:auto/);
   assert.match(css,/#sceneThumbnails\{[^}]*flex-wrap:nowrap;overflow-x:auto/);
   const children=Array.from({length:16},(_,i)=>({setAttribute(){},getBoundingClientRect(){return {left:i*100,right:i*100+80};}}));
   const strip={children,clientWidth:300,scrollLeft:0,getBoundingClientRect(){return {left:0,right:300};}};
@@ -164,18 +164,22 @@ test("scene and character viewers use the same dark surface with no inset scene 
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.match(css,/\.lightbox,\.scene-viewer\{background:#091016\}/);
-  assert.match(css,/\.scene-viewer>\.dialog-body\{[^}]*background:inherit;padding:12px;container-type:inline-size/);
+  assert.match(css,/\.scene-viewer>\.dialog-body\{[^}]*background:inherit;padding:18px 20px;container-type:inline-size/);
   assert.match(css,/\.scene-viewer-image\{[^}]*background:transparent;border-radius:0/);
   assert.match(css,/\.scene-viewer-caption\{[^}]*background:transparent/);
   assert.match(css,/#sceneThumbnails\{[^}]*border-top:1px solid var\(--border\)/);
 });
 
-test("scene photo metadata and plain caption are centered without quotation styling",async()=>{
+test("scene photo heading, metadata and plain caption align left with comfortable spacing",async()=>{
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(css,/\.scene-viewer-meta\{[^}]*justify-content:center;[^}]*text-align:center/);
-  assert.match(css,/\.scene-viewer-meta-item\{[^}]*justify-content:center/);
-  assert.match(css,/\.scene-viewer-caption\{[^}]*border:0;background:transparent;[^}]*text-align:center/);
+  assert.match(css,/\.scene-viewer-heading\{text-align:left;padding:0 0 12px/);
+  assert.match(css,/\.scene-viewer\{[^}]*height:fit-content;[^}]*max-height:90dvh/);
+  assert.match(css,/\.scene-viewer>\.dialog-body\{[^}]*flex:0 1 auto/);
+  assert.match(css,/\.scene-viewer-image\{margin:16px 0/);
+  assert.match(css,/\.scene-viewer-meta\{[^}]*justify-content:flex-start;[^}]*text-align:left/);
+  assert.match(css,/\.scene-viewer-meta-item\{[^}]*justify-content:flex-start/);
+  assert.match(css,/\.scene-viewer-caption\{[^}]*border:0;background:transparent;[^}]*text-align:left/);
 });
 
 test("scene file heading links to its stable industry association and ignores stale title loads",async()=>{
