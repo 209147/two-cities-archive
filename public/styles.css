@@ -22,15 +22,14 @@ textarea[name="persona"]{height:40px;min-height:40px;line-height:1.4;padding:9px
 /* Both photo uploads use the same compact, horizontal button layout. */
 .upload-area,.gif-upload{min-height:58px;display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;align-items:center;gap:8px;padding:14px 12px}.upload-area .upload-plus,.gif-upload .upload-plus{font-size:20px}
 
-/* Quiet slate scrollbars, with no visible track or arrows. */
-*{scrollbar-width:thin;scrollbar-color:#465965 transparent}
+/* Unified archive scrollbars: muted gold thumb on a deep blue-black track. */
+*{scrollbar-width:thin;scrollbar-color:#988566 #14212a}
 @supports selector(::-webkit-scrollbar){
- *{scrollbar-width:auto;scrollbar-color:auto}
  ::-webkit-scrollbar{width:6px;height:6px}
- ::-webkit-scrollbar-track{background:transparent}
- ::-webkit-scrollbar-thumb{background:#465965;border-radius:8px}
- ::-webkit-scrollbar-thumb:hover,::-webkit-scrollbar-thumb:active{background:#647782}
- ::-webkit-scrollbar-corner{background:transparent}
+ ::-webkit-scrollbar-track{background:#14212a;border-radius:8px}
+ ::-webkit-scrollbar-thumb{background:#988566;border-radius:8px}
+ ::-webkit-scrollbar-thumb:hover,::-webkit-scrollbar-thumb:active{background:#c4ad86}
+ ::-webkit-scrollbar-corner{background:#14212a}
  ::-webkit-scrollbar-button{display:none;width:0;height:0}
 }
 
@@ -245,7 +244,7 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .inline-event-main{min-width:0}
 .inline-event .event-comments{display:flex;flex-direction:column;min-width:0;min-height:0;align-self:start;margin:0;padding:0 0 0 20px;border-top:0;border-left:1px solid var(--border);max-height:min(600px,calc(100vh - 64px));max-height:min(600px,calc(100dvh - 64px));overflow-y:auto;overscroll-behavior:contain}
 .inline-event .event-comments h3{margin-top:0;flex:none}
-.inline-event .comment-list{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;align-content:start;grid-auto-rows:max-content;scrollbar-width:thin;scrollbar-color:#62717a transparent}
+.inline-event .comment-list{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;align-content:start;grid-auto-rows:max-content;scrollbar-width:thin;scrollbar-color:#988566 #14212a}
 .inline-event .comment-form{flex:none}
 .inline-event .comment-form textarea{min-height:90px;max-height:120px;resize:vertical}
 @media(max-width:760px){.inline-event,.inline-event.has-comments{grid-template-columns:1fr;gap:18px}.inline-event .event-comments{border-left:0;border-top:1px solid var(--border);padding:16px 0 0}.inline-entry{padding:16px}}
@@ -907,3 +906,15 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .scene-industry-link{font:inherit;letter-spacing:inherit;line-height:inherit;color:inherit;text-decoration-color:var(--gold);text-underline-offset:5px}
 .scene-industry-link:hover,.scene-industry-link:focus-visible{color:var(--gold2);text-underline-offset:5px}
 .scene-viewer-description{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;margin-top:7px}
+
+/* Photo sorting: touch handle leaves the rest of the card scrollable and editable. */
+.photo-sort-tile{position:relative;transition:border-color .15s,box-shadow .15s,opacity .15s}
+.photo-sort-handle{position:absolute;z-index:1;top:6px;right:6px;width:30px;height:30px;display:grid;place-items:center;border:1px solid #a69373;border-radius:5px;background:#111b24e6;color:var(--gold2);padding:0;cursor:grab;touch-action:none;user-select:none}
+.photo-sort-handle::before{content:"";width:12px;height:18px;background:radial-gradient(circle,currentColor 1.5px,transparent 2px) 0 0/6px 6px}
+.photo-sort-handle:disabled{visibility:hidden}
+.photo-sort-handle:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+@media(hover:hover) and (pointer:fine){.photo-sort-preview{cursor:grab}.photo-sort-handle:hover{background:#26333c}}
+.photo-sort-active,.photo-sort-active .photo-sort-preview,.photo-sort-active .photo-sort-handle{cursor:grabbing;user-select:none}
+.photo-sort-dragging{opacity:.5;box-shadow:0 0 0 1px var(--gold)}
+.photo-sort-target{border-color:var(--gold2);box-shadow:0 0 0 2px var(--gold2)}
+@media(pointer:coarse){.photo-sort-handle{width:38px;height:38px}}

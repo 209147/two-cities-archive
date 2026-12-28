@@ -1,3 +1,4 @@
+import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {mountEditorTextTabs,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20261228-editor-text-tabs";
 import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
 import {attachSuggestedInput} from "./suggestion-input.js?v=20261228-picker-scroll";
@@ -13,7 +14,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261229-scene-intro";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261229-photo-drag";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -420,9 +421,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       const adjust=button(i===0?"封面 · 調整取景":"調整取景","cover-label cover-adjust"+(i===0?"":" photo-adjust-secondary"),()=>openCoverEditor(p,i));
       adjust.setAttribute("aria-label","調整第 "+(i+1)+" 張照片取景");tile.append(adjust);
       const tools=el("div","photo-tools");
-      const prev=button("←","",()=>movePhoto(i,-1));prev.disabled=i===0;prev.setAttribute("aria-label","向前移動照片");
-      const next=button("→","",()=>movePhoto(i,1));next.disabled=i===state.photos.length-1;next.setAttribute("aria-label","向後移動照片");
-      tools.append(prev,next,button("移除","",()=>{state.photos.splice(i,1);renderPhotos();}));tile.append(tools);list.append(tile);
+      tools.append(button("移除","",()=>{state.photos.splice(i,1);renderPhotos();}));tile.append(tools);list.append(tile);
+      attachPhotoSort({list,tile,preview:crop,index:i,records:state.photos,render:renderPhotos,canSort:()=>!state.saving&&!state.uploading});
     });
   }
   function updateCoverPreview(){
@@ -466,10 +466,9 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       const tile=el("div","photo-tile"),img=el("img");
       img.src=p.data?"data:image/gif;base64,"+p.data:safePhotoUrl(p.url);img.alt="人素照片 "+(i+1);tile.append(img,el("div","cover-label","人素照片 "+(i+1)));
       const tools=el("div","photo-tools");
-      const move=delta=>{const j=i+delta;if(j<0||j>=state.gifs.length)return;[state.gifs[i],state.gifs[j]]=[state.gifs[j],state.gifs[i]];renderGif();};
-      const prev=button("←","",()=>move(-1)),next=button("→","",()=>move(1));prev.disabled=i===0;next.disabled=i===state.gifs.length-1;prev.setAttribute("aria-label","向前移動人素照片");next.setAttribute("aria-label","向後移動人素照片");
-      tools.append(prev,next,button("移除","",()=>{state.gifs.splice(i,1);renderGif();}));
+      tools.append(button("移除","",()=>{state.gifs.splice(i,1);renderGif();}));
       tile.append(tools);list.append(tile);
+      attachPhotoSort({list,tile,preview:img,index:i,records:state.gifs,render:renderGif,canSort:()=>!state.saving&&!state.uploading});
     });
   }
   async function uploadGif(files){
@@ -494,9 +493,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
         }catch(e){errors.push(file.name+"："+e.message);}
       }
       renderGif();formStatus(errors.length?errors.join("\n"):"人素照片已準備完成，請儲存人物。",errors.length>0);
-    }finally{state.uploading=false;$("saveCharacter").disabled=false;}
+    }finally{state.uploading=false;$("saveCharacter").disabled=false;renderGif();}
   }
-  function movePhoto(i,delta){const j=i+delta;if(j<0||j>=state.photos.length)return;[state.photos[i],state.photos[j]]=[state.photos[j],state.photos[i]];renderPhotos();}
   async function loadImage(file){
     const url=URL.createObjectURL(file);
     try{const img=new Image();img.src=url;await img.decode();return img;}
@@ -522,7 +520,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     state.uploading=true;$("saveCharacter").disabled=true;formStatus("正在處理照片…");const errors=[];
     for(const file of [...files].slice(0,room)){try{state.photos.push(await compress(file));renderPhotos();}catch(e){errors.push(file.name+"："+e.message);}}
     if(files.length>room)errors.push("已達 12 張照片上限，部分照片未加入。");
-    state.uploading=false;$("saveCharacter").disabled=false;formStatus(errors.length?errors.join("\n"):"照片已準備完成，請儲存人物。",errors.length>0);
+    state.uploading=false;$("saveCharacter").disabled=false;renderPhotos();formStatus(errors.length?errors.join("\n"):"照片已準備完成，請儲存人物。",errors.length>0);
   }
   async function save(e){
     e.preventDefault();if(state.uploading||state.saving)return;

@@ -3,7 +3,7 @@ import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocat
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-picker-scroll";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-scene-intro";
+import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-photo-drag";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261228-picker-scroll";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
@@ -809,8 +809,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       heading.append(node("h3","","場景照片"),count);
       input.type="file";input.accept="image/jpeg,image/png,image/webp";input.multiple=true;input.hidden=true;input.id="newIndustrySceneInput";
       upload.htmlFor=input.id;upload.append(node("span","upload-plus","＋"),node("span","","選擇照片"));
-      host.append(heading,node("div","photo-help","支援 JPG、PNG、WebP；照片於儲存產業時同步至場景圖鑑。"),list,upload,input);
-      const draw=()=>renderScenePhotoDrafts(list,count,drafts,busy,draw);
+      host.append(heading,node("div","photo-help","拖曳照片右上角調整順序；支援 JPG、PNG、WebP，儲存時同步至場景圖鑑。"),list,upload,input);
+      const draw=()=>renderScenePhotoDrafts(list,count,drafts,busy,draw,()=>!busy);
       input.addEventListener("change",async()=>{
         const files=[...input.files];input.value="";if(!files.length||busy)return;
         busy=true;$("saveEntry").disabled=true;input.disabled=true;draw();formStatus("正在處理照片…");
