@@ -557,6 +557,7 @@ async function ensureScenes(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_directory_order (dimension TEXT PRIMARY KEY, ids TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_affiliations (scene_id TEXT PRIMARY KEY REFERENCES scenes(id) ON DELETE CASCADE, affiliation TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS industry_scene_links (scene_id TEXT PRIMARY KEY REFERENCES scenes(id) ON DELETE CASCADE, industry_id TEXT NOT NULL UNIQUE REFERENCES industry_entries(id) ON DELETE CASCADE)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_descriptions (scene_id TEXT PRIMARY KEY REFERENCES scenes(id) ON DELETE CASCADE, description TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_branches (scene_id TEXT PRIMARY KEY REFERENCES scenes(id) ON DELETE CASCADE, branches TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS staged_scene_photos (id TEXT PRIMARY KEY,mime TEXT NOT NULL,payload TEXT NOT NULL,created_at INTEGER NOT NULL)")
   ]);
@@ -573,7 +574,7 @@ async function linkMatchingIndustryScenes(env){
 }
 async function listScenes(env){
   await ensureScenes(env);await linkMatchingIndustryScenes(env);
-  const entries=(await env.DB.prepare("SELECT s.id,s.name,s.location,s.created_at,COALESCE(a.affiliation,'') AS affiliation,COALESCE(b.branches,'[]') AS branches,l.industry_id AS industryId FROM scenes s LEFT JOIN scene_affiliations a ON a.scene_id=s.id LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN industry_scene_links l ON l.scene_id=s.id ORDER BY s.created_at,s.id").all()).results;
+  const entries=(await env.DB.prepare("SELECT s.id,s.name,s.location,s.created_at,COALESCE(a.affiliation,'') AS affiliation,COALESCE(b.branches,'[]') AS branches,COALESCE(d.description,'') AS description,l.industry_id AS industryId,COALESCE(json_extract(i.data,'$.type'),'') AS industryType FROM scenes s LEFT JOIN scene_affiliations a ON a.scene_id=s.id LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN scene_descriptions d ON d.scene_id=s.id LEFT JOIN industry_scene_links l ON l.scene_id=s.id LEFT JOIN industry_entries i ON i.id=l.industry_id ORDER BY s.created_at,s.id").all()).results;
   const photos=(await env.DB.prepare("SELECT p.id,p.scene_id,p.mime,COALESCE(c.caption,'') AS caption FROM scene_photos p LEFT JOIN scene_photo_captions c ON c.photo_id=p.id ORDER BY p.position,p.id").all()).results;
   const orders=(await env.DB.prepare("SELECT dimension,ids FROM scene_directory_order").all()).results;
   const ranks=orders.filter(row=>row.dimension!=="region-groups").map(row=>[row.dimension,new Map(JSON.parse(row.ids).map((id,i)=>[id,i]))]);
@@ -634,6 +635,8 @@ async function saveScene(req,env){
 async function prepareSceneWrite(env,body,newIndustryId=null){
   const scene=body?.scene;
   if(!scene||typeof scene.name!=="string"||typeof scene.location!=="string"||!scene.name.trim()||!scene.location.trim()||scene.name.length>120||scene.location.length>240||/[\r\n\x00-\x1f]/.test(scene.name+scene.location))fail(400,"請填寫場景名稱與所在地。");
+  const description=Object.hasOwn(scene,"description")?archiveText(scene.description,1000):undefined;
+  if(description!==undefined&&/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(description))fail(400,"簡介格式不正確。");
   const affiliation=Object.hasOwn(scene,"affiliation")?archiveText(scene.affiliation,240):undefined;
   if(affiliation!==undefined&&/[\r\n\x00-\x1f]/.test(affiliation))fail(400,"隸屬格式不正確。");
   let branches;
@@ -679,6 +682,10 @@ async function prepareSceneWrite(env,body,newIndustryId=null){
     if(affiliation)stmts.push(db.prepare("INSERT INTO scene_affiliations(scene_id,affiliation) VALUES(?,?) ON CONFLICT(scene_id) DO UPDATE SET affiliation=excluded.affiliation").bind(id,affiliation));
     else stmts.push(db.prepare("DELETE FROM scene_affiliations WHERE scene_id=?").bind(id));
   }
+  if(description!==undefined){
+    if(description)stmts.push(db.prepare("INSERT INTO scene_descriptions(scene_id,description) VALUES(?,?) ON CONFLICT(scene_id) DO UPDATE SET description=excluded.description").bind(id,description));
+    else stmts.push(db.prepare("DELETE FROM scene_descriptions WHERE scene_id=?").bind(id));
+  }
   if(branches!==undefined){
     if(branches.length)stmts.push(db.prepare("INSERT INTO scene_branches(scene_id,branches) VALUES(?,?) ON CONFLICT(scene_id) DO UPDATE SET branches=excluded.branches").bind(id,JSON.stringify(branches)));
     else stmts.push(db.prepare("DELETE FROM scene_branches WHERE scene_id=?").bind(id));
@@ -716,7 +723,7 @@ async function deleteScene(env,id){
   if(!UUID.test(id))fail(404,"場景不存在。");
   await ensureScenes(env);
   const photos=(await env.DB.prepare("SELECT id FROM scene_photos WHERE scene_id=? AND payload=''").bind(id).all()).results;
-  await env.DB.batch([env.DB.prepare("DELETE FROM scene_photos WHERE scene_id=?").bind(id),env.DB.prepare("DELETE FROM scene_affiliations WHERE scene_id=?").bind(id),env.DB.prepare("DELETE FROM scene_branches WHERE scene_id=?").bind(id),env.DB.prepare("DELETE FROM scenes WHERE id=?").bind(id)]);
+  await env.DB.batch([env.DB.prepare("DELETE FROM scene_photos WHERE scene_id=?").bind(id),env.DB.prepare("DELETE FROM scene_affiliations WHERE scene_id=?").bind(id),env.DB.prepare("DELETE FROM scene_branches WHERE scene_id=?").bind(id),env.DB.prepare("DELETE FROM scene_descriptions WHERE scene_id=?").bind(id),env.DB.prepare("DELETE FROM scenes WHERE id=?").bind(id)]);
   await removeMediaObjects(env,photos.map(p=>sceneKey(p.id)));
   return json({ok:true});
 }

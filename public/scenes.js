@@ -73,6 +73,7 @@ export async function renderSceneIndustryTitle(container,scene,lookupIndustry,op
   link.setAttribute("aria-label","查看產業 "+industry.name);link.setAttribute("aria-haspopup","dialog");
   link.addEventListener("click",()=>openIndustry(industry));container.replaceChildren(link);
 }
+export function sceneIntroduction(scene){return String(scene.description||"").trim()||String(scene.industryType||"").trim();}
 export function shouldPageScenePhoto(event,viewer){
   const vertical=Math.abs(event.deltaY)>=Math.abs(event.deltaX);
   return !vertical||viewer.scrollHeight<=viewer.clientHeight+2;
@@ -117,7 +118,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   const branchEditor=createIndustryBranchEditor({container:$("sceneBranches"),form,locations:sceneLocations});
   const affiliationPicker=attachSuggestedInput(form.elements.affiliation,()=>[...affiliationNames,...(entries||[]).map(e=>e.affiliation)],{label:"隸屬"});
   const collapsedGroups=new Set(),searchCollapsedGroups=new Set();let previousQuery="";
-  const signature=()=>JSON.stringify([form.elements.name.value,form.elements.location.value,form.elements.affiliation.value,branchEditor.read(),drafts.map(p=>[p.id||p.data,p.caption||""])]);
+  const signature=()=>JSON.stringify([form.elements.name.value,form.elements.location.value,form.elements.affiliation.value,form.elements.description.value,branchEditor.read(),drafts.map(p=>[p.id||p.data,p.caption||""])]);
   const formStatus=(msg)=>{$("sceneStatus").textContent=msg;};
   const lock=value=>{busy=value;[...form.querySelectorAll("button,input,textarea")].forEach(el=>el.disabled=value);if(!value)branchEditor.sync();};
   function handleError(e){formStatus(e.message);if(e.status===401){editor.close();onUnauthorized();}}
@@ -220,16 +221,16 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     sceneDraft?.close();sceneDraft=null;
     editing=record;editingIndustryId=industry?.id||record?.industryId||null;drafts=(record?.photos||[]).map(p=>({...p}));form.reset();
     const source=record||industry;
-    form.elements.name.value=source?.name||"";form.elements.location.value=source?.location||"";form.elements.affiliation.value=source?.affiliation||industry?.affiliation||"";branchEditor.write(industryBranches(source));
+    form.elements.name.value=source?.name||"";form.elements.location.value=source?.location||"";form.elements.affiliation.value=source?.affiliation||industry?.affiliation||"";form.elements.description.value=record?.description||"";form.elements.description.placeholder=record?.industryType||industry?.type||"選填；留空時自動帶入連結產業的類型";branchEditor.write(industryBranches(source));
     $("sceneEditorTitle").textContent=record?"編輯場景":"新增場景";$("deleteScene").hidden=!record;formStatus("");
     locationPicker.close();affiliationPicker.close();
     loadAffiliations().then(names=>{affiliationNames=sceneAffiliationOptions(names);affiliationPicker.refresh();}).catch(()=>{});
     renderDrafts();baseline=signature();
     const readCaptions=()=>JSON.stringify(Object.fromEntries(drafts.filter(p=>p.id).map(p=>[p.id,p.caption||""]).sort(([a],[b])=>a.localeCompare(b))));
     sceneDraft=bindTextDraft({form,key:draftKey("scenes",record?.id||(industry?"industry-"+industry.id:null)),
-      read:()=>({name:form.elements.name.value,location:form.elements.location.value,affiliation:form.elements.affiliation.value,branches:JSON.stringify(branchEditor.read()),photoCaptions:readCaptions()}),
+      read:()=>({name:form.elements.name.value,location:form.elements.location.value,affiliation:form.elements.affiliation.value,description:form.elements.description.value,branches:JSON.stringify(branchEditor.read()),photoCaptions:readCaptions()}),
       write:values=>{
-        form.elements.name.value=values.name;form.elements.location.value=values.location;form.elements.affiliation.value=values.affiliation||"";
+        form.elements.name.value=values.name;form.elements.location.value=values.location;form.elements.affiliation.value=values.affiliation||"";form.elements.description.value=values.description||"";
         try{branchEditor.write(JSON.parse(values.branches||"[]"));}catch{}
         try{const captions=JSON.parse(values.photoCaptions||"{}");for(const p of drafts)if(p.id&&typeof captions[p.id]==="string")p.caption=captions[p.id].slice(0,SCENE_CAPTION_LIMIT);}catch{}
         renderDrafts();
@@ -245,7 +246,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   });
   form.addEventListener("submit",async e=>{
     e.preventDefault();if(busy||!canEdit())return;
-    const scene={name:form.elements.name.value.trim(),location:sceneLocation(form.elements.location.value),affiliation:form.elements.affiliation.value.trim(),branches:branchEditor.read().map(b=>({name:b.name.trim(),location:b.location.trim()?sceneLocation(b.location):""}))};
+    const scene={name:form.elements.name.value.trim(),location:sceneLocation(form.elements.location.value),affiliation:form.elements.affiliation.value.trim(),description:form.elements.description.value.trim(),branches:branchEditor.read().map(b=>({name:b.name.trim(),location:b.location.trim()?sceneLocation(b.location):""}))};
     if(scene.branches.some(b=>!b.name||!b.location)){formStatus("請填寫分店／分部名稱與所在地。");return;}
     if(!scene.name||!form.elements.location.value.trim()){formStatus("請填寫場景名稱與所在地。");return;}
     if(drafts.length>SCENE_PHOTO_LIMIT){formStatus("每個場景最多 "+SCENE_PHOTO_LIMIT+" 張照片，請先移除多餘照片。");return;}
@@ -290,6 +291,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   function openViewer(record,initialIndex=0){
     viewRecord=record;index=wrapPhotoIndex(initialIndex,0,(record.photos||[]).length);pager.reset();$("sceneViewerEdit").hidden=!canEdit();
     renderSceneIndustryTitle($("sceneViewerTitle"),record,lookupIndustry,openIndustry);
+    const intro=$("sceneViewerDescription");intro.textContent=sceneIntroduction(record);intro.hidden=!intro.textContent;
     const affiliation=String(record.affiliation||"").trim();$("sceneViewerAffiliation").hidden=!affiliation;
     renderSceneAffiliation($("sceneViewerAffiliationValue"),affiliation,lookupFaction,openFaction);
     const branches=industryBranches(record),branchList=$("sceneViewerBranchList");branchList.replaceChildren();$("sceneViewerBranches").hidden=!branches.length;

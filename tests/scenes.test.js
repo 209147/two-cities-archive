@@ -170,7 +170,7 @@ test("scene and character viewers use the same dark surface with no inset scene 
   assert.match(css,/#sceneThumbnails\{[^}]*border-top:1px solid var\(--border\)/);
 });
 
-test("scene photo heading, metadata and plain caption align left with comfortable spacing",async()=>{
+test("scene heading and metadata align left while the plain photo caption is centered",async()=>{
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.match(css,/\.scene-viewer-heading\{text-align:left;padding:0 0 12px/);
@@ -179,7 +179,7 @@ test("scene photo heading, metadata and plain caption align left with comfortabl
   assert.match(css,/\.scene-viewer-image\{margin:16px 0/);
   assert.match(css,/\.scene-viewer-meta\{[^}]*justify-content:flex-start;[^}]*text-align:left/);
   assert.match(css,/\.scene-viewer-meta-item\{[^}]*justify-content:flex-start/);
-  assert.match(css,/\.scene-viewer-caption\{[^}]*border:0;background:transparent;[^}]*text-align:left/);
+  assert.match(css,/\.scene-viewer-caption\{[^}]*border:0;background:transparent;[^}]*text-align:center/);
 });
 
 test("scene file heading links to its stable industry association and ignores stale title loads",async()=>{
@@ -204,4 +204,17 @@ test("scene file heading links to its stable industry association and ignores st
   assert.match(scene,/<h3 class="entry-name" id="sceneViewerTitle">/);
   assert.match(css,/\.scene-viewer-image\{[^}]*height:min\(calc\(\(100cqw - 76px\) \* \.6125\)/);
   assert.match(css,/\.scene-viewer>\.dialog-body>\.scene-viewer-image\{flex-shrink:1;min-height:120px/);
+});
+
+test("scene intro prioritizes custom text and inherited industry type, and its link underline remains steady",async()=>{
+  const {sceneIntroduction}=await import("../public/scenes.js");
+  const {readFileSync}=await import("node:fs");
+  assert.equal(sceneIntroduction({description:" 自訂 ",industryType:"酒店"}),"自訂");
+  assert.equal(sceneIntroduction({description:" ",industryType:"酒店"}),"酒店");
+  assert.equal(sceneIntroduction({}),"");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  assert.match(css,/\.scene-industry-link:hover,\.scene-industry-link:focus-visible\{[^}]*text-underline-offset:5px/);
+  assert.match(html,/簡介<textarea name="description"/);
+  assert.match(html,/id="sceneViewerTitle"[^>]*><\/h3><p id="sceneViewerDescription"[^>]*><\/p><\/div><div class="scene-viewer-location scene-viewer-meta"/);
 });

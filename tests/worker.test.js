@@ -800,3 +800,30 @@ test("scene directory order is authenticated, validates complete lists and saves
   assert.deepEqual(records.find(e=>e.id===b).groupOrders,{faction:1,region:2});
   assert.deepEqual(records.find(e=>e.id===c).groupOrders,{faction:2,region:0});
 });
+
+test("scene introductions inherit live linked industry type until a custom introduction is saved",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const industry={name:"瀾庭",type:"高級酒店・精品旅宿"};
+  const created=await call(env,"/api/industries","POST",industry,cookie);
+  assert.equal(created.status,201);
+  const industryId=(await created.json()).id;
+  const scene={name:"瀾庭",location:"臨港市・月灣"};
+  const create=await call(env,"/api/scenes","POST",{scene,photos:[]},cookie);
+  assert.equal(create.status,201);
+  const {id}=await create.json();
+  const read=async()=> (await (await call(env,"/api/scenes")).json()).entries[0];
+  const save=description=>call(env,"/api/scenes","POST",{scene:{...scene,id,...(description===undefined?{}:{description})},photos:[]},cookie);
+  assert.equal((await read()).industryType,industry.type);
+  assert.equal((await read()).description,"");
+  assert.equal((await save(" 自訂簡介 ")).status,200);
+  assert.equal((await save()).status,200);
+  assert.equal((await read()).description,"自訂簡介");
+  assert.equal((await call(env,"/api/industries","POST",{...industry,id:industryId,type:"精品旅宿・宴會"},cookie)).status,200);
+  assert.equal((await read()).industryType,"精品旅宿・宴會");
+  assert.equal((await save("")).status,200);
+  assert.equal((await read()).description,"");
+  assert.equal((await save("x".repeat(1001))).status,400);
+  assert.equal((await save("獨立簡介")).status,200);
+  assert.equal((await call(env,"/api/scenes/"+id,"DELETE",undefined,cookie)).status,200);
+  assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM scene_descriptions").get().n,0);
+});

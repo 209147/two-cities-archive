@@ -737,7 +737,7 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .scene-caption-label{display:block;padding:9px 9px 0;font-size:12px;color:var(--muted)}
 .scene-caption-input{display:block;width:100%;min-height:60px;resize:vertical;margin-top:5px;padding:7px 8px;font-size:13px;line-height:1.5}
 .scene-viewer-caption-slot{height:48px;margin:0 0 10px;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
-.scene-viewer-caption{margin:0;padding:8px 0;border:0;background:transparent;color:var(--text);text-align:left;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.scene-viewer-caption{margin:0;padding:8px 0;border:0;background:transparent;color:var(--text);text-align:center;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
 .scene-viewer-caption[hidden]{display:none}
 @media(max-width:580px){.scene-thumbnails{flex-wrap:wrap}.scene-thumbnail{flex:0 1 calc((100% - 15px)/4)}.scene-caption-label{padding-inline:6px}}
 
@@ -897,4 +897,5 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 
 .scene-viewer-heading{text-align:left;padding:0 0 12px}
 .scene-industry-link{font:inherit;letter-spacing:inherit;line-height:inherit;color:inherit;text-decoration-color:var(--gold);text-underline-offset:5px}
-.scene-industry-link:hover{color:var(--gold2)}
+.scene-industry-link:hover,.scene-industry-link:focus-visible{color:var(--gold2);text-underline-offset:5px}
+.scene-viewer-description{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;margin-top:7px}
