@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#101a21">
 <title>雙城之下｜世界圖鑑</title>
 <link rel="stylesheet" href="./styles.css?v=20261229-overview-map-editor">
-<script type="module" src="./app.js?v=20261229-overview-map-editor"></script>
+<script type="module" src="./app.js?v=20261229-no-map-reset"></script>
 </head>
 <body spellcheck="false">
 <main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
@@ -145,7 +145,7 @@
 <dialog id="mapPlaceEditor" class="dialog archive-editor-dialog"><header class="dialog-header"><h2 id="mapPlaceEditorTitle">新增地點</h2><button class="icon-button" type="button" data-close="mapPlaceEditor" aria-label="取消編輯">×</button></header><div class="dialog-body" id="mapPlaceEditorBody"></div></dialog>
 <dialog id="mapArtEditor" class="dialog map-art-editor"><header class="dialog-header"><h2 id="mapArtTitle">編輯地圖</h2><button class="icon-button" type="button" data-close="mapArtEditor" aria-label="取消編輯">×</button></header>
 <form id="mapArtForm" class="dialog-body">
-<div class="map-art-toolbar"><label for="mapArtFile" class="button button-gold">選擇地圖圖片</label><input type="file" id="mapArtFile" accept="image/jpeg,image/png,image/webp" hidden><button type="button" id="mapArtReset" class="button button-outline">移除地圖</button></div>
+<div class="map-art-toolbar"><label for="mapArtFile" class="button button-gold">選擇地圖圖片</label><input type="file" id="mapArtFile" accept="image/jpeg,image/png,image/webp" hidden><button type="button" id="mapArtReset" class="button button-outline" hidden>移除地圖</button></div>
 <p class="photo-help">支援 JPG、PNG、WebP（30 MB 以下），大圖會自動調整。選擇行政區後點擊地圖定位，也可直接拖曳標記。</p>
 <div class="map-art-toolbar"><label>行政區 <select id="mapArtRegion"></select></label><button type="button" id="mapArtRemoveMarker" class="button button-outline">移除標記</button><small id="mapArtMarkerCount"></small></div>
 <div id="mapArtEmpty" class="map-unmapped">請先選擇地圖圖片。</div>

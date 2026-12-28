@@ -101,7 +101,7 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
   }
   function redraw(){
     stage.hidden=!source;$("mapArtEmpty").hidden=!!source;
-    $("mapArtReset").hidden=!source&&!existing;
+    $("mapArtReset").hidden=!!builtinArtwork(city)||(!source&&!existing);
     if(source){if(img.getAttribute("src")!==source)img.src=source;}
     else img.removeAttribute("src");
     updateOptions();drawMarkers();$("mapArtSave").disabled=busy||(!source&&!reset);
@@ -120,7 +120,7 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
     existing=override||null;draftImage=undefined;reset=false;drag=null;
     const legacy=isLegacyCityArtwork(city,existing),art=resolveCityArtwork(city,existing);source=art?.src||null;markers=((legacy?null:existing?.markers)??defaultCityMarkers(city)).filter(m=>regions.includes(m.name)).map(m=>({...m}));
     if(legacy){draftImage=null;reset=true;}
-    $("mapArtTitle").textContent=(overview?"全地圖":city)+" · 地圖編輯";$("mapArtReset").textContent=builtinArtwork(city)?"恢復預設地圖":"移除地圖";
+    $("mapArtTitle").textContent=(overview?"全地圖":city)+" · 地圖編輯";
     file.value="";say("");baseline=signature();redraw();openEditorAtTop(dialog);
   }
   function mayClose(){return !busy&&(signature()===baseline||confirm("地圖與標記尚未儲存，確定取消？"));}
@@ -138,7 +138,7 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
     catch(e){say(e.message);}finally{setBusy(false);}
   });
   $("mapArtReset").addEventListener("click",()=>{
-    if(busy||!confirm(builtinArtwork(city)?"確定恢復預設地圖與標記？按下儲存才會生效。":"確定移除地圖與標記？城市與行政區介紹不會刪除。"))return;
+    if(busy||builtinArtwork(city)||!confirm("確定移除地圖與標記？城市與行政區介紹不會刪除。"))return;
     draftImage=null;reset=true;source=builtinArtwork(city)?.src||null;markers=defaultCityMarkers(city).filter(p=>regions.includes(p.name));redraw();say("請按儲存套用變更。");
   });
   $("mapArtForm").addEventListener("submit",async e=>{
