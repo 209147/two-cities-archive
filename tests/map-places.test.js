@@ -124,5 +124,17 @@ test("city profile is appended after map and unmarked areas independently of art
   assert.doesNotMatch(render,/if\(!place\)return/);
   assert.match(source,/if\(!isCityProfile&&!showArchiveField\(value,canEdit\(\)\)\)continue/);
   assert.match(source,/if\(canEdit\(\)&&loaded\)detailActions.append\(button\("編輯"\+\(place.city\?"區域":"城市"\)/);
-  assert.match(source,/content.hidden=collapsedCities.has\(place.name\)/);
+  assert.doesNotMatch(source,/collapsedCities|button\("收合"/);
+  assert.match(source,/selectPlace\(area,\{toggle:true\}\)/);
+});
+
+test("three original cities have editable default introductions and landmarks without overwriting custom text",()=>{
+  for(const name of ["京川市","臨港市","青陵市"]){
+    const city=mapDirectory().find(p=>p.name===name&&!p.city);
+    assert.ok(city.intro.length>50&&city.details.length>50);
+    const empty=mapDirectory([{name,city:"",intro:"",details:" ",saved:true}]).find(p=>p.name===name&&!p.city);
+    assert.equal(empty.intro,city.intro);assert.equal(empty.details,city.details);
+    const custom=mapDirectory([{name,city:"",intro:"自訂城市介紹",details:"自訂地標",saved:true}]).find(p=>p.name===name&&!p.city);
+    assert.equal(custom.intro,"自訂城市介紹");assert.equal(custom.details,"自訂地標");
+  }
 });

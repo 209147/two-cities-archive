@@ -9,9 +9,15 @@ import {defaultMapZoom,installMapZoom} from "./map-zoom.js?v=20261227-map-readin
 // Coordinates are relative to the approved preview artwork, not real-world geography.
 const WIDTH=1619,HEIGHT=971;
 const cities=[
-  {name:"京川市",city:"",x:1004,y:205,bounds:[775,175,844,382]},
-  {name:"臨港市",city:"",x:1429,y:730,bounds:[690,550,929,380]},
-  {name:"青陵市",city:"",x:242,y:99,bounds:[12,50,790,448]}
+  {name:"京川市",city:"",x:1004,y:205,bounds:[775,175,844,382],
+    intro:"京川市是雙城的政治、金融與商業核心，匯聚政府機關、跨國企業、金融機構及豪門世家。城市以繁榮的商業經濟與高端服務產業聞名，政商人脈、資本與地方勢力在此交織，亦具備完善的教育、醫療、藝術及科技發展體系。",
+    details:"市中心以中城區的行政機關、金融大樓與企業總部為核心，東城區為繁華商業地帶；雲麓依山分布半山別墅與私人莊園，明溪聚集高等學府，景山以醫療設施聞名，白巷與新原則分別為藝術文化及科技發展區。"},
+  {name:"臨港市",city:"",x:1429,y:730,bounds:[690,550,929,380],
+    intro:"臨港市是雙城主要的海運貿易與交通門戶，以國際商港、航運物流、重工業及濱海娛樂產業聞名。港口經濟帶動商業發展，傳統地方商號、港口勢力與現代企業共同構成城市獨特的社會風貌。入夜後，濱海商圈的燈火與繁忙港區形成鮮明對比。",
+    details:"城市沿海發展，南埠坐擁國際商港，與遠津貨櫃物流中心及重港區的船舶修造、工業園區相互銜接；東岬設有臨港國際機場，月灣為濱海娛樂商圈，海晏分布海景住宅與遊艇設施，舊城區則保留傳統老街與市場。"},
+  {name:"青陵市",city:"",x:242,y:99,bounds:[12,50,790,448],
+    intro:"青陵市是一座具有深厚歷史與宗族文化的山地城市，以百年世家、傳統商號、茶產業及文化教育聞名。相較於京川的政商繁華與臨港的港口經濟，青陵更重視家族傳承、地方人脈與土地資源，傳統產業與現代商業並存，保有較為悠緩的生活步調。",
+    details:"城市環繞山林與丘陵發展，陵央為行政與商業核心，蒼梧分布世家祖宅及私人山林，辭寧保留歷史老街與百年商號。茗香盛產高山茶葉，棲霧以溫泉及山間度假設施聞名，文祥匯聚書院與藏書樓，落啼則為主要的實業發展區。"}
 ];
 const DISTRICT_DETAILS={
   "京川市":{
@@ -106,7 +112,8 @@ export function mapDirectory(saved=[],characters=[]){
     if(record.city===HIDDEN_CITY||(!record.city&&record.name===HIDDEN_CITY))continue;
     const key=placeKey(record),previous=all.get(key);
     const merged={...previous,...record};
-    // Older saved district records may predate the introductions. Keep nonblank edits.
+    // Older saved records may predate the introductions. Keep nonblank edits.
+    if(!record.city&&previous?.seed)for(const field of ["intro","details"]){if(!String(merged[field]||"").trim()&&previous[field])merged[field]=previous[field];}
     if(!String(merged.intro||"").trim()&&DISTRICT_INTROS[record.city]?.[record.name])merged.intro=DISTRICT_INTROS[record.city][record.name];
     all.set(key,merged);
     if(record.city&&!all.has(placeKey({name:record.city})))all.set(placeKey({name:record.city}),{name:record.city,city:"",discovered:true});
@@ -159,7 +166,6 @@ export function appendMapBusinessRelations(root,place,directory,data,openRecord)
 export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionEditor,setMentionValue,getMentionValue,status}){
   const panel=document.getElementById("mapPanel"),placeDialog=document.getElementById("mapPlaceEditor"),placeBody=document.getElementById("mapPlaceEditorBody");
   let saved=[],loaded=false,pending=null,error="",city="",selected=null,editing=null,busy=false,signature="",mapZoom=defaultMapZoom();
-  const collapsedCities=new Set();
   const directory=()=>mapDirectory(saved,data().characters);
   const searchPanel=el("div","search-panel"),searchRow=el("div","search-row"),searchBox=el("div","search"),search=el("input"),searchResults=el("div","map-search-results");
   const searchToggle=button("","button search-toggle",()=>setMapSearchOpen(searchPanel.hidden));
@@ -178,7 +184,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     if(searchResults.hidden)return;
     const matches=directory().filter(p=>[p.name,p.city].some(v=>String(v||"").toLocaleLowerCase().includes(query))||[p.city,p.name].filter(Boolean).join("・").toLocaleLowerCase().includes(query));
     if(!matches.length){searchResults.append(el("p","muted","找不到符合的地點"));return;}
-    for(const p of matches)searchResults.append(button(p.city?p.city+"・"+p.name:p.name,"button button-outline",()=>{search.value="";setMapSearchOpen(false,false);selectPlace(p);}));
+    for(const p of matches)searchResults.append(button(p.city?p.city+"・"+p.name:p.name,"button button-outline",()=>{search.value="";setMapSearchOpen(false,false);selectPlace(p,{toggle:true});}));
   }
   setMapSearchOpen(false,false);
   let artRecords=new Map(),artLoaded=false,artError="";
@@ -222,7 +228,6 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     selected=toggle&&selected===key?null:key;mapZoom=defaultMapZoom();render();
     if(selected&&scroll){
       const targetId=city===place.name&&!place.city?"mapCityDetail":"mapPlaceDetail";
-      if(targetId==="mapCityDetail"){collapsedCities.delete(place.name);render();}
       requestAnimationFrame(()=>{const detail=document.getElementById(targetId);if(panel.hidden||!detail||selected!==key)return;detail.focus({preventScroll:true});detail.scrollIntoView({block:"start",behavior:scrollBehavior()});});
     }
   }
@@ -324,7 +329,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       heading.append(el("span","",canEdit()?"尚未標記的區域":"行政區域"));
       areas.append(heading);const choices=el("div","map-area-grid");
       for(const area of unmapped){
-        const b=button(area.name,"button button-outline",()=>selectPlace(area));b.setAttribute("aria-pressed",String(placeKey(area)===selected));choices.append(b);
+        const b=button(area.name,"button button-outline",()=>selectPlace(area,{toggle:true}));b.setAttribute("aria-pressed",String(placeKey(area)===selected));choices.append(b);
       }
       areas.append(choices);panel.append(areas);
     }
@@ -338,15 +343,8 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     const titleBlock=el("div");titleBlock.append(el("h3","entry-name",place.name));const subtitle=place.city;if(subtitle)titleBlock.append(el("p","entry-type",subtitle));heading.append(titleBlock);
     const detailActions=el("div","map-detail-actions"),content=el("div","map-place-content");
     if(canEdit()&&loaded)detailActions.append(button("編輯"+(place.city?"區域":"城市"),"button button-gold",()=>beginEdit(place)));
-    if(isCityProfile){
-      content.id="mapCityDetailContent";content.hidden=collapsedCities.has(place.name);
-      const toggle=button(content.hidden?"展開":"收合","button button-outline",()=>{
-        if(content.hidden)collapsedCities.delete(place.name);else collapsedCities.add(place.name);
-        content.hidden=collapsedCities.has(place.name);toggle.textContent=content.hidden?"展開":"收合";toggle.setAttribute("aria-expanded",String(!content.hidden));
-      });
-      toggle.setAttribute("aria-controls",content.id);toggle.setAttribute("aria-expanded",String(!content.hidden));detailActions.append(toggle);
-    }else detailActions.append(button("收合","button button-outline",closeDetail));
-    heading.append(detailActions);detail.append(heading,content);
+    if(isCityProfile)content.id="mapCityDetailContent";
+    if(detailActions.childElementCount)heading.append(detailActions);detail.append(heading,content);
     for(const [label,value] of [[place.city?"區域介紹":"城市介紹",place.intro],["地理環境／重要地標",place.details]]){
       if(!isCityProfile&&!showArchiveField(value,canEdit()))continue;
       const section=el("section","section-block");section.append(el("h3","",label),richText(value||"尚未設定"));content.append(section);
