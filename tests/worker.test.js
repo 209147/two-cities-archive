@@ -827,3 +827,23 @@ test("scene introductions inherit live linked industry type until a custom intro
   assert.equal((await call(env,"/api/scenes/"+id,"DELETE",undefined,cookie)).status,200);
   assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM scene_descriptions").get().n,0);
 });
+
+
+test("city creation atomically saves all named districts with editor authorization and no city introduction",async()=>{
+  const env=makeEnv(),body={name:"新測試市",regions:[{name:"北區",intro:"北區介紹",details:"北區地標"},{name:"南區",intro:"南區介紹",details:"南區地標"}]};
+  assert.equal((await call(env,"/api/map-cities","POST",body)).status,401);
+  const login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  assert.equal((await call(env,"/api/map-cities","POST",{name:"重複測試市",regions:[{name:"北區"},{name:"北區"}]},cookie)).status,400);
+  assert.deepEqual((await (await call(env,"/api/map-places")).json()).places,[]);
+  const response=await call(env,"/api/map-cities","POST",body,cookie);
+  assert.equal(response.status,201);
+  const {places}=await response.json();assert.equal(places.length,3);
+  assert.deepEqual(places[0],{name:body.name,city:"",type:"",intro:"",details:"",saved:true});
+  const records=(await (await call(env,"/api/map-places")).json()).places;
+  assert.equal(records.length,3);
+  assert.equal(records.find(p=>p.name==="北區"&&p.city===body.name).intro,"北區介紹");
+  assert.equal(records.find(p=>p.name==="南區"&&p.city===body.name).details,"南區地標");
+  assert.equal((await call(env,"/api/map-cities","POST",{...body,regions:[{name:"西區"}]},cookie)).status,409);
+  assert.equal((await call(env,"/api/map-cities","POST",{name:"京川市",regions:[]},cookie)).status,409);
+  assert.equal((await (await call(env,"/api/map-places")).json()).places.length,3);
+});

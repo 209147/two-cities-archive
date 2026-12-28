@@ -114,23 +114,36 @@ test("only districts without an interactive map retain a separate selection entr
   assert.deepEqual(mapUnmappedDistricts(directory,null),[]);
 });
 
-test("the map has one profile after the map and unmarked areas, choosing the selected district or the city",async()=>{
+test("city navigation has no independent city profile; only a selected district displays details",async()=>{
   const {readFileSync}=await import("node:fs");
   const source=readFileSync(new URL("../public/map-places.js",import.meta.url),"utf8");
   const render=source.slice(source.indexOf("  function render(){"),source.indexOf("  function placeDetail("));
   assert.ok(render.indexOf("panel.append(map)")<render.indexOf("panel.append(areas)"));
-  assert.ok(render.indexOf("panel.append(areas)")<render.indexOf("if(detailPlace)panel.append(placeDetail(detailPlace,!detailPlace.city))"));
-  assert.match(render,/const detailPlace=place\|\|current/);
-  assert.equal((render.match(/panel.append\(placeDetail\(/g)||[]).length,1);
-  assert.match(source,/const targetId=place.city\?"mapPlaceDetail":"mapCityDetail"/);
-  assert.doesNotMatch(render,/if\(!place\)return/);
-  assert.match(source,/if\(!isCityProfile&&!showArchiveField\(value,canEdit\(\)\)\)continue/);
-  assert.match(source,/if\(canEdit\(\)&&loaded\)detailActions.append\(button\("編輯"\+\(place.city\?"區域":"城市"\)/);
-  assert.doesNotMatch(source,/collapsedCities|button\("收合"/);
+  assert.ok(render.indexOf("panel.append(areas)")<render.indexOf("if(place?.city)panel.append(placeDetail(place))"));
+  assert.equal((render.match(/panel\.append\(placeDetail\(/g)||[]).length,1);
+  assert.doesNotMatch(source,/mapCityDetail|城市介紹/);
+  assert.match(source,/if\(!place.city\)\{\s*city=place.name;selected=null/);
+  assert.match(source,/if\(!showArchiveField\(value,canEdit\(\)\)\)continue/);
+  assert.match(source,/if\(canEdit\(\)&&loaded\)detailActions.append\(button\("編輯區域"/);
   assert.match(source,/selectPlace\(area,\{toggle:true\}\)/);
 });
 
-test("three original cities have editable default introductions and landmarks without overwriting custom text",()=>{
+test("new city provides four editable district rows, ignores unused rows and rejects incomplete or duplicated districts",async()=>{
+  const {cityCreationPayload,DEFAULT_CITY_REGIONS,MAX_CITY_REGIONS}=await import("../public/map-places.js");
+  assert.equal(DEFAULT_CITY_REGIONS,4);assert.ok(MAX_CITY_REGIONS>DEFAULT_CITY_REGIONS);
+  assert.deepEqual(cityCreationPayload(" 測試市 ",[{name:" 北區 ",intro:"介紹",details:"地標"},{name:""},{name:"南區",intro:"",details:""},{name:" "}]),{name:"測試市",regions:[{name:"北區",intro:"介紹",details:"地標"},{name:"南區",intro:"",details:""}]});
+  assert.throws(()=>cityCreationPayload("測試市",[{name:"",intro:"未填名稱"}]),/名稱/);
+  assert.throws(()=>cityCreationPayload("測試市",[{name:"北區"},{name:"北區"}]),/重複/);
+  assert.throws(()=>cityCreationPayload("海外",[]),/城市名稱/);
+  assert.throws(()=>cityCreationPayload("測試市",Array.from({length:MAX_CITY_REGIONS+1},()=>({}))),/30/);
+  const {readFileSync}=await import("node:fs");
+  const source=readFileSync(new URL("../public/map-places.js",import.meta.url),"utf8");
+  assert.match(source,/writeRegions\(Array.from\(\{length:DEFAULT_CITY_REGIONS\}/);
+  assert.match(source,/button\("＋ 新增區域","button button-outline",\(\)=>\{if\(busy\)return;appendRegion/);
+  assert.match(source,/api\("\/api\/map-cities",\{method:"POST",body\}\)/);
+});
+
+test("legacy city descriptions remain stored without displaying city profiles",()=>{
   for(const name of ["京川市","臨港市","青陵市"]){
     const city=mapDirectory().find(p=>p.name===name&&!p.city);
     assert.ok(city.intro.length>50&&city.details.length>50);

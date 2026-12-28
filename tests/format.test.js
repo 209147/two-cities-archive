@@ -38,8 +38,11 @@ test("Markdown heading colors are distinct from archive field headings and body 
   assert.match(css,/\.rich-text\{[^}]*color:#d0d9dd/);
   assert.match(css,/--markdown-heading:var\(--mention\);--mention:#B8A17B;/);
   assert.match(css,/--mention-hover:var\(--mention\);/);
-  assert.match(css,/--quote:#b7c3ca;--quote-border:#657982/);
+  assert.match(css,/--quote:#899CA6;--quote-border:#536873/);
   assert.match(css,/\.character-mention\{[^}]*color:var\(--mention\)/);
+  assert.match(css,/\.character-mention\{[^}]*text-decoration-color:var\(--gold2\)/);
+  assert.match(css,/\.character-mention:hover,\.character-mention:focus-visible\{[^}]*text-decoration-color:var\(--gold2\)/);
+  assert.doesNotMatch(css,/text-decoration-color:#5d91a28c/);
   assert.match(css,/\.character-mention:hover,\.character-mention:focus-visible\{[^}]*color:var\(--mention-hover\)/);
   assert.match(css,/\.rich-text blockquote\.rich-line\{[^}]*border-left:2px solid var\(--quote-border\);[^}]*color:var\(--quote\)/);
 });

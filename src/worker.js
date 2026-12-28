@@ -475,6 +475,25 @@ async function writeMapPlace(req,env,remove=false){
   }
   return json({ok:true});
 }
+// Create the city and all of its named districts in one atomic write.
+async function createMapCity(req,env){
+  await ensureArchive(env);
+  const input=await parseJson(req);
+  if(!input||typeof input!=="object"||Array.isArray(input)||!Array.isArray(input.regions)||input.regions.length>30)fail(400,"城市資料格式不正確。");
+  const city=archiveText(input.name,120);
+  if(!city||city==="海外"||/[\r\n]/.test(city))fail(400,"城市名稱不正確。");
+  if(["京川市","臨港市","青陵市"].includes(city)||await env.DB.prepare("SELECT 1 FROM map_places WHERE (city='' AND name=?) OR city=? LIMIT 1").bind(city,city).first()||await env.DB.prepare("SELECT 1 FROM characters WHERE trim(city)=? LIMIT 1").bind(city).first())fail(409,"已有相同城市，請從該城市新增區域。");
+  const names=new Set(),records=[{name:city,city:"",type:"",intro:"",details:"",saved:true}];
+  for(const row of input.regions){
+    if(!row||typeof row!=="object"||Array.isArray(row))fail(400,"區域資料格式不正確。");
+    const name=archiveText(row.name,120),intro=archiveText(row.intro,16000),details=archiveText(row.details,16000);
+    if(!name||name===city||/[\r\n]/.test(name)||names.has(name))fail(400,"區域名稱空白、重複或不正確。");
+    names.add(name);records.push({name,city,type:"",intro,details,saved:true});
+  }
+  const now=new Date().toISOString();
+  await env.DB.batch(records.map(({name,city,type,intro,details})=>env.DB.prepare("INSERT INTO map_places(city,name,data,updated_at) VALUES(?,?,?,?)").bind(city,name,JSON.stringify({type,intro,details}),now)));
+  return json({places:records},201);
+}
 const mapArtReady=new WeakSet();
 async function ensureMapArt(env){
   if(mapArtReady.has(env.DB))return;
@@ -760,6 +779,7 @@ async function api(req,env,path){
   if(path.startsWith("/api/scenes/")&&method==="DELETE")return deleteScene(env,path.slice(12));
   if(path==="/api/map-art"&&["POST","DELETE"].includes(method))return writeMapArt(req,env,method==="DELETE");
   if(path==="/api/map-places"&&["POST","DELETE"].includes(method))return writeMapPlace(req,env,method==="DELETE");
+  if(path==="/api/map-cities"&&method==="POST")return createMapCity(req,env);
   if(commentPath&&!commentPath[2]&&method==="GET")return listComments(env,commentPath[1]);
   const orderPath=path.match(/^\/api\/(factions|industries|events)\/order$/);
   if(orderPath&&method==="POST")return saveArchiveOrder(req,env,orderPath[1]);
