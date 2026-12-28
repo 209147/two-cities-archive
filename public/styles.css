@@ -954,9 +954,9 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 
 /* Give mobile location pickers enough room for the complete selected city and district. */
 @media(max-width:700px){
-  #entryFields>.form-grid>label:has(input[name="owner"]),
-  #entryFields>.form-grid>label:has(input[name="location"]){grid-column:1/-1;min-width:0}
+  #entryFields>.form-grid>:has(input[name="owner"]),
+  #entryFields>.form-grid>:has(input[name="location"]){grid-column:1/-1;min-width:0}
   .industry-branch-row{grid-template-columns:minmax(0,1fr);align-items:stretch}
-  .industry-branch-row>label{min-width:0}
+  .industry-branch-row>:is(label,.suggested-field){min-width:0}
   .industry-branch-row>button{grid-column:1/-1;justify-self:end}
 }
