@@ -61,6 +61,33 @@ export function shouldPageScenePhoto(event,viewer){
   const vertical=Math.abs(event.deltaY)>=Math.abs(event.deltaX);
   return !vertical||viewer.scrollHeight<=viewer.clientHeight+2;
 }
+export function renderScenePhotoDrafts(list,count,drafts,busy,renderDrafts){
+    list.replaceChildren();count.textContent=drafts.length+" / "+SCENE_PHOTO_LIMIT+" 張";
+    drafts.forEach((p,i)=>{
+      const item=node("div","scene-draft"),img=node("img");img.src=p.url||"data:"+p.mime+";base64,"+p.data;img.alt="場景照片 "+(i+1);
+      const actions=node("div","scene-draft-actions"),up=button("‹","button button-outline",()=>{[drafts[i-1],drafts[i]]=[drafts[i],drafts[i-1]];renderDrafts();}),down=button("›","button button-outline",()=>{[drafts[i+1],drafts[i]]=[drafts[i],drafts[i+1]];renderDrafts();});
+      up.disabled=busy||i===0;down.disabled=busy||i===drafts.length-1;up.setAttribute("aria-label","向前移動");down.setAttribute("aria-label","向後移動");
+      const remove=button("移除","button button-outline",()=>{drafts.splice(i,1);renderDrafts();});remove.disabled=busy;
+      const captionLabel=node("label","scene-caption-label","圖片說明（選填）"),caption=node("textarea","scene-caption-input");
+      caption.rows=2;caption.maxLength=SCENE_CAPTION_LIMIT;caption.placeholder="描述這張場景照片";caption.value=p.caption||"";caption.disabled=busy;
+      caption.setAttribute("aria-label","第 "+(i+1)+" 張圖片說明");caption.addEventListener("input",()=>{p.caption=caption.value;});
+      captionLabel.append(caption);actions.append(up,down,remove);item.append(img,captionLabel,actions);list.append(item);
+    });
+  }
+export async function readScenePhotoFiles(files,drafts,compressPhoto,errors=[]){
+    const room=Math.max(0,SCENE_PHOTO_LIMIT-drafts.length);
+    for(const file of files.slice(0,room)){
+      try{
+        if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("僅支援 JPG、PNG、WebP。");
+        if(file.size<=1080000){
+          const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(Error("讀取照片失敗。"));reader.readAsDataURL(file);});
+          drafts.push({mime:file.type,data});
+        }else drafts.push(await compressPhoto(file));
+      }catch(e){errors.push(file.name+"："+e.message);}
+    }
+    if(files.length>room)errors.push("每個場景最多 8 張照片。");
+    return errors;
+}
 export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),getRegionOrder=()=>regionDirectoryOrder(MAP_SEEDS),loadMapDirectory=async()=>{},lookupFaction=async()=>undefined,openFaction=()=>{},onChange=()=>{}}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
   let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,index=0,grouping="faction",orderDraft=null;
@@ -166,19 +193,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     error="";pending=(async()=>{try{const [data]=await Promise.all([api("/api/scenes"),loadAffiliations().then(names=>{affiliationNames=names;affiliationPicker.refresh();}).catch(()=>{}),loadMapDirectory().catch(()=>{})]);entries=Array.isArray(data.entries)?data.entries:[];}catch(e){error=e.message;}finally{pending=null;render();onChange();}})();
     render();return pending;
   }
-  function renderDrafts(){
-    const list=$("sceneDrafts");list.replaceChildren();$("scenePhotoCount").textContent=drafts.length+" / "+SCENE_PHOTO_LIMIT+" 張";
-    drafts.forEach((p,i)=>{
-      const item=node("div","scene-draft"),img=node("img");img.src=p.url||"data:"+p.mime+";base64,"+p.data;img.alt="場景照片 "+(i+1);
-      const actions=node("div","scene-draft-actions"),up=button("‹","button button-outline",()=>{[drafts[i-1],drafts[i]]=[drafts[i],drafts[i-1]];renderDrafts();}),down=button("›","button button-outline",()=>{[drafts[i+1],drafts[i]]=[drafts[i],drafts[i+1]];renderDrafts();});
-      up.disabled=busy||i===0;down.disabled=busy||i===drafts.length-1;up.setAttribute("aria-label","向前移動");down.setAttribute("aria-label","向後移動");
-      const remove=button("移除","button button-outline",()=>{drafts.splice(i,1);renderDrafts();});remove.disabled=busy;
-      const captionLabel=node("label","scene-caption-label","圖片說明（選填）"),caption=node("textarea","scene-caption-input");
-      caption.rows=2;caption.maxLength=SCENE_CAPTION_LIMIT;caption.placeholder="描述這張場景照片";caption.value=p.caption||"";caption.disabled=busy;
-      caption.setAttribute("aria-label","第 "+(i+1)+" 張圖片說明");caption.addEventListener("input",()=>{p.caption=caption.value;});
-      captionLabel.append(caption);actions.append(up,down,remove);item.append(img,captionLabel,actions);list.append(item);
-    });
-  }
+  function renderDrafts(){renderScenePhotoDrafts($("sceneDrafts"),$("scenePhotoCount"),drafts,busy,renderDrafts);}
   let sceneDraft=null;
   function openEditor(record=null,industry=null){
     if(!canEdit()||busy||editor.open)return;
@@ -205,17 +220,8 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   function mayClose(){return !busy&&(signature()===baseline||confirm("尚有未正式儲存的修改，確定離開？文字草稿將保留，新上傳的照片及其說明不會保留。"));}
   input.addEventListener("change",async()=>{
     if(busy)return;const files=[...input.files];input.value="";
-    const room=Math.max(0,SCENE_PHOTO_LIMIT-drafts.length);lock(true);formStatus("正在處理照片…");const errors=[];
-    for(const file of files.slice(0,room)){
-      try{
-        if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("僅支援 JPG、PNG、WebP。");
-        if(file.size<=1080000){
-          const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(Error("讀取照片失敗。"));reader.readAsDataURL(file);});
-          drafts.push({mime:file.type,data});
-        }else drafts.push(await compressPhoto(file));
-      }catch(e){errors.push(file.name+"："+e.message);}
-    }
-    if(files.length>room)errors.push("每個場景最多 8 張照片。");
+    lock(true);formStatus("正在處理照片…");const errors=[];
+    await readScenePhotoFiles(files,drafts,compressPhoto,errors);
     lock(false);renderDrafts();formStatus(errors.join(" / "));
   });
   form.addEventListener("submit",async e=>{

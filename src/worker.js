@@ -384,6 +384,23 @@ async function saveEntry(req,env,kind){
     await env.DB.batch([entryStatement,env.DB.prepare("INSERT INTO faction_emblems(id,faction_id,mime,payload) VALUES(?,?,?,?) ON CONFLICT(faction_id) DO UPDATE SET id=excluded.id,mime=excluded.mime,payload=excluded.payload").bind(image.id,id,image.mime,image.data)]);
     return json({id,emblemUrl:"/api/faction-emblems/"+image.id},body.id?200:201);
   }
+  if(kind==="industries"&&!body.id&&Object.hasOwn(body,"sceneDraft")){
+    const draft=body.sceneDraft;
+    if(!draft||!Array.isArray(draft.photos)||!draft.photos.length||draft.photos.length>SCENE_PHOTO_LIMIT||draft.photos.some(p=>!p?.stageId||p.id))fail(400,"請提供正確的新場景照片。");
+    await ensureScenes(env);await linkMatchingIndustryScenes(env);
+    const matches=(await env.DB.prepare("SELECT s.id,s.name,s.location FROM scenes s WHERE lower(trim(s.name))=lower(trim(?))").bind(data.name).all()).results;
+    const sameIndustry=await env.DB.prepare("SELECT id FROM industry_entries WHERE lower(trim(json_extract(data,'$.name')))=lower(trim(?))").bind(data.name).first();
+    let scene={...draft.scene,name:data.name,industryId:id},photos=draft.photos;
+    if(matches.length===1&&!sameIndustry&&!await env.DB.prepare("SELECT scene_id FROM industry_scene_links WHERE scene_id=?").bind(matches[0].id).first()){
+      const match=matches[0];
+      // Preserve the existing scene's metadata and photos; append the new uploads.
+      const old=(await env.DB.prepare("SELECT id FROM scene_photos WHERE scene_id=? ORDER BY position,id").bind(match.id).all()).results;
+      scene={...match,industryId:id};photos=[...old,...photos];
+    }
+    const prepared=await prepareSceneWrite(env,{scene,photos},id);
+    await env.DB.batch([entryStatement,...prepared.stmts]);
+    return json({id},201);
+  }
   await entryStatement.run();
   return json({id},body.id?200:201);
 }
@@ -610,7 +627,13 @@ async function stageScenePhoto(req,env){
   return json({stageId},201);
 }
 async function saveScene(req,env){
-  const body=await parseJson(req),scene=body?.scene;
+  const prepared=await prepareSceneWrite(env,await parseJson(req));
+  await env.DB.batch(prepared.stmts);
+  await removeMediaObjects(env,prepared.removed);
+  return json({id:prepared.id},prepared.existing?200:201);
+}
+async function prepareSceneWrite(env,body,newIndustryId=null){
+  const scene=body?.scene;
   if(!scene||typeof scene.name!=="string"||typeof scene.location!=="string"||!scene.name.trim()||!scene.location.trim()||scene.name.length>120||scene.location.length>240||/[\r\n\x00-\x1f]/.test(scene.name+scene.location))fail(400,"請填寫場景名稱與所在地。");
   const affiliation=Object.hasOwn(scene,"affiliation")?archiveText(scene.affiliation,240):undefined;
   if(affiliation!==undefined&&/[\r\n\x00-\x1f]/.test(affiliation))fail(400,"隸屬格式不正確。");
@@ -642,7 +665,7 @@ async function saveScene(req,env){
   await linkMatchingIndustryScenes(env);
   const industryId=scene.industryId;
   if(industryId!==undefined&&industryId!==null){
-    await existingEntry(env,"industries",industryId);
+    if(industryId!==newIndustryId)await existingEntry(env,"industries",industryId);
     const links=(await env.DB.prepare("SELECT scene_id,industry_id FROM industry_scene_links WHERE industry_id=? OR scene_id=?").bind(industryId,id).all()).results;
     if(links.some(l=>l.scene_id!==id||l.industry_id!==industryId))fail(409,"此產業或場景已連結其他資料，請重新開啟。");
   }
@@ -671,9 +694,7 @@ async function saveScene(req,env){
       else stmts.push(db.prepare("DELETE FROM scene_photo_captions WHERE photo_id=?").bind(p.id));
     }
   });
-  await db.batch(stmts);
-  await removeMediaObjects(env,old.filter(p=>p.external&&!refs.some(r=>!r.staged&&r.id===p.id)).map(p=>sceneKey(p.id)));
-  return json({id},existing?200:201);
+  return {id,existing,stmts,removed:old.filter(p=>p.external&&!refs.some(r=>!r.staged&&r.id===p.id)).map(p=>sceneKey(p.id))};
 }
 async function getScenePhoto(env,id,download){
   if(!UUID.test(id))fail(404,"照片不存在。");

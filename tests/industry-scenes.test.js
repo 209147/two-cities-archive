@@ -51,3 +51,38 @@ test("explicit industry upload creates one scene; ambiguous names are not linked
   assert.equal((await req("/api/scenes/"+second,"DELETE")).status,200);
   const industries=(await (await req("/api/industries")).json()).entries;assert.equal(industries.length,2);
 });
+
+test("new industry and its staged scene photos publish together, without a prior industry save",async()=>{
+  const req=await setup();
+  const stage=await (await req("/api/scenes/photos/stage","POST",{mime:"image/webp",data:btoa("RIFFxxxxWEBPxxxxxxx")})).json();
+  assert.equal((await scenes(req)).length,0);
+  assert.equal((await (await req("/api/industries")).json()).entries.length,0);
+  const input={...newIndustry("新產業"),sceneDraft:{scene:{location:"臨港市・月灣",affiliation:"盛方會",branches:[]},photos:[{stageId:stage.stageId,caption:"門口"}]}};
+  const invalid=await req("/api/industries","POST",{...input,sceneDraft:{...input.sceneDraft,photos:[{stageId:crypto.randomUUID()}]}});
+  assert.equal(invalid.status,400);
+  assert.equal((await (await req("/api/industries")).json()).entries.length,0);
+  assert.equal((await scenes(req)).length,0);
+  const industryId=await create(req,"/api/industries",input);
+  const [scene]=await scenes(req);
+  assert.equal(scene.industryId,industryId);assert.equal(scene.name,"新產業");
+  assert.equal(scene.affiliation,"盛方會");assert.equal(scene.photos[0].caption,"門口");
+  assert.equal((await req(scene.photos[0].url)).status,200);
+  assert.equal((await (await req("/api/industries")).json()).entries.length,1);
+});
+test("saving a new industry with photos appends to its unique existing scene without overwriting photos or metadata",async()=>{
+  const req=await setup();
+  const stage=async()=> (await (await req("/api/scenes/photos/stage","POST",{mime:"image/webp",data:btoa("RIFFxxxxWEBPxxxxxxx")})).json()).stageId;
+  const sceneId=await create(req,"/api/scenes",{scene:{...newScene("既有場景"),affiliation:"原隸屬"},photos:[{stageId:await stage(),caption:"原圖"}]});
+  const old=(await scenes(req))[0].photos[0];
+  const industryId=await create(req,"/api/industries",{...newIndustry("既有場景"),sceneDraft:{scene:{location:"京川市",affiliation:"新隸屬"},photos:[{stageId:await stage(),caption:"新圖"}]}});
+  const entries=await scenes(req);assert.equal(entries.length,1);
+  const [scene]=entries;assert.equal(scene.id,sceneId);assert.equal(scene.industryId,industryId);assert.equal(scene.location,"臨港市・月灣");assert.equal(scene.affiliation,"原隸屬");
+  assert.deepEqual(scene.photos.map(p=>p.caption),["原圖","新圖"]);assert.equal(scene.photos[0].id,old.id);
+});
+test("new industry editor stages photos inline and includes them in the single save request",()=>{
+  const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
+  assert.doesNotMatch(source,/儲存並添加場景照片|addIndustryScene/);
+  assert.match(source,/input\.id="newIndustrySceneInput"/);
+  assert.match(source,/readScenePhotoFiles\(files,drafts,compressPhoto,errors\)/);
+  assert.match(source,/body\.sceneDraft=\{scene:/);
+});
