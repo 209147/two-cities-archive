@@ -1,4 +1,4 @@
-import {suggestionOptions,mobileSuggestionMode} from "./suggestion-input.js?v=20261228-dropdown-placeholder";
+import {suggestionOptions,mobileSuggestionMode} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
 // Keep the original select as the data source, while rendering a themed keyboard-accessible menu.
 export function enhanceSelect(select){

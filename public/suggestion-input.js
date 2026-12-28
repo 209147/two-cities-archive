@@ -61,6 +61,17 @@ export function removeMultiValue(text,separator,index){
   return String(text).slice(0,start)+String(text).slice(end);
 }
 export const SUGGESTION_PLACEHOLDER="自行輸入或選擇既有項目";
+// Rebuilding the list must not send a multi-selection user back to the top.
+export function captureSuggestionScroll(list,option=null){
+  return {top:list.scrollTop,anchor:option?.textContent??null,offset:option?option.getBoundingClientRect().top-list.getBoundingClientRect().top:0};
+}
+export function restoreSuggestionScroll(list,position=null){
+  list.scrollTop=position?.top??0;
+  if(position?.anchor){
+    const option=[...list.querySelectorAll(".suggestion-option")].find(item=>item.textContent===position.anchor);
+    if(option)list.scrollTop+=option.getBoundingClientRect().top-list.getBoundingClientRect().top-position.offset;
+  }
+}
 export function attachSuggestedInput(field,getValues,{label,mention=false,multipleSeparator=null,onMultiSelect=null}={}){
   const doc=field.ownerDocument,make=(tag,cls,text)=>{
     const el=doc.createElement(tag);el.className=cls;if(text!==undefined)el.textContent=text;return el;
@@ -130,7 +141,8 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
       remove.addEventListener("pointerdown",e=>e.preventDefault());
       remove.addEventListener("click",()=>{
         if(field.disabled||field.readOnly)return;
-        field.value=removeMultiValue(field.value,multipleSeparator,index);emitChanged();focusAfterChoice();if(!menu.hidden)render();
+        const position=captureSuggestionScroll(optionsList);
+        field.value=removeMultiValue(field.value,multipleSeparator,index);emitChanged();focusAfterChoice();if(!menu.hidden)render(position);
       });
       chipList.insertBefore(chip,queryInput);
     });
@@ -152,7 +164,7 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
   }
   let showAll=true,composing=false,selecting=false;
   function close(){menu.hidden=true;toggle.setAttribute("aria-expanded","false");}
-  function render(){
+  function render(position=null){
     if(field.disabled||field.readOnly){close();return;}
     const values=suggestionOptions(getValues(),multi?queryInput.value.replace(/^#/,""):field.value,multi?!queryInput.value:showAll);
     optionsList.replaceChildren();
@@ -164,7 +176,7 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
       }
       option.addEventListener("pointerdown",e=>e.preventDefault());
       option.addEventListener("click",()=>{
-        if(multi){addMulti(value);focusAfterChoice();render();return;}
+        if(multi){const position=captureSuggestionScroll(optionsList,option);addMulti(value);focusAfterChoice();render(position);return;}
         field.value=value;close();focusAfterChoice();
         selecting=true;
         field.dispatchEvent(new Event("input",{bubbles:true}));
@@ -175,10 +187,10 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
     }
     if(multi&&queryInput.value.trim()&&!values.some(v=>searchable(v)===searchable(queryInput.value.trim().replace(/^#/,"")))){
       const custom=make("button","suggestion-option suggestion-custom","新增「"+queryInput.value.trim()+"」");custom.type="button";
-      custom.addEventListener("pointerdown",e=>e.preventDefault());custom.addEventListener("click",()=>{commitTyped();focusAfterChoice();render();});optionsList.append(custom);
+      custom.addEventListener("pointerdown",e=>e.preventDefault());custom.addEventListener("click",()=>{const position=captureSuggestionScroll(optionsList);commitTyped();focusAfterChoice();render(position);});optionsList.append(custom);
     }
     if(!optionsList.children.length)optionsList.append(make("p","suggestion-empty",showAll?"尚無既有選項，可自行輸入。":"找不到符合的選項，可自行輸入。"));
-    menu.hidden=false;toggle.setAttribute("aria-expanded","true");optionsList.scrollTop=0;positionFloatingMenu(menu,row,multi?280:210);
+    menu.hidden=false;toggle.setAttribute("aria-expanded","true");positionFloatingMenu(menu,row,multi?280:210);restoreSuggestionScroll(optionsList,position);
   }
   function open(all=true){
     for(const item of field.closest("dialog")?.querySelectorAll(".suggestion-control")||[])if(item!==control)controls.get(item)?.();
@@ -223,5 +235,5 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
     dialog.addEventListener("pointerdown",e=>{for(const item of dialog.querySelectorAll(".suggestion-control"))if(!item.contains(e.target))controls.get(item)?.();},true);
   }
   // Refresh an already-open menu when asynchronous directory data arrives.
-  return {close,refresh:()=>{if(!menu.hidden)render();}};
+  return {close,refresh:()=>{if(!menu.hidden)render(captureSuggestionScroll(optionsList));}};
 }

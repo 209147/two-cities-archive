@@ -103,7 +103,7 @@ test("touch pickers suppress implicit keyboards while preserving explicit text s
   assert.match(picker,/typingInput.inputMode="none"/);
   assert.match(picker,/mobileTyping=true;typingInput.inputMode="text";typingInput.focus/);
   assert.match(picker,/function focusAfterChoice\(\)\{if\(mobileSuggestionMode\(doc\)\)focusPicker/);
-  assert.match(picker,/if\(multi\)\{addMulti\(value\);focusAfterChoice\(\);render/);
+  assert.match(picker,/if\(multi\)\{const position=captureSuggestionScroll\(optionsList,option\);addMulti\(value\);focusAfterChoice\(\);render\(position\)/);
   assert.match(source("styles.css"),/@media\(max-width:700px\),\(hover:none\),\(any-pointer:coarse\)\{\s*\.suggestion-chip-remove\{opacity:1/);
   assert.match(source("select-menu.js"),/if\(mobileSuggestionMode\(doc\)\)\{lockKeyboard\(\);trigger.focus/);
 });
@@ -124,4 +124,21 @@ test("editable dropdowns share the same placeholder and new faction names use pl
   assert.match(picker,/queryInput.placeholder=SUGGESTION_PLACEHOLDER/);
   assert.doesNotMatch(archive,/kind==="factions"&&key==="name"/);
   assert.match(archive,/if\(kind==="industries"&&key==="owner"\)\{\s*attachSuggestedInput/);
+});
+
+test("multi-picker restores scroll position and keeps the chosen option anchored when results expand",async()=>{
+  const {captureSuggestionScroll,restoreSuggestionScroll}=await import("../public/suggestion-input.js");
+  const list={scrollTop:420,getBoundingClientRect:()=>({top:100}),querySelectorAll:()=>[option]};
+  let offset=470;
+  const option={textContent:"謝霆川",getBoundingClientRect:()=>({top:100+offset-list.scrollTop})};
+  const position=captureSuggestionScroll(list,option);
+  assert.deepEqual(position,{top:420,anchor:"謝霆川",offset:50});
+  list.scrollTop=0;restoreSuggestionScroll(list,position);assert.equal(list.scrollTop,420);
+  offset=720;list.scrollTop=0;restoreSuggestionScroll(list,position);assert.equal(list.scrollTop,670);
+  restoreSuggestionScroll(list,{top:250});assert.equal(list.scrollTop,250);
+  restoreSuggestionScroll(list);assert.equal(list.scrollTop,0);
+  const picker=source("suggestion-input.js");
+  assert.match(picker,/positionFloatingMenu\(menu,row,multi\?280:210\);restoreSuggestionScroll\(optionsList,position\)/);
+  assert.match(picker,/custom.addEventListener\("click",\(\)=>\{const position=captureSuggestionScroll/);
+  assert.match(picker,/if\(!menu.hidden\)render\(position\)/);
 });

@@ -1,4 +1,4 @@
-import {attachSuggestedInput} from "./suggestion-input.js?v=20261228-dropdown-placeholder";
+import {attachSuggestedInput} from "./suggestion-input.js?v=20261228-picker-scroll";
 // Branches remain part of one industry record rather than separately counted entries.
 export const MAX_INDUSTRY_BRANCHES=30;
 export function industryBranches(record){
