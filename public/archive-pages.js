@@ -3,7 +3,7 @@ import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocat
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-picker-scroll";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-scene-hide-count";
+import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-scene-file-compact";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261228-picker-scroll";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
@@ -336,7 +336,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   directoryOrderButton.id="archiveOrderButton";directoryOrderButton.hidden=true;
   recordHeading.before(titleLine);titleLine.append(recordHeading,searchButton,eventSearchPanel);recordHeading.closest(".section-heading").append(directoryOrderButton);
   const allData=()=>({characters:characters(),factions:list.factions||[],industries:list.industries||[],events:list.events||[]});
-  const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized,lookupFaction,openFaction,orderPanel,onChange:refreshIndustrySceneSections,getLocations:()=>locationSuggestions(map.directory()),getRegionOrder:()=>regionDirectoryOrder(map.directory()),loadMapDirectory:()=>map.refresh(),loadAffiliations:async()=>{if(!list.factions)await refresh("factions");return factionFamilyGroups(list.factions||[]).flatMap(g=>g.entries.map(f=>f.name));}});
+  const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized,lookupFaction,openFaction,lookupIndustry,openIndustry,orderPanel,onChange:refreshIndustrySceneSections,getLocations:()=>locationSuggestions(map.directory()),getRegionOrder:()=>regionDirectoryOrder(map.directory()),loadMapDirectory:()=>map.refresh(),loadAffiliations:async()=>{if(!list.factions)await refresh("factions");return factionFamilyGroups(list.factions||[]).flatMap(g=>g.entries.map(f=>f.name));}});
   const map=initMapPlaces({api,canEdit,data:allData,openRecord:showEntry,richText,initMentionEditor,setMentionValue,getMentionValue,status});
 
   function characterGroupOrder(){
@@ -446,6 +446,17 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     return findNamedEntry(list.factions||[],name);
   }
   function openFaction(record){showEntry("factions",record);}
+  async function lookupIndustry(id){
+    if(!id)return;
+    if(!list.industries)await refresh("industries");
+    return (list.industries||[]).find(e=>e.id===id);
+  }
+  function openIndustry(record){
+    // A gallery opened from its own industry should reveal that existing profile.
+    const top=activeProfiles().at(-1),current=top&&profileRecords.get(top);
+    if(current?.kind==="industries"&&current.record.id===record.id&&$("sceneViewer").open)$("sceneViewer").close();
+    showEntry("industries",record);
+  }
   function refreshMembers(){
     for(const dialog of profileDialogs()){
       const detail=profileRecords.get(dialog);

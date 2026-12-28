@@ -60,6 +60,19 @@ export async function renderSceneAffiliation(container,value,lookupFaction,openF
   link.addEventListener("click",()=>openFaction(record));
   container.replaceChildren(link);
 }
+// Industry links use the stable association, never a potentially ambiguous scene name.
+const industryTitleRenders=new WeakMap();
+export async function renderSceneIndustryTitle(container,scene,lookupIndustry,openIndustry){
+  const token={};industryTitleRenders.set(container,token);container.textContent=scene.name;
+  if(!scene.industryId)return;
+  let industry;
+  try{industry=await lookupIndustry(scene.industryId);}catch{return;}
+  if(!industry||industryTitleRenders.get(container)!==token)return;
+  const link=container.ownerDocument.createElement("button");
+  link.type="button";link.className="character-mention scene-industry-link";link.textContent=scene.name;
+  link.setAttribute("aria-label","查看產業 "+industry.name);link.setAttribute("aria-haspopup","dialog");
+  link.addEventListener("click",()=>openIndustry(industry));container.replaceChildren(link);
+}
 export function shouldPageScenePhoto(event,viewer){
   const vertical=Math.abs(event.deltaY)>=Math.abs(event.deltaX);
   return !vertical||viewer.scrollHeight<=viewer.clientHeight+2;
@@ -94,7 +107,7 @@ export async function readScenePhotoFiles(files,drafts,compressPhoto,errors=[]){
 export function sceneAffiliationOptions(names){
   return [...new Set([...names,"中立"])];
 }
-export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),getRegionOrder=()=>regionDirectoryOrder(MAP_SEEDS),loadMapDirectory=async()=>{},lookupFaction=async()=>undefined,openFaction=()=>{},onChange=()=>{}}){
+export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),getRegionOrder=()=>regionDirectoryOrder(MAP_SEEDS),loadMapDirectory=async()=>{},lookupFaction=async()=>undefined,openFaction=()=>{},lookupIndustry=async()=>undefined,openIndustry=()=>{},onChange=()=>{}}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
   let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,index=0,grouping="faction",orderDraft=null;
   let affiliationNames=["中立"],editingIndustryId=null;
@@ -259,7 +272,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   function updateViewer(){
     const photos=viewRecord.photos||[],p=photos[index];
     const captionSlot=$("sceneViewerCaptionSlot");if(captionSlot){captionSlot.hidden=!photos.some(photo=>String(photo.caption||"").trim());captionSlot.scrollTop=0;}
-    $("sceneViewerTitle").textContent=viewRecord.name;$("sceneViewerLocation").textContent=sceneLocation(viewRecord.location);
+    $("sceneViewerLocation").textContent=sceneLocation(viewRecord.location);
     const image=$("sceneViewerImage"),empty=$("sceneViewerEmpty");image.parentElement.hidden=!p;empty.hidden=!!p;
     $("sceneViewerCount").parentElement.hidden=true;
     $("sceneDownload").hidden=!p;
@@ -276,6 +289,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   }
   function openViewer(record,initialIndex=0){
     viewRecord=record;index=wrapPhotoIndex(initialIndex,0,(record.photos||[]).length);pager.reset();$("sceneViewerEdit").hidden=!canEdit();
+    renderSceneIndustryTitle($("sceneViewerTitle"),record,lookupIndustry,openIndustry);
     const affiliation=String(record.affiliation||"").trim();$("sceneViewerAffiliation").hidden=!affiliation;
     renderSceneAffiliation($("sceneViewerAffiliationValue"),affiliation,lookupFaction,openFaction);
     const branches=industryBranches(record),branchList=$("sceneViewerBranchList");branchList.replaceChildren();$("sceneViewerBranches").hidden=!branches.length;

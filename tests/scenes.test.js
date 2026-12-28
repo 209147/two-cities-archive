@@ -138,10 +138,10 @@ test("scene viewer reserves fixed side arrow columns and scrolls sixteen thumbna
   assert.equal(SCENE_PHOTO_LIMIT,16);
   assert.match(markup,/id="scenePhotoCount">0 \/ 16 張/);
   assert.match(markup,/<div class="scene-viewer-image"><button[^>]*id="scenePrev"[^>]*>‹<\/button><img id="sceneViewerImage"[^>]*><button[^>]*id="sceneNext"[^>]*>›<\/button><\/div>/);
-  assert.match(css,/\.scene-viewer-image\{[^}]*grid-template-columns:30px minmax\(0,1fr\) 30px;[^}]*flex:1 0 0;min-height:150px/);
+  assert.match(css,/\.scene-viewer-image\{[^}]*grid-template-columns:30px minmax\(0,1fr\) 30px;[^}]*flex:0 0 auto;min-height:0/);
   assert.match(css,/\.scene-viewer-image img\{grid-column:2;grid-row:1;[^}]*height:100%;[^}]*object-fit:contain/);
-  assert.match(css,/\.scene-viewer\{[^}]*height:90dvh;overflow:hidden/);
-  assert.match(css,/\.scene-viewer-caption-slot\{height:64px;[^}]*overflow-y:auto/);
+  assert.match(css,/\.scene-viewer\{[^}]*max-height:90dvh;overflow:hidden/);
+  assert.match(css,/\.scene-viewer-caption-slot\{height:40px;[^}]*overflow-y:auto/);
   assert.match(css,/#sceneThumbnails\{[^}]*flex-wrap:nowrap;overflow-x:auto/);
   const children=Array.from({length:16},(_,i)=>({setAttribute(){},getBoundingClientRect(){return {left:i*100,right:i*100+80};}}));
   const strip={children,clientWidth:300,scrollLeft:0,getBoundingClientRect(){return {left:0,right:300};}};
@@ -164,7 +164,7 @@ test("scene and character viewers use the same dark surface with no inset scene 
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.match(css,/\.lightbox,\.scene-viewer\{background:#091016\}/);
-  assert.match(css,/\.scene-viewer>\.dialog-body\{[^}]*background:inherit;padding:12px/);
+  assert.match(css,/\.scene-viewer>\.dialog-body\{[^}]*background:inherit;padding:12px;container-type:inline-size/);
   assert.match(css,/\.scene-viewer-image\{[^}]*background:transparent;border-radius:0/);
   assert.match(css,/\.scene-viewer-caption\{[^}]*background:transparent/);
   assert.match(css,/#sceneThumbnails\{[^}]*border-top:1px solid var\(--border\)/);
@@ -176,4 +176,27 @@ test("scene photo metadata and plain caption are centered without quotation styl
   assert.match(css,/\.scene-viewer-meta\{[^}]*justify-content:center;[^}]*text-align:center/);
   assert.match(css,/\.scene-viewer-meta-item\{[^}]*justify-content:center/);
   assert.match(css,/\.scene-viewer-caption\{[^}]*border:0;background:transparent;[^}]*text-align:center/);
+});
+
+test("scene file heading links to its stable industry association and ignores stale title loads",async()=>{
+  const {renderSceneIndustryTitle}=await import("../public/scenes.js");
+  const doc={createElement:()=>({attrs:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,fn){this[k]=fn;}})};
+  const container={ownerDocument:doc,children:[],set textContent(value){this.text=value;this.children=[];},replaceChildren(...nodes){this.children=nodes;}};
+  const linked={id:"industry-id",name:"產業新名"},opened=[];
+  await renderSceneIndustryTitle(container,{name:"場景舊名",industryId:linked.id},async id=>id===linked.id?linked:undefined,record=>opened.push(record.id));
+  assert.equal(container.children[0].textContent,"場景舊名");
+  assert.equal(container.children[0].attrs["aria-label"],"查看產業 產業新名");
+  container.children[0].click();assert.deepEqual(opened,[linked.id]);
+  await renderSceneIndustryTitle(container,{name:"獨立場景"},async()=>{throw Error("should not lookup");},()=>{});
+  assert.equal(container.text,"獨立場景");assert.equal(container.children.length,0);
+  let finish;const pending=renderSceneIndustryTitle(container,{name:"舊畫面",industryId:"industry-id"},()=>new Promise(r=>finish=r),()=>{});
+  await renderSceneIndustryTitle(container,{name:"新畫面"},async()=>undefined,()=>{});
+  finish(linked);await pending;assert.equal(container.text,"新畫面");assert.equal(container.children.length,0);
+  const {readFileSync}=await import("node:fs");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  const scene=html.split('<dialog id="sceneViewer"')[1].split("</dialog>")[0];
+  assert.match(scene,/<h2>場景檔案<\/h2>/);
+  assert.match(scene,/<h3 class="entry-name" id="sceneViewerTitle">/);
+  assert.match(css,/\.scene-viewer-image\{[^}]*height:min\(calc\(\(100cqw - 76px\) \* \.6125\)/);
 });
