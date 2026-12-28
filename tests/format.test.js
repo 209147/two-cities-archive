@@ -33,7 +33,11 @@ test("all ordinary character photos expose framing controls and crop thumbnails 
 test("Markdown heading colors are distinct from archive field headings and body text",async()=>{
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(css,/\.rich-text h3\.rich-line,\.rich-text h4\.rich-line,\.rich-text h5\.rich-line\{[^}]*color:#b2cfe0/);
+  assert.match(css,/\.rich-text h3\.rich-line,\.rich-text h4\.rich-line,\.rich-text h5\.rich-line\{[^}]*color:var\(--markdown-heading\)/);
   assert.match(css,/\.section-block h3\{[^}]*color:var\(--gold2\)/);
   assert.match(css,/\.rich-text\{[^}]*color:#d0d9dd/);
+  assert.match(css,/--markdown-heading:#ffd0ae;--mention:#82ddcb;/);
+  assert.match(css,/\.character-mention\{[^}]*color:var\(--mention\)/);
+  assert.match(css,/\.character-mention:hover,\.character-mention:focus-visible\{[^}]*color:var\(--mention-hover\)/);
+  assert.match(css,/\.rich-text blockquote\.rich-line\{[^}]*border-left:3px solid var\(--quote-border\);[^}]*color:var\(--quote\)/);
 });
