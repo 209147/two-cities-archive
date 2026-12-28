@@ -960,3 +960,16 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
   .industry-branch-row>:is(label,.suggested-field){min-width:0}
   .industry-branch-row>button{grid-column:1/-1;justify-self:end}
 }
+
+/* Keep all overview district labels visible without crowding the small-screen map. */
+@media(max-width:700px){
+  .map-hotspot.map-overview-label.map-custom-label{
+    font-size:clamp(5px,1.4cqw,9px);
+    line-height:1;
+    padding:.12cqw .35cqw;
+    border-width:.5px;
+    border-radius:1.5px;
+    box-shadow:0 1px 2px #0008;
+  }
+  .map-hotspot.map-overview-label[aria-label="查看青陵市・文祥"]{margin-top:.9cqw}
+}
