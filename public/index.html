@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#101a21">
 <title>雙城之下｜世界圖鑑</title>
-<link rel="stylesheet" href="./styles.css?v=20261228-persona-gallery-preview">
-<script type="module" src="./app.js?v=20261228-persona-gallery-preview"></script>
+<link rel="stylesheet" href="./styles.css?v=20261228-fixed-photo-arrows">
+<script type="module" src="./app.js?v=20261228-fixed-photo-arrows"></script>
 </head>
 <body spellcheck="false">
 <main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
@@ -18,8 +18,8 @@
 <p class="intro welcome-intro">臨港與京川，家族、勢力與人物的共同世界。</p>
 <div class="welcome-rule" aria-hidden="true"></div>
 <nav class="welcome-links" aria-label="選擇圖鑑">
-<button type="button" data-enter="map">地圖圖鑑<span aria-hidden="true">›</span></button>
 <button type="button" data-enter="characters">人物圖鑑<span aria-hidden="true">›</span></button>
+<button type="button" data-enter="map">地圖圖鑑<span aria-hidden="true">›</span></button>
 <button type="button" data-enter="factions">勢力圖鑑<span aria-hidden="true">›</span></button>
 <button type="button" data-enter="industries">產業圖鑑<span aria-hidden="true">›</span></button>
 <button type="button" data-enter="scenes">場景圖鑑<span aria-hidden="true">›</span></button>
@@ -34,8 +34,8 @@
 <button type="button" class="button button-outline archive-menu-toggle" id="archiveMenuToggle" aria-expanded="false" aria-controls="archiveMenu"><span class="archive-tab-icon archive-current-icon" id="archiveMenuIcon" data-archive-icon="characters" aria-hidden="true"><span class="archive-tab-symbol"></span></span><span id="archiveMenuLabel">人物圖鑑</span><span class="archive-menu-chevron" aria-hidden="true"></span></button>
 <div id="archiveMenu" class="archive-menu" hidden>
 <nav class="archive-tabs" role="tablist" id="archiveTabs" aria-label="圖鑑分頁">
-<button type="button" id="tabMap" role="tab" aria-controls="mapPanel" aria-selected="false" data-tab="map"><span class="archive-tab-icon" aria-hidden="true"><span class="archive-tab-symbol"></span></span><span>地圖圖鑑</span></button>
 <button type="button" id="tabCharacters" role="tab" aria-controls="characterPanel" aria-selected="true" data-tab="characters"><span class="archive-tab-icon" aria-hidden="true"><span class="archive-tab-symbol"></span></span><span>人物圖鑑</span></button>
+<button type="button" id="tabMap" role="tab" aria-controls="mapPanel" aria-selected="false" data-tab="map"><span class="archive-tab-icon" aria-hidden="true"><span class="archive-tab-symbol"></span></span><span>地圖圖鑑</span></button>
 <button type="button" id="tabFactions" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="factions"><span class="archive-tab-icon" aria-hidden="true"><span class="archive-tab-symbol"></span></span><span>勢力圖鑑</span></button>
 <button type="button" id="tabIndustries" role="tab" aria-controls="recordPanel" aria-selected="false" data-tab="industries"><span class="archive-tab-icon" aria-hidden="true"><span class="archive-tab-symbol"></span></span><span>產業圖鑑</span></button>
 <button type="button" id="tabScenes" role="tab" aria-controls="scenePanel" aria-selected="false" data-tab="scenes"><span class="archive-tab-icon" aria-hidden="true"><span class="archive-tab-symbol"></span></span><span>場景圖鑑</span></button>

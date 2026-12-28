@@ -17,10 +17,10 @@ test("refresh always returns to welcome, including direct archive URLs and edit 
   assert.equal(initialArchiveView("https://example.com/?tab=map","navigate"),"map");
 });
 
-test("archive navigation puts the map first and events outside the dropdown",async()=>{
+test("archive navigation puts characters first and events outside the dropdown",async()=>{
   const {readFileSync}=await import("node:fs");
   const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
-  const expected=["map","characters","factions","industries","scenes","events"];
+  const expected=["characters","map","factions","industries","scenes","events"];
   for(const attr of ["data-enter","data-tab"])assert.deepEqual([...html.matchAll(new RegExp(attr+'="([^"]+)"',"g"))].map(m=>m[1]),expected);
   const menu=html.match(/<div id="archiveMenu"[^>]*>([\s\S]*?)<\/nav>\s*<\/div>/)[1];
   assert.deepEqual([...menu.matchAll(/data-tab="([^"]+)"/g)].map(m=>m[1]),expected.slice(0,-1));
@@ -47,7 +47,7 @@ test("standalone events switch closes the menu and keeps the dropdown keyboard n
     const listeners=new Map(),attrs=new Map();
     return {dataset,hidden:false,focused:false,addEventListener:(k,fn)=>listeners.set(k,fn),setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k),focus(){this.focused=true;},fire:(k,e)=>listeners.get(k)?.(e)};
   };
-  const menuTabs=["map","characters","factions","industries","scenes"].map(tab=>node({tab}));
+  const menuTabs=["characters","map","factions","industries","scenes"].map(tab=>node({tab}));
   const nodes=Object.fromEntries(["welcome","archiveShell","archiveMenu","archiveMenuToggle","archiveTabs","tabEvents"].map(id=>[id,node()]));
   nodes.archiveMenu.hidden=true;
   nodes.archiveTabs.querySelectorAll=()=>menuTabs;
@@ -65,7 +65,7 @@ test("standalone events switch closes the menu and keeps the dropdown keyboard n
   assert.equal(nodes.archiveMenu.hidden,true);
   assert.equal(nodes.tabEvents.focused,true);
   nodes.archiveMenuToggle.fire("click");
-  await menuTabs[1].fire("click");
+  await menuTabs[0].fire("click");
   assert.deepEqual(calls,["scenes","events","characters"]);
   assert.equal(nodes.archiveMenu.hidden,true);
 });

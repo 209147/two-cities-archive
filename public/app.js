@@ -123,11 +123,12 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     const picture=persona?el("div","portrait persona-portrait"):portrait(c);
     const personaPhotos=persona?characterPersonaPhotos(c):[];
     if(persona){
-      picture.classList.toggle("persona-pair",personaPhotos.length>1);
-      personaPhotos.forEach((photo,i)=>{
-        const url=safePhotoUrl(photo.url);if(!url)return;
-        const img=el("img");img.src=url;img.alt=c.name+" 人素 "+(i+1);img.loading="lazy";img.dataset.personaIndex=String(i);picture.append(img);
-      });
+      const photo=personaPhotos[0],url=safePhotoUrl(photo?.url);
+      if(url){const img=el("img");img.src=url;img.alt=c.name+" 人素 1";img.loading="lazy";picture.append(img);}
+      if(!reorder&&url){
+        const photos=personaPhotos.map(p=>({...p,url:safePhotoUrl(p.url)})).filter(p=>p.url);
+        installCardCarousel(b,picture,photos,{prepareImage:()=>{}});
+      }
       if(personaPhotos.length>1)picture.append(el("span","photo-number",personaPhotos.length+" 張人素"));
     }
     b.append(picture);
@@ -142,7 +143,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     if(persona&&hasArchiveValue(c.persona))info.append(el("div","card-meta",decodeMentions(c.persona,mentionTargets()).text));
     if(!persona&&showArchiveField(affiliation,editable))info.append(el("div","card-meta",affiliation||"所屬未設定"));
     b.append(info);
-    if(!reorder)b.addEventListener("click",event=>persona?openLightbox(personaPhotos,Number(event.target.dataset.personaIndex||0)):showDetail(c));return b;
+    if(!reorder)b.addEventListener("click",()=>persona?openLightbox(personaPhotos,0):showDetail(c));return b;
   }
   let characterOrderDraft=null;
   function closeCharacterOrder(){

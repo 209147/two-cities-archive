@@ -42,3 +42,11 @@ test("character lightbox mounts clickable thumbnails, tracks active selection, a
   assert.match(js,/thumb.setAttribute\("aria-pressed",String\(i===state.lightboxIndex\)\)/);
   assert.match(js,/mountLightboxThumbnails\(\);updateLightbox\(\)/);
 });
+
+test("photo viewer reserves fixed left and right navigation columns and a viewport-sized image stage",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(css,/\.lightbox-body\{display:grid;grid-template-columns:30px minmax\(0,1fr\) 30px;grid-template-rows:minmax\(0,1fr\)/);
+  assert.match(css,/\.lightbox-body img\{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:scale-down\}/);
+  assert.match(css,/\.lightbox:has\(\.lightbox-thumbnails:not\(\[hidden\]\)\) \.lightbox-body\{height:min\(76vh,calc\(94vh - 158px\)\)/);
+});
