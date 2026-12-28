@@ -110,7 +110,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
       let body={dimension,ids};
       if(regional){const draft=new Map(groups.map(g=>[g.name,[]]));for(const item of ids){const [name,id]=JSON.parse(item);draft.get(name).push(id);}body={dimension,groups:[...draft].map(([name,ids])=>({name,ids}))};}
       await api("/api/scenes/order",{method:"POST",body});closeOrder();await refresh();status("場景名錄順序已儲存。");
-    },()=>{closeOrder();render();orderButton.focus({preventScroll:true});},{kind:"scenes",groups,renderItem:record=>sceneCard(record,true,record.displayRegion),viewLabel:dimension==="faction"?"勢力":"地區"});
+    },()=>{closeOrder();render();orderButton.focus({preventScroll:true});},{kind:"scenes",groups,renderItem:record=>sceneCard(record,true),viewLabel:dimension==="faction"?"勢力":"地區"});
     results.before(orderDraft);render();orderDraft.focus({preventScroll:true});
   }
   function render(){
@@ -138,11 +138,11 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
       });
       header.setAttribute("aria-controls",grid.id);header.setAttribute("aria-expanded",String(!grid.hidden));
       label.append(document.createTextNode(" "),node("small","",group.entries.length+" 個場景"));header.append(label);
-      for(const record of group.entries)grid.append(sceneCard(record,false,grouping==="region"?group.name:undefined));
+      for(const record of group.entries)grid.append(sceneCard(record));
       panel.append(header,grid);results.append(panel);
     }
   }
-  function sceneCard(record,reorder=false,region){
+  function sceneCard(record,reorder=false){
     const card=node(reorder?"button":"article","scene-card"+(reorder?" scene-order-card":"")),preview=reorder?node("div","scene-preview"):button("","scene-preview",()=>openViewer(record)),photos=record.photos||[];
     if(reorder)card.type="button";else{
       preview.setAttribute("aria-label","查看場景 "+record.name);
@@ -156,15 +156,8 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
         if(!reorder)installCardCarousel(card,preview,photos,{prepareImage(){}});
       }
     }else preview.append(node("span","scene-placeholder","尚無場景照片"));
-    const info=node("div","scene-info");info.append(node("h3","",record.name),node("p","",region||sceneLocation(record.location)));
-    if(region){const branches=industryBranches(record).filter(b=>sceneLocation(b.location)===region);if(branches.length)info.append(node("p","scene-branch-label","分店／分部："+branches.map(b=>b.name).join("、")));}
-    if(record.affiliation?.trim())info.append(node("p","scene-affiliation","隸屬："+record.affiliation));
+    const info=node("div","scene-info");info.append(node("h3","",record.name));
     card.append(preview,info);
-    if(!reorder){
-      const actions=node("div","scene-actions");
-      if(canEdit())actions.append(button("編輯","button button-outline",()=>openEditor(record)));
-      if(actions.childElementCount)card.append(actions);
-    }
     return card;
   }
   async function refresh(){
@@ -263,7 +256,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     $("sceneDownload").href=p.downloadUrl;$("scenePrev").hidden=$("sceneNext").hidden=photos.length<2;
   }
   function openViewer(record){
-    viewRecord=record;index=0;pager.reset();
+    viewRecord=record;index=0;pager.reset();$("sceneViewerEdit").hidden=!canEdit();
     const affiliation=String(record.affiliation||"").trim();$("sceneViewerAffiliation").hidden=!affiliation;
     renderSceneAffiliation($("sceneViewerAffiliationValue"),affiliation,lookupFaction,openFaction);
     const branches=industryBranches(record),branchList=$("sceneViewerBranchList");branchList.replaceChildren();$("sceneViewerBranches").hidden=!branches.length;
@@ -271,6 +264,10 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     mountSceneThumbnails($("sceneThumbnails"),record.photos||[],i=>{index=i;updateViewer();});updateViewer();archiveModalScroll.open(viewer);viewer.scrollTop=0;}
   function step(delta){if(!viewer.open||!viewRecord?.photos?.length)return;index=wrapPhotoIndex(index,delta,viewRecord.photos.length);updateViewer();}
   viewer.addEventListener("close",()=>{if(!viewer.open){$("sceneThumbnails").replaceChildren();$("sceneThumbnails").hidden=true;viewRecord=null;}});
+  $("sceneViewerEdit").addEventListener("click",()=>{
+    if(!canEdit()||busy||!viewRecord)return;
+    const record=viewRecord;viewer.close();openEditor(record);
+  });
   $("scenePrev").addEventListener("click",()=>step(-1));$("sceneNext").addEventListener("click",()=>step(1));
   viewer.addEventListener("wheel",e=>{if(viewRecord?.photos?.length>1&&shouldPageScenePhoto(e,viewer))pager.handle(e);},{passive:false});
   viewer.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();step(e.key==="ArrowLeft"?-1:1);}});

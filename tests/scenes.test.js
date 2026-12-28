@@ -66,7 +66,14 @@ test("scene group headers toggle their own grid and scene affiliation links appe
   assert.match(js,/const key=JSON\.stringify\(\[grouping,group\.name\]\)/);
   assert.match(js,/grid\.hidden=closed;header\.setAttribute\("aria-expanded",String\(!closed\)\)/);
   assert.match(css,/\.scene-grid\[hidden\]\{display:none\}/);
-  assert.match(js,/if\(record\.affiliation\?\.trim\(\)\)info\.append\(node\("p","scene-affiliation","隸屬："\+record\.affiliation\)\)/);
+  const card=js.split("function sceneCard(")[1].split("async function refresh(")[0];
+  assert.match(card,/info.append\(node\("h3","",record.name\)\)/);
+  assert.doesNotMatch(card,/record\.(location|affiliation)|scene-branch-label|scene-actions|openEditor/);
+  const markup=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  assert.match(markup,/id="sceneViewerEdit" hidden>編輯/);
+  assert.match(js,/\$\("sceneViewerEdit"\).hidden=!canEdit\(\)/);
+  assert.match(js,/const record=viewRecord;viewer.close\(\);openEditor\(record\)/);
+  assert.match(js,/sceneViewerLocation"\).textContent=sceneLocation\(viewRecord.location\)/);
   assert.equal((js.match(/renderSceneAffiliation\(/g)||[]).length,2);
 });
 
