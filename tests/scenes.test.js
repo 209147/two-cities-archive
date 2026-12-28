@@ -169,3 +169,11 @@ test("scene and character viewers use the same dark surface with no inset scene 
   assert.match(css,/\.scene-viewer-caption\{[^}]*background:transparent/);
   assert.match(css,/#sceneThumbnails\{[^}]*border-top:1px solid var\(--border\)/);
 });
+
+test("scene photo metadata and plain caption are centered without quotation styling",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(css,/\.scene-viewer-meta\{[^}]*justify-content:center;[^}]*text-align:center/);
+  assert.match(css,/\.scene-viewer-meta-item\{[^}]*justify-content:center/);
+  assert.match(css,/\.scene-viewer-caption\{[^}]*border:0;background:transparent;[^}]*text-align:center/);
+});

@@ -723,8 +723,8 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 @media(prefers-reduced-motion:reduce){.scene-thumbnail{transition:none}}
 
 /* Distinguish geography and affiliation in the viewer without crowding the image. */
-.scene-viewer-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;margin:0 0 2px}
-.scene-viewer-meta-item{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:7px 9px;min-width:0;line-height:1.6}
+.scene-viewer-meta{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 18px;margin:0 0 2px;text-align:center}
+.scene-viewer-meta-item{display:inline-flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:7px 9px;min-width:0;line-height:1.6}
 .scene-viewer-meta-item[hidden]{display:none}
 .scene-viewer-meta-label{font-size:12px;color:var(--muted)}
 .scene-viewer-meta-value{font-size:15px;font-weight:500;color:var(--text);overflow-wrap:anywhere}
@@ -736,7 +736,7 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .scene-caption-label{display:block;padding:9px 9px 0;font-size:12px;color:var(--muted)}
 .scene-caption-input{display:block;width:100%;min-height:60px;resize:vertical;margin-top:5px;padding:7px 8px;font-size:13px;line-height:1.5}
 .scene-viewer-caption-slot{height:64px;margin:0 0 10px;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
-.scene-viewer-caption{margin:0;padding:10px 13px;border-left:2px solid var(--gold);background:transparent;color:var(--text);border-radius:0 4px 4px 0;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.scene-viewer-caption{margin:0;padding:10px 13px;border:0;background:transparent;color:var(--text);text-align:center;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
 .scene-viewer-caption[hidden]{display:none}
 @media(max-width:580px){.scene-thumbnails{flex-wrap:wrap}.scene-thumbnail{flex:0 1 calc((100% - 15px)/4)}.scene-caption-label{padding-inline:6px}}
 
