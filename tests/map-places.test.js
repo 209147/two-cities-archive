@@ -159,3 +159,13 @@ test("legacy city descriptions remain stored without displaying city profiles",(
     assert.equal(custom.intro,"自訂城市介紹");assert.equal(custom.details,"自訂地標");
   }
 });
+
+test("map dialogs use their header close buttons instead of duplicate cancel buttons",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const js=readFileSync(new URL("../public/map-places.js",import.meta.url),"utf8"),html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  assert.doesNotMatch(js,/button\("取消","button button-outline"/);
+  assert.doesNotMatch(html,/data-close="mapArtEditor">取消<\/button>/);
+  assert.match(html,/data-close="mapPlaceEditor"[^>]*>×<\/button>/);
+  assert.match(html,/data-close="mapArtEditor"[^>]*>×<\/button>/);
+  assert.match(js,/function mayClosePlace\(/);
+});

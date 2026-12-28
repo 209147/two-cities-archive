@@ -311,7 +311,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     }
     writeRegions(Array.from({length:DEFAULT_CITY_REGIONS},()=>({})));
     const actions=el("div","form-actions"),submit=el("button","button button-gold","儲存城市"),message=el("p","form-status");
-    submit.type="submit";actions.append(submit,button("取消","button button-outline",()=>{if(mayClosePlace())placeDialog.close();}));
+    submit.type="submit";actions.append(submit);
     form.append(actions,message);
     const read=()=>({name:name.value,intro:getMentionValue(cityIntro),details:getMentionValue(cityDetails),regions:JSON.stringify(readRegions())});
     editing={form,signature:()=>JSON.stringify(read())};signature=editing.signature();
@@ -341,7 +341,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     const [introWrap,intro]=field("intro","城市介紹",false,true),[detailsWrap,details]=field("details","地理環境／重要地標",false,true);
     form.append(introWrap,detailsWrap);initMentionEditor(intro);initMentionEditor(details);setMentionValue(intro,place.intro||"");setMentionValue(details,place.details||"");
     const actions=el("div","form-actions"),submit=el("button","button button-gold","儲存城市"),message=el("p","form-status");
-    submit.type="submit";actions.append(submit,button("取消","button button-outline",()=>{if(mayClosePlace())placeDialog.close();}));
+    submit.type="submit";actions.append(submit);
     const read=()=>({name:name.value,intro:getMentionValue(intro),details:getMentionValue(details)});
     editing={form,signature:()=>JSON.stringify(read())};signature=editing.signature();
     editing.draft=bindTextDraft({form,key:draftKey("map",["city",place.name]),read,write:values=>{if(!place.seed)name.value=values.name;setMentionValue(intro,values.intro);setMentionValue(details,values.details);}});
@@ -386,7 +386,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     const [introWrap,intro]=field("intro","區域介紹",false,true);form.append(introWrap);initMentionEditor(intro);setMentionValue(intro,place?.intro||"");
     const [detailsWrap,details]=field("details","地理環境／重要地標",false,true);form.append(detailsWrap);initMentionEditor(details);setMentionValue(details,place?.details||"");
     const actions=el("div","form-actions"),submit=el("button","button button-gold","儲存地點"),message=el("p","form-status");
-    submit.type="submit";actions.append(submit,button("取消","button button-outline",()=>{if(mayClosePlace())placeDialog.close();}));
+    submit.type="submit";actions.append(submit);
     const payload=()=>({name:name.value.trim(),city:parent,type:place?.type||"",intro:getMentionValue(intro),details:getMentionValue(details)});
     editing={form,signature:()=>JSON.stringify(payload())};signature=editing.signature();
     editing.draft=bindTextDraft({form,key:draftKey("map",place?["place",placeKey(place)]:["new",parent]),
