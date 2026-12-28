@@ -3,7 +3,7 @@ import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocat
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-picker-scroll";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-photo-drag";
+import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-mobile-editor-fields";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261229-map-art-fit";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
@@ -26,7 +26,7 @@ const INDUSTRY_FIELDS=[
   ["intro","詳細介紹",24000,"textarea"]
 ];
 const EVENT_FIELDS=[
-  ["title","核心事件",240,"text",true],["time","發生時間",240,"text",true],
+  ["title","事件名稱",240,"text",true],["time","發生時間",240,"text",true],
   ["location","地點",400,"textarea"],
   ["people","涉及人物",8000,"textarea"],["relatedEvents","關聯事件",8000,"textarea"],
   ["background","事件背景",24000,"textarea"],["details","詳細內容",24000,"textarea"],["otherRelated","其他相關",16000,"textarea"]

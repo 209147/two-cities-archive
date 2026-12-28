@@ -950,3 +950,13 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 /* All district labels now live in the UI, not the master image. */
 .map-hotspot.map-overview-label.map-custom-label{font-size:clamp(6px,1.06cqw,14px);min-height:0;padding:2px 5px;border-radius:3px;letter-spacing:0}
 .map-static-city-label{font-size:clamp(11px,2.2cqw,30px)}
+
+
+/* Give mobile location pickers enough room for the complete selected city and district. */
+@media(max-width:700px){
+  #entryFields>.form-grid>label:has(input[name="owner"]),
+  #entryFields>.form-grid>label:has(input[name="location"]){grid-column:1/-1;min-width:0}
+  .industry-branch-row{grid-template-columns:minmax(0,1fr);align-items:stretch}
+  .industry-branch-row>label{min-width:0}
+  .industry-branch-row>button{grid-column:1/-1;justify-self:end}
+}

@@ -222,7 +222,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     sceneDraft?.close();sceneDraft=null;
     editing=record;editingIndustryId=industry?.id||record?.industryId||null;drafts=(record?.photos||[]).map(p=>({...p}));form.reset();
     const source=record||industry;
-    form.elements.name.value=source?.name||"";form.elements.location.value=source?.location||"";form.elements.affiliation.value=source?.affiliation||industry?.affiliation||"";form.elements.description.value=record?.description||"";form.elements.description.placeholder=record?.industryType||industry?.type||"選填；留空時自動帶入連結產業的類型";branchEditor.write(industryBranches(source));
+    form.elements.name.value=source?.name||"";form.elements.location.value=source?.location||"";form.elements.affiliation.value=source?.affiliation||industry?.affiliation||"";form.elements.description.value=record?.description||"";form.elements.description.placeholder="選填；留空時自動帶入連結產業的類型";branchEditor.write(industryBranches(source));
     $("sceneEditorTitle").textContent=record?"編輯場景":"新增場景";$("deleteScene").hidden=!record;formStatus("");
     locationPicker.close();affiliationPicker.close();
     loadAffiliations().then(names=>{affiliationNames=sceneAffiliationOptions(names);affiliationPicker.refresh();}).catch(()=>{});
