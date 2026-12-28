@@ -189,9 +189,149 @@ export function mapFitRect(width,height,ratio){
   const source=width/height,w=Math.min(100,source/ratio*100),h=Math.min(100,ratio/source*100);
   return {left:(100-w)/2,top:(100-h)/2,width:w,height:h};
 }
-const cityPlaques=Object.fromEntries(Object.entries(CITY_CROPS).map(([city,{markers}])=>[city,Object.fromEntries(Object.entries(markers).map(([name,point])=>[name,plaque(point)]))]));
+// Overview coordinates are independent of the four city-specific maps.
+const overviewMarkers={
+  "青陵市": {
+    "蒼梧": [
+      231,
+      108
+    ],
+    "茗香": [
+      108,
+      139
+    ],
+    "辭寧": [
+      331,
+      158
+    ],
+    "陵央": [
+      217,
+      174
+    ],
+    "棲霧": [
+      86,
+      208
+    ],
+    "文祥": [
+      139,
+      235
+    ],
+    "久駒": [
+      222,
+      238
+    ],
+    "落啼": [
+      307,
+      225
+    ]
+  },
+  "京川市": {
+    "雲麓": [
+      582,
+      68
+    ],
+    "新原": [
+      837,
+      68
+    ],
+    "白巷": [
+      521,
+      157
+    ],
+    "中城區": [
+      739,
+      165
+    ],
+    "景山": [
+      891,
+      155
+    ],
+    "明溪": [
+      544,
+      233
+    ],
+    "和光": [
+      732,
+      235
+    ],
+    "東城區": [
+      848,
+      223
+    ]
+  },
+  "臨港市": {
+    "長平": [
+      545,
+      304
+    ],
+    "海晏": [
+      748,
+      301
+    ],
+    "東岬": [
+      959,
+      334
+    ],
+    "舊城區": [
+      547,
+      355
+    ],
+    "月灣": [
+      743,
+      379
+    ],
+    "重港區": [
+      447,
+      398
+    ],
+    "遠津": [
+      533,
+      445
+    ],
+    "南埠": [
+      675,
+      475
+    ]
+  },
+  "檳州市": {
+    "望海": [
+      1021,
+      539
+    ],
+    "清嶼": [
+      1176,
+      521
+    ],
+    "帆汀": [
+      1374,
+      556
+    ],
+    "椰林": [
+      949,
+      635
+    ],
+    "華庭": [
+      1151,
+      618
+    ],
+    "白浦": [
+      1352,
+      685
+    ],
+    "南沙": [
+      965,
+      727
+    ],
+    "錦灣": [
+      1171,
+      713
+    ]
+  }
+};
+const cityPlaques=Object.fromEntries(Object.entries(overviewMarkers).map(([city,markers])=>[city,Object.fromEntries(Object.entries(markers).map(([name,point])=>[name,plaque(point)]))]));
 export const OVERVIEW_MAP_ART={
-  src:"./map-four-cities.webp",width:1536,height:1024,unlabelled:true,cityPlaques,
+  src:"./map-four-cities-labelled.webp",width:1585,height:992,unlabelled:true,cityPlaques,
   plaques:Object.assign({},...Object.values(cityPlaques)),
-  cityLabels:{"青陵市":[232,39],"京川市":[750,22],"臨港市":[900,486],"檳州市":[1248,563]}
+  // City names are part of the supplied artwork; do not add duplicate overlay titles.
+  cityLabels:{}
 };

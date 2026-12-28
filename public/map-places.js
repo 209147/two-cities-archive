@@ -2,7 +2,7 @@ import {industryBranches} from "./industry-branches.js?v=20261228-picker-scroll"
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {waitForMapArtwork} from "./map-image-ready.js?v=20261227-map-label-load";
-import {cityMapArt,cityMapMarker,mapFitRect,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261229-four-city-map";
+import {cityMapArt,cityMapMarker,mapFitRect,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261229-map-art-fit";
 import {initMapArtEditor,resolveCityArtwork,artworkMarker} from "./map-art-editor.js?v=20261229-four-city-map";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {defaultMapZoom,installMapZoom} from "./map-zoom.js?v=20261227-map-reading";
@@ -412,7 +412,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     const overview=!current;
     const bounds=art?[0,0,art.width,art.height]:(current?.bounds||[0,0,WIDTH,HEIGHT]);
     const [x,y,w,h]=bounds;
-    const frame=el("div","map-image-frame"),ratio=current?2:w/h,fit=mapFitRect(w,h,ratio);frame.style.aspectRatio=String(ratio);
+    const frame=el("div","map-image-frame"),ratio=w/h,fit=mapFitRect(w,h,ratio);frame.style.aspectRatio=String(ratio);
     const scene=el("div","map-zoom-scene");frame.append(scene);
     const image=el("img","map-image");const source=art?art.src:"./map-three-cities-coast.webp";image.alt=current?current.name+"夜景地圖":"四城夜景地圖：京川市、臨港市、青陵市與檳州市";image.draggable=false;
     image.style.width=((art?art.width:WIDTH)/w*fit.width)+"%";image.style.height=((art?art.height:HEIGHT)/h*fit.height)+"%";image.style.left=(fit.left-x/w*fit.width)+"%";image.style.top=(fit.top-y/h*fit.height)+"%";
