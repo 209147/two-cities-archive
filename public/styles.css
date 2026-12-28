@@ -898,8 +898,8 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .editor-text-tablist button[aria-selected=true]{background:#263943;border-color:#82765e;color:var(--gold2);font-weight:650}
 .editor-text-panel{margin-top:10px}
 .editor-text-panel .block-label{margin:0}
-.editor-text-panel textarea{display:block;margin:0;height:800px;min-height:300px}
-@media(max-width:580px){.editor-text-tablist{gap:3px}.editor-text-tablist button{font-size:12px;min-height:38px;padding-inline:2px}.editor-text-panel textarea{min-height:280px}}
+.editor-text-panel textarea{display:block;margin:0;height:400px;min-height:150px}
+@media(max-width:580px){.editor-text-tablist{gap:3px}.editor-text-tablist button{font-size:12px;min-height:38px;padding-inline:2px}.editor-text-panel textarea{min-height:140px}}
 
 /* Industry and scene galleries use the same source photos. */
 .industry-scene-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
@@ -942,3 +942,11 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .photo-sort-dragging{opacity:.5;box-shadow:0 0 0 1px var(--gold)}
 .photo-sort-target{border-color:var(--gold2);box-shadow:0 0 0 2px var(--gold2)}
 @media(pointer:coarse){.photo-sort-handle{width:38px;height:38px}}
+
+/* Region tabs share the archive editor's visual style; only the active form is visible. */
+.city-region-tablist{margin-top:12px;overflow-x:auto;scrollbar-width:thin}
+.city-region-tablist button{flex:0 0 auto;min-width:88px;max-width:180px;padding-inline:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.city-region-row[hidden]{display:none!important}
+/* All district labels now live in the UI, not the master image. */
+.map-hotspot.map-overview-label.map-custom-label{font-size:clamp(6px,1.06cqw,14px);min-height:0;padding:2px 5px;border-radius:3px;letter-spacing:0}
+.map-static-city-label{font-size:clamp(11px,2.2cqw,30px)}

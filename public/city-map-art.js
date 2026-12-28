@@ -1,42 +1,197 @@
-// Dedicated city illustrations are separate from the overview map's coordinates.
-// Each plaque is calibrated in the native image's pixel coordinates.
-export const CITY_MAP_ART={
-  "京川市":{src:"./map-jingchuan-compact.webp",width:1672,height:860,plaques:{
-    "雲麓":[595,241,176,60],"新原":[1249,226,170,56],"白巷":[356,461,160,55],
-    "中城區":[894,452,175,56],"景山":[1374,440,161,54],"明溪":[388,640,171,55],
-    "和光":[858,665,163,55],"東城區":[1262,595,166,55]
-  }},
-  "臨港市":{src:"./map-lingang-compact.webp",width:1672,height:817,plaques:{
-    "長平":[343,69,149,52],"海晏":[952,91,148,52],"東岬":[1487,112,149,52],
-    "舊城區":[565,198,150,52],"月灣":[899,238,146,52],"重港區":[274,324,151,52],
-    "遠津":[476,423,145,51],"南埠":[728,422,146,52]
-  }},
-  "青陵市":{src:"./map-qingling.webp",width:1672,height:941,plaques:{
-    "蒼梧":[995,183,184,56],"茗香":[466,277,182,56],"辭寧":[1381,329,190,56],
-    "陵央":[898,427,203,60],"棲霧":[406,497,185,56],"文祥":[533,701,183,56],
-    "久駒":[926,710,184,56],"落啼":[1324,633,184,56]
-  }}
+// All four dedicated city images are direct, unresampled crops of the same master artwork.
+// Coordinates are centers in the approved 1536 × 1024 master image.
+export const CITY_CROPS={
+  "青陵市": {
+    "src": "./map-qingling-four.webp",
+    "rect": [
+      0,
+      52,
+      480,
+      240
+    ],
+    "markers": {
+      "蒼梧": [
+        242,
+        103
+      ],
+      "茗香": [
+        109,
+        144
+      ],
+      "辭寧": [
+        341,
+        158
+      ],
+      "陵央": [
+        224,
+        182
+      ],
+      "棲霧": [
+        78,
+        204
+      ],
+      "文祥": [
+        130,
+        242
+      ],
+      "久駒": [
+        224,
+        247
+      ],
+      "落啼": [
+        339,
+        226
+      ]
+    }
+  },
+  "京川市": {
+    "src": "./map-jingchuan-four.webp",
+    "rect": [
+      430,
+      0,
+      680,
+      340
+    ],
+    "markers": {
+      "雲麓": [
+        638,
+        74
+      ],
+      "新原": [
+        904,
+        64
+      ],
+      "白巷": [
+        579,
+        158
+      ],
+      "中城區": [
+        776,
+        144
+      ],
+      "景山": [
+        974,
+        149
+      ],
+      "明溪": [
+        568,
+        222
+      ],
+      "和光": [
+        764,
+        241
+      ],
+      "東城區": [
+        929,
+        220
+      ]
+    }
+  },
+  "臨港市": {
+    "src": "./map-lingang-four.webp",
+    "rect": [
+      350,
+      245,
+      728,
+      364
+    ],
+    "markers": {
+      "長平": [
+        550,
+        314
+      ],
+      "海晏": [
+        795,
+        327
+      ],
+      "東岬": [
+        1003,
+        343
+      ],
+      "舊城區": [
+        612,
+        369
+      ],
+      "月灣": [
+        821,
+        398
+      ],
+      "重港區": [
+        485,
+        417
+      ],
+      "遠津": [
+        609,
+        463
+      ],
+      "南埠": [
+        717,
+        487
+      ]
+    }
+  },
+  "檳州市": {
+    "src": "./map-binzhou-four.webp",
+    "rect": [
+      770,
+      592,
+      766,
+      383
+    ],
+    "markers": {
+      "望海": [
+        1034,
+        651
+      ],
+      "清嶼": [
+        1201,
+        632
+      ],
+      "帆汀": [
+        1410,
+        670
+      ],
+      "椰林": [
+        944,
+        759
+      ],
+      "華庭": [
+        1175,
+        731
+      ],
+      "白浦": [
+        1394,
+        809
+      ],
+      "南沙": [
+        969,
+        878
+      ],
+      "錦灣": [
+        1194,
+        831
+      ]
+    }
+  }
 };
+const plaque=([x,y])=>[x,y,52,22];
+export const CITY_MAP_ART=Object.fromEntries(Object.entries(CITY_CROPS).map(([city,{src,rect:[x,y,width,height],markers}])=>[city,{
+  src,width,height,unlabelled:true,plaques:Object.fromEntries(Object.entries(markers).map(([name,[cx,cy]])=>[name,plaque([cx-x,cy-y])]))
+}]));
 export function cityMapArt(city){return Object.hasOwn(CITY_MAP_ART,city)?CITY_MAP_ART[city]:null;}
-export function cityMapMarker(art,name){
-  const plaque=art?.plaques[name];
-  if(!plaque)return null;
-  const [x,y,w,h]=plaque;
-  return {left:x/art.width*100,top:y/art.height*100,width:w/art.width*100,height:h/art.height*100};
+export function cityMapMarker(art,name,city){
+  const marker=city&&art?.cityPlaques?art.cityPlaques[city]?.[name]:art?.plaques[name];
+  if(!marker)return null;
+  const [x,y,w,h]=marker;
+  return {left:x/art.width*100,top:y/art.height*100,width:w/art.width*100,height:h/art.height*100,custom:!!art.unlabelled};
 }
-
-// The overview uses the very same compact twin-city pixels, with Qingling
-// placed separately beyond the mountains. Locations are independent of saved records.
-const overviewLayout={
-  "京川市":{x:1258,y:0,w:1672,h:860},
-  "臨港市":{x:1258,y:860,w:1672,h:817},
-  "青陵市":{x:25,y:185,w:1120,h:630}
-};
+export function mapFitRect(width,height,ratio){
+  const source=width/height,w=Math.min(100,source/ratio*100),h=Math.min(100,ratio/source*100);
+  return {left:(100-w)/2,top:(100-h)/2,width:w,height:h};
+}
+const cityPlaques=Object.fromEntries(Object.entries(CITY_CROPS).map(([city,{markers}])=>[city,Object.fromEntries(Object.entries(markers).map(([name,point])=>[name,plaque(point)]))]));
 export const OVERVIEW_MAP_ART={
-  src:"./map-three-cities-compact.webp",width:2930,height:1677,
-  plaques:Object.fromEntries(Object.entries(overviewLayout).flatMap(([city,placement])=>{
-    const art=CITY_MAP_ART[city],sx=placement.w/art.width,sy=placement.h/art.height;
-    return Object.entries(art.plaques).map(([name,[x,y,w,h]])=>[name,[placement.x+x*sx,placement.y+y*sy,w*sx,h*sy]]);
-  })),
-  cityLabels:{"青陵市":[250,130],"京川市":[1510,98],"臨港市":[2605,1325]}
+  src:"./map-four-cities.webp",width:1536,height:1024,unlabelled:true,cityPlaques,
+  plaques:Object.assign({},...Object.values(cityPlaques)),
+  cityLabels:{"青陵市":[232,39],"京川市":[750,22],"臨港市":[900,486],"檳州市":[1248,563]}
 };

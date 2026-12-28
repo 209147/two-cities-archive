@@ -2,8 +2,8 @@ import {industryBranches} from "./industry-branches.js?v=20261228-picker-scroll"
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {waitForMapArtwork} from "./map-image-ready.js?v=20261227-map-label-load";
-import {cityMapArt,cityMapMarker,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261227-compact-world";
-import {initMapArtEditor,resolveCityArtwork,artworkMarker} from "./map-art-editor.js?v=20261228-picker-scroll";
+import {cityMapArt,cityMapMarker,mapFitRect,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261229-four-city-map";
+import {initMapArtEditor,resolveCityArtwork,artworkMarker} from "./map-art-editor.js?v=20261229-four-city-map";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {defaultMapZoom,installMapZoom} from "./map-zoom.js?v=20261227-map-reading";
 // Coordinates are relative to the approved preview artwork, not real-world geography.
@@ -114,7 +114,7 @@ export function mapUnmappedDistricts(places,current,art){
   return places.filter(p=>p.city===current.name&&!mapped.has(p));
 }
 export const placeKey=place=>JSON.stringify([place.city||"",place.name]);
-export const DEFAULT_CITY_REGIONS=4,MAX_CITY_REGIONS=30;
+export const DEFAULT_CITY_REGIONS=1,MAX_CITY_REGIONS=30;
 export function cityCreationPayload(name,rows,intro="",details=""){
   const city=String(name||"").trim(),regions=[],names=new Set();
   if(!city||city===HIDDEN_CITY||/[\r\n]/.test(city))throw Error("請輸入有效的城市名稱。");
@@ -271,31 +271,42 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     form.append(nameWrap);
     const [introWrap,cityIntro]=field("intro","城市介紹",false,true),[detailsWrap,cityDetails]=field("details","地理環境／重要地標",false,true);
     form.append(introWrap,detailsWrap);initMentionEditor(cityIntro);initMentionEditor(cityDetails);
-    const section=el("section","industry-branch-editor city-region-editor"),heading=el("div","industry-branch-heading"),list=el("div","city-region-rows");
+    const section=el("section","industry-branch-editor city-region-editor"),heading=el("div","industry-branch-heading"),tabs=el("div","editor-text-tablist city-region-tablist"),list=el("div","city-region-rows");
+    tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","城市區域分頁");
     const add=button("＋ 新增區域","button button-outline",()=>{if(busy)return;appendRegion({},true);changed();});
-    heading.append(el("h3","","區域"),add);section.append(heading,list);form.append(section);
-    const rows=[];
+    heading.append(el("h3","","區域"),add);section.append(heading,tabs,list);form.append(section);
+    const rows=[];let selectedRegion=0,regionSequence=0;
     const changed=()=>form.dispatchEvent(new Event("input",{bubbles:true}));
     function sync(){
       add.disabled=rows.length>=MAX_CITY_REGIONS;
-      rows.forEach((row,i)=>{row.title.textContent="區域 "+(i+1);row.remove.setAttribute("aria-label","移除第 "+(i+1)+" 個區域");});
+      rows.forEach((row,i)=>{const active=i===selectedRegion,title=row.name.value.trim()||"區域 "+(i+1);row.title.textContent=title;row.tab.textContent=title;row.tab.title=title;row.tab.setAttribute("aria-selected",String(active));row.tab.tabIndex=active?0:-1;row.box.hidden=!active;row.remove.disabled=rows.length<=1;row.remove.setAttribute("aria-label","移除 "+title);});
+    }
+    function selectRegion(index,focusTab=false){
+      if(!rows.length)return;selectedRegion=(index+rows.length)%rows.length;sync();
+      const row=rows[selectedRegion];row.tab.scrollIntoView({block:"nearest",inline:"nearest"});if(focusTab)row.tab.focus({preventScroll:true});
     }
     function appendRegion(value={},focus=false){
       if(rows.length>=MAX_CITY_REGIONS)return;
-      const box=el("section","city-region-row"),top=el("div","industry-branch-heading"),title=el("h4");
+      const box=el("section","city-region-row"),top=el("div","industry-branch-heading"),title=el("h4"),tab=el("button");
+      const id="city-region-"+(++regionSequence);tab.type="button";tab.id=id+"-tab";tab.setAttribute("role","tab");tab.setAttribute("aria-controls",id+"-panel");box.id=id+"-panel";box.setAttribute("role","tabpanel");box.setAttribute("aria-labelledby",tab.id);
       const [nameWrap,regionName]=field("regionName","區域名稱"),[introWrap,intro]=field("regionIntro","區域介紹",false,true),[detailsWrap,details]=field("regionDetails","地理環境／重要地標",false,true);
       intro.rows=details.rows=3;
       const remove=button("移除","button button-outline",()=>{
-        if(busy)return;const i=rows.findIndex(r=>r.box===box);if(i>=0)rows.splice(i,1);box.remove();sync();changed();
+        if(busy||rows.length<=1)return;const i=rows.findIndex(r=>r.box===box);if(i<0)return;rows.splice(i,1);box.remove();tab.remove();selectedRegion=Math.min(i,rows.length-1);sync();changed();
       });
-      top.append(title,remove);box.append(top,nameWrap,introWrap,detailsWrap);list.append(box);
+      top.append(title,remove);box.append(top,nameWrap,introWrap,detailsWrap);tabs.append(tab);list.append(box);
       regionName.value=value.name||"";initMentionEditor(intro);setMentionValue(intro,value.intro||"");initMentionEditor(details);setMentionValue(details,value.details||"");
-      rows.push({box,title,remove,name:regionName,intro,details});sync();if(focus)regionName.focus();
+      rows.push({box,title,tab,remove,name:regionName,intro,details});
+      regionName.addEventListener("input",sync);
+      tab.addEventListener("click",()=>selectRegion(rows.findIndex(r=>r.tab===tab)));
+      tab.addEventListener("keydown",e=>{const i=rows.findIndex(r=>r.tab===tab),next=e.key==="ArrowRight"?i+1:e.key==="ArrowLeft"?i-1:e.key==="Home"?0:e.key==="End"?rows.length-1:null;if(next===null||e.isComposing)return;e.preventDefault();selectRegion(next,true);});
+      if(focus){selectRegion(rows.length-1);regionName.focus({preventScroll:true});}else sync();
     }
     function readRegions(){return rows.map(r=>({name:r.name.value,intro:getMentionValue(r.intro),details:getMentionValue(r.details)}));}
     function writeRegions(values){
-      list.replaceChildren();rows.length=0;
-      for(const value of values.slice(0,MAX_CITY_REGIONS))appendRegion(value);
+      list.replaceChildren();tabs.replaceChildren();rows.length=0;selectedRegion=0;
+      const restored=values.slice(0,MAX_CITY_REGIONS);if(!restored.length)restored.push({});
+      for(const value of restored)appendRegion(value);
       sync();
     }
     writeRegions(Array.from({length:DEFAULT_CITY_REGIONS},()=>({})));
@@ -401,10 +412,10 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     const overview=!current;
     const bounds=art?[0,0,art.width,art.height]:(current?.bounds||[0,0,WIDTH,HEIGHT]);
     const [x,y,w,h]=bounds;
-    const frame=el("div","map-image-frame");frame.style.aspectRatio=w+" / "+h;
+    const frame=el("div","map-image-frame"),ratio=current?2:w/h,fit=mapFitRect(w,h,ratio);frame.style.aspectRatio=String(ratio);
     const scene=el("div","map-zoom-scene");frame.append(scene);
-    const image=el("img","map-image");const source=art?art.src:"./map-three-cities-coast.webp";image.alt=current?current.name+"夜景地圖":"三城夜景地圖：京川市、臨港市與青陵市";image.draggable=false;
-    image.style.width=((art?art.width:WIDTH)/w*100)+"%";image.style.height=((art?art.height:HEIGHT)/h*100)+"%";image.style.left=(-x/w*100)+"%";image.style.top=(-y/h*100)+"%";
+    const image=el("img","map-image");const source=art?art.src:"./map-three-cities-coast.webp";image.alt=current?current.name+"夜景地圖":"四城夜景地圖：京川市、臨港市、青陵市與檳州市";image.draggable=false;
+    image.style.width=((art?art.width:WIDTH)/w*fit.width)+"%";image.style.height=((art?art.height:HEIGHT)/h*fit.height)+"%";image.style.left=(fit.left-x/w*fit.width)+"%";image.style.top=(fit.top-y/h*fit.height)+"%";
     scene.append(image);
     if(overview)for(const [name,[cx,cy]] of Object.entries(art.cityLabels)){
       if(hiddenCities.includes(name))continue;
@@ -412,12 +423,12 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       cityLabel.style.left=cx/art.width*100+"%";cityLabel.style.top=cy/art.height*100+"%";
       scene.append(cityLabel);
     }
-    for(const p of (current?places.filter(p=>p.city===current.name):mapHotspotPlaces(places,current))){
-      const marker=art?(current?artworkMarker(art,p.name):cityMapMarker(art,p.name)):{left:(p.x-x)/w*100,top:(p.y-y)/h*100,width:96/w*100,height:36/h*100};
+    for(const p of (current?places.filter(p=>p.city===current.name):places.filter(p=>p.city&&cityMapMarker(art,p.name,p.city)))){
+      const marker=art?(current?artworkMarker(art,p.name):cityMapMarker(art,p.name,p.city)):{left:(p.x-x)/w*100,top:(p.y-y)/h*100,width:96/w*100,height:36/h*100};
       if(!marker)continue;
       const hot=button(p.name,"map-hotspot"+(art?" map-city-label":"")+(marker.custom?" map-custom-label":"")+(overview?" map-overview-label":"")+(selected===placeKey(p)?" is-selected":""),()=>selectPlace(p,{toggle:true}));
-      hot.style.left=marker.left+"%";hot.style.top=marker.top+"%";
-      hot.style.width=marker.width+"%";hot.style.height=marker.height+"%";
+      hot.style.left=(fit.left+marker.left/100*fit.width)+"%";hot.style.top=(fit.top+marker.top/100*fit.height)+"%";
+      hot.style.width=(marker.width/100*fit.width)+"%";hot.style.height=(marker.height/100*fit.height)+"%";
       hot.setAttribute("aria-label","查看"+(p.city?p.city+"・":"")+p.name);hot.setAttribute("aria-expanded",String(selected===placeKey(p)));if(selected===placeKey(p))hot.setAttribute("aria-controls","mapPlaceDetail");hot.title=p.name;scene.append(hot);
     }
     frame.setAttribute("aria-busy","true");

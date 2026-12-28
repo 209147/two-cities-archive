@@ -48,5 +48,5 @@ test("short forms remain unchanged",()=>{
 test("all shared tabbed text editors use the enlarged height",async()=>{
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(css,/\.editor-text-panel textarea\{[^}]*height:800px;min-height:300px/);
+  assert.match(css,/\.editor-text-panel textarea\{[^}]*height:400px;min-height:150px/);
 });

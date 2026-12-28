@@ -132,9 +132,9 @@ test("deleted city cannot reappear from saved places, seeds, or characters",()=>
   assert.ok(entries.some(p=>p.name==="京川市"));
 });
 
-test("new city provides four editable district rows, ignores unused rows and rejects incomplete or duplicated districts",async()=>{
+test("new city provides one editable district tab, ignores unused rows and rejects incomplete or duplicated districts",async()=>{
   const {cityCreationPayload,DEFAULT_CITY_REGIONS,MAX_CITY_REGIONS}=await import("../public/map-places.js");
-  assert.equal(DEFAULT_CITY_REGIONS,4);assert.ok(MAX_CITY_REGIONS>DEFAULT_CITY_REGIONS);
+  assert.equal(DEFAULT_CITY_REGIONS,1);assert.ok(MAX_CITY_REGIONS>DEFAULT_CITY_REGIONS);
   assert.deepEqual(cityCreationPayload(" 測試市 ",[{name:" 北區 ",intro:"介紹",details:"地標"},{name:""},{name:"南區",intro:"",details:""},{name:" "}]),{name:"測試市",regions:[{name:"北區",intro:"介紹",details:"地標"},{name:"南區",intro:"",details:""}],intro:"",details:""});
   assert.throws(()=>cityCreationPayload("測試市",[{name:"",intro:"未填名稱"}]),/名稱/);
   assert.throws(()=>cityCreationPayload("測試市",[{name:"北區"},{name:"北區"}]),/重複/);
@@ -145,6 +145,8 @@ test("new city provides four editable district rows, ignores unused rows and rej
   assert.match(source,/writeRegions\(Array.from\(\{length:DEFAULT_CITY_REGIONS\}/);
   assert.match(source,/button\("＋ 新增區域","button button-outline",\(\)=>\{if\(busy\)return;appendRegion/);
   assert.match(source,/api\("\/api\/map-cities",\{method:"POST",body\}\)/);
+  assert.match(source,/row\.box\.hidden=!active/);
+  assert.match(source,/selectRegion\(rows\.length-1\)/);
 });
 
 test("legacy city descriptions remain stored without displaying city profiles",()=>{

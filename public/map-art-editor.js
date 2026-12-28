@@ -1,12 +1,15 @@
 import {enhanceSelect} from "./select-menu.js?v=20261228-picker-scroll";
-import {cityMapArt,cityMapMarker} from "./city-map-art.js?v=20261227-compact-world";
+import {cityMapArt,cityMapMarker} from "./city-map-art.js?v=20261229-four-city-map";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 export function defaultCityMarkers(city){
   const art=cityMapArt(city);
   return art?Object.keys(art.plaques).map(name=>{const m=cityMapMarker(art,name);return {name,x:m.left,y:m.top};}):[];
 }
+// Keep the pre-redraw upload untouched in storage, but use the new crop and matched markers.
+export function isLegacyCityArtwork(city,override){return city==="檳州市"&&override?.revision==="e02f313d-40f9-4929-b7ba-8a483fba0e6c";}
 export function resolveCityArtwork(city,override){
   const builtin=cityMapArt(city);
+  if(isLegacyCityArtwork(city,override))return builtin;
   if(override?.src)return {src:override.src,width:override.width,height:override.height,markers:override.markers,uploaded:true};
   if(!builtin)return null;
   return override?{...builtin,markers:override.markers}:builtin;
@@ -18,7 +21,7 @@ export function artworkMarker(art,name){
   if(!point)return null;
   const original=art.uploaded?null:cityMapMarker(art,name);
   const unchanged=original&&Math.abs(original.left-point.x)<.001&&Math.abs(original.top-point.y)<.001;
-  return {left:point.x,top:point.y,width:unchanged?original.width:12,height:unchanged?original.height:5,custom:!unchanged};
+  return {left:point.x,top:point.y,width:unchanged?original.width:12,height:unchanged?original.height:5,custom:!unchanged||!!original?.custom||!!art.unlabelled};
 }
 export function mapPoint(rect,x,y){
   const pct=(p,start,extent)=>Math.round(Math.max(0,Math.min(100,(p-start)/extent*100))*10000)/10000;
@@ -102,7 +105,8 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
   function open(name,places,override){
     if(!canEdit()||busy)return;
     city=name;regions=places.filter(p=>p.city===city).map(p=>p.name);existing=override||null;draftImage=undefined;reset=false;drag=null;
-    const art=resolveCityArtwork(city,existing);source=art?.src||null;markers=(existing?.markers??defaultCityMarkers(city)).filter(m=>regions.includes(m.name)).map(m=>({...m}));
+    const legacy=isLegacyCityArtwork(city,existing),art=resolveCityArtwork(city,existing);source=art?.src||null;markers=((legacy?null:existing?.markers)??defaultCityMarkers(city)).filter(m=>regions.includes(m.name)).map(m=>({...m}));
+    if(legacy){draftImage=null;reset=true;}
     $("mapArtTitle").textContent=city+" · 地圖編輯";$("mapArtReset").textContent=cityMapArt(city)?"恢復預設地圖":"移除地圖";
     file.value="";say("");baseline=signature();redraw();openEditorAtTop(dialog);
   }
