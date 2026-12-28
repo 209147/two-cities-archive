@@ -3,7 +3,7 @@ import {MAP_SEEDS} from "./map-places.js?v=20261228-ui-polish";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js";
-import {installCardCarousel} from "./card-carousel.js?v=20261228-carousel-2500";
+import {installCardCarousel} from "./card-carousel.js?v=20261228-carousel-2000";
 const SCENE_PHOTO_LIMIT=8;
 const SCENE_CAPTION_LIMIT=500;
 const cities=MAP_SEEDS.filter(p=>!p.city).map(p=>p.name);

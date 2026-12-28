@@ -4,13 +4,13 @@ import {installArchiveContextMenu} from "./context-menu.js?v=20261227-context-lo
 import {handleArchiveEscape} from "./archive-escape.js?v=20261227-escape-layout";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {hasArchiveValue,showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {installCardCarousel} from "./card-carousel.js?v=20261228-carousel-2500";
+import {installCardCarousel} from "./card-carousel.js?v=20261228-carousel-2000";
 import {initBackToTop} from "./back-to-top.js?v=20261227-compact-top";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto} from "./archive-pages.js?v=20261228-ui-polish";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto} from "./archive-pages.js?v=20261228-carousel-2000";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -125,7 +125,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     b.append(picture);
     if(!persona&&!reorder&&safePhotoUrl(c.photos?.[0]?.url)){
       const photos=(c.photos||[]).map(p=>({...p,url:safePhotoUrl(p.url)})).filter(p=>p.url);
-      installCardCarousel(b,picture,photos,{prepareImage:applyFrame});
+      installCardCarousel(b,picture,photos,{prepareImage:applyFrame,excludeGif:true});
     }
     const info=el("div","card-info");
     const editable=mode()&&state.authorized,affiliation=[c.city,c.family,c.faction].filter(hasArchiveValue).join(" · ");

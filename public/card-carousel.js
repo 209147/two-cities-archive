@@ -5,7 +5,7 @@ export function swipePhotoStep(dx,dy){
 }
 
 // A card has its own position and only starts a timer on mouse hover.
-export function createCardCarousel({count,display,active=()=>true,canAdvance=()=>true,schedule=setInterval,cancel=clearInterval,interval=2500,firstDelay=1000}){
+export function createCardCarousel({count,display,active=()=>true,canAdvance=()=>true,schedule=setInterval,cancel=clearInterval,interval=2000,firstDelay=1000}){
   let index=0,timer=null;
   function select(next){
     if(next===index)return;
@@ -30,7 +30,8 @@ export function createCardCarousel({count,display,active=()=>true,canAdvance=()=
   return {step,start,stop};
 }
 
-export function installCardCarousel(card,portrait,photos,{prepareImage,win=window,doc=document}){
+export function installCardCarousel(card,portrait,photos,{prepareImage,excludeGif=false,win=window,doc=document}){
+  if(excludeGif)photos=photos.filter(photo=>photo.mime!=="image/gif");
   if(photos.length<2)return;
   let overlay=null,revision=0,gesture=null,suppressClick=false,loading=false,hovering=false,prepared=null;
   portrait.classList.add("card-carousel");

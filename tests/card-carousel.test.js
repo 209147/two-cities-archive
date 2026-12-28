@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createCardCarousel,swipePhotoStep,installCardCarousel} from "../public/card-carousel.js";
 
-test("hover starts a one-second first timer then cycles every 2.5 seconds and resets on exit",()=>{
+test("hover starts a one-second first timer then cycles every 2 seconds and resets on exit",()=>{
   let tick,started=0,canceled=0;const delays=[];
   const frames=[];
   const c=createCardCarousel({count:3,display:i=>frames.push(i),schedule:(fn,ms)=>{delays.push(ms);started++;tick=fn;return 1;},cancel:id=>{assert.equal(id,1);canceled++;}});
   c.start();c.start();assert.equal(started,1);
   tick();tick();tick();tick();c.stop();
-  assert.deepEqual(frames,[1,2,0,1,0]);assert.deepEqual(delays,[1000,2500]);assert.equal(canceled,2);
+  assert.deepEqual(frames,[1,2,0,1,0]);assert.deepEqual(delays,[1000,2000]);assert.equal(canceled,2);
 });
 test("swipes wrap both ways; a disconnected card stops cycling; a single picture is static",()=>{
   let tick,active=true;
@@ -53,8 +53,8 @@ test("desktop hover works even with reduced animations and warms the next photo"
   handlers.pointerenter({pointerType:"mouse"});handlers.mouseenter();handlers.pointermove({pointerType:"mouse"});
   assert.equal(timers,1);assert.deepEqual(delays,[1000]);assert.deepEqual(created,["second"]);assert.equal(shown.length,0);
   tick();await Promise.resolve();assert.equal(shown[0].url,"second");assert.match(shown[0].className,/\bis-gif\b/);
-  assert.deepEqual(delays,[1000,2500]);handlers.pointerleave({pointerType:"mouse"});assert.equal(clears,2);
-  handlers.mouseenter();assert.equal(timers,3);assert.deepEqual(delays,[1000,2500,1000]);
+  assert.deepEqual(delays,[1000,2000]);handlers.pointerleave({pointerType:"mouse"});assert.equal(clears,2);
+  handlers.mouseenter();assert.equal(timers,3);assert.deepEqual(delays,[1000,2000,1000]);
   handlers.mouseleave();
 });
 
@@ -67,4 +67,26 @@ test("transparent carousel slides have an opaque backing and GIFs share the norm
   assert.doesNotMatch(css,/\.card-carousel \.card-carousel-image\.is-gif\s*\{/);
   assert.match(css,/\.card-carousel \.card-carousel-image\.is-visible\{opacity:1\}/);
   assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.card-carousel \.card-carousel-image\{transition:none\}\}/);
+});
+
+test("character carousel skips GIF previews and never starts if only one regular photo remains",async()=>{
+  const handlers={},loaded=[],shown=[];
+  let tick;
+  const card={isConnected:true,closest:()=>null,addEventListener:(name,fn)=>handlers[name]=fn};
+  const portrait={isConnected:true,classList:{add(){}},addEventListener(){},append(img){shown.push(img.url);}};
+  const doc={hidden:false,querySelector:()=>null,createElement(){
+    const events={};
+    return {classList:{add(){},remove(){}},setAttribute(){},getBoundingClientRect(){},remove(){},addEventListener:(name,fn)=>events[name]=fn,set src(value){this.url=value;loaded.push(value);events.load();}};
+  }};
+  const win={matchMedia:()=>({matches:true}),setInterval(fn){tick=fn;return 1;},clearInterval(){},setTimeout(fn){fn();}};
+  const photos=[{url:"first",mime:"image/webp"},{url:"gif",mime:"image/gif"},{url:"second",mime:"image/webp"}];
+  const options={prepareImage(){},excludeGif:true,win,doc};
+  installCardCarousel(card,portrait,photos.slice(0,2),options);
+  assert.deepEqual(handlers,{});
+  installCardCarousel(card,portrait,photos,options);
+  handlers.pointerenter({pointerType:"mouse"});tick();await Promise.resolve();
+  assert.deepEqual(loaded,["second"]);assert.deepEqual(shown,["second"]);
+  tick();assert.ok(!loaded.includes("gif"));
+  const js=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
+  assert.match(js,/installCardCarousel\(b,picture,photos,\{prepareImage:applyFrame,excludeGif:true\}\)/);
 });
