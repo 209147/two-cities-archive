@@ -10,7 +10,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto} from "./archive-pages.js?v=20261228-edit-actions-top";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto} from "./archive-pages.js?v=20261228-emblems-scenes";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -440,16 +440,16 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     try{const img=new Image();img.src=url;await img.decode();return img;}
     finally{URL.revokeObjectURL(url);}
   }
-  async function compress(file){
+  async function compress(file,maxSize=1600,maxDataLength=1_440_000){
     if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("僅支援 JPG、PNG、WebP。");
     if(file.size>30_000_000)throw new Error("原圖請小於 30 MB。");
-    const img=await loadImage(file);let max=1600,quality=.85;
+    const img=await loadImage(file);let max=maxSize,quality=.85;
     for(let attempt=0;attempt<9;attempt++){
       const scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement("canvas");
       canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
       const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0,canvas.width,canvas.height);
       const data=canvas.toDataURL("image/webp",quality);
-      if(data.startsWith("data:image/webp;base64,")&&data.length<1_440_000)return {mime:"image/webp",data:data.split(",")[1]};
+      if(data.startsWith("data:image/webp;base64,")&&data.length<maxDataLength)return {mime:"image/webp",data:data.split(",")[1]};
       max=Math.floor(max*.82);quality=Math.max(.5,quality-.06);
     }
     throw new Error("無法壓縮此圖片，請換一張較小的圖片。");

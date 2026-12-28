@@ -1,7 +1,7 @@
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-branches";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes} from "./scenes.js?v=20261228-all-editors";
+import {initScenes} from "./scenes.js?v=20261228-affiliations";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations} from "./map-places.js?v=20261228-all-editors";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
@@ -251,6 +251,15 @@ const $=id=>document.getElementById(id);
 const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const btn=(text,cls,fn)=>{const b=node("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;};
 
+export function factionEmblemUrl(record){
+  const url=record?.emblemUrl;
+  return typeof url==="string"&&/^\/api\/faction-emblems\/[0-9a-f-]{36}$/i.test(url)?url:null;
+}
+function emblemImage(record,cls){
+  const url=factionEmblemUrl(record);if(!url)return null;
+  const img=node("img",cls);img.src=url;img.alt="";img.loading="lazy";img.draggable=false;
+  img.addEventListener("error",()=>{img.parentElement?.classList.remove("with-faction-emblem");img.remove();},{once:true});return img;
+}
 export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,openProfile,activeProfiles,renderCharacterCard,cancelCharacterOrder,resetCharacterSearch,renderCharacters,onCounts,status,onUnauthorized,compressPhoto}){
   const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={industries:"owner"};
   const collapsedIndustryGroups=new Set(),searchCollapsedIndustryGroups=new Set(),collapsedFactionGroups=new Set(),searchCollapsedFactionGroups=new Set();let lastIndustryQuery="",lastFactionQuery="";
@@ -281,7 +290,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   directoryOrderButton.id="archiveOrderButton";directoryOrderButton.hidden=true;
   recordHeading.before(titleLine);titleLine.append(recordHeading,searchButton,eventSearchPanel);recordHeading.closest(".section-heading").append(directoryOrderButton);
   const allData=()=>({characters:characters(),factions:list.factions||[],industries:list.industries||[],events:list.events||[]});
-  const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized});
+  const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized,loadAffiliations:async()=>{if(!list.factions)await refresh("factions");return (list.factions||[]).map(f=>f.name);}});
   const map=initMapPlaces({api,canEdit,data:allData,openRecord:showEntry,richText,initMentionEditor,setMentionValue,getMentionValue,status});
 
   function characterGroupOrder(){
@@ -576,6 +585,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       card.append(node("h3","faction-name",entry.name));
       if(entry.base)card.append(node("p","record-meta",preview(entry.base)));
       if(entry.leader)card.append(node("p","record-meta","首領："+preview(autoLeaderMentions(entry.leader,characters()))));
+      const emblem=emblemImage(entry,"faction-card-emblem");
+      if(emblem){const copy=node("div","faction-card-copy");copy.append(...card.childNodes);card.append(copy,emblem);card.classList.add("with-faction-emblem");}
     }
     return card;
   }
@@ -711,7 +722,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       heading.append(node("p","entry-type",record.time));
       if(canEdit()&&!inline){heading.classList.add("event-entry-heading");attachCommentButton(heading,record,dialog);}
     }
-    root.append(heading);
+    if(kind==="factions"){
+      const emblem=emblemImage(record,"faction-detail-emblem");
+      if(emblem){const wrap=node("div","faction-detail-heading");wrap.append(heading,emblem);root.append(wrap);}else root.append(heading);
+    }else root.append(heading);
     function appendEditActions(){
       if(canEdit()){const actions=node("div","form-actions");actions.append(btn("編輯"+ITEM_NAMES[kind],"button button-gold",()=>{if(inline?commentBusy:profileComments.get(dialog)?.busy)return;if(orderBusy||dialog?.querySelector(".order-panel")){status("請先儲存或取消成員排序。",true);return;}openEditor(kind,record);}));root.append(actions);}
     }
@@ -866,13 +880,35 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     await loadComments();
   }
   function fieldValue(key){return getMentionValue(entryForm.elements[key]);}
-  let branchEditor=null;
+  let branchEditor=null,emblemChange;
+  function addEmblemEditor(root,record){
+    const field=node("section","faction-emblem-editor"),label=node("span","faction-emblem-label","家徽／會徽（選填）"),row=node("div","faction-emblem-row"),preview=node("div","faction-emblem-preview"),tools=node("div","faction-emblem-tools"),input=node("input");
+    input.type="file";input.accept="image/png,image/jpeg,image/webp";input.hidden=true;
+    const choose=btn("選擇徽章","button button-outline",()=>input.click());
+    const remove=btn("移除徽章","button button-outline",()=>{emblemChange=null;draw();formStatus("徽章將於儲存後移除。");});
+    function draw(){
+      preview.replaceChildren();
+      const url=emblemChange===undefined?factionEmblemUrl(record):emblemChange?"data:image/webp;base64,"+emblemChange.data:null;
+      preview.hidden=!url;remove.hidden=!url;
+      if(url){const img=node("img");img.src=url;img.alt="徽章預覽";preview.append(img);}
+      choose.textContent=url?"更換徽章":"選擇徽章";
+    }
+    input.addEventListener("change",async()=>{
+      const file=input.files?.[0];input.value="";if(!file||busy)return;
+      busy=true;$("saveEntry").disabled=true;choose.disabled=remove.disabled=true;formStatus("正在處理徽章…");
+      try{emblemChange=await compressPhoto(file,640,360000);draw();formStatus("徽章已準備完成，請儲存資料。");}
+      catch(err){formStatus(err.message,true);}
+      finally{busy=false;$("saveEntry").disabled=false;choose.disabled=remove.disabled=false;}
+    });
+    tools.append(choose,remove,input,node("small","field-help","支援 JPG、PNG、WebP，透明底會保留；最多一張。"));
+    row.append(preview,tools);field.append(label,row);root.append(field);draw();
+  }
   function editorValues(kind){
     const fields=Object.fromEntries(fieldsFor(kind).map(([key])=>[key,fieldValue(key)]));
     if(kind==="industries")fields.branches=JSON.stringify(branchEditor?.read()||[]);
     return fields;
   }
-  function signature(){return JSON.stringify(editorValues(editingKind));}
+  function signature(){return JSON.stringify([editorValues(editingKind),editingKind==="factions"&&emblemChange!==undefined]);}
   function suggestedInput(field,getNames){
     const control=node("div","suggestion-control"),inputRow=node("div","suggestion-input"),menu=node("div","suggestion-menu");
     const menuId="suggestions-"+field.name;
@@ -916,7 +952,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(entryDialog.open)return;
     entryDraft?.close();entryDraft=null;
     editing=record;editingKind=kind;busy=false;formStatus();
-    const root=$("entryFields");root.replaceChildren();branchEditor=null;
+    const root=$("entryFields");root.replaceChildren();branchEditor=null;emblemChange=undefined;
     $("entryEditorTitle").textContent=(record?"編輯":"新增")+ITEM_NAMES[kind];
     $("saveEntry").textContent="儲存"+ITEM_NAMES[kind];$("deleteEntry").textContent="刪除"+ITEM_NAMES[kind];$("deleteEntry").hidden=!record;
     const basic=node("div","form-grid");root.append(basic);
@@ -938,6 +974,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       }
       if(type==="textarea"||key==="base"||(kind==="industries"&&key==="location")){initMentionEditor(field);setMentionValue(field,record?.[key]||"");}else field.value=record?.[key]||"";
     }
+    if(kind==="factions"){const emblemHost=node("div");basic.after(emblemHost);addEmblemEditor(emblemHost,record);}
     if(kind==="industries"){
       const branchHost=node("div");
       basic.after(branchHost);
@@ -953,7 +990,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(id==="mapArtEditor")return map.mayCloseArt();
     if(id==="mapPlaceEditor")return map.mayClosePlace();
     if(id==="sceneEditor")return scenes.mayClose();
-    if(id==="entryEditor"){if(busy)return false;if(editingKind&&signature()!==baseline&&!confirm("尚有未正式儲存的修改，確定離開並保留文字草稿？"))return false;}
+    if(id==="entryEditor"){if(busy)return false;if(editingKind&&signature()!==baseline&&!confirm("尚有未正式儲存的修改，確定離開？文字草稿會保留，徽章變更不會保留。"))return false;}
     if(id==="eventCommentsDialog"||id==="entryDetail"||id==="entryDetail2"){
       if(id!=="eventCommentsDialog"&&orderBusy)return false;
       const context=id==="eventCommentsDialog"?commentPopup:profileComments.get($(id));
@@ -967,14 +1004,15 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     busy=true;$("saveEntry").disabled=true;formStatus("正在儲存…");
     const kind=editingKind,body=editorValues(kind);
     if(kind==="industries")body.branches=JSON.parse(body.branches);
-    if(kind==="factions")body.leader=autoLeaderMentions(body.leader,characters());
+    if(kind==="factions"){body.leader=autoLeaderMentions(body.leader,characters());if(emblemChange!==undefined)body.emblem=emblemChange;}
     if(editing){body.id=editing.id;if(kind==="events"&&editing.sortTime)body.sortTime=editing.sortTime;if(kind==="factions")for(const key of ["size","scope","members"])if(Object.hasOwn(editing,key))body[key]=editing[key];}
     const controls=[...entryForm.querySelectorAll("input,textarea,button")].filter(el=>!el.disabled);controls.forEach(el=>el.disabled=true);
     try{
       if(pending[kind])await pending[kind];
       const result=await api("/api/"+kind,{method:"POST",body});
       entryDraft?.complete();entryDraft=null;
-      const record={...editing,...body,id:result.id,created_at:editing?.created_at||new Date().toISOString()};
+      const {emblem,...textBody}=body;
+      const record={...editing,...textBody,...(Object.hasOwn(result,"emblemUrl")?{emblemUrl:result.emblemUrl}:{}),id:result.id,created_at:editing?.created_at||new Date().toISOString()};
       const creating=!editing;
       list[kind]=[...(list[kind]||[]).filter(e=>e.id!==record.id),record];
       status(ITEM_NAMES[kind]+"資料已儲存。");

@@ -676,3 +676,21 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .archive-menu-toggle .archive-current-icon{width:19px;height:19px;flex:0 0 19px;border:0;border-radius:0;background:transparent;color:inherit}
 [data-archive-icon=world] .archive-tab-symbol::before{width:17px;height:17px;left:1px;top:1px;border:1.5px solid currentColor;border-radius:50%;background:linear-gradient(currentColor,currentColor) center/100% 1px no-repeat}
 [data-archive-icon=world] .archive-tab-symbol::after{width:8px;height:17px;left:5.5px;top:1px;border:1px solid currentColor;border-radius:50%}
+
+/* Optional faction insignia: no empty placeholder on existing cards. */
+.faction-card.with-faction-emblem{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,100px);align-items:center;gap:12px}
+.faction-card-copy{min-width:0}
+.faction-card-emblem{width:100%;aspect-ratio:1;object-fit:contain;pointer-events:none}
+.faction-detail-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:18px}
+.faction-detail-heading .entry-heading{flex:1;min-width:0}
+.faction-detail-emblem{width:clamp(76px,18vw,132px);height:clamp(76px,18vw,132px);object-fit:contain;margin-bottom:14px}
+.faction-emblem-editor{margin:16px 0;padding:13px;border:1px solid var(--border);border-radius:6px}
+.faction-emblem-row{display:flex;align-items:center;gap:14px;margin-top:10px}
+.faction-emblem-preview{width:96px;height:96px;flex-shrink:0;background:var(--field);border:1px solid var(--border);border-radius:5px;display:grid;place-items:center}
+.faction-emblem-preview[hidden]{display:none}
+.faction-emblem-preview img{width:100%;height:100%;object-fit:contain}
+.faction-emblem-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.faction-emblem-tools small{flex-basis:100%}
+.scene-grouping button{min-width:84px}
+.scene-info .scene-affiliation{margin-top:3px;color:var(--gold)}
+@media(max-width:740px){.faction-card.with-faction-emblem{grid-template-columns:minmax(0,1fr) minmax(0,70px);gap:8px}}

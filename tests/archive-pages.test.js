@@ -292,3 +292,11 @@ test("archive detail edit controls appear directly before lengthy introductions 
   assert.equal((body.match(/appendEditActions\(\);/g)||[]).length,3);
   assert.match(body,/if\(canEdit\(\)\)\{const actions=node\("div","form-actions"\)/);
 });
+
+test("faction emblem URLs accept only the archive's own media endpoint",async()=>{
+  const {factionEmblemUrl}=await import("../public/archive-pages.js");
+  const url="/api/faction-emblems/01234567-89ab-cdef-0123-456789abcdef";
+  assert.equal(factionEmblemUrl({emblemUrl:url}),url);
+  assert.equal(factionEmblemUrl({emblemUrl:"https://example.com/emblem.png"}),null);
+  assert.equal(factionEmblemUrl({}),null);
+});

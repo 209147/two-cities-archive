@@ -279,6 +279,10 @@ async function ensureArchive(env){
     id TEXT PRIMARY KEY,event_id TEXT NOT NULL REFERENCES archive_entries(id) ON DELETE CASCADE,
     author TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL
   )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS faction_emblems (
+    id TEXT PRIMARY KEY, faction_id TEXT NOT NULL UNIQUE REFERENCES archive_entries(id) ON DELETE CASCADE,
+    mime TEXT NOT NULL, payload TEXT NOT NULL
+  )`).run();
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS archive_kind ON archive_entries(kind)").run();
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS event_comment_event ON event_comments(event_id,created_at)").run();
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS map_places (
@@ -329,6 +333,11 @@ async function listEntries(env,kind){
   await ensureArchive(env);
   const rows=(await env.DB.prepare(`SELECT id,data,created_at,updated_at FROM ${archiveTable(kind)} WHERE kind=? ORDER BY created_at,id`).bind(kind).all()).results||[];
   const entries=rows.map(r=>({...JSON.parse(r.data),id:r.id,created_at:r.created_at,updated_at:r.updated_at}));
+  if(kind==="factions"){
+    const emblems=(await env.DB.prepare("SELECT id,faction_id FROM faction_emblems").all()).results||[];
+    const urls=new Map(emblems.map(e=>[e.faction_id,"/api/faction-emblems/"+e.id]));
+    return entries.map(e=>({...e,emblemUrl:urls.get(e.id)||null}));
+  }
   if(kind!=="industries")return entries;
   const order=await env.DB.prepare("SELECT baseline,groups FROM industry_region_orders WHERE id=1").first();
   const baseline=new Map(JSON.parse(order.baseline).map((id,index)=>[id,index]));
@@ -346,9 +355,21 @@ async function saveEntry(req,env,kind){
   if(body.id)await existingEntry(env,kind,body.id);
   const id=body.id||crypto.randomUUID(),now=new Date().toISOString();
   const table=archiveTable(kind);
-  await env.DB.prepare(`INSERT INTO ${table}(id,kind,data,created_at,updated_at) VALUES(?,?,?,?,?)
+  const entryStatement=env.DB.prepare(`INSERT INTO ${table}(id,kind,data,created_at,updated_at) VALUES(?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET data=json_patch(${table}.data,excluded.data),updated_at=excluded.updated_at WHERE ${table}.kind=excluded.kind`)
-    .bind(id,kind,JSON.stringify(data),now,now).run();
+    .bind(id,kind,JSON.stringify(data),now,now);
+  if(kind==="factions"&&Object.hasOwn(body,"emblem")){
+    const emblem=body.emblem;
+    if(emblem===null){
+      await env.DB.batch([entryStatement,env.DB.prepare("DELETE FROM faction_emblems WHERE faction_id=?").bind(id)]);
+      return json({id,emblemUrl:null},body.id?200:201);
+    }
+    if(!emblem||emblem.id||emblem.mime!=="image/webp"||typeof emblem.data!=="string"||emblem.data.length>360000)fail(400,"徽章須為 270 KB 以內的 WebP 圖片。");
+    const image=validatePhoto(emblem);
+    await env.DB.batch([entryStatement,env.DB.prepare("INSERT INTO faction_emblems(id,faction_id,mime,payload) VALUES(?,?,?,?) ON CONFLICT(faction_id) DO UPDATE SET id=excluded.id,mime=excluded.mime,payload=excluded.payload").bind(image.id,id,image.mime,image.data)]);
+    return json({id,emblemUrl:"/api/faction-emblems/"+image.id},body.id?200:201);
+  }
+  await entryStatement.run();
   return json({id},body.id?200:201);
 }
 async function saveArchiveOrder(req,env,kind){
@@ -499,13 +520,14 @@ async function ensureScenes(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scenes (id TEXT PRIMARY KEY,name TEXT NOT NULL,location TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_photos (id TEXT PRIMARY KEY,scene_id TEXT NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,position INTEGER NOT NULL,mime TEXT NOT NULL,payload TEXT NOT NULL)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS scene_photos_scene ON scene_photos(scene_id,position)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_affiliations (scene_id TEXT PRIMARY KEY REFERENCES scenes(id) ON DELETE CASCADE, affiliation TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS staged_scene_photos (id TEXT PRIMARY KEY,mime TEXT NOT NULL,payload TEXT NOT NULL,created_at INTEGER NOT NULL)")
   ]);
   scenesReady.add(env.DB);
 }
 async function listScenes(env){
   await ensureScenes(env);
-  const entries=(await env.DB.prepare("SELECT id,name,location,created_at FROM scenes ORDER BY created_at,id").all()).results;
+  const entries=(await env.DB.prepare("SELECT s.id,s.name,s.location,s.created_at,COALESCE(a.affiliation,'') AS affiliation FROM scenes s LEFT JOIN scene_affiliations a ON a.scene_id=s.id ORDER BY s.created_at,s.id").all()).results;
   const photos=(await env.DB.prepare("SELECT id,scene_id,mime FROM scene_photos ORDER BY position,id").all()).results;
   const byScene=new Map(entries.map(e=>[e.id,Object.assign(e,{photos:[]})]));
   for(const p of photos)byScene.get(p.scene_id)?.photos.push({id:p.id,mime:p.mime,url:"/api/scene-photos/"+p.id,downloadUrl:"/api/scene-photos/"+p.id+"/download"});
@@ -533,6 +555,8 @@ async function stageScenePhoto(req,env){
 async function saveScene(req,env){
   const body=await parseJson(req),scene=body?.scene;
   if(!scene||typeof scene.name!=="string"||typeof scene.location!=="string"||!scene.name.trim()||!scene.location.trim()||scene.name.length>120||scene.location.length>240||/[\r\n\x00-\x1f]/.test(scene.name+scene.location))fail(400,"請填寫場景名稱與所在地。");
+  const affiliation=Object.hasOwn(scene,"affiliation")?archiveText(scene.affiliation,240):undefined;
+  if(affiliation!==undefined&&/[\r\n\x00-\x1f]/.test(affiliation))fail(400,"隸屬格式不正確。");
   if(!Array.isArray(body.photos)||body.photos.length>SCENE_PHOTO_LIMIT)fail(400,"每個場景最多 5 張照片。");
   const refs=body.photos.map(p=>{
     if(!p||typeof p!=="object"||!!p.id===!!p.stageId)fail(400,"照片資料不正確。");
@@ -551,6 +575,10 @@ async function saveScene(req,env){
     else if(!old.some(x=>x.id===p.id))fail(400,"照片不屬於此場景。");
   }
   const db=env.DB,stmts=[existing?db.prepare("UPDATE scenes SET name=?,location=?,updated_at=? WHERE id=?").bind(scene.name.trim(),scene.location.trim(),now,id):db.prepare("INSERT INTO scenes VALUES(?,?,?,?,?)").bind(id,scene.name.trim(),scene.location.trim(),now,now)];
+  if(affiliation!==undefined){
+    if(affiliation)stmts.push(db.prepare("INSERT INTO scene_affiliations(scene_id,affiliation) VALUES(?,?) ON CONFLICT(scene_id) DO UPDATE SET affiliation=excluded.affiliation").bind(id,affiliation));
+    else stmts.push(db.prepare("DELETE FROM scene_affiliations WHERE scene_id=?").bind(id));
+  }
   for(const p of old)if(!refs.some(r=>!r.staged&&r.id===p.id))stmts.push(db.prepare("DELETE FROM scene_photos WHERE id=? AND scene_id=?").bind(p.id,id));
   refs.forEach((p,i)=>{
     if(p.staged)stmts.push(db.prepare("INSERT INTO scene_photos(id,scene_id,position,mime,payload) SELECT id,?,?,mime,payload FROM staged_scene_photos WHERE id=?").bind(id,i,p.id),db.prepare("DELETE FROM staged_scene_photos WHERE id=?").bind(p.id));
@@ -581,7 +609,7 @@ async function deleteScene(env,id){
   if(!UUID.test(id))fail(404,"場景不存在。");
   await ensureScenes(env);
   const photos=(await env.DB.prepare("SELECT id FROM scene_photos WHERE scene_id=? AND payload=''").bind(id).all()).results;
-  await env.DB.batch([env.DB.prepare("DELETE FROM scene_photos WHERE scene_id=?").bind(id),env.DB.prepare("DELETE FROM scenes WHERE id=?").bind(id)]);
+  await env.DB.batch([env.DB.prepare("DELETE FROM scene_photos WHERE scene_id=?").bind(id),env.DB.prepare("DELETE FROM scene_affiliations WHERE scene_id=?").bind(id),env.DB.prepare("DELETE FROM scenes WHERE id=?").bind(id)]);
   await removeMediaObjects(env,photos.map(p=>sceneKey(p.id)));
   return json({ok:true});
 }
@@ -600,6 +628,13 @@ async function api(req,env,path){
   if(path.startsWith("/api/map-art/image/")&&method==="GET")return getMapArtImage(env,path.slice(19));
   if(path==="/api/map-places"&&method==="GET")return listMapPlaces(env);
   if(path==="/api/characters"&&method==="GET")return json({characters:await listCharacters(env)});
+  const emblemPath=path.match(/^\/api\/faction-emblems\/([0-9a-fA-F-]{36})$/);
+  if(emblemPath&&method==="GET"){
+    await ensureArchive(env);
+    const emblem=await env.DB.prepare("SELECT mime,payload FROM faction_emblems WHERE id=?").bind(emblemPath[1]).first();
+    if(!emblem)fail(404,"徽章不存在。");
+    return new Response(Uint8Array.from(atob(emblem.payload),c=>c.charCodeAt(0)),{headers:secureHeaders({"Content-Type":emblem.mime,"Content-Disposition":"inline"})});
+  }
   if(path.startsWith("/api/photos/")&&method==="GET")return getPhoto(env,path.slice(12));
   if(path==="/api/session"&&method==="GET")return json({authorized:await validSession(req,env)});
   if(path==="/api/login"&&method==="POST")return login(req,env);
@@ -618,6 +653,7 @@ async function api(req,env,path){
     await ensureArchive(env);await existingEntry(env,entryPath[1],entryPath[2]);
     const remove=env.DB.prepare(`DELETE FROM ${archiveTable(entryPath[1])} WHERE id=? AND kind=?`).bind(entryPath[2],entryPath[1]);
     if(entryPath[1]==="events")await env.DB.batch([env.DB.prepare("DELETE FROM event_comments WHERE event_id=?").bind(entryPath[2]),remove]);
+    else if(entryPath[1]==="factions")await env.DB.batch([env.DB.prepare("DELETE FROM faction_emblems WHERE faction_id=?").bind(entryPath[2]),remove]);
     else await remove.run();
     return json({ok:true});
   }

@@ -654,3 +654,44 @@ test("D1 remains the default even with the legacy R2 binding present",async()=>{
   assert.equal(env.MEDIA.objects.size,0);
   assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM music_chunks WHERE track_id=?").get(id).n,1);
 });
+
+test("faction emblems upload, replace, preserve existing on text edits, remove and clean up",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const entry={name:"世鼎會",type:"地下勢力"};
+  assert.equal((await call(env,"/api/factions","POST",{...entry,emblem:photo})).status,401);
+  const created=await call(env,"/api/factions","POST",{...entry,emblem:photo},cookie);
+  assert.equal(created.status,201);const {id,emblemUrl}=await created.json();
+  const read=async()=> (await (await call(env,"/api/factions")).json()).entries[0];
+  assert.equal((await read()).emblemUrl,emblemUrl);
+  assert.equal((await read()).emblem,undefined);
+  assert.equal((await call(env,emblemUrl)).headers.get("content-type"),"image/webp");
+  assert.equal((await call(env,"/api/factions","POST",{...entry,id,name:"更新"},cookie)).status,200);
+  assert.equal((await read()).emblemUrl,emblemUrl);
+  assert.equal((await call(env,"/api/factions","POST",{...entry,id,emblem:{...photo,data:"not-an-image"}},cookie)).status,400);
+  assert.equal((await read()).emblemUrl,emblemUrl);
+  const replacement=await (await call(env,"/api/factions","POST",{...entry,id,emblem:photo},cookie)).json();
+  assert.notEqual(replacement.emblemUrl,emblemUrl);assert.equal((await call(env,emblemUrl)).status,404);
+  assert.equal((await call(env,"/api/factions","POST",{...entry,id,emblem:null},cookie)).status,200);
+  assert.equal((await read()).emblemUrl,null);
+  assert.equal((await call(env,replacement.emblemUrl)).status,404);
+  const restored=await (await call(env,"/api/factions","POST",{...entry,id,emblem:photo},cookie)).json();
+  assert.equal((await call(env,"/api/factions/"+id,"DELETE",undefined,cookie)).status,200);
+  assert.equal((await call(env,restored.emblemUrl)).status,404);
+});
+test("scene affiliations are optional, editable, preserved for old clients and deleted with scenes",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const scene={name:"御鼎會館",location:"京川市・中城區"};
+  const create=await call(env,"/api/scenes","POST",{scene:{...scene,affiliation:" 世鼎會 "},photos:[]},cookie);
+  assert.equal(create.status,201);const {id}=await create.json();
+  const read=async()=> (await (await call(env,"/api/scenes")).json()).entries[0];
+  assert.equal((await read()).affiliation,"世鼎會");
+  assert.equal((await call(env,"/api/scenes","POST",{scene:{...scene,id},photos:[]},cookie)).status,200);
+  assert.equal((await read()).affiliation,"世鼎會");
+  assert.equal((await call(env,"/api/scenes","POST",{scene:{...scene,id,affiliation:"傅家"},photos:[]},cookie)).status,200);
+  assert.equal((await read()).affiliation,"傅家");
+  assert.equal((await call(env,"/api/scenes","POST",{scene:{...scene,id,affiliation:""},photos:[]},cookie)).status,200);
+  assert.equal((await read()).affiliation,"");
+  assert.equal((await call(env,"/api/scenes","POST",{scene:{...scene,id,affiliation:"傅家"},photos:[]},cookie)).status,200);
+  assert.equal((await call(env,"/api/scenes/"+id,"DELETE",undefined,cookie)).status,200);
+  assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM scene_affiliations").get().n,0);
+});

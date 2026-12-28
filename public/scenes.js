@@ -18,16 +18,16 @@ export function sceneLocation(value){
   }
   return location||"未設定所在地";
 }
-export function groupScenes(entries){
+export function groupScenes(entries,dimension="region"){
   const groups=new Map();
-  for(const e of entries){const name=sceneLocation(e.location);if(!groups.has(name))groups.set(name,[]);groups.get(name).push(e);}
-  const rank=name=>{const i=cities.findIndex(c=>name===c||name.startsWith(c+"・"));return i<0?cities.length:i;};
+  for(const e of entries){const name=dimension==="faction"?(String(e.affiliation||"").trim()||"未隸屬"):sceneLocation(e.location);if(!groups.has(name))groups.set(name,[]);groups.get(name).push(e);}
+  const rank=name=>{if(dimension==="faction")return name==="未隸屬"?1:0;const i=cities.findIndex(c=>name===c||name.startsWith(c+"・"));return i<0?cities.length:i;};
   return [...groups].sort(([a],[b])=>rank(a)-rank(b)||a.localeCompare(b,"zh-Hant")).map(([name,entries])=>({name,entries}));
 }
-export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized}){
+export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,loadAffiliations=async()=>[]}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
-  let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,index=0;
-  const signature=()=>JSON.stringify([form.elements.name.value,form.elements.location.value,drafts.map(p=>p.id||p.data)]);
+  let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,index=0,grouping="faction";
+  const signature=()=>JSON.stringify([form.elements.name.value,form.elements.location.value,form.elements.affiliation.value,drafts.map(p=>p.id||p.data)]);
   const formStatus=(msg)=>{$("sceneStatus").textContent=msg;};
   const lock=value=>{busy=value;[...form.querySelectorAll("button,input")].forEach(el=>el.disabled=value);};
   function handleError(e){formStatus(e.message);if(e.status===401){editor.close();onUnauthorized();}}
@@ -35,9 +35,14 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized}){
     root.replaceChildren();
     const heading=node("div","section-heading"),title=node("div","heading-title");
     title.append(node("h2","","場景名錄"),node("p","",error?"載入失敗":entries===null?"載入中…":"共 "+entries.length+" 個場景"));heading.append(title);root.append(heading);
+    const tabs=node("div","archive-group-switch scene-grouping");tabs.setAttribute("role","group");tabs.setAttribute("aria-label","場景分區");
+    for(const [value,label] of [["faction","勢力"],["region","地區"]]){
+      const tab=button(label,"",()=>{if(grouping!==value){grouping=value;render();root.querySelector('[data-scene-group="'+value+'"]')?.focus({preventScroll:true});}});tab.dataset.sceneGroup=value;tab.setAttribute("aria-pressed",String(grouping===value));tabs.append(tab);
+    }
+    root.append(tabs);
     if(error){const p=node("div","group-panel empty",error);p.append(node("p","",""),button("重新載入","button button-outline",refresh));root.append(p);return;}
     if(!entries||!entries.length){root.append(node("div","group-panel empty",entries?"尚未收錄場景":"正在載入場景資料…"));return;}
-    for(const group of groupScenes(entries)){
+    for(const group of groupScenes(entries,grouping)){
       const panel=node("section","group-panel"),header=node("div","group-title"),label=node("span","",group.name);
       label.append(document.createTextNode(" "),node("small","",group.entries.length+" 個場景"));header.append(label);
       const grid=node("div","scene-grid");
@@ -46,7 +51,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized}){
         preview.setAttribute("aria-label","查看場景 "+record.name);preview.disabled=!photos.length;
         if(photos.length){const img=node("img");img.src=photos[0].url;img.alt=record.name;img.loading="lazy";img.draggable=false;preview.append(img);if(photos.length>1)preview.append(node("span","scene-count",photos.length+" 張照片"));}
         else preview.append(node("span","scene-placeholder","尚無場景照片"));
-        const info=node("div","scene-info");info.append(node("h3","",record.name),node("p","",sceneLocation(record.location)));
+        const info=node("div","scene-info");info.append(node("h3","",record.name),node("p","",sceneLocation(record.location)));if(record.affiliation)info.append(node("p","scene-affiliation","隸屬："+record.affiliation));
         const actions=node("div","scene-actions");
         if(photos.length===1)actions.append(downloadLink(photos[0],"下載照片"));
         else if(photos.length>1)actions.append(button("瀏覽／下載照片","button button-outline",()=>openViewer(record)));
@@ -77,14 +82,17 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized}){
     if(!canEdit()||busy)return;
     sceneDraft?.close();sceneDraft=null;
     editing=record;drafts=(record?.photos||[]).map(p=>({...p}));form.reset();
-    form.elements.name.value=record?.name||"";form.elements.location.value=record?.location||"";
+    form.elements.name.value=record?.name||"";form.elements.location.value=record?.location||"";form.elements.affiliation.value=record?.affiliation||"";
     $("sceneEditorTitle").textContent=record?"編輯場景":"新增場景";$("deleteScene").hidden=!record;formStatus("");
     const suggestions=$("sceneLocations");suggestions.replaceChildren();
     for(const p of MAP_SEEDS){const option=node("option");option.value=p.city?p.city+"・"+p.name:p.name;suggestions.append(option);}
+    const affiliationList=$("sceneAffiliations");
+    const setSuggestions=names=>{affiliationList.replaceChildren();for(const name of [...new Set([...names,...(entries||[]).map(e=>e.affiliation)].filter(Boolean))]){const option=node("option");option.value=name;affiliationList.append(option);}};
+    setSuggestions([]);loadAffiliations().then(setSuggestions).catch(()=>{});
     renderDrafts();baseline=signature();
     sceneDraft=bindTextDraft({form,key:draftKey("scenes",record?.id||null),
-      read:()=>({name:form.elements.name.value,location:form.elements.location.value}),
-      write:values=>{form.elements.name.value=values.name;form.elements.location.value=values.location;}});
+      read:()=>({name:form.elements.name.value,location:form.elements.location.value,affiliation:form.elements.affiliation.value}),
+      write:values=>{form.elements.name.value=values.name;form.elements.location.value=values.location;form.elements.affiliation.value=values.affiliation||"";}});
     openEditorAtTop(editor);
   }
   function mayClose(){return !busy&&(signature()===baseline||confirm("尚有未正式儲存的修改，確定離開？文字草稿將保留，照片變更不會保留。"));}
@@ -105,7 +113,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized}){
   });
   form.addEventListener("submit",async e=>{
     e.preventDefault();if(busy||!canEdit())return;
-    const scene={name:form.elements.name.value.trim(),location:sceneLocation(form.elements.location.value)};
+    const scene={name:form.elements.name.value.trim(),location:sceneLocation(form.elements.location.value),affiliation:form.elements.affiliation.value.trim()};
     if(!scene.name||!form.elements.location.value.trim()){formStatus("請填寫場景名稱與所在地。");return;}
     if(drafts.length>SCENE_PHOTO_LIMIT){formStatus("每個場景最多 5 張照片，請先移除多餘照片。");return;}
     if(editing)scene.id=editing.id;
@@ -125,7 +133,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized}){
   editor.addEventListener("close",()=>{if(!editor.open){sceneDraft?.close();sceneDraft=null;drafts=[];editing=null;}});
   const pager=createWheelPager(step);
   function updateViewer(){
-    const photos=viewRecord.photos,p=photos[index];$("sceneViewerTitle").textContent=viewRecord.name;$("sceneViewerLocation").textContent=sceneLocation(viewRecord.location);
+    const photos=viewRecord.photos,p=photos[index];$("sceneViewerTitle").textContent=viewRecord.name;$("sceneViewerLocation").textContent=[sceneLocation(viewRecord.location),viewRecord.affiliation?"隸屬："+viewRecord.affiliation:""].filter(Boolean).join(" · ");
     $("sceneViewerImage").src=p.url;$("sceneViewerImage").alt=viewRecord.name+" "+(index+1);
     $("sceneViewerCount").textContent=(index+1)+" / "+photos.length;
     $("sceneDownload").href=p.downloadUrl;$("scenePrev").hidden=$("sceneNext").hidden=photos.length<2;
