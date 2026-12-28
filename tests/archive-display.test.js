@@ -22,3 +22,12 @@ test("character alias is included in the shared form and search fields and shown
   assert.deepEqual([...fields.matchAll(/name="([^"]+)"/g)].map(m=>m[1]),["name","role","alias","persona","age","city","family","faction"]);
   assert.match(js,/for\(const f of \["persona","city","family","faction"\]\)/);
 });
+
+test("character empty narrative sections use the same placeholder as other archives",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
+  const archive=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
+  assert.match(app,/richText\(c\[f\]\|\|"尚未設定"\)/);
+  assert.match(archive,/richText\(value\|\|"尚未設定"\)/);
+  assert.doesNotMatch(app,/這個人很懶/);
+});
