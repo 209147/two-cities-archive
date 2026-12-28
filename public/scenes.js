@@ -257,7 +257,9 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   editor.addEventListener("close",()=>{if(!editor.open){sceneDraft?.close();sceneDraft=null;drafts=[];editing=null;editingIndustryId=null;}});
   const pager=createWheelPager(step);
   function updateViewer(){
-    const photos=viewRecord.photos||[],p=photos[index];$("sceneViewerTitle").textContent=viewRecord.name;$("sceneViewerLocation").textContent=sceneLocation(viewRecord.location);
+    const photos=viewRecord.photos||[],p=photos[index];
+    const captionSlot=$("sceneViewerCaptionSlot");if(captionSlot){captionSlot.hidden=!photos.some(photo=>String(photo.caption||"").trim());captionSlot.scrollTop=0;}
+    $("sceneViewerTitle").textContent=viewRecord.name;$("sceneViewerLocation").textContent=sceneLocation(viewRecord.location);
     const image=$("sceneViewerImage"),empty=$("sceneViewerEmpty");image.parentElement.hidden=!p;empty.hidden=!!p;
     $("sceneViewerCount").parentElement.hidden=!p;
     $("sceneDownload").hidden=!p;
@@ -278,7 +280,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     renderSceneAffiliation($("sceneViewerAffiliationValue"),affiliation,lookupFaction,openFaction);
     const branches=industryBranches(record),branchList=$("sceneViewerBranchList");branchList.replaceChildren();$("sceneViewerBranches").hidden=!branches.length;
     for(const branch of branches){const row=node("div","industry-branch-display-row");row.append(node("strong","",branch.name),node("span","",sceneLocation(branch.location)));branchList.append(row);}
-    mountSceneThumbnails($("sceneThumbnails"),record.photos||[],i=>{index=i;updateViewer();});updateViewer();archiveModalScroll.open(viewer);viewer.scrollTop=0;selectSceneThumbnail($("sceneThumbnails"),index);}
+    mountSceneThumbnails($("sceneThumbnails"),record.photos||[],i=>{index=i;updateViewer();});updateViewer();archiveModalScroll.open(viewer);viewer.scrollTop=0;viewer.querySelector(".dialog-body").scrollTop=0;selectSceneThumbnail($("sceneThumbnails"),index);}
   function step(delta){if(!viewer.open||!viewRecord?.photos?.length)return;index=wrapPhotoIndex(index,delta,viewRecord.photos.length);updateViewer();}
   viewer.addEventListener("close",()=>{if(!viewer.open){$("sceneThumbnails").replaceChildren();$("sceneThumbnails").hidden=true;viewRecord=null;}});
   $("sceneViewerEdit").addEventListener("click",()=>{
@@ -286,7 +288,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     const record=viewRecord;viewer.close();openEditor(record);
   });
   $("scenePrev").addEventListener("click",()=>step(-1));$("sceneNext").addEventListener("click",()=>step(1));
-  viewer.addEventListener("wheel",e=>{if(e.target.closest?.("#sceneThumbnails")&&(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)))return;if(viewRecord?.photos?.length>1&&shouldPageScenePhoto(e,viewer))pager.handle(e);},{passive:false});
+  viewer.addEventListener("wheel",e=>{if(e.target.closest?.("#sceneViewerCaptionSlot"))return;if(e.target.closest?.("#sceneThumbnails")&&(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)))return;if(viewRecord?.photos?.length>1&&shouldPageScenePhoto(e,viewer.querySelector(".dialog-body")||viewer))pager.handle(e);},{passive:false});
   viewer.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();step(e.key==="ArrowLeft"?-1:1);}});
   const forIndustry=id=>(entries||[]).find(scene=>scene.industryId===id);
   async function load(){if(entries===null||error)await refresh();return !error&&entries!==null;}

@@ -138,9 +138,10 @@ test("scene viewer reserves fixed side arrow columns and scrolls sixteen thumbna
   assert.equal(SCENE_PHOTO_LIMIT,16);
   assert.match(markup,/id="scenePhotoCount">0 \/ 16 張/);
   assert.match(markup,/<div class="scene-viewer-image"><button[^>]*id="scenePrev"[^>]*>‹<\/button><img id="sceneViewerImage"[^>]*><button[^>]*id="sceneNext"[^>]*>›<\/button><\/div>/);
-  assert.match(css,/\.scene-viewer-image\{[^}]*grid-template-columns:30px minmax\(0,1fr\) 30px;[^}]*height:65dvh/);
+  assert.match(css,/\.scene-viewer-image\{[^}]*grid-template-columns:30px minmax\(0,1fr\) 30px;[^}]*flex:1 0 0;min-height:150px/);
   assert.match(css,/\.scene-viewer-image img\{grid-column:2;grid-row:1;[^}]*height:100%;[^}]*object-fit:contain/);
-  assert.match(css,/\.scene-viewer\{[^}]*height:90dvh;scrollbar-gutter:stable/);
+  assert.match(css,/\.scene-viewer\{[^}]*height:90dvh;overflow:hidden/);
+  assert.match(css,/\.scene-viewer-caption-slot\{height:64px;[^}]*overflow-y:auto/);
   assert.match(css,/#sceneThumbnails\{[^}]*flex-wrap:nowrap;overflow-x:auto/);
   const children=Array.from({length:16},(_,i)=>({setAttribute(){},getBoundingClientRect(){return {left:i*100,right:i*100+80};}}));
   const strip={children,clientWidth:300,scrollLeft:0,getBoundingClientRect(){return {left:0,right:300};}};
