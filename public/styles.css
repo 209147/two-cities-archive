@@ -694,3 +694,24 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .scene-grouping button{min-width:84px}
 .scene-info .scene-affiliation{margin-top:3px;color:var(--gold)}
 @media(max-width:740px){.faction-card.with-faction-emblem{grid-template-columns:minmax(0,1fr) minmax(0,70px);gap:8px}}
+
+/* Scene photo previews retain the gallery's original order and adapt to narrow screens. */
+.scene-thumbnails{display:flex;justify-content:center;align-items:center;gap:8px;margin:0 0 14px}
+.scene-thumbnails[hidden]{display:none}
+.scene-thumbnail{flex:0 1 116px;min-width:0;aspect-ratio:16/10;padding:3px;border:1px solid var(--border);border-radius:5px;background:var(--field);cursor:pointer;overflow:hidden;opacity:.72;transition:opacity .18s,border-color .18s,box-shadow .18s}
+.scene-thumbnail img{width:100%;height:100%;display:block;object-fit:cover;border-radius:2px;pointer-events:none}
+.scene-thumbnail:hover{opacity:1;border-color:var(--gold)}
+.scene-thumbnail[aria-pressed=true]{opacity:1;border-color:var(--gold2);box-shadow:0 0 0 1px var(--gold)}
+.scene-thumbnail:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+@media(max-width:580px){.scene-thumbnails{gap:5px;margin-bottom:10px}.scene-thumbnail{padding:2px;max-width:100px}}
+@media(prefers-reduced-motion:reduce){.scene-thumbnail{transition:none}}
+
+/* Distinguish geography and affiliation in the viewer without crowding the image. */
+.scene-viewer-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;margin:0 0 2px}
+.scene-viewer-meta-item{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:7px 9px;min-width:0;line-height:1.6}
+.scene-viewer-meta-item[hidden]{display:none}
+.scene-viewer-meta-label{font-size:12px;color:var(--muted)}
+.scene-viewer-meta-value{font-size:15px;font-weight:500;color:var(--text);overflow-wrap:anywhere}
+#sceneViewerAffiliation{padding-left:18px;border-left:1px solid var(--border)}
+#sceneViewerAffiliationValue{color:var(--gold2)}
+@media(max-width:480px){.scene-viewer-meta{gap:5px 14px}.scene-viewer-meta-value{font-size:14px}#sceneViewerAffiliation{padding-left:0;border-left:0}}

@@ -24,6 +24,22 @@ export function groupScenes(entries,dimension="region"){
   const rank=name=>{if(dimension==="faction")return name==="未隸屬"?1:0;const i=cities.findIndex(c=>name===c||name.startsWith(c+"・"));return i<0?cities.length:i;};
   return [...groups].sort(([a],[b])=>rank(a)-rank(b)||a.localeCompare(b,"zh-Hant")).map(([name,entries])=>({name,entries}));
 }
+// Build once per opened scene so changing photos preserves keyboard focus.
+export function mountSceneThumbnails(container,photos,onSelect){
+  container.replaceChildren();container.hidden=photos.length<2;
+  if(container.hidden)return;
+  photos.forEach((photo,i)=>{
+    const thumb=container.ownerDocument.createElement("button");
+    thumb.type="button";thumb.className="scene-thumbnail";
+    thumb.setAttribute("aria-label","查看第 "+(i+1)+" 張照片");
+    const img=container.ownerDocument.createElement("img");
+    img.src=photo.url;img.alt="";img.draggable=false;img.loading="lazy";
+    thumb.append(img);thumb.addEventListener("click",()=>onSelect(i));container.append(thumb);
+  });
+}
+export function selectSceneThumbnail(container,index){
+  [...container.children].forEach((thumb,i)=>thumb.setAttribute("aria-pressed",String(i===index)));
+}
 export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,loadAffiliations=async()=>[]}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
   let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,index=0,grouping="faction";
@@ -133,13 +149,16 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,load
   editor.addEventListener("close",()=>{if(!editor.open){sceneDraft?.close();sceneDraft=null;drafts=[];editing=null;}});
   const pager=createWheelPager(step);
   function updateViewer(){
-    const photos=viewRecord.photos,p=photos[index];$("sceneViewerTitle").textContent=viewRecord.name;$("sceneViewerLocation").textContent=[sceneLocation(viewRecord.location),viewRecord.affiliation?"隸屬："+viewRecord.affiliation:""].filter(Boolean).join(" · ");
+    const photos=viewRecord.photos,p=photos[index];$("sceneViewerTitle").textContent=viewRecord.name;$("sceneViewerLocation").textContent=sceneLocation(viewRecord.location);
+    const affiliation=String(viewRecord.affiliation||"").trim();$("sceneViewerAffiliation").hidden=!affiliation;$("sceneViewerAffiliationValue").textContent=affiliation;
     $("sceneViewerImage").src=p.url;$("sceneViewerImage").alt=viewRecord.name+" "+(index+1);
     $("sceneViewerCount").textContent=(index+1)+" / "+photos.length;
+    selectSceneThumbnail($("sceneThumbnails"),index);
     $("sceneDownload").href=p.downloadUrl;$("scenePrev").hidden=$("sceneNext").hidden=photos.length<2;
   }
-  function openViewer(record){if(!record.photos?.length)return;viewRecord=record;index=0;pager.reset();updateViewer();archiveModalScroll.open(viewer);viewer.scrollTop=0;}
+  function openViewer(record){if(!record.photos?.length)return;viewRecord=record;index=0;pager.reset();mountSceneThumbnails($("sceneThumbnails"),record.photos,i=>{index=i;updateViewer();});updateViewer();archiveModalScroll.open(viewer);viewer.scrollTop=0;}
   function step(delta){if(!viewer.open||!viewRecord)return;index=wrapPhotoIndex(index,delta,viewRecord.photos.length);updateViewer();}
+  viewer.addEventListener("close",()=>{if(!viewer.open){$("sceneThumbnails").replaceChildren();$("sceneThumbnails").hidden=true;viewRecord=null;}});
   $("scenePrev").addEventListener("click",()=>step(-1));$("sceneNext").addEventListener("click",()=>step(1));
   viewer.addEventListener("wheel",e=>{if(viewRecord?.photos.length>1)pager.handle(e);},{passive:false});
   viewer.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();step(e.key==="ArrowLeft"?-1:1);}});
