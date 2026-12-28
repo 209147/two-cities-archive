@@ -1,5 +1,5 @@
-import {positionFloatingMenu} from "./floating-menu.js?v=20261228-search-regions";
-import {attachSuggestedInput} from "./suggestion-input.js?v=20261228-search-regions";
+import {positionFloatingMenu} from "./floating-menu.js?v=20261228-multi-chips";
+import {attachSuggestedInput} from "./suggestion-input.js?v=20261228-multi-chips";
 import {initMusicPlayer} from "./music-player.js?v=20261228-play-ripple";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {installArchiveContextMenu} from "./context-menu.js?v=20261227-context-lock";
@@ -12,7 +12,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261228-search-regions";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261228-multi-chips";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -305,8 +305,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   }
   function setMentionValue(field,value){
     const editor=mentionEditors.get(field);
-    if(!editor){field.value=value;return;}
-    const decoded=decodeMentions(value,mentionTargets());editor.text=decoded.text;editor.refs=decoded.refs;field.value=decoded.text;closeMentionMenu(editor);
+    if(!editor){field.value=value;field.dispatchEvent(new Event("archive-value-change"));return;}
+    const decoded=decodeMentions(value,mentionTargets());editor.text=decoded.text;editor.refs=decoded.refs;field.value=decoded.text;closeMentionMenu(editor);field.dispatchEvent(new Event("archive-value-change"));
   }
   function getMentionValue(field){
     const editor=mentionEditors.get(field),text=field.value;

@@ -1,9 +1,9 @@
-import {sceneLocation,sceneRegionNames} from "./scene-regions.js?v=20261228-search-regions";
+import {sceneLocation,sceneRegionNames} from "./scene-regions.js?v=20261228-multi-chips";
 export {sceneLocation};
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-search-regions";
-import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-search-regions";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-multi-chips";
+import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-multi-chips";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261228-search-regions";
+import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261228-multi-chips";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js";

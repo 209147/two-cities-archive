@@ -1,4 +1,4 @@
-import {positionFloatingMenu} from "./floating-menu.js?v=20261228-search-regions";
+import {positionFloatingMenu} from "./floating-menu.js?v=20261228-multi-chips";
 // Editable suggestions: a complete selected value opens the whole list; a partial keyword filters it.
 let sequence=0;
 const dialogCleanup=new WeakSet(),controls=new WeakMap();
@@ -30,6 +30,24 @@ export function appendMultiValue(text,value,separator){
   const current=String(text||"").trimEnd().replace(separator==="\n"?/\r?\n+$/:/[、，,；;]+$/,"").trimEnd();
   return current?current+separator+value:value;
 }
+// Keep delimiters and offsets so removing a chip preserves unrelated text and pinned mentions.
+export function multiValueParts(text,separator){
+  text=String(text||"");const parts=[],pattern=separator==="\n"?/\r?\n/g:/[、，,；;\r\n]+/g;
+  let start=0;
+  for(const match of [...text.matchAll(pattern),{index:text.length,0:""}]){
+    const raw=text.slice(start,match.index),value=raw.trim();
+    if(value)parts.push({value,start:start+raw.indexOf(value),end:start+raw.indexOf(value)+value.length});
+    start=match.index+match[0].length;
+  }
+  return parts;
+}
+export function removeMultiValue(text,separator,index){
+  const parts=multiValueParts(text,separator),part=parts[index];if(!part)return String(text||"");
+  if(parts.length===1)return "";
+  const start=index===parts.length-1?parts[index-1].end:part.start;
+  const end=index===parts.length-1?String(text).length:parts[index+1].start;
+  return String(text).slice(0,start)+String(text).slice(end);
+}
 export function attachSuggestedInput(field,getValues,{label,mention=false,multipleSeparator=null,onMultiSelect=null}={}){
   const doc=field.ownerDocument,make=(tag,cls,text)=>{
     const el=doc.createElement(tag);el.className=cls;if(text!==undefined)el.textContent=text;return el;
@@ -49,20 +67,61 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
   toggle.setAttribute("aria-label","顯示"+label+"選項");toggle.setAttribute("aria-controls",menu.id);toggle.setAttribute("aria-expanded","false");
   row.append(field,toggle);control.append(row,menu);
   const multi=multipleSeparator!==null;
-  let queryInput=null,optionsList=menu;
+  let queryInput=null,chipList=null,optionsList=menu;
   if(multi){
-    row.classList.add("suggestion-multiple");menu.classList.add("suggestion-multi-menu");
-    queryInput=make("input","suggestion-search");queryInput.type="search";queryInput.placeholder="搜尋"+label;queryInput.setAttribute("aria-label","搜尋"+label);queryInput.autocomplete="off";
-    optionsList=make("div","suggestion-options");menu.append(queryInput,optionsList);
-    queryInput.addEventListener("input",e=>{e.stopPropagation();if(!e.isComposing)render();});
-    queryInput.addEventListener("compositionend",render);
-    queryInput.addEventListener("keydown",e=>{if(e.key==="Enter")e.preventDefault();if(e.key==="ArrowDown"){e.preventDefault();optionsList.querySelector("button")?.focus();}});
+    row.classList.add("suggestion-multiple","suggestion-chip-field");
+    chipList=make("div","suggestion-chips");queryInput=make("input","suggestion-chip-input");
+    queryInput.type="text";queryInput.id="suggestion-query-"+id;queryInput.placeholder="輸入或選擇"+label;queryInput.setAttribute("aria-label","搜尋或新增"+label);queryInput.autocomplete="off";
+    field.hidden=true;field.tabIndex=-1;field.setAttribute("aria-hidden","true");
+    if(parent?.tagName==="LABEL")parent.htmlFor=queryInput.id;
+    chipList.append(queryInput);row.insertBefore(chipList,toggle);
+    queryInput.addEventListener("input",e=>{e.stopPropagation();if(!e.isComposing)open(false);});
+    queryInput.addEventListener("compositionend",()=>open(false));
+    queryInput.addEventListener("keydown",e=>{
+      if(e.isComposing)return;
+      if(e.key==="Enter"){e.preventDefault();commitTyped();open(true);}
+      else if(e.key==="ArrowDown"){e.preventDefault();if(menu.hidden)open(true);optionsList.querySelector("button")?.focus();}
+    });
+    field.addEventListener("input",syncChips);
+    field.addEventListener("archive-value-change",syncChips);
+    row.addEventListener("click",e=>{if(e.target===row||e.target===chipList)queryInput.focus({preventScroll:true});});
+  }
+  function emitChanged(){field.dispatchEvent(new Event("input",{bubbles:true}));field.dispatchEvent(new Event("change",{bubbles:true}));}
+  function syncChips(){
+    if(!multi)return;
+    for(const chip of [...chipList.querySelectorAll(".suggestion-chip")])chip.remove();
+    multiValueParts(field.value,multipleSeparator).forEach((part,index)=>{
+      const chip=make("span","suggestion-chip"),remove=make("button","suggestion-chip-remove","×");
+      chip.append(make("span","suggestion-chip-text",part.value),remove);remove.type="button";
+      remove.setAttribute("aria-label","移除 "+part.value);
+      remove.addEventListener("pointerdown",e=>e.preventDefault());
+      remove.addEventListener("click",()=>{
+        if(field.disabled||field.readOnly)return;
+        field.value=removeMultiValue(field.value,multipleSeparator,index);emitChanged();queryInput.focus({preventScroll:true});if(!menu.hidden)render();
+      });
+      chipList.insertBefore(chip,queryInput);
+    });
+  }
+  function addMulti(value,known=true){
+    if(field.disabled||field.readOnly)return;
+    const next=appendMultiValue(field.value,known&&onMultiSelect?"#"+value:value,multipleSeparator);
+    if(field.maxLength>0&&next.length>field.maxLength)return;
+    if(next!==field.value){
+      if(!known||!onMultiSelect||!onMultiSelect(value))field.value=next;
+      emitChanged();
+    }
+    queryInput.value="";syncChips();
+  }
+  function commitTyped(){
+    const text=queryInput?.value.trim();if(!text)return;
+    const exact=suggestionOptions(getValues(),"",true).find(v=>searchable(v)===searchable(text.replace(/^#/,"")));
+    addMulti(exact||text,!!exact);
   }
   let showAll=true,composing=false,selecting=false;
   function close(){menu.hidden=true;toggle.setAttribute("aria-expanded","false");}
   function render(){
     if(field.disabled||field.readOnly){close();return;}
-    const values=suggestionOptions(getValues(),multi?queryInput.value:field.value,multi?!queryInput.value:showAll);
+    const values=suggestionOptions(getValues(),multi?queryInput.value.replace(/^#/,""):field.value,multi?!queryInput.value:showAll);
     optionsList.replaceChildren();
     for(const value of values){
       const option=make("button","suggestion-option",value);option.type="button";
@@ -72,15 +131,7 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
       }
       option.addEventListener("pointerdown",e=>e.preventDefault());
       option.addEventListener("click",()=>{
-        if(multi){
-          const next=appendMultiValue(field.value,onMultiSelect?"#"+value:value,multipleSeparator);
-          if(field.maxLength>0&&next.length>field.maxLength)return;
-          if(next!==field.value){
-            if(!onMultiSelect||!onMultiSelect(value))field.value=next;
-            field.dispatchEvent(new Event("input",{bubbles:true}));field.dispatchEvent(new Event("change",{bubbles:true}));
-          }
-          option.setAttribute("aria-pressed","true");return;
-        }
+        if(multi){addMulti(value);queryInput.focus({preventScroll:true});render();return;}
         field.value=value;close();field.focus({preventScroll:true});
         selecting=true;
         field.dispatchEvent(new Event("input",{bubbles:true}));
@@ -89,17 +140,20 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
       });
       optionsList.append(option);
     }
-    if(!values.length)optionsList.append(make("p","suggestion-empty",showAll?"尚無既有選項，可自行輸入。":"找不到符合的選項，可自行輸入。"));
+    if(multi&&queryInput.value.trim()&&!values.some(v=>searchable(v)===searchable(queryInput.value.trim().replace(/^#/,"")))){
+      const custom=make("button","suggestion-option suggestion-custom","新增「"+queryInput.value.trim()+"」");custom.type="button";
+      custom.addEventListener("pointerdown",e=>e.preventDefault());custom.addEventListener("click",()=>{commitTyped();queryInput.focus({preventScroll:true});render();});optionsList.append(custom);
+    }
+    if(!optionsList.children.length)optionsList.append(make("p","suggestion-empty",showAll?"尚無既有選項，可自行輸入。":"找不到符合的選項，可自行輸入。"));
     menu.hidden=false;toggle.setAttribute("aria-expanded","true");optionsList.scrollTop=0;positionFloatingMenu(menu,row,multi?280:210);
   }
   function open(all=true){
     for(const item of field.closest("dialog")?.querySelectorAll(".suggestion-control")||[])if(item!==control)controls.get(item)?.();
-    if(multi&&menu.hidden)queryInput.value="";
     if(mention&&control.querySelector(".mention-menu:not([hidden])"))toggle.focus({preventScroll:true});
     showAll=all&&(multi||showAllSuggestions(getValues(),field.value));render();
   }
   toggle.addEventListener("pointerdown",e=>e.preventDefault());
-  toggle.addEventListener("click",()=>{if(menu.hidden){if(!multi)field.focus({preventScroll:true});open(true);if(multi)queryInput.focus({preventScroll:true});}else{close();field.focus({preventScroll:true});}});
+  toggle.addEventListener("click",()=>{if(menu.hidden){if(!multi)field.focus({preventScroll:true});open(true);if(multi)queryInput.focus({preventScroll:true});}else{close();(queryInput||field).focus({preventScroll:true});}});
   function filterTypedValue(){
     if(multi||selecting||composing)return;
     if(mention&&field.value.includes("#")){close();return;}
@@ -117,14 +171,15 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
   });
   control.addEventListener("keydown",e=>{
     if(e.defaultPrevented||menu.hidden||e.isComposing)return;
-    if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close();field.focus({preventScroll:true});}
+    if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close();(queryInput||field).focus({preventScroll:true});}
     else if(["ArrowDown","ArrowUp","Home","End"].includes(e.key)&&optionsList.contains(doc.activeElement)){
       const options=[...optionsList.querySelectorAll("button")],index=options.indexOf(doc.activeElement);
       if(index<0)return;
       e.preventDefault();options[e.key==="Home"?0:e.key==="End"?options.length-1:(index+(e.key==="ArrowDown"?1:-1)+options.length)%options.length]?.focus();
     }
   });
-  control.addEventListener("focusout",e=>{if(!control.contains(e.relatedTarget))close();});
+  control.addEventListener("focusout",e=>{if(!control.contains(e.relatedTarget)){if(multi)commitTyped();close();}});
+  if(multi)syncChips();
   controls.set(control,close);
   const dialog=field.closest("dialog");
   if(dialog&&!dialogCleanup.has(dialog)){

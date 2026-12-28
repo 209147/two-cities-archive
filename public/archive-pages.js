@@ -1,10 +1,10 @@
-import {attachSuggestedInput,locationSuggestions,appendMultiValue} from "./suggestion-input.js?v=20261228-search-regions";
+import {attachSuggestedInput,locationSuggestions,appendMultiValue} from "./suggestion-input.js?v=20261228-multi-chips";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-search-regions";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-multi-chips";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes} from "./scenes.js?v=20261228-search-regions";
+import {initScenes} from "./scenes.js?v=20261228-multi-chips";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261228-search-regions";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261228-multi-chips";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {compareNames} from "./format.js";
@@ -259,6 +259,14 @@ export function relatedEventParts(value,entries,currentId){
   });
 }
 // Upgrade only whole, unambiguous names; keep existing pinned IDs and free text.
+export function normalizeCityScope(value,cities){
+  const names=new Set(cities);
+  return [...new Set(String(value||"").split(/[、，,；;\r\n]+/).flatMap(part=>{
+    const text=part.trim();if(!text)return [];
+    const split=text.split(/\s*[・·．／/]\s*/);
+    return split.length>1&&split.every(city=>names.has(city))?split:[text];
+  }))].join("、");
+}
 export function tagArchiveChoices(value,candidates){
   const tag=part=>{
     const name=part.trim().replace(/^#/,""),matches=candidates.filter(target=>target.name===name);
@@ -966,7 +974,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     $("saveEntry").textContent="儲存"+ITEM_NAMES[kind];$("deleteEntry").textContent="刪除"+ITEM_NAMES[kind];$("deleteEntry").hidden=!record;
     const basic=node("div","form-grid");root.append(basic);
     const choices=key=>key==="people"?characters():key==="relatedEvents"?(list.events||[]).filter(e=>e.id!==record?.id).map(e=>archiveMentionTarget("events",e)):[];
-    const taggedValue=(key,value)=>kind==="events"&&["people","relatedEvents"].includes(key)?tagArchiveChoices(value,choices(key)):value;
+    const taggedValue=(key,value)=>kind==="events"&&["people","relatedEvents"].includes(key)?tagArchiveChoices(value,choices(key)):kind==="factions"&&key==="base"?normalizeCityScope(value,mapCityOptions(map.directory()).map(p=>p.name)):value;
     const pickMention=(field,key,value,separator)=>{
       const targets=choices(key).filter(t=>t.name===value);
       if(targets.length!==1)return false;
@@ -987,6 +995,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       wrapper.append(field);(type==="textarea"?root:basic).append(wrapper);
       if((kind==="factions"&&key==="name")||(kind==="industries"&&key==="owner")){
         attachSuggestedInput(field,()=>[...characters().flatMap(c=>[c.faction,c.family]),...(list.factions||[]).map(f=>f.name),...(kind==="industries"?(list.industries||[]).map(i=>i.owner):[])],{label});
+      }else if(kind==="factions"&&key==="type"){
+        attachSuggestedInput(field,()=>orderArchiveEntries("factions",list.factions||[]).map(f=>f.type),{label});
+      }else if(kind==="factions"&&key==="base"){
+        attachSuggestedInput(field,()=>mapCityOptions(map.directory()).map(p=>p.name),{label,multipleSeparator:"、"});
       }else if(kind==="industries"&&key==="location"){
         attachSuggestedInput(field,()=>locationSuggestions(map.directory()),{label,mention:true});
       }else if(kind==="events"&&key==="people"){

@@ -75,3 +75,21 @@ test("multi-selection creates visible hashtags and pins the exact chosen archive
   assert.equal(tagArchiveChoices(tagged,targets),tagged);
   assert.match(source("archive-pages.js"),/onMultiSelect:value=>pickMention/);
 });
+
+test("removable selection chips retain separators and unrelated tagged values",async()=>{
+  const {multiValueParts,removeMultiValue}=await import("../public/suggestion-input.js");
+  const text="#霍謹行、#傅敬年、#裴令儀";
+  assert.deepEqual(multiValueParts(text,"、").map(p=>p.value),["#霍謹行","#傅敬年","#裴令儀"]);
+  assert.equal(removeMultiValue(text,"、",1),"#霍謹行、#裴令儀");
+  assert.equal(removeMultiValue(text,"、",0),"#傅敬年、#裴令儀");
+  assert.equal(removeMultiValue(text,"、",2),"#霍謹行、#傅敬年");
+  assert.equal(removeMultiValue("#事件一\n#事件二","\n",0),"#事件二");
+  assert.equal(removeMultiValue("#事件一","\n",0),"");
+  assert.match(source("suggestion-input.js"),/suggestion-chip-remove/);
+  assert.match(source("styles.css"),/\.suggestion-chip:hover \.suggestion-chip-remove/);
+  assert.match(source("archive-pages.js"),/kind==="factions"&&key==="type"/);
+  assert.match(source("archive-pages.js"),/kind==="factions"&&key==="base"/);
+  const {normalizeCityScope}=await import("../public/archive-pages.js");
+  assert.equal(normalizeCityScope("京川市・青陵市、海外",["京川市","青陵市"]),"京川市、青陵市、海外");
+  assert.equal(normalizeCityScope("雙城",["京川市","臨港市"]),"雙城");
+});

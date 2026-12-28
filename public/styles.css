@@ -825,3 +825,17 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .archive-select-menu[data-side="above"]{transform:translateY(-100%)}
 .map-art-toolbar .archive-select{width:170px;max-width:65vw}
 .scene-branch-label{color:var(--gold2);overflow-wrap:anywhere}
+
+/* Multi-value fields display removable tags instead of raw delimiter text. */
+.suggestion-chip-field{border:1px solid #475963;border-radius:5px;background:var(--field);min-height:44px;padding:6px 36px 6px 7px}
+.suggestion-chip-field:focus-within{border-color:var(--gold);outline:1px solid var(--gold);outline-offset:2px}
+.suggestion-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.suggestion-chip{position:relative;display:inline-flex;align-items:center;min-width:0;max-width:100%;gap:5px;padding:5px 7px 5px 9px;border:1px solid #a9a18b66;border-radius:13px;background:#b6a68822;color:var(--gold2);font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.suggestion-chip-text{min-width:0;overflow-wrap:anywhere}
+.suggestion-chip-remove{flex:0 0 18px;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:#14212a;color:var(--gold2);opacity:0;font-size:15px;line-height:17px;cursor:pointer}
+.suggestion-chip:hover .suggestion-chip-remove,.suggestion-chip:focus-within .suggestion-chip-remove,.suggestion-chip-remove:focus-visible{opacity:1}
+.suggestion-chip-remove:hover{background:#67484b;color:#f1d5d5}
+.suggestion-chip-field .suggestion-chip-input{flex:1 1 140px;min-width:72px;width:auto;min-height:28px;padding:3px 4px!important;border:none;background:transparent;box-shadow:none;outline:none;margin:0}
+.suggestion-chip-field .suggestion-chip-input:focus{outline:none;box-shadow:none}
+.suggestion-custom{color:var(--gold2);border-top:1px solid var(--border)}
+@media(hover:none){.suggestion-chip-remove{opacity:1}}
