@@ -465,10 +465,9 @@ body :is(textarea:not([readonly]):not([disabled]),input:not([readonly]):not([dis
 /* Scene archive: landscape photography, grouped by its setting. */
 .scene-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px}
 .scene-card{border:1px solid var(--border);border-radius:6px;background:#15222b;overflow:hidden;display:flex;flex-direction:column}
-.scene-preview{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:16/10;padding:0;border:0;border-radius:0;background:#0c171f;overflow:hidden;color:var(--muted)}
-.scene-preview img{display:block;width:100%;height:100%;object-fit:cover;transition:filter .2s}
-.scene-preview:hover img{filter:brightness(1.1)}
-.scene-count{position:absolute;bottom:8px;right:8px;padding:4px 8px;border:1px solid #53636c;border-radius:4px;background:#0b1720df;color:var(--text);font-size:12px}
+.scene-preview{position:relative;isolation:isolate;flex-shrink:0;display:grid;place-items:center;width:100%;aspect-ratio:16/10;padding:0;border:0;border-radius:0;background:#0c171f;overflow:hidden;color:var(--muted)}
+.scene-preview img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.scene-count{position:absolute;z-index:2;pointer-events:none;bottom:8px;right:8px;padding:4px 8px;border:1px solid #53636c;border-radius:4px;background:#0b1720df;color:var(--text);font-size:12px}
 .scene-placeholder{font-size:13px}
 .scene-info{padding:13px 14px 7px;flex:1}
 .scene-info h3{font-family:"Noto Serif TC","PMingLiU",serif;font-size:20px;margin:0 0 5px;color:var(--text);overflow-wrap:anywhere}

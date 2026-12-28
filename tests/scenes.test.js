@@ -31,3 +31,13 @@ test("multi-photo scene previews are clickable, keep focusable nodes, and hide f
   mountSceneThumbnails(container,photos.slice(0,1),()=>{});
   assert.equal(container.hidden,true);assert.equal(container.children.length,0);
 });
+
+test("scene cards reuse the character carousel while keeping image hover geometry and the badge stable",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const js=readFileSync(new URL("../public/scenes.js",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(js,/installCardCarousel\(preview,preview,photos/);
+  assert.doesNotMatch(css,/\.scene-preview:hover img/);
+  assert.match(css,/\.scene-preview img\{[^}]*position:absolute;[^}]*pointer-events:none/);
+  assert.match(css,/\.scene-count\{[^}]*z-index:2;[^}]*pointer-events:none/);
+});

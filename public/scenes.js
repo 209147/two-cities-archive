@@ -3,6 +3,7 @@ import {MAP_SEEDS} from "./map-places.js?v=20261228-all-editors";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js";
+import {installCardCarousel} from "./card-carousel.js?v=20261227-carousel-2000";
 const SCENE_PHOTO_LIMIT=5;
 const cities=MAP_SEEDS.filter(p=>!p.city).map(p=>p.name);
 const $=id=>document.getElementById(id);
@@ -65,7 +66,14 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,load
       for(const record of group.entries){
         const card=node("article","scene-card"),preview=button("","scene-preview",()=>openViewer(record)),photos=record.photos||[];
         preview.setAttribute("aria-label","查看場景 "+record.name);preview.disabled=!photos.length;
-        if(photos.length){const img=node("img");img.src=photos[0].url;img.alt=record.name;img.loading="lazy";img.draggable=false;preview.append(img);if(photos.length>1)preview.append(node("span","scene-count",photos.length+" 張照片"));}
+        if(photos.length){
+          const img=node("img");img.src=photos[0].url;img.alt=record.name;img.loading="lazy";img.draggable=false;preview.append(img);
+          if(photos.length>1){
+            preview.append(node("span","scene-count",photos.length+" 張照片"));
+            // Reuse the character-gallery hover and touch carousel on the photo button.
+            installCardCarousel(preview,preview,photos,{prepareImage(){}});
+          }
+        }
         else preview.append(node("span","scene-placeholder","尚無場景照片"));
         const info=node("div","scene-info");info.append(node("h3","",record.name),node("p","",sceneLocation(record.location)));if(record.affiliation)info.append(node("p","scene-affiliation","隸屬："+record.affiliation));
         const actions=node("div","scene-actions");
