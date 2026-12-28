@@ -371,3 +371,13 @@ test("faction mention options carry their current emblem URLs while other target
   assert.match(js,/avatar.classList.remove\("mention-emblem"\);avatar.textContent=c.name.slice\(0,1\)/);
   assert.match(css,/\.mention-avatar\.mention-emblem img\{object-fit:contain/);
 });
+
+
+test("emblem artwork bounds ignore transparent margins without distorting proportions",async()=>{
+  const {emblemAlphaBounds}=await import("../public/archive-pages.js");
+  const w=20,h=20,pixels=new Uint8ClampedArray(w*h*4);
+  for(let y=6;y<14;y++)for(let x=7;x<13;x++)pixels[(y*w+x)*4+3]=255;
+  assert.deepEqual(emblemAlphaBounds(pixels,w,h),{x:5,y:4,width:10,height:12});
+  assert.equal(emblemAlphaBounds(new Uint8ClampedArray(16),2,2),null);
+  assert.deepEqual(emblemAlphaBounds(new Uint8ClampedArray(16).fill(255),2,2),{x:0,y:0,width:2,height:2});
+});

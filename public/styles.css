@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--bg:#10181e;--surface:#17252f;--surface2:#1c2b35;--field:#111c24;--border:#364954;--muted:#9babb4;--text:#e6e8e6;--gold:#c8b18b;--gold2:#dfc69b;--markdown-heading:var(--mention);--mention:#5d91a2;--mention-hover:#b4cde0;--quote:#b7c3ca;--quote-border:#657982;--red:#d79898;--shadow:0 22px 80px #0008}
+:root{color-scheme:dark;--bg:#10181e;--surface:#17252f;--surface2:#1c2b35;--field:#111c24;--border:#364954;--muted:#9babb4;--text:#e6e8e6;--gold:#c8b18b;--gold2:#dfc69b;--markdown-heading:var(--mention);--mention:#B8A17B;--mention-hover:#b4cde0;--quote:#b7c3ca;--quote-border:#657982;--red:#d79898;--shadow:0 22px 80px #0008}
 *{box-sizing:border-box}html{min-height:100%}body{margin:0;background:radial-gradient(ellipse at 86% 5%,#243640 0,transparent 48%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Microsoft JhengHei","PingFang TC",sans-serif;font-size:14px;min-height:100vh;line-height:1.55}button,input,select,textarea{font:inherit}button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}a{color:inherit;text-decoration:none}[hidden]{display:none!important}button{cursor:pointer}button:disabled{opacity:.55;cursor:wait}
 .container{width:min(1130px,calc(100% - 48px));margin-inline:auto}.topbar{background:transparent;border:0}.nav{min-height:50px;display:flex;justify-content:flex-end;align-items:center;padding-top:10px}.brand{display:flex;align-items:center;gap:12px;font-family:"Noto Serif TC","PMingLiU",serif;font-size:17px;letter-spacing:.16em}.brand small{display:block;font:9px system-ui,sans-serif;letter-spacing:.25em;color:var(--gold);margin-top:2px}.brand-mark{display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;line-height:1;letter-spacing:0}.brand-mark img{display:block;width:100%;height:100%;object-fit:contain}.nav-actions,.action-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .button{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:9px 15px;border-radius:5px;font-weight:650;font-size:13px;white-space:nowrap;transition:background .16s,border-color .16s;color:var(--gold);border:1px solid transparent;background:transparent}.button-outline{border-color:var(--border);background:#111c244d}.button-outline:hover{background:#263843;border-color:var(--gold)}.button-gold{background:linear-gradient(115deg,#d2bc94,#b59b74);border-color:#d1b990;color:#152129;transition:filter .16s ease}.button-gold:hover{filter:brightness(1.08)}.button-gold:active{filter:brightness(.96)}.button-danger{border-color:#85585b;color:var(--red)}.button-danger:hover{background:#512f36}
@@ -697,10 +697,25 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 /* Optional faction insignia: no empty placeholder on existing cards. */
 .faction-card.with-faction-emblem{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,100px);align-items:center;gap:12px}
 .faction-card-copy{min-width:0}
-.faction-card-emblem{width:100%;aspect-ratio:1;object-fit:contain;pointer-events:none}
+.faction-card-emblem{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;pointer-events:none}
+.faction-card-shell{position:relative;display:grid;min-width:0;transition:transform .2s ease}
+.faction-card-shell>.faction-card{grid-area:1/1;min-width:0;height:100%}
+.faction-card-shell>.faction-card.with-faction-emblem{min-height:136px}
+.faction-card-emblem-trigger,.faction-detail-emblem-trigger{display:grid;place-items:center;padding:0;border:0;background:none;color:inherit;cursor:zoom-in;border-radius:5px}
+.faction-card-emblem-trigger{grid-area:1/1;justify-self:end;align-self:center;z-index:1;width:96px;aspect-ratio:1;margin-right:20px}
+.faction-card-shell>.faction-card:hover{transform:none}
+.faction-card-emblem-trigger:hover img,.faction-detail-emblem-trigger:hover img{filter:brightness(1.15)}
+.faction-card-emblem-trigger:focus-visible,.faction-detail-emblem-trigger:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media(hover:hover){.faction-card-shell:hover{transform:translateY(-3px)}.faction-card-shell:hover>.faction-card{border-color:#aa9475;background:var(--surface2);box-shadow:0 10px 24px #0005}}
+@media(prefers-reduced-motion:reduce){.faction-card-shell{transition:none}.faction-card-shell:hover{transform:none}}
 .faction-detail-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:18px}
 .faction-detail-heading .entry-heading{flex:1;min-width:0}
-.faction-detail-emblem{width:clamp(76px,18vw,132px);height:clamp(76px,18vw,132px);object-fit:contain;margin-bottom:14px}
+.faction-detail-emblem-trigger{width:clamp(76px,18vw,132px);aspect-ratio:1;flex:none;margin-bottom:14px}
+.faction-detail-emblem{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.faction-emblem-dialog{width:min(590px,calc(100% - 24px))}
+.faction-emblem-dialog .dialog-header h2{min-width:0;overflow-wrap:anywhere}
+.faction-emblem-viewer{display:grid;place-items:center;padding:20px;background:var(--field)}
+.faction-emblem-viewer img{display:block;width:min(100%,500px);height:min(66vh,500px);height:min(66dvh,500px);object-fit:contain}
 .faction-emblem-editor{margin:16px 0;padding:13px;border:1px solid var(--border);border-radius:6px}
 .faction-emblem-row{display:flex;align-items:center;gap:14px;margin-top:10px}
 .faction-emblem-preview{width:96px;height:96px;flex-shrink:0;background:var(--field);border:1px solid var(--border);border-radius:5px;display:grid;place-items:center}
@@ -709,7 +724,8 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .faction-emblem-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .faction-emblem-tools small{flex-basis:100%}
 .scene-info .scene-affiliation{margin-top:3px;color:var(--gold)}
-@media(max-width:740px){.faction-card.with-faction-emblem{grid-template-columns:minmax(0,1fr) minmax(0,70px);gap:8px}}
+@media(max-width:740px){.faction-card.with-faction-emblem{grid-template-columns:minmax(0,1fr) minmax(0,70px);gap:8px}.faction-card-shell>.faction-card.with-faction-emblem{min-height:106px}.faction-card-emblem-trigger{width:64px;margin-right:21px}}
+@media(max-width:420px){.faction-card-emblem-trigger{margin-right:17px}}
 
 /* Scene photo previews retain the gallery's original order and adapt to narrow screens. */
 .scene-thumbnails{display:flex;justify-content:center;align-items:center;gap:8px;margin:0 0 14px}

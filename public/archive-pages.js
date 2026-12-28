@@ -301,10 +301,55 @@ export function archiveMentionTarget(kind,record){
     kind:({factions:"faction",industries:"industry",events:"event"})[kind],
     ...(kind==="factions"?{emblemUrl:factionEmblemUrl(record)}:{})};
 }
-function emblemImage(record,cls){
+// Normalize artwork bounds, not only the image element, when uploads include transparent margins.
+export function emblemAlphaBounds(pixels,width,height){
+  let left=width,top=height,right=-1,bottom=-1;
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    if(pixels[(y*width+x)*4+3]<=8)continue;
+    left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y);
+  }
+  if(right<left)return null;
+  const pad=2;
+  left=Math.max(0,left-pad);top=Math.max(0,top-pad);
+  right=Math.min(width-1,right+pad);bottom=Math.min(height-1,bottom+pad);
+  return {x:left,y:top,width:right-left+1,height:bottom-top+1};
+}
+function trimEmblemForDisplay(img){
+  try{
+    const width=img.naturalWidth,height=img.naturalHeight;if(!width||!height)return;
+    const canvas=node("canvas");canvas.width=width;canvas.height=height;
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)return;
+    ctx.drawImage(img,0,0);
+    const bounds=emblemAlphaBounds(ctx.getImageData(0,0,width,height).data,width,height);
+    if(!bounds||(bounds.width===width&&bounds.height===height))return;
+    const crop=node("canvas");crop.width=bounds.width;crop.height=bounds.height;
+    const cropCtx=crop.getContext("2d");if(!cropCtx)return;
+    cropCtx.drawImage(canvas,bounds.x,bounds.y,bounds.width,bounds.height,0,0,bounds.width,bounds.height);
+    img.src=crop.toDataURL("image/png");
+  }catch{/* If pixel access is unavailable, keep the original, proportionally contained image. */}
+}
+function emblemImage(record,cls,onError){
   const url=factionEmblemUrl(record);if(!url)return null;
-  const img=node("img",cls);img.src=url;img.alt="";img.loading="lazy";img.draggable=false;
-  img.addEventListener("error",()=>{img.parentElement?.classList.remove("with-faction-emblem");img.remove();},{once:true});return img;
+  const img=node("img",cls);img.alt="";img.loading="lazy";img.draggable=false;
+  img.addEventListener("load",()=>trimEmblemForDisplay(img),{once:true});
+  img.addEventListener("error",()=>{if(onError)onError();else{img.parentElement?.classList.remove("with-faction-emblem");img.remove();}},{once:true});
+  img.src=url;return img;
+}
+function openEmblemPreview(record){
+  const url=factionEmblemUrl(record);if(!url)return;
+  const dialog=$("factionEmblemDialog"),host=$("factionEmblemViewer");
+  $("factionEmblemTitle").textContent=record.name+"｜徽章";
+  const img=node("img");img.alt=record.name+"的徽章";img.draggable=false;
+  img.addEventListener("load",()=>trimEmblemForDisplay(img),{once:true});
+  img.addEventListener("error",()=>host.replaceChildren(node("p","empty","無法載入徽章。")),{once:true});
+  img.src=url;host.replaceChildren(img);
+  if(!dialog.open)archiveModalScroll.open(dialog);
+}
+function emblemTrigger(record,img,cls){
+  const trigger=btn("",cls,event=>{event.stopPropagation();openEmblemPreview(record);});
+  trigger.setAttribute("aria-label","放大查看"+record.name+"的徽章");
+  trigger.setAttribute("aria-haspopup","dialog");trigger.title="放大查看徽章";trigger.append(img);
+  return trigger;
 }
 export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,openProfile,activeProfiles,renderCharacterCard,cancelCharacterOrder,resetCharacterSearch,renderCharacters,onCounts,status,onUnauthorized,compressPhoto}){
   const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={industries:"owner",factions:"category"};
@@ -653,8 +698,17 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       card.append(node("h3","faction-name",entry.name));
       if(entry.base)card.append(node("p","record-meta",preview(entry.base)));
       if(entry.leader)card.append(node("p","record-meta","首領："+preview(autoLeaderMentions(entry.leader,characters()))));
-      const emblem=emblemImage(entry,"faction-card-emblem");
-      if(emblem){const copy=node("div","faction-card-copy");copy.append(...card.childNodes);card.append(copy,emblem);card.classList.add("with-faction-emblem");}
+      let trigger;
+      const emblem=emblemImage(entry,"faction-card-emblem",()=>{card.classList.remove("with-faction-emblem");if(trigger)trigger.remove();else emblem.remove();});
+      if(emblem){
+        const copy=node("div","faction-card-copy");copy.append(...card.childNodes);card.append(copy);card.classList.add("with-faction-emblem");
+        // Keep the two actions as sibling buttons; sorting mode retains one draggable card.
+        if(onClick){
+          const shell=node("div","faction-card-shell");
+          trigger=emblemTrigger(entry,emblem,"faction-card-emblem-trigger");shell.append(card,trigger);return shell;
+        }
+        card.append(emblem);
+      }
     }
     return card;
   }
@@ -842,8 +896,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(canEdit()&&!inline){heading.classList.add("event-entry-heading");attachCommentButton(heading,record,dialog);}
     }
     if(kind==="factions"){
-      const emblem=emblemImage(record,"faction-detail-emblem");
-      if(emblem){const wrap=node("div","faction-detail-heading");wrap.append(heading,emblem);root.append(wrap);}else root.append(heading);
+      let trigger;
+      const emblem=emblemImage(record,"faction-detail-emblem",()=>trigger?.remove());
+      if(emblem){const wrap=node("div","faction-detail-heading");trigger=emblemTrigger(record,emblem,"faction-detail-emblem-trigger");wrap.append(heading,trigger);root.append(wrap);}else root.append(heading);
     }else root.append(heading);
     function appendEditActions(){
       if(canEdit()){const actions=node("div","form-actions");actions.append(btn("編輯"+ITEM_NAMES[kind],"button button-gold",()=>{if(inline?commentBusy:profileComments.get(dialog)?.busy)return;if(orderBusy||dialog?.querySelector(".order-panel")){status("請先儲存或取消成員排序。",true);return;}openEditor(kind,record);}));root.append(actions);}
