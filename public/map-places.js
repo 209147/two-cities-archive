@@ -227,7 +227,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     // Selecting a hotspot opens an inline detail without changing the current map view.
     selected=toggle&&selected===key?null:key;mapZoom=defaultMapZoom();render();
     if(selected&&scroll){
-      const targetId=city===place.name&&!place.city?"mapCityDetail":"mapPlaceDetail";
+      const targetId=place.city?"mapPlaceDetail":"mapCityDetail";
       requestAnimationFrame(()=>{const detail=document.getElementById(targetId);if(panel.hidden||!detail||selected!==key)return;detail.focus({preventScroll:true});detail.scrollIntoView({block:"start",behavior:scrollBehavior()});});
     }
   }
@@ -333,9 +333,9 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       }
       areas.append(choices);panel.append(areas);
     }
-    // The city profile is independent of map artwork, district markers and selection.
-    if(current)panel.append(placeDetail(current,true));
-    if(place&&(!current||placeKey(place)!==placeKey(current)))panel.append(placeDetail(place,false));
+    // One profile at a time: a selected district replaces the current city profile.
+    const detailPlace=place||current;
+    if(detailPlace)panel.append(placeDetail(detailPlace,!detailPlace.city));
   }
   function placeDetail(place,isCityProfile){
     const detail=el("section","map-place-detail inline-entry"),heading=el("div","map-detail-heading");

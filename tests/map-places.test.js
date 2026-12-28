@@ -114,13 +114,15 @@ test("only districts without an interactive map retain a separate selection entr
   assert.deepEqual(mapUnmappedDistricts(directory,null),[]);
 });
 
-test("city profile is appended after map and unmarked areas independently of artwork and district selection",async()=>{
+test("the map has one profile after the map and unmarked areas, choosing the selected district or the city",async()=>{
   const {readFileSync}=await import("node:fs");
   const source=readFileSync(new URL("../public/map-places.js",import.meta.url),"utf8");
   const render=source.slice(source.indexOf("  function render(){"),source.indexOf("  function placeDetail("));
   assert.ok(render.indexOf("panel.append(map)")<render.indexOf("panel.append(areas)"));
-  assert.ok(render.indexOf("panel.append(areas)")<render.indexOf("if(current)panel.append(placeDetail(current,true))"));
-  assert.match(render,/if\(place&&\(!current\|\|placeKey\(place\)!==placeKey\(current\)\)\)panel.append\(placeDetail\(place,false\)\)/);
+  assert.ok(render.indexOf("panel.append(areas)")<render.indexOf("if(detailPlace)panel.append(placeDetail(detailPlace,!detailPlace.city))"));
+  assert.match(render,/const detailPlace=place\|\|current/);
+  assert.equal((render.match(/panel.append\(placeDetail\(/g)||[]).length,1);
+  assert.match(source,/const targetId=place.city\?"mapPlaceDetail":"mapCityDetail"/);
   assert.doesNotMatch(render,/if\(!place\)return/);
   assert.match(source,/if\(!isCityProfile&&!showArchiveField\(value,canEdit\(\)\)\)continue/);
   assert.match(source,/if\(canEdit\(\)&&loaded\)detailActions.append\(button\("編輯"\+\(place.city\?"區域":"城市"\)/);
