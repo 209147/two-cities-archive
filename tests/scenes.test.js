@@ -218,3 +218,11 @@ test("scene intro prioritizes custom text and inherited industry type, and its l
   assert.match(html,/簡介<textarea name="description"/);
   assert.match(html,/id="sceneViewerTitle"[^>]*><\/h3><p id="sceneViewerDescription"[^>]*><\/p><\/div><div class="scene-viewer-location scene-viewer-meta"/);
 });
+
+test("horizontal photo galleries keep muted gold scrollbars on a dark track",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(css,/#sceneThumbnails,\.lightbox-thumbnails\{scrollbar-width:thin;scrollbar-color:#988566 #14212a\}/);
+  assert.match(css,/#sceneThumbnails::-webkit-scrollbar-thumb,\.lightbox-thumbnails::-webkit-scrollbar-thumb\{background:#988566;border-radius:8px\}/);
+  assert.match(css,/#sceneThumbnails\{[^}]*overflow-x:auto/);
+});

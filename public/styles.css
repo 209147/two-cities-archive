@@ -888,6 +888,14 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 @media(hover:hover){.industry-scene-thumb:hover{border-color:var(--gold);transform:translateY(-2px)}}
 @media(max-width:580px){.industry-scene-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.industry-scene-heading .button{font-size:12px;padding-inline:8px}}
 
+/* Gallery scrollbar colors must be explicit: thin native bars otherwise ignore WebKit rules. */
+#sceneThumbnails,.lightbox-thumbnails{scrollbar-width:thin;scrollbar-color:#988566 #14212a}
+#sceneThumbnails::-webkit-scrollbar,.lightbox-thumbnails::-webkit-scrollbar{height:6px}
+#sceneThumbnails::-webkit-scrollbar-track,.lightbox-thumbnails::-webkit-scrollbar-track{background:#14212a;border-radius:8px}
+#sceneThumbnails::-webkit-scrollbar-thumb,.lightbox-thumbnails::-webkit-scrollbar-thumb{background:#988566;border-radius:8px}
+#sceneThumbnails::-webkit-scrollbar-thumb:hover,.lightbox-thumbnails::-webkit-scrollbar-thumb:hover{background:#c4ad86}
+#sceneThumbnails::-webkit-scrollbar-button,.lightbox-thumbnails::-webkit-scrollbar-button{display:none;width:0;height:0}
+
 /* Keep up to sixteen scene thumbnails legible in a horizontally scrollable row. */
 #sceneThumbnails{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding:8px 3px 3px;border-top:1px solid var(--border)}
 #sceneThumbnails .scene-thumbnail{flex:0 0 116px;max-width:none}
