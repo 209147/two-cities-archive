@@ -125,5 +125,6 @@ test("scene viewer edit sits beside download, including when no photo is availab
   assert.doesNotMatch(scene.split("</header>")[0],/sceneViewerEdit/);
   assert.match(scene,/<div class="scene-viewer-actions"><button[^>]*id="sceneViewerEdit" hidden>編輯<\/button><a id="sceneDownload"/);
   assert.match(css,/\.scene-viewer-actions\{margin-left:auto\}/);
-  assert.match(js,/\$\("sceneDownload"\).hidden=!p;\$\("sceneViewerControls"\).hidden=!p&&!canEdit\(\)/);
+  assert.match(js,/\$\("sceneDownload"\).hidden=!p;/);
+  assert.match(js,/const controls=\$\("sceneViewerControls"\);if\(controls\)controls.hidden=!p&&!canEdit\(\)/);
 });
