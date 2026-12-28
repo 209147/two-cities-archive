@@ -1,10 +1,10 @@
-import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-editor-suggestions";
+import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-floating-branches";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-editor-suggestions";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-floating-branches";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes} from "./scenes.js?v=20261228-editor-suggestions";
+import {initScenes} from "./scenes.js?v=20261228-floating-branches";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations} from "./map-places.js?v=20261228-editor-suggestions";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261228-floating-branches";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {compareNames} from "./format.js";
@@ -112,19 +112,14 @@ export function industryCityGroups(entries,places){
 }
 // Geographic sections follow the map's city and district order; one brand may appear in several districts.
 export function industryRegionGroups(entries,places){
-  const cities=[...mapCityOptions(places),{name:"海外",city:""}],groups=new Map(),matched=new Set();
-  const districtOrder={"京川市":["中城區","東城區","明溪","景山","雲麓","和光","白巷","新原"],"臨港市":["月灣","海晏","長平","東岬","南埠","遠津","重港區","舊城區"]};
+  const groups=new Map(),matched=new Set();
   const keyFor=(city,district)=>JSON.stringify([city,district]);
   function add(city,district,name,record){
     const key=keyFor(city,district);
     if(!groups.has(key))groups.set(key,{key,name,entries:new Set()});
     groups.get(key).entries.add(record);matched.add(record);
   }
-  const orderedPlaces=cities.map(city=>{
-    const ranks=new Map((districtOrder[city.name]||[]).map((name,i)=>[name,i]));
-    const districts=places.filter(p=>p.city===city.name).sort((a,b)=>(ranks.get(a.name)??Infinity)-(ranks.get(b.name)??Infinity));
-    return {city,districts};
-  });
+  const orderedPlaces=orderedRegionPlaces(places);
   for(const record of entries){
     const locations=[record.location,...industryBranches(record).map(branch=>branch.location)].flatMap(value=>String(value||"").split(/[、，,；;。\r\n]+/)).filter(Boolean);
     for(const location of locations){
@@ -315,7 +310,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   directoryOrderButton.id="archiveOrderButton";directoryOrderButton.hidden=true;
   recordHeading.before(titleLine);titleLine.append(recordHeading,searchButton,eventSearchPanel);recordHeading.closest(".section-heading").append(directoryOrderButton);
   const allData=()=>({characters:characters(),factions:list.factions||[],industries:list.industries||[],events:list.events||[]});
-  const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized,lookupFaction,openFaction,orderPanel,getLocations:()=>locationSuggestions(map.directory()),loadAffiliations:async()=>{if(!list.factions)await refresh("factions");return (list.factions||[]).map(f=>f.name);}});
+  const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized,lookupFaction,openFaction,orderPanel,getLocations:()=>locationSuggestions(map.directory()),getRegionOrder:()=>regionDirectoryOrder(map.directory()),loadMapDirectory:()=>map.refresh(),loadAffiliations:async()=>{if(!list.factions)await refresh("factions");return factionFamilyGroups(list.factions||[]).flatMap(g=>g.entries.map(f=>f.name));}});
   const map=initMapPlaces({api,canEdit,data:allData,openRecord:showEntry,richText,initMentionEditor,setMentionValue,getMentionValue,status});
 
   function characterGroupOrder(){
@@ -609,7 +604,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(onClick){card.addEventListener("click",onClick);card.setAttribute("aria-haspopup","dialog");}
     if(kind==="events"){
       card.append(node("div","timeline-time",entry.time),node("h3","timeline-title",entry.title));
-      if(entry.location)card.append(node("p","record-meta",preview(entry.location)));
       if(entry.people)card.append(node("p","record-meta","涉及人物："+preview(entry.people)));
     }else if(kind==="industries"){
       if(showArchiveField(entry.type,canEdit()))card.append(node("div","faction-type",entry.type||"類型未設定"));
@@ -965,13 +959,18 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(type==="textarea"){field.rows=["leader","location"].includes(key)?2:4;field.maxLength=max;}
       else{field.type=type;if(type!=="datetime-local")field.maxLength=max;}
       if(key==="leader")field.placeholder="輸入人物姓名（可用、分隔），或輸入 # 搜尋人物";
-      if(key==="relatedEvents")field.placeholder="每行填寫一個事件名稱，或以、分隔";
+      if(key==="people")field.placeholder="點選右側箭頭加入人物，或自行輸入";
+      if(key==="relatedEvents")field.placeholder="點選右側箭頭加入事件，或每行輸入一個事件名稱";
       if(key==="time")field.placeholder="例如：2026-12-26 23:30 或劇情時間";
       wrapper.append(field);(type==="textarea"?root:basic).append(wrapper);
       if((kind==="factions"&&key==="name")||(kind==="industries"&&key==="owner")){
         attachSuggestedInput(field,()=>[...characters().flatMap(c=>[c.faction,c.family]),...(list.factions||[]).map(f=>f.name),...(kind==="industries"?(list.industries||[]).map(i=>i.owner):[])],{label});
       }else if(kind==="industries"&&key==="location"){
         attachSuggestedInput(field,()=>locationSuggestions(map.directory()),{label,mention:true});
+      }else if(kind==="events"&&key==="people"){
+        attachSuggestedInput(field,()=>orderCharacters(characters()).map(person=>person.name),{label,multipleSeparator:"、",mention:true});
+      }else if(kind==="events"&&key==="relatedEvents"){
+        attachSuggestedInput(field,()=>orderArchiveEntries("events",(list.events||[]).filter(e=>e.id!==record?.id)).map(e=>e.title),{label,multipleSeparator:"\n",mention:true});
       }
       if(type==="textarea"||key==="base"||(kind==="industries"&&key==="location")){initMentionEditor(field);setMentionValue(field,record?.[key]||"");}else field.value=record?.[key]||"";
     }

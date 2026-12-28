@@ -1,4 +1,5 @@
-import {attachSuggestedInput} from "./suggestion-input.js?v=20261228-editor-suggestions";
+import {positionFloatingMenu} from "./floating-menu.js?v=20261228-floating-branches";
+import {attachSuggestedInput} from "./suggestion-input.js?v=20261228-floating-branches";
 import {initMusicPlayer} from "./music-player.js?v=20261228-play-ripple";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {installArchiveContextMenu} from "./context-menu.js?v=20261227-context-lock";
@@ -11,7 +12,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261228-editor-suggestions";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261228-floating-branches";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -281,13 +282,13 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       b.addEventListener("pointerdown",e=>e.preventDefault());
       editor.menu.append(b);
     });
-    editor.menu.hidden=false;field.setAttribute("aria-expanded","true");
+    editor.menu.hidden=false;positionFloatingMenu(editor.menu,field,250);field.setAttribute("aria-expanded","true");
     field.setAttribute("aria-activedescendant",editor.menu.children[0].id);
   }
   function initMentionEditor(field){
     if(!field||mentionEditors.has(field))return;
     const menu=el("div","mention-menu");menu.id="mentions-"+field.name+"-"+(++mentionMenuId);menu.hidden=true;menu.setAttribute("role","listbox");menu.setAttribute("aria-label","搜尋人物、勢力、產業、事件");
-    (field.closest(".suggestion-input")||field).after(menu);field.setAttribute("aria-controls",menu.id);field.setAttribute("aria-expanded","false");field.setAttribute("aria-autocomplete","list");
+    const anchor=field.closest(".suggestion-input")||field;anchor.parentElement.classList.add("mention-anchor");anchor.after(menu);field.setAttribute("aria-controls",menu.id);field.setAttribute("aria-expanded","false");field.setAttribute("aria-autocomplete","list");
     const editor={field,menu,text:"",refs:[],options:[],active:-1,composing:false};mentionEditors.set(field,editor);
     const changed=()=>{editor.refs=updateRefs(editor.text,field.value,editor.refs);editor.text=field.value;showMentionMenu(editor);};
     field.addEventListener("input",changed);

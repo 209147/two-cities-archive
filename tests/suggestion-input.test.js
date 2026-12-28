@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {suggestionOptions,locationSuggestions} from "../public/suggestion-input.js";
+import {suggestionOptions,locationSuggestions,appendMultiValue,hasMultiValue} from "../public/suggestion-input.js";
 const source=name=>readFileSync(new URL("../public/"+name,import.meta.url),"utf8");
 test("arrow shows every suggestion even when a current value is already filled",()=>{
   const values=["京川市","臨港市・月灣","臨港市・海晏","臨港市・月灣",""];
@@ -26,4 +26,29 @@ test("scene card non-button area opens viewer without intercepting separate edit
   const scenes=source("scenes.js"),css=source("styles.css");
   assert.match(scenes,/card.addEventListener\("click",event=>\{if\(!event.target.closest\("button,a,input,select,textarea,\[role=button\]"\)\)openViewer\(record\)/);
   assert.match(css,/\.scene-card-clickable:hover,\.faction-card:not\(:disabled\):hover,\.timeline-card:not\(:disabled\):hover\{border-color:#aa9475;transform:translateY\(-3px\)/);
+});
+
+import {floatingMenuPlacement} from "../public/floating-menu.js";
+test("dropdowns fit below or flip above without changing field layout",()=>{
+  assert.equal(floatingMenuPlacement({top:100,bottom:140,clipTop:40,clipBottom:600,contentHeight:200}).side,"below");
+  assert.deepEqual(floatingMenuPlacement({top:400,bottom:440,clipTop:60,clipBottom:480,contentHeight:300}),{side:"above",height:250});
+  assert.match(source("styles.css"),/\.suggestion-menu\{position:absolute/);
+  assert.match(source("styles.css"),/\.mention-menu\{[^}]*position:absolute/);
+});
+test("event selections append names with enumeration comma and events with newline",()=>{
+  assert.equal(appendMultiValue("霍謹行","傅敬年","、"),"霍謹行、傅敬年");
+  assert.equal(appendMultiValue("霍謹行、傅敬年","傅敬年","、"),"霍謹行、傅敬年");
+  assert.equal(appendMultiValue("#霍謹行","霍謹行","、"),"#霍謹行");
+  assert.equal(appendMultiValue("事件一","事件二","\n"),"事件一\n事件二");
+  assert.equal(hasMultiValue("事件一\n事件二","事件二","\n"),true);
+  const card=source("archive-pages.js").split("function archiveCard(")[1].split('}else if(kind==="industries")')[0];
+  assert.match(card,/entry.time/);assert.match(card,/entry.title/);assert.match(card,/entry.people/);assert.doesNotMatch(card,/entry.location/);
+  assert.match(source("archive-pages.js"),/multipleSeparator:"、"/);
+  assert.match(source("archive-pages.js"),/multipleSeparator:"\\n"/);
+});
+test("scene editor persists branch rows and no redundant preview button",()=>{
+  assert.match(source("scenes.js"),/branches:branchEditor.read/);
+  assert.match(source("scenes.js"),/branches:JSON.stringify\(branchEditor.read\(\)\)/);
+  assert.match(source("scenes.js"),/industryBranchSearch\(record\)/);
+  assert.doesNotMatch(source("scenes.js"),/瀏覽照片/);
 });

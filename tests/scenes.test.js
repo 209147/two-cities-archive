@@ -88,3 +88,14 @@ test("scene affiliation and region ranks are independent with stable new-record 
   assert.deepEqual(groupScenes(records,"region")[0].entries.map(e=>e.id),["a","b","c"]);
   assert.deepEqual(records.map(e=>e.id),["a","b","c"]);
 });
+
+test("scene section order follows the faction directory, then geographic district order, without moving individual ranks",()=>{
+  const records=[
+    {name:"世鼎場景",affiliation:"世鼎會",location:"京川市・雲麓"},
+    {name:"盛方場景",affiliation:"盛方會",location:"臨港市・月灣"},
+    {name:"中城場景",affiliation:"世鼎會",location:"京川市・中城區"},
+    {name:"未隸屬場景",location:"蘭洲市"}
+  ];
+  assert.deepEqual(groupScenes(records,"faction",["盛方會","世鼎會"]).map(g=>g.name),["盛方會","世鼎會","未隸屬"]);
+  assert.deepEqual(groupScenes(records,"region",["京川市・中城區","京川市・雲麓","京川市","臨港市・月灣","臨港市","蘭洲市"]).map(g=>g.name),["京川市・中城區","京川市・雲麓","臨港市・月灣","蘭洲市"]);
+});

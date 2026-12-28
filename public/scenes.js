@@ -1,6 +1,7 @@
-import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-editor-suggestions";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-floating-branches";
+import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-floating-branches";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {MAP_SEEDS} from "./map-places.js?v=20261228-editor-suggestions";
+import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261228-floating-branches";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js";
@@ -21,10 +22,16 @@ export function sceneLocation(value){
   }
   return location||"未設定所在地";
 }
-export function groupScenes(entries,dimension="region"){
+export function groupScenes(entries,dimension="region",groupOrder=dimension==="region"?regionDirectoryOrder(MAP_SEEDS):[]){
   const groups=new Map();
   for(const e of entries){const name=dimension==="faction"?(String(e.affiliation||"").trim()||"未隸屬"):sceneLocation(e.location);if(!groups.has(name))groups.set(name,[]);groups.get(name).push(e);}
-  const rank=name=>{if(dimension==="faction")return name==="未隸屬"?1:0;const i=cities.findIndex(c=>name===c||name.startsWith(c+"・"));return i<0?cities.length:i;};
+  const ranks=new Map(groupOrder.map((name,i)=>[name,i]));
+  const rank=name=>{
+    if(dimension==="faction")return name==="未隸屬"?Infinity:ranks.get(name)??groupOrder.length;
+    if(ranks.has(name))return ranks.get(name);
+    const city=name.split("・")[0];
+    return ranks.has(city)?ranks.get(city)+0.5:groupOrder.length;
+  };
   return [...groups].sort(([a],[b])=>rank(a)-rank(b)||a.localeCompare(b,"zh-Hant")).map(([name,entries])=>({name,entries:entries.sort((a,b)=>(a.groupOrders?.[dimension]??Infinity)-(b.groupOrders?.[dimension]??Infinity))}));
 }
 // Build once per opened scene so changing photos preserves keyboard focus.
@@ -63,16 +70,19 @@ export function shouldPageScenePhoto(event,viewer){
   const vertical=Math.abs(event.deltaY)>=Math.abs(event.deltaX);
   return !vertical||viewer.scrollHeight<=viewer.clientHeight+2;
 }
-export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),lookupFaction=async()=>undefined,openFaction=()=>{}}){
+export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),getRegionOrder=()=>regionDirectoryOrder(MAP_SEEDS),loadMapDirectory=async()=>{},lookupFaction=async()=>undefined,openFaction=()=>{}}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
   let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,index=0,grouping="faction",orderDraft=null;
   let affiliationNames=[];
-  const locationPicker=attachSuggestedInput(form.elements.location,()=>[...getLocations(),...(entries||[]).map(e=>sceneLocation(e.location))],{label:"所在地"});
+  const groupsFor=(records,dimension)=>groupScenes(records,dimension,dimension==="faction"?affiliationNames:getRegionOrder());
+  const sceneLocations=()=>[...getLocations(),...(entries||[]).flatMap(e=>[e.location,...industryBranches(e).map(b=>b.location)]).filter(Boolean).map(sceneLocation)];
+  const locationPicker=attachSuggestedInput(form.elements.location,sceneLocations,{label:"所在地"});
+  const branchEditor=createIndustryBranchEditor({container:$("sceneBranches"),form,locations:sceneLocations});
   const affiliationPicker=attachSuggestedInput(form.elements.affiliation,()=>[...affiliationNames,...(entries||[]).map(e=>e.affiliation)],{label:"隸屬"});
   const collapsedGroups=new Set(),searchCollapsedGroups=new Set();let previousQuery="";
-  const signature=()=>JSON.stringify([form.elements.name.value,form.elements.location.value,form.elements.affiliation.value,drafts.map(p=>[p.id||p.data,p.caption||""])]);
+  const signature=()=>JSON.stringify([form.elements.name.value,form.elements.location.value,form.elements.affiliation.value,branchEditor.read(),drafts.map(p=>[p.id||p.data,p.caption||""])]);
   const formStatus=(msg)=>{$("sceneStatus").textContent=msg;};
-  const lock=value=>{busy=value;[...form.querySelectorAll("button,input,textarea")].forEach(el=>el.disabled=value);};
+  const lock=value=>{busy=value;[...form.querySelectorAll("button,input,textarea")].forEach(el=>el.disabled=value);if(!value)branchEditor.sync();};
   function handleError(e){formStatus(e.message);if(e.status===401){editor.close();onUnauthorized();}}
   const heading=node("div","section-heading"),title=node("div","heading-title"),titleLine=node("div","title-line"),count=node("p");
   const searchPanel=node("div","search-panel"),searchRow=node("div","search-row"),searchBox=node("div","search"),search=node("input");
@@ -104,7 +114,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   function openOrder(){
     if(!canEdit()||!entries?.length||orderDraft||pending||error)return;
     search.value="";setSearchOpen(false,false);
-    const dimension=grouping,groups=groupScenes(entries,dimension),items=groups.flatMap(g=>g.entries);
+    const dimension=grouping,groups=groupsFor(entries,dimension),items=groups.flatMap(g=>g.entries);
     orderDraft=orderPanel("調整場景名錄順序",items,async ids=>{
       await api("/api/scenes/order",{method:"POST",body:{dimension,ids}});closeOrder();await refresh();status("場景名錄順序已儲存。");
     },()=>{closeOrder();render();orderButton.focus({preventScroll:true});},{kind:"scenes",groups,renderItem:record=>sceneCard(record,true),viewLabel:dimension==="faction"?"勢力":"地區"});
@@ -121,12 +131,12 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     if(query!==previousQuery){searchCollapsedGroups.clear();previousQuery=query;}
     const collapsed=query?searchCollapsedGroups:collapsedGroups;
     searchToggle.classList.toggle("has-query",!!query);
-    const filtered=(entries||[]).filter(record=>!query||[record.name,record.location,record.affiliation,...(record.photos||[]).map(p=>p.caption)].join(" ").toLocaleLowerCase().includes(query));
+    const filtered=(entries||[]).filter(record=>!query||[record.name,record.location,record.affiliation,industryBranchSearch(record),...(record.photos||[]).map(p=>p.caption)].join(" ").toLocaleLowerCase().includes(query));
     count.textContent=error?"載入失敗":entries===null?"載入中…":query?"找到 "+filtered.length+" / "+entries.length+" 個場景":"共 "+entries.length+" 個場景";
     for(const tab of tabs.querySelectorAll("button"))tab.setAttribute("aria-pressed",String(tab.dataset.sceneGroup===grouping));
     if(error){const p=node("div","group-panel empty",error);p.append(button("重新載入","button button-outline",refresh));results.append(p);return;}
     if(!filtered.length){results.append(node("div","group-panel empty",entries?(query?"沒有符合搜尋條件的場景":"尚未收錄場景"):"正在載入場景資料…"));return;}
-    for(const [groupIndex,group] of groupScenes(filtered,grouping).entries()){
+    for(const [groupIndex,group] of groupsFor(filtered,grouping).entries()){
       const panel=node("section","group-panel"),label=node("span","",group.name),grid=node("div","scene-grid");
       const key=JSON.stringify([grouping,group.name]);grid.id="scene-group-"+groupIndex;grid.hidden=collapsed.has(key);
       const header=button("","group-title industry-group-heading",()=>{
@@ -158,7 +168,6 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     card.append(preview,info);
     if(!reorder){
       const actions=node("div","scene-actions");
-      actions.append(button(photos.length?"瀏覽照片":"查看場景","button button-outline",()=>openViewer(record)));
       if(canEdit())actions.append(button("編輯","button button-outline",()=>openEditor(record)));
       if(actions.childElementCount)card.append(actions);
     }
@@ -166,7 +175,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   }
   async function refresh(){
     if(pending)return pending;
-    error="";pending=(async()=>{try{const data=await api("/api/scenes");entries=Array.isArray(data.entries)?data.entries:[];}catch(e){error=e.message;}finally{pending=null;render();}})();
+    error="";pending=(async()=>{try{const [data]=await Promise.all([api("/api/scenes"),loadAffiliations().then(names=>{affiliationNames=names;affiliationPicker.refresh();}).catch(()=>{}),loadMapDirectory().catch(()=>{})]);entries=Array.isArray(data.entries)?data.entries:[];}catch(e){error=e.message;}finally{pending=null;render();}})();
     render();return pending;
   }
   function renderDrafts(){
@@ -188,16 +197,17 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     if(orderDraft){status("請先儲存或取消名錄排序。",true);return;}
     sceneDraft?.close();sceneDraft=null;
     editing=record;drafts=(record?.photos||[]).map(p=>({...p}));form.reset();
-    form.elements.name.value=record?.name||"";form.elements.location.value=record?.location||"";form.elements.affiliation.value=record?.affiliation||"";
+    form.elements.name.value=record?.name||"";form.elements.location.value=record?.location||"";form.elements.affiliation.value=record?.affiliation||"";branchEditor.write(industryBranches(record));
     $("sceneEditorTitle").textContent=record?"編輯場景":"新增場景";$("deleteScene").hidden=!record;formStatus("");
     locationPicker.close();affiliationPicker.close();
     loadAffiliations().then(names=>{affiliationNames=names;affiliationPicker.refresh();}).catch(()=>{});
     renderDrafts();baseline=signature();
     const readCaptions=()=>JSON.stringify(Object.fromEntries(drafts.filter(p=>p.id).map(p=>[p.id,p.caption||""]).sort(([a],[b])=>a.localeCompare(b))));
     sceneDraft=bindTextDraft({form,key:draftKey("scenes",record?.id||null),
-      read:()=>({name:form.elements.name.value,location:form.elements.location.value,affiliation:form.elements.affiliation.value,photoCaptions:readCaptions()}),
+      read:()=>({name:form.elements.name.value,location:form.elements.location.value,affiliation:form.elements.affiliation.value,branches:JSON.stringify(branchEditor.read()),photoCaptions:readCaptions()}),
       write:values=>{
         form.elements.name.value=values.name;form.elements.location.value=values.location;form.elements.affiliation.value=values.affiliation||"";
+        try{branchEditor.write(JSON.parse(values.branches||"[]"));}catch{}
         try{const captions=JSON.parse(values.photoCaptions||"{}");for(const p of drafts)if(p.id&&typeof captions[p.id]==="string")p.caption=captions[p.id].slice(0,SCENE_CAPTION_LIMIT);}catch{}
         renderDrafts();
       }});
@@ -221,7 +231,8 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   });
   form.addEventListener("submit",async e=>{
     e.preventDefault();if(busy||!canEdit())return;
-    const scene={name:form.elements.name.value.trim(),location:sceneLocation(form.elements.location.value),affiliation:form.elements.affiliation.value.trim()};
+    const scene={name:form.elements.name.value.trim(),location:sceneLocation(form.elements.location.value),affiliation:form.elements.affiliation.value.trim(),branches:branchEditor.read().map(b=>({name:b.name.trim(),location:b.location.trim()?sceneLocation(b.location):""}))};
+    if(scene.branches.some(b=>!b.name||!b.location)){formStatus("請填寫分店／分部名稱與所在地。");return;}
     if(!scene.name||!form.elements.location.value.trim()){formStatus("請填寫場景名稱與所在地。");return;}
     if(drafts.length>SCENE_PHOTO_LIMIT){formStatus("每個場景最多 8 張照片，請先移除多餘照片。");return;}
     if(editing)scene.id=editing.id;
@@ -261,6 +272,8 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     viewRecord=record;index=0;pager.reset();
     const affiliation=String(record.affiliation||"").trim();$("sceneViewerAffiliation").hidden=!affiliation;
     renderSceneAffiliation($("sceneViewerAffiliationValue"),affiliation,lookupFaction,openFaction);
+    const branches=industryBranches(record),branchList=$("sceneViewerBranchList");branchList.replaceChildren();$("sceneViewerBranches").hidden=!branches.length;
+    for(const branch of branches){const row=node("div","industry-branch-display-row");row.append(node("strong","",branch.name),node("span","",sceneLocation(branch.location)));branchList.append(row);}
     mountSceneThumbnails($("sceneThumbnails"),record.photos||[],i=>{index=i;updateViewer();});updateViewer();archiveModalScroll.open(viewer);viewer.scrollTop=0;}
   function step(delta){if(!viewer.open||!viewRecord?.photos?.length)return;index=wrapPhotoIndex(index,delta,viewRecord.photos.length);updateViewer();}
   viewer.addEventListener("close",()=>{if(!viewer.open){$("sceneThumbnails").replaceChildren();$("sceneThumbnails").hidden=true;viewRecord=null;}});

@@ -1,4 +1,4 @@
-import {attachSuggestedInput} from "./suggestion-input.js?v=20261228-editor-suggestions";
+import {attachSuggestedInput} from "./suggestion-input.js?v=20261228-floating-branches";
 // Branches remain part of one industry record rather than separately counted entries.
 export const MAX_INDUSTRY_BRANCHES=30;
 export function industryBranches(record){
@@ -34,5 +34,5 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
     return [...list.children].map(row=>({name:row.querySelector('[name="branchName"]').value,location:row.querySelector('[name="branchLocation"]').value}));
   }
   add.addEventListener("click",()=>{append({},true);changed();});write(branches);
-  return {read,write};
+  return {read,write,sync};
 }

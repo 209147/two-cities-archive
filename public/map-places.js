@@ -1,9 +1,9 @@
-import {industryBranches} from "./industry-branches.js?v=20261228-editor-suggestions";
+import {industryBranches} from "./industry-branches.js?v=20261228-floating-branches";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {waitForMapArtwork} from "./map-image-ready.js?v=20261227-map-label-load";
 import {cityMapArt,cityMapMarker,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261227-compact-world";
-import {initMapArtEditor,resolveCityArtwork,artworkMarker} from "./map-art-editor.js?v=20261228-editor-suggestions";
+import {initMapArtEditor,resolveCityArtwork,artworkMarker} from "./map-art-editor.js?v=20261228-floating-branches";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {defaultMapZoom,installMapZoom} from "./map-zoom.js?v=20261227-map-reading";
 // Coordinates are relative to the approved preview artwork, not real-world geography.
@@ -91,6 +91,18 @@ const HIDDEN_CITY="海外";
 export function mapCityOptions(places){
   const rank=name=>{const i=CITY_ORDER.indexOf(name);return i<0?Infinity:i;};
   return places.filter(p=>!p.city&&p.name!==HIDDEN_CITY).sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name,"zh-Hant"));
+}
+// Keep geographic archive sections in the same canonical city/district order.
+export function orderedRegionPlaces(places){
+  const districtOrder={"京川市":["中城區","東城區","明溪","景山","雲麓","和光","白巷","新原"],"臨港市":["月灣","海晏","長平","東岬","南埠","遠津","重港區","舊城區"]};
+  return [...mapCityOptions(places),{name:"海外",city:""}].map(city=>{
+    const ranks=new Map((districtOrder[city.name]||[]).map((name,i)=>[name,i]));
+    const districts=places.filter(p=>p.city===city.name).sort((a,b)=>(ranks.get(a.name)??Infinity)-(ranks.get(b.name)??Infinity));
+    return {city,districts};
+  });
+}
+export function regionDirectoryOrder(places){
+  return orderedRegionPlaces(places).flatMap(({city,districts})=>[...districts.map(d=>city.name+"・"+d.name),city.name]);
 }
 export function mapHotspotPlaces(places,current){
   return places.filter(p=>p.city&&p.x!==undefined&&(!current||p.city===current.name));

@@ -124,7 +124,7 @@ body .cover-preview.dragging{cursor:grabbing}
 /* Character mentions – preserve the archive's navy and antique-gold palette. */
 .character-mention{display:inline;padding:0;border:0;background:transparent;color:var(--gold2);font:inherit;font-weight:600;cursor:pointer;vertical-align:baseline;overflow-wrap:anywhere}
 .character-mention:hover,.character-mention:focus-visible{text-decoration:underline;text-underline-offset:3px;color:var(--gold2)}
-.mention-menu{background:var(--field);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 26px #0005;max-height:250px;overflow:auto;padding:4px;display:grid;gap:2px;position:relative;z-index:2;margin-top:5px}
+.mention-menu{background:var(--field);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 26px #0005;max-height:var(--floating-max-height,250px);overflow:auto;padding:4px;display:grid;gap:2px;position:absolute;z-index:12;top:var(--floating-top,calc(100% + 5px));left:0;right:0}
 .mention-menu[hidden]{display:none}
 .mention-option{width:100%;display:flex;gap:9px;align-items:center;text-align:left;background:transparent;border:1px solid transparent;border-radius:5px;color:var(--text);padding:6px 8px;cursor:pointer;min-width:0;font:inherit}
 .mention-option:hover,.mention-option[aria-selected=true]{background:var(--surface2);border-color:var(--gold)}
@@ -226,14 +226,12 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 /* Editable group suggestions with an explicit, reliable dropdown. */
 .suggested-field{min-width:0}
 .suggestion-control,.suggestion-input{position:relative;min-width:0}
-.suggestion-control{margin-top:6px}.suggestion-input input{display:block;margin:0;font-size:14px;font-weight:500;letter-spacing:normal}
-.suggestion-input:has(.suggestion-toggle:not([hidden])) input{padding-right:38px}
+.suggestion-control{margin-top:6px}.suggestion-input input,.suggestion-input textarea{display:block;margin:0;font-size:14px;font-weight:500;letter-spacing:normal}
+.suggestion-input:has(.suggestion-toggle:not([hidden])) :is(input,textarea){padding-right:38px}
 .suggestion-toggle{position:absolute;right:5px;top:4px;bottom:4px;width:29px;border:0;border-radius:4px;color:var(--gold2);background:transparent;font-size:18px;cursor:pointer}
 .suggestion-toggle:hover,.suggestion-toggle[aria-expanded=true]{background:var(--surface2)}
 .suggestion-toggle:disabled{opacity:.35;cursor:default}
-.industry-branch-row:has(.suggestion-menu:not([hidden])){align-items:start}
-.industry-branch-row:has(.suggestion-menu:not([hidden]))>button{margin-top:25px}
-.suggestion-menu{margin-top:4px;padding:4px;max-height:180px;overflow:auto;background:var(--field);border:1px solid var(--border);border-radius:5px}
+.suggestion-menu{position:absolute;z-index:12;top:var(--floating-top,calc(100% + 5px));left:0;right:0;padding:4px;max-height:var(--floating-max-height,210px);overflow:auto;background:var(--field);border:1px solid var(--border);border-radius:5px;box-shadow:0 10px 24px #0008}
 .suggestion-option{display:block;width:100%;border:0;background:transparent;text-align:left;color:var(--text);padding:8px 10px;border-radius:3px;overflow-wrap:anywhere;cursor:pointer}
 .suggestion-option:hover,.suggestion-option:focus-visible{background:var(--surface2);color:var(--gold2)}
 .suggestion-empty{padding:6px 8px;color:var(--muted);font-size:12px;margin:0}
@@ -806,3 +804,18 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .scene-card-clickable:focus-within,.faction-card:focus-visible,.timeline-card:focus-visible{border-color:#aa9475;box-shadow:0 10px 24px #0005}
 #mapArtRegion:disabled{appearance:none}
 @media(prefers-reduced-motion:reduce){.scene-card,.card,.faction-card,.timeline-card{transition:none!important}.scene-card:hover,.card:hover,.faction-card:hover,.timeline-card:hover{transform:none!important}}
+
+/* Floating suggestions never resize the surrounding form grid. */
+.mention-anchor{position:relative}
+:is(.suggestion-menu,.mention-menu)[data-side="above"]{transform:translateY(-100%)}
+.suggestion-multiple .suggestion-toggle{height:32px;bottom:auto}
+.suggestion-multi-menu{display:flex;flex-direction:column;overflow:hidden;gap:4px}
+.suggestion-search{flex-shrink:0;margin:0;padding:6px 9px;min-height:33px;font-size:13px}
+.suggestion-options{min-height:0;overflow:auto;overscroll-behavior:contain}
+.suggestion-option[aria-pressed=true]{color:var(--gold2);background:var(--surface2);display:flex;justify-content:space-between;gap:8px}
+.suggestion-option[aria-pressed=true]::after{content:"✓";color:var(--gold2)}
+.scene-field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.scene-field-grid>:last-child{grid-column:1/-1}
+.scene-card:not(:has(.scene-actions)) .scene-info{padding-bottom:14px}
+.scene-viewer-branches{margin:14px 0}
+@media(max-width:480px){.scene-field-grid{gap:12px}}
