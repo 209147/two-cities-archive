@@ -300,9 +300,11 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     panel.replaceChildren();
     const header=el("div","section-heading"),title=el("div","heading-title"),titleLine=el("div","title-line");titleLine.append(el("h2","",city||"雙城地圖"),searchToggle,searchPanel);title.append(titleLine);header.append(title);panel.append(header,searchResults);updateMapSearch();
     const nav=el("nav","map-nav");nav.setAttribute("aria-label","地圖城市");
+    const cityTabs=el("div","archive-group-switch map-city-grouping");cityTabs.setAttribute("role","group");cityTabs.setAttribute("aria-label","選擇城市");
     for(const p of [{name:"全地圖",value:""},...mapCityOptions(places).map(p=>({name:p.name,value:p.name}))]){
-      const b=button(p.name,"button button-outline",()=>selectCity(p.value));b.setAttribute("aria-pressed",String(city===p.value));nav.append(b);
+      const b=button(p.name,"",()=>selectCity(p.value));b.setAttribute("aria-pressed",String(city===p.value));cityTabs.append(b);
     }
+    nav.append(cityTabs);
     if(canEdit()&&loaded){
       nav.append(button("＋ 新增城市","button button-gold",()=>beginEdit(null,true)));
       if(current){nav.append(button("＋ 新增區域","button button-outline",()=>beginEdit(null,false)));if(artLoaded)nav.append(button(currentArt?"編輯地圖":"上傳地圖","button button-gold",()=>{if(mayLeave()){render();artEditor.open(current.name,directory(),artRecords.get(current.name));}}));}

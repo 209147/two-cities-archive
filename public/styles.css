@@ -338,7 +338,7 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 
 /* Fictional world map: retain the supplied artwork and layer accessible hit areas. */
 .map-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
-.map-nav button[aria-pressed=true],.map-area-grid button[aria-pressed=true]{border-color:var(--gold);color:var(--gold2);background:var(--surface2)}
+.map-area-grid button[aria-pressed=true]{border-color:var(--gold);color:var(--gold2);background:var(--surface2)}
 .map-board{position:relative;border:1px solid var(--border);border-radius:7px;overflow:hidden;background:#09151d}
 .map-image-frame{position:relative;width:100%;overflow:hidden;isolation:isolate;touch-action:pan-y}
 .map-image-frame.map-is-zoomed{touch-action:none}
@@ -562,17 +562,18 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 @media(max-width:580px){.industry-branch-row{grid-template-columns:1fr 1fr}.industry-branch-row button{justify-self:end;grid-column:1/-1}.industry-branch-display-row{grid-template-columns:1fr;gap:3px}}
 
 /* Shared directory grouping controls. */
-.archive-group-switch{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border:1px solid var(--border);border-radius:8px;background:var(--field);margin:0 0 14px;max-width:100%;width:max-content}
-.archive-group-switch button{min-width:0;white-space:nowrap;padding:8px 16px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--muted);font-size:13px;cursor:pointer;transition:background .16s,color .16s,border-color .16s}
+.archive-group-switch{--group-button-width:84px;display:inline-grid;grid-auto-flow:column;grid-auto-columns:var(--group-button-width);gap:4px;padding:4px;border:1px solid var(--border);border-radius:8px;background:var(--field);margin:0 0 14px;max-width:100%;width:max-content}
+.archive-group-switch button{display:grid;place-items:center;min-width:0;width:100%;height:38px;white-space:nowrap;padding:0 4px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--muted);font-size:13px;cursor:pointer;transition:background .16s,color .16s,border-color .16s}
 .archive-group-switch button:hover{background:#23343e;color:var(--gold2)}
 .archive-group-switch button[aria-pressed=true]{background:#263943;border-color:#82765e;color:var(--gold2);font-weight:650}
+.map-nav .map-city-grouping{display:inline-flex;flex-wrap:wrap;margin:0}
+.map-city-grouping button{flex:0 0 var(--group-button-width);width:var(--group-button-width)}
 .group-panel:has(>.cards[hidden])>.group-title{border-bottom:0}
-@media(max-width:580px){.archive-group-switch{width:100%;gap:3px}.archive-group-switch button{padding:9px 4px;font-size:12px}}
+@media(max-width:580px){.archive-group-switch{--group-button-width:min(84px,calc((100vw - 48px)/5));gap:3px}.archive-group-switch button{padding-inline:2px;font-size:12px}}
 
 /* Persona artwork is shown without cropping. */
 .persona-portrait{background:#101c24;aspect-ratio:1}
 .persona-portrait img{object-fit:contain;object-position:center}
-@media(max-width:420px){#characterGrouping button{font-size:11px;padding-inline:2px}}
 
 /* Shared background audio, anchored to the viewport's lower-right edge. */
 .music-player{position:fixed;z-index:9;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));color:var(--text);font-size:13px}
@@ -690,7 +691,6 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .faction-emblem-preview img{width:100%;height:100%;object-fit:contain}
 .faction-emblem-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .faction-emblem-tools small{flex-basis:100%}
-.scene-grouping button{min-width:84px}
 .scene-info .scene-affiliation{margin-top:3px;color:var(--gold)}
 @media(max-width:740px){.faction-card.with-faction-emblem{grid-template-columns:minmax(0,1fr) minmax(0,70px);gap:8px}}
 

@@ -315,3 +315,21 @@ test("two persona GIFs remain in original order while character ordering include
   assert.match(js,/persona\?openLightbox\(personaPhotos,0\)/);
   assert.match(js,/orderedPhotos=\[\.\.\.state\.photos,\.\.\.state\.gifs\]/);
 });
+
+test("all directory grouping controls share the same fixed cell dimensions and mobile sizing",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  const scenes=readFileSync(new URL("../public/scenes.js",import.meta.url),"utf8");
+  assert.match(html,/id="characterGrouping" class="archive-group-switch"/);
+  assert.match(html,/id="industryGrouping" class="archive-group-switch"/);
+  assert.match(scenes,/node\("div","archive-group-switch scene-grouping"\)/);
+  const map=readFileSync(new URL("../public/map-places.js",import.meta.url),"utf8");
+  assert.match(map,/el\("div","archive-group-switch map-city-grouping"\)/);
+  assert.match(map,/nav.append\(cityTabs\);\s*if\(canEdit\(\)&&loaded\)/);
+  assert.match(css,/\.map-city-grouping button\{flex:0 0 var\(--group-button-width\);width:var\(--group-button-width\)\}/);
+  assert.match(css,/\.archive-group-switch\{--group-button-width:84px;[^}]*grid-auto-columns:var\(--group-button-width\)/);
+  assert.match(css,/\.archive-group-switch button\{[^}]*width:100%;height:38px/);
+  assert.match(css,/--group-button-width:min\(84px,calc\(\(100vw - 48px\)\/5\)\)/);
+  assert.doesNotMatch(css,/\.scene-grouping button\s*\{|#characterGrouping button\s*\{/);
+});
