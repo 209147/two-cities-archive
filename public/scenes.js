@@ -1,5 +1,5 @@
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {MAP_SEEDS} from "./map-places.js?v=20261228-all-editors";
+import {MAP_SEEDS} from "./map-places.js?v=20261228-ui-polish";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js";
@@ -58,30 +58,59 @@ export async function renderSceneAffiliation(container,value,lookupFaction,openF
   link.addEventListener("click",()=>openFaction(record));
   container.replaceChildren(link);
 }
+export function shouldPageScenePhoto(event,viewer){
+  const vertical=Math.abs(event.deltaY)>=Math.abs(event.deltaX);
+  return !vertical||viewer.scrollHeight<=viewer.clientHeight+2;
+}
 export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,loadAffiliations=async()=>[],lookupFaction=async()=>undefined,openFaction=()=>{}}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
   let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,index=0,grouping="faction";
-  const collapsedGroups=new Set();
+  const collapsedGroups=new Set(),searchCollapsedGroups=new Set();let previousQuery="";
   const signature=()=>JSON.stringify([form.elements.name.value,form.elements.location.value,form.elements.affiliation.value,drafts.map(p=>[p.id||p.data,p.caption||""])]);
   const formStatus=(msg)=>{$("sceneStatus").textContent=msg;};
   const lock=value=>{busy=value;[...form.querySelectorAll("button,input,textarea")].forEach(el=>el.disabled=value);};
   function handleError(e){formStatus(e.message);if(e.status===401){editor.close();onUnauthorized();}}
+  const heading=node("div","section-heading"),title=node("div","heading-title"),titleLine=node("div","title-line"),count=node("p");
+  const searchPanel=node("div","search-panel"),searchRow=node("div","search-row"),searchBox=node("div","search"),search=node("input");
+  const searchToggle=button("","button search-toggle",()=>setSearchOpen(searchPanel.hidden));
+  searchToggle.id="sceneSearchToggle";searchToggle.setAttribute("aria-controls","sceneSearchPanel");
+  searchToggle.setAttribute("aria-label","搜尋場景");searchToggle.setAttribute("aria-expanded","false");
+  const magnifier=node("span","magnifier");magnifier.setAttribute("aria-hidden","true");searchToggle.append(magnifier);
+  searchPanel.id="sceneSearchPanel";searchPanel.hidden=true;search.type="search";search.placeholder="搜尋場景、隸屬或所在地";search.setAttribute("aria-label",search.placeholder);search.spellcheck=false;
+  searchBox.append(search);searchRow.append(searchBox,button("清除","button button-outline",()=>{search.value="";render();search.focus();}));searchPanel.append(searchRow);
+  titleLine.append(node("h2","","場景名錄"),searchToggle,searchPanel);title.append(titleLine,count);heading.append(title);
+  const tabs=node("div","archive-group-switch scene-grouping"),results=node("div");tabs.setAttribute("role","group");tabs.setAttribute("aria-label","場景分區");
+  for(const [value,label] of [["faction","勢力"],["region","地區"]]){
+    const tab=button(label,"",()=>{if(grouping!==value){grouping=value;render();}});tab.dataset.sceneGroup=value;tabs.append(tab);
+  }
+  root.append(heading,tabs,results);
+  function setSearchOpen(open,focus=true){
+    searchPanel.hidden=!open;searchToggle.setAttribute("aria-expanded",String(open));
+    if(focus)(open?search:searchToggle).focus({preventScroll:true});
+  }
+  search.addEventListener("input",render);
+  function cancelAction(){
+    if(!searchPanel.hidden||search.value){search.value="";setSearchOpen(false);render();return true;}
+    const header=document.activeElement?.closest?.("#scenePanel .industry-group-heading[aria-expanded=true]");
+    if(header){header.click();return true;}
+    return false;
+  }
   function render(){
-    root.replaceChildren();
-    const heading=node("div","section-heading"),title=node("div","heading-title");
-    title.append(node("h2","","場景名錄"),node("p","",error?"載入失敗":entries===null?"載入中…":"共 "+entries.length+" 個場景"));heading.append(title);root.append(heading);
-    const tabs=node("div","archive-group-switch scene-grouping");tabs.setAttribute("role","group");tabs.setAttribute("aria-label","場景分區");
-    for(const [value,label] of [["faction","勢力"],["region","地區"]]){
-      const tab=button(label,"",()=>{if(grouping!==value){grouping=value;render();root.querySelector('[data-scene-group="'+value+'"]')?.focus({preventScroll:true});}});tab.dataset.sceneGroup=value;tab.setAttribute("aria-pressed",String(grouping===value));tabs.append(tab);
-    }
-    root.append(tabs);
-    if(error){const p=node("div","group-panel empty",error);p.append(node("p","",""),button("重新載入","button button-outline",refresh));root.append(p);return;}
-    if(!entries||!entries.length){root.append(node("div","group-panel empty",entries?"尚未收錄場景":"正在載入場景資料…"));return;}
-    for(const [groupIndex,group] of groupScenes(entries,grouping).entries()){
+    results.replaceChildren();
+    const query=search.value.trim().toLocaleLowerCase();
+    if(query!==previousQuery){searchCollapsedGroups.clear();previousQuery=query;}
+    const collapsed=query?searchCollapsedGroups:collapsedGroups;
+    searchToggle.classList.toggle("has-query",!!query);
+    const filtered=(entries||[]).filter(record=>!query||[record.name,record.location,record.affiliation,...(record.photos||[]).map(p=>p.caption)].join(" ").toLocaleLowerCase().includes(query));
+    count.textContent=error?"載入失敗":entries===null?"載入中…":query?"找到 "+filtered.length+" / "+entries.length+" 個場景":"共 "+entries.length+" 個場景";
+    for(const tab of tabs.querySelectorAll("button"))tab.setAttribute("aria-pressed",String(tab.dataset.sceneGroup===grouping));
+    if(error){const p=node("div","group-panel empty",error);p.append(button("重新載入","button button-outline",refresh));results.append(p);return;}
+    if(!filtered.length){results.append(node("div","group-panel empty",entries?(query?"沒有符合搜尋條件的場景":"尚未收錄場景"):"正在載入場景資料…"));return;}
+    for(const [groupIndex,group] of groupScenes(filtered,grouping).entries()){
       const panel=node("section","group-panel"),label=node("span","",group.name),grid=node("div","scene-grid");
-      const key=JSON.stringify([grouping,group.name]);grid.id="scene-group-"+groupIndex;grid.hidden=collapsedGroups.has(key);
+      const key=JSON.stringify([grouping,group.name]);grid.id="scene-group-"+groupIndex;grid.hidden=collapsed.has(key);
       const header=button("","group-title industry-group-heading",()=>{
-        const closed=!grid.hidden;if(closed)collapsedGroups.add(key);else collapsedGroups.delete(key);
+        const closed=!grid.hidden;if(closed)collapsed.add(key);else collapsed.delete(key);
         grid.hidden=closed;header.setAttribute("aria-expanded",String(!closed));
       });
       header.setAttribute("aria-controls",grid.id);header.setAttribute("aria-expanded",String(!grid.hidden));
@@ -101,15 +130,13 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,load
         const info=node("div","scene-info");info.append(node("h3","",record.name),node("p","",sceneLocation(record.location)));
         if(record.affiliation?.trim())info.append(node("p","scene-affiliation","隸屬："+record.affiliation));
         const actions=node("div","scene-actions");
-        if(photos.length===1)actions.append(downloadLink(photos[0],"下載照片"));
-        else if(photos.length>1)actions.append(button("瀏覽／下載照片","button button-outline",()=>openViewer(record)));
+        if(photos.length)actions.append(button("瀏覽照片","button button-outline",()=>openViewer(record)));
         if(canEdit())actions.append(button("編輯","button button-outline",()=>openEditor(record)));
         card.append(preview,info);if(actions.childElementCount)card.append(actions);grid.append(card);
       }
-      panel.append(header,grid);root.append(panel);
+      panel.append(header,grid);results.append(panel);
     }
   }
-  function downloadLink(photo,text){const a=node("a","button button-outline",text);a.href=photo.downloadUrl;a.download="";return a;}
   async function refresh(){
     if(pending)return pending;
     error="";pending=(async()=>{try{const data=await api("/api/scenes");entries=Array.isArray(data.entries)?data.entries:[];}catch(e){error=e.message;}finally{pending=null;render();}})();
@@ -180,13 +207,13 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,load
         const ref=p.id?{id:p.id}:await api("/api/scenes/photos/stage",{method:"POST",body:{mime:p.mime,data:p.data}});
         photos.push({...ref,caption:(p.caption||"").trim()});
       }
-      await api("/api/scenes",{method:"POST",body:{scene,photos}});sceneDraft?.complete();sceneDraft=null;status("場景已儲存。");await refresh();editor.close();
+      await api("/api/scenes",{method:"POST",body:{scene,photos}});sceneDraft?.complete();sceneDraft=null;await refresh();editor.close();status("場景已儲存。");
     }catch(e){handleError(e);}finally{lock(false);renderDrafts();}
   });
   $("deleteScene").addEventListener("click",async()=>{
     if(busy||!editing||!canEdit()||!confirm("確定刪除此場景及全部照片？"))return;
     lock(true);formStatus("正在刪除…");
-    try{await api("/api/scenes/"+editing.id,{method:"DELETE"});sceneDraft?.complete();sceneDraft=null;status("場景已刪除。");await refresh();editor.close();}
+    try{await api("/api/scenes/"+editing.id,{method:"DELETE"});sceneDraft?.complete();sceneDraft=null;await refresh();editor.close();status("場景已刪除。");}
     catch(e){handleError(e);}finally{lock(false);renderDrafts();}
   });
   editor.addEventListener("close",()=>{if(!editor.open){sceneDraft?.close();sceneDraft=null;drafts=[];editing=null;}});
@@ -209,7 +236,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,load
   function step(delta){if(!viewer.open||!viewRecord)return;index=wrapPhotoIndex(index,delta,viewRecord.photos.length);updateViewer();}
   viewer.addEventListener("close",()=>{if(!viewer.open){$("sceneThumbnails").replaceChildren();$("sceneThumbnails").hidden=true;viewRecord=null;}});
   $("scenePrev").addEventListener("click",()=>step(-1));$("sceneNext").addEventListener("click",()=>step(1));
-  viewer.addEventListener("wheel",e=>{if(viewRecord?.photos.length>1)pager.handle(e);},{passive:false});
+  viewer.addEventListener("wheel",e=>{if(viewRecord?.photos.length>1&&shouldPageScenePhoto(e,viewer))pager.handle(e);},{passive:false});
   viewer.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();step(e.key==="ArrowLeft"?-1:1);}});
-  return {render,refresh,openEditor,mayClose};
+  return {render,refresh,openEditor,mayClose,cancelAction};
 }

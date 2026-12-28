@@ -160,6 +160,26 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
   const panel=document.getElementById("mapPanel"),placeDialog=document.getElementById("mapPlaceEditor"),placeBody=document.getElementById("mapPlaceEditorBody");
   let saved=[],loaded=false,pending=null,error="",city="",selected=null,editing=null,busy=false,signature="",mapZoom=defaultMapZoom();
   const directory=()=>mapDirectory(saved,data().characters);
+  const searchPanel=el("div","search-panel"),searchRow=el("div","search-row"),searchBox=el("div","search"),search=el("input"),searchResults=el("div","map-search-results");
+  const searchToggle=button("","button search-toggle",()=>setMapSearchOpen(searchPanel.hidden));
+  searchToggle.setAttribute("aria-label","搜尋地圖");searchToggle.setAttribute("aria-controls","mapSearchPanel");
+  const magnifier=el("span","magnifier");magnifier.setAttribute("aria-hidden","true");searchToggle.append(magnifier);
+  searchPanel.id="mapSearchPanel";search.type="search";search.placeholder="搜尋城市或區域";search.setAttribute("aria-label",search.placeholder);search.spellcheck=false;
+  searchBox.append(search);searchRow.append(searchBox,button("清除","button button-outline",()=>{search.value="";updateMapSearch();search.focus();}));searchPanel.append(searchRow);
+  searchResults.setAttribute("aria-label","地圖搜尋結果");searchResults.setAttribute("role","region");
+  search.addEventListener("input",updateMapSearch);
+  function setMapSearchOpen(open,focus=true){
+    searchPanel.hidden=!open;searchToggle.setAttribute("aria-expanded",String(open));updateMapSearch();
+    if(focus)(open?search:searchToggle).focus({preventScroll:true});
+  }
+  function updateMapSearch(){
+    const query=search.value.trim().toLocaleLowerCase();searchToggle.classList.toggle("has-query",!!query);searchResults.replaceChildren();searchResults.hidden=searchPanel.hidden||!query;
+    if(searchResults.hidden)return;
+    const matches=directory().filter(p=>[p.name,p.city].some(v=>String(v||"").toLocaleLowerCase().includes(query))||[p.city,p.name].filter(Boolean).join("・").toLocaleLowerCase().includes(query));
+    if(!matches.length){searchResults.append(el("p","muted","找不到符合的地點"));return;}
+    for(const p of matches)searchResults.append(button(p.city?p.city+"・"+p.name:p.name,"button button-outline",()=>{search.value="";setMapSearchOpen(false,false);selectPlace(p);}));
+  }
+  setMapSearchOpen(false,false);
   let artRecords=new Map(),artLoaded=false,artError="";
   const artwork=name=>resolveCityArtwork(name,artRecords.get(name));
   const artEditor=initMapArtEditor({api,canEdit,status,onSaved:(name,record)=>{if(record)artRecords.set(name,record);else artRecords.delete(name);mapZoom=defaultMapZoom();render();}});
@@ -278,7 +298,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     const places=directory(),current=places.find(p=>!p.city&&p.name===city),place=places.find(p=>placeKey(p)===selected);
     const currentArt=current?artwork(current.name):null;
     panel.replaceChildren();
-    const header=el("div","section-heading"),title=el("div","heading-title");title.append(el("h2","",city||"雙城地圖"));header.append(title);panel.append(header);
+    const header=el("div","section-heading"),title=el("div","heading-title"),titleLine=el("div","title-line");titleLine.append(el("h2","",city||"雙城地圖"),searchToggle,searchPanel);title.append(titleLine);header.append(title);panel.append(header,searchResults);updateMapSearch();
     const nav=el("nav","map-nav");nav.setAttribute("aria-label","地圖城市");
     for(const p of [{name:"全地圖",value:""},...mapCityOptions(places).map(p=>({name:p.name,value:p.name}))]){
       const b=button(p.name,"button button-outline",()=>selectCity(p.value));b.setAttribute("aria-pressed",String(city===p.value));nav.append(b);
@@ -324,6 +344,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
   function cancelAction(){
     if(panel.hidden)return false;
     if(editing){if(mayLeave()){render();panel.querySelector(".map-place-detail")?.focus({preventScroll:true});}return true;}
+    if(!searchPanel.hidden||search.value){search.value="";setMapSearchOpen(false);return true;}
     if(mapZoom.scale>1){mapZoom=defaultMapZoom();render();return true;}
     if(selected){closeDetail();return true;}
     return false;

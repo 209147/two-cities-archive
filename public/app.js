@@ -10,7 +10,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto} from "./archive-pages.js?v=20261228-photo-framing-scene-collapse";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto} from "./archive-pages.js?v=20261228-ui-polish";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -36,8 +36,15 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   function button(text,cls,click){
     const b=el("button",cls,text);b.type="button";b.addEventListener("click",click);return b;
   }
+  let noticeTimer=0,noticeFade=0;
   function status(text="",error=false){
-    const n=$("notice");n.textContent=text;n.hidden=!text;n.classList.toggle("error",error);
+    const n=$("notice");clearTimeout(noticeTimer);clearTimeout(noticeFade);
+    n.classList.remove("notice-leaving");n.textContent=text;n.hidden=!text;n.classList.toggle("error",error);
+    const success=!!text&&!error&&/已(?:儲存|刪除|更新|新增|移除|完成)/.test(text);
+    n.classList.toggle("notice-toast",success);
+    if(success){
+      noticeTimer=setTimeout(()=>{n.classList.add("notice-leaving");noticeFade=setTimeout(()=>{n.hidden=true;n.classList.remove("notice-leaving","notice-toast");},240);},3000);
+    }
   }
   function formStatus(text="",error=false){
     const n=$("editStatus");n.textContent=text;n.classList.toggle("error",error);

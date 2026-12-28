@@ -1,5 +1,5 @@
 import {decodeMentions,findMentions} from "./mentions.js?v=20261227-cross-archive";
-import {placeKey,placeRelations} from "./map-places.js?v=20261227-map-collapse";
+import {placeKey,placeRelations} from "./map-places.js?v=20261228-ui-polish";
 
 const KINDS=["characters","map","factions","industries","events"];
 const SINGULAR={characters:"character",factions:"faction",industries:"industry",events:"event"};

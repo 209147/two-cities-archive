@@ -731,3 +731,23 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .photo-adjust-secondary:hover{background:#32434b;color:var(--gold2)}
 .scene-grid[hidden]{display:none}
 .group-panel:has(>.scene-grid[hidden])>.group-title{border-bottom:0}
+
+/* A consistent affordance for every collapsible archive group. */
+.industry-group-heading[aria-expanded]::after{content:"";width:8px;height:8px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);transform:rotate(45deg);margin:0 3px 3px auto;flex-shrink:0;transition:transform .18s ease}
+.industry-group-heading[aria-expanded=true]::after{transform:rotate(225deg);margin-bottom:-3px}
+.dialog-header{gap:14px}
+.dialog-header h2{min-width:0;overflow-wrap:anywhere;line-height:1.5}
+.dialog-header .icon-button{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border:1px solid transparent;border-radius:5px;font-size:24px;padding:0;transition:background .18s,border-color .18s}
+.dialog-header .icon-button:hover,.dialog-header .icon-button:focus-visible{background:#17252e;border-color:var(--gold)}
+.character-mention{text-decoration:underline;text-decoration-color:#a6937359;text-underline-offset:3px}
+.character-mention:hover,.character-mention:focus-visible{text-decoration-color:var(--gold2)}
+#notice.notice-toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);z-index:12;margin:0;padding:11px 20px;background:#263943;border-color:#a69373;box-shadow:0 8px 25px #0006;animation:notice-in .24s ease;pointer-events:none;transition:opacity .24s ease}
+#notice.notice-toast.notice-leaving{opacity:0}
+@keyframes notice-in{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+@media(prefers-reduced-motion:reduce){.industry-group-heading[aria-expanded]::after,.dialog-header .icon-button,#notice.notice-toast{animation:none;transition:none}}
+.title-line .search-panel:not([hidden]){animation:archive-search-in .16s ease both}
+@keyframes archive-search-in{from{opacity:0;transform:translateX(-5px)}to{opacity:1;transform:translateX(0)}}
+.map-search-results{display:flex;flex-wrap:wrap;gap:8px;max-height:220px;overflow:auto;margin:0 0 14px;padding:12px;border:1px solid var(--border);border-radius:6px;background:var(--surface)}
+.map-search-results[hidden]{display:none}
+.map-search-results p{margin:0}
+@media(prefers-reduced-motion:reduce){.title-line .search-panel:not([hidden]){animation:none}}

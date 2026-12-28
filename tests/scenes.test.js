@@ -69,3 +69,11 @@ test("scene group headers toggle their own grid and scene affiliation links appe
   assert.match(js,/if\(record\.affiliation\?\.trim\(\)\)info\.append\(node\("p","scene-affiliation","隸屬："\+record\.affiliation\)\)/);
   assert.equal((js.match(/renderSceneAffiliation\(/g)||[]).length,2);
 });
+
+test("scene photo paging yields to vertical reading when the viewer overflows",async()=>{
+  const {shouldPageScenePhoto}=await import("../public/scenes.js");
+  const fitting={scrollHeight:600,clientHeight:600},overflow={scrollHeight:900,clientHeight:600};
+  assert.equal(shouldPageScenePhoto({deltaX:0,deltaY:50},fitting),true);
+  assert.equal(shouldPageScenePhoto({deltaX:0,deltaY:50},overflow),false);
+  assert.equal(shouldPageScenePhoto({deltaX:80,deltaY:5},overflow),true);
+});

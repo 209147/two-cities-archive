@@ -1,9 +1,9 @@
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-branches";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes} from "./scenes.js?v=20261228-photo-framing-scene-collapse";
+import {initScenes} from "./scenes.js?v=20261228-ui-polish";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations} from "./map-places.js?v=20261228-all-editors";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations} from "./map-places.js?v=20261228-ui-polish";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {compareNames} from "./format.js";
@@ -1055,7 +1055,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   recordSearch.addEventListener("input",()=>{syncSearchIndicator();render();});
   function cancelPageAction(){
     if(active==="map")return map.cancelAction();
-    if(active==="characters"||active==="scenes")return false;
+    if(active==="scenes")return scenes.cancelAction();
+    if(active==="characters")return false;
     if(!eventSearchPanel.hidden){
       recordSearch.value="";syncSearchIndicator();setEventSearchOpen(false);render();return true;
     }
