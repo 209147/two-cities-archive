@@ -512,7 +512,7 @@ async function getMapArtImage(env,id){
   return new Response(bytes,{headers:secureHeaders({"Content-Type":row.mime,"Content-Disposition":"inline"})});
 }
 
-const SCENE_PHOTO_LIMIT=5;
+const SCENE_PHOTO_LIMIT=8;
 const scenesReady=new WeakSet();
 async function ensureScenes(env){
   if(scenesReady.has(env.DB))return;
@@ -520,6 +520,7 @@ async function ensureScenes(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scenes (id TEXT PRIMARY KEY,name TEXT NOT NULL,location TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_photos (id TEXT PRIMARY KEY,scene_id TEXT NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,position INTEGER NOT NULL,mime TEXT NOT NULL,payload TEXT NOT NULL)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS scene_photos_scene ON scene_photos(scene_id,position)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_photo_captions (photo_id TEXT PRIMARY KEY REFERENCES scene_photos(id) ON DELETE CASCADE, caption TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_affiliations (scene_id TEXT PRIMARY KEY REFERENCES scenes(id) ON DELETE CASCADE, affiliation TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS staged_scene_photos (id TEXT PRIMARY KEY,mime TEXT NOT NULL,payload TEXT NOT NULL,created_at INTEGER NOT NULL)")
   ]);
@@ -528,9 +529,9 @@ async function ensureScenes(env){
 async function listScenes(env){
   await ensureScenes(env);
   const entries=(await env.DB.prepare("SELECT s.id,s.name,s.location,s.created_at,COALESCE(a.affiliation,'') AS affiliation FROM scenes s LEFT JOIN scene_affiliations a ON a.scene_id=s.id ORDER BY s.created_at,s.id").all()).results;
-  const photos=(await env.DB.prepare("SELECT id,scene_id,mime FROM scene_photos ORDER BY position,id").all()).results;
+  const photos=(await env.DB.prepare("SELECT p.id,p.scene_id,p.mime,COALESCE(c.caption,'') AS caption FROM scene_photos p LEFT JOIN scene_photo_captions c ON c.photo_id=p.id ORDER BY p.position,p.id").all()).results;
   const byScene=new Map(entries.map(e=>[e.id,Object.assign(e,{photos:[]})]));
-  for(const p of photos)byScene.get(p.scene_id)?.photos.push({id:p.id,mime:p.mime,url:"/api/scene-photos/"+p.id,downloadUrl:"/api/scene-photos/"+p.id+"/download"});
+  for(const p of photos)byScene.get(p.scene_id)?.photos.push({id:p.id,mime:p.mime,caption:p.caption,url:"/api/scene-photos/"+p.id,downloadUrl:"/api/scene-photos/"+p.id+"/download"});
   return json({entries});
 }
 async function stageScenePhoto(req,env){
@@ -557,12 +558,17 @@ async function saveScene(req,env){
   if(!scene||typeof scene.name!=="string"||typeof scene.location!=="string"||!scene.name.trim()||!scene.location.trim()||scene.name.length>120||scene.location.length>240||/[\r\n\x00-\x1f]/.test(scene.name+scene.location))fail(400,"請填寫場景名稱與所在地。");
   const affiliation=Object.hasOwn(scene,"affiliation")?archiveText(scene.affiliation,240):undefined;
   if(affiliation!==undefined&&/[\r\n\x00-\x1f]/.test(affiliation))fail(400,"隸屬格式不正確。");
-  if(!Array.isArray(body.photos)||body.photos.length>SCENE_PHOTO_LIMIT)fail(400,"每個場景最多 5 張照片。");
+  if(!Array.isArray(body.photos)||body.photos.length>SCENE_PHOTO_LIMIT)fail(400,"每個場景最多 8 張照片。");
   const refs=body.photos.map(p=>{
     if(!p||typeof p!=="object"||!!p.id===!!p.stageId)fail(400,"照片資料不正確。");
     const id=p.id||p.stageId;
     if(typeof id!=="string"||!UUID.test(id))fail(400,"照片識別碼不正確。");
-    return {id,staged:!!p.stageId};
+    let caption;
+    if(Object.hasOwn(p,"caption")){
+      if(typeof p.caption!=="string"||p.caption.length>500||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(p.caption))fail(400,"照片說明最多 500 字，請確認文字格式。");
+      caption=p.caption.trim();
+    }
+    return {id,staged:!!p.stageId,caption};
   });
   if(new Set(refs.map(p=>p.id)).size!==refs.length)fail(400,"照片不可重複。");
   await ensureScenes(env);
@@ -583,6 +589,11 @@ async function saveScene(req,env){
   refs.forEach((p,i)=>{
     if(p.staged)stmts.push(db.prepare("INSERT INTO scene_photos(id,scene_id,position,mime,payload) SELECT id,?,?,mime,payload FROM staged_scene_photos WHERE id=?").bind(id,i,p.id),db.prepare("DELETE FROM staged_scene_photos WHERE id=?").bind(p.id));
     else stmts.push(db.prepare("UPDATE scene_photos SET position=? WHERE id=? AND scene_id=?").bind(i,p.id,id));
+    // Older clients that omit caption leave the existing description intact.
+    if(p.caption!==undefined){
+      if(p.caption)stmts.push(db.prepare("INSERT INTO scene_photo_captions(photo_id,caption) VALUES(?,?) ON CONFLICT(photo_id) DO UPDATE SET caption=excluded.caption").bind(p.id,p.caption));
+      else stmts.push(db.prepare("DELETE FROM scene_photo_captions WHERE photo_id=?").bind(p.id));
+    }
   });
   await db.batch(stmts);
   await removeMediaObjects(env,old.filter(p=>p.external&&!refs.some(r=>!r.staged&&r.id===p.id)).map(p=>sceneKey(p.id)));

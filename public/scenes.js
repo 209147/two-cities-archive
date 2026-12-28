@@ -3,8 +3,9 @@ import {MAP_SEEDS} from "./map-places.js?v=20261228-all-editors";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js";
-import {installCardCarousel} from "./card-carousel.js?v=20261227-carousel-2000";
-const SCENE_PHOTO_LIMIT=5;
+import {installCardCarousel} from "./card-carousel.js?v=20261228-carousel-2500";
+const SCENE_PHOTO_LIMIT=8;
+const SCENE_CAPTION_LIMIT=500;
 const cities=MAP_SEEDS.filter(p=>!p.city).map(p=>p.name);
 const $=id=>document.getElementById(id);
 function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;}
@@ -44,9 +45,9 @@ export function selectSceneThumbnail(container,index){
 export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,loadAffiliations=async()=>[]}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
   let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,index=0,grouping="faction";
-  const signature=()=>JSON.stringify([form.elements.name.value,form.elements.location.value,form.elements.affiliation.value,drafts.map(p=>p.id||p.data)]);
+  const signature=()=>JSON.stringify([form.elements.name.value,form.elements.location.value,form.elements.affiliation.value,drafts.map(p=>[p.id||p.data,p.caption||""])]);
   const formStatus=(msg)=>{$("sceneStatus").textContent=msg;};
-  const lock=value=>{busy=value;[...form.querySelectorAll("button,input")].forEach(el=>el.disabled=value);};
+  const lock=value=>{busy=value;[...form.querySelectorAll("button,input,textarea")].forEach(el=>el.disabled=value);};
   function handleError(e){formStatus(e.message);if(e.status===401){editor.close();onUnauthorized();}}
   function render(){
     root.replaceChildren();
@@ -98,7 +99,10 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,load
       const actions=node("div","scene-draft-actions"),up=button("‹","button button-outline",()=>{[drafts[i-1],drafts[i]]=[drafts[i],drafts[i-1]];renderDrafts();}),down=button("›","button button-outline",()=>{[drafts[i+1],drafts[i]]=[drafts[i],drafts[i+1]];renderDrafts();});
       up.disabled=busy||i===0;down.disabled=busy||i===drafts.length-1;up.setAttribute("aria-label","向前移動");down.setAttribute("aria-label","向後移動");
       const remove=button("移除","button button-outline",()=>{drafts.splice(i,1);renderDrafts();});remove.disabled=busy;
-      actions.append(up,down,remove);item.append(img,actions);list.append(item);
+      const captionLabel=node("label","scene-caption-label","圖片說明（選填）"),caption=node("textarea","scene-caption-input");
+      caption.rows=2;caption.maxLength=SCENE_CAPTION_LIMIT;caption.placeholder="描述這張場景照片";caption.value=p.caption||"";caption.disabled=busy;
+      caption.setAttribute("aria-label","第 "+(i+1)+" 張圖片說明");caption.addEventListener("input",()=>{p.caption=caption.value;});
+      captionLabel.append(caption);actions.append(up,down,remove);item.append(img,captionLabel,actions);list.append(item);
     });
   }
   let sceneDraft=null;
@@ -114,12 +118,17 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,load
     const setSuggestions=names=>{affiliationList.replaceChildren();for(const name of [...new Set([...names,...(entries||[]).map(e=>e.affiliation)].filter(Boolean))]){const option=node("option");option.value=name;affiliationList.append(option);}};
     setSuggestions([]);loadAffiliations().then(setSuggestions).catch(()=>{});
     renderDrafts();baseline=signature();
+    const readCaptions=()=>JSON.stringify(Object.fromEntries(drafts.filter(p=>p.id).map(p=>[p.id,p.caption||""]).sort(([a],[b])=>a.localeCompare(b))));
     sceneDraft=bindTextDraft({form,key:draftKey("scenes",record?.id||null),
-      read:()=>({name:form.elements.name.value,location:form.elements.location.value,affiliation:form.elements.affiliation.value}),
-      write:values=>{form.elements.name.value=values.name;form.elements.location.value=values.location;form.elements.affiliation.value=values.affiliation||"";}});
+      read:()=>({name:form.elements.name.value,location:form.elements.location.value,affiliation:form.elements.affiliation.value,photoCaptions:readCaptions()}),
+      write:values=>{
+        form.elements.name.value=values.name;form.elements.location.value=values.location;form.elements.affiliation.value=values.affiliation||"";
+        try{const captions=JSON.parse(values.photoCaptions||"{}");for(const p of drafts)if(p.id&&typeof captions[p.id]==="string")p.caption=captions[p.id].slice(0,SCENE_CAPTION_LIMIT);}catch{}
+        renderDrafts();
+      }});
     openEditorAtTop(editor);
   }
-  function mayClose(){return !busy&&(signature()===baseline||confirm("尚有未正式儲存的修改，確定離開？文字草稿將保留，照片變更不會保留。"));}
+  function mayClose(){return !busy&&(signature()===baseline||confirm("尚有未正式儲存的修改，確定離開？文字草稿將保留，新上傳的照片及其說明不會保留。"));}
   input.addEventListener("change",async()=>{
     if(busy)return;const files=[...input.files];input.value="";
     const room=Math.max(0,SCENE_PHOTO_LIMIT-drafts.length);lock(true);formStatus("正在處理照片…");const errors=[];
@@ -132,19 +141,22 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,load
         }else drafts.push(await compressPhoto(file));
       }catch(e){errors.push(file.name+"："+e.message);}
     }
-    if(files.length>room)errors.push("每個場景最多 5 張照片。");
+    if(files.length>room)errors.push("每個場景最多 8 張照片。");
     lock(false);renderDrafts();formStatus(errors.join(" / "));
   });
   form.addEventListener("submit",async e=>{
     e.preventDefault();if(busy||!canEdit())return;
     const scene={name:form.elements.name.value.trim(),location:sceneLocation(form.elements.location.value),affiliation:form.elements.affiliation.value.trim()};
     if(!scene.name||!form.elements.location.value.trim()){formStatus("請填寫場景名稱與所在地。");return;}
-    if(drafts.length>SCENE_PHOTO_LIMIT){formStatus("每個場景最多 5 張照片，請先移除多餘照片。");return;}
+    if(drafts.length>SCENE_PHOTO_LIMIT){formStatus("每個場景最多 8 張照片，請先移除多餘照片。");return;}
     if(editing)scene.id=editing.id;
     lock(true);formStatus("正在儲存場景…");
     try{
       const photos=[];
-      for(const p of drafts){if(p.id)photos.push({id:p.id});else photos.push(await api("/api/scenes/photos/stage",{method:"POST",body:{mime:p.mime,data:p.data}}));}
+      for(const p of drafts){
+        const ref=p.id?{id:p.id}:await api("/api/scenes/photos/stage",{method:"POST",body:{mime:p.mime,data:p.data}});
+        photos.push({...ref,caption:(p.caption||"").trim()});
+      }
       await api("/api/scenes",{method:"POST",body:{scene,photos}});sceneDraft?.complete();sceneDraft=null;status("場景已儲存。");await refresh();editor.close();
     }catch(e){handleError(e);}finally{lock(false);renderDrafts();}
   });
@@ -160,6 +172,8 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,load
     const photos=viewRecord.photos,p=photos[index];$("sceneViewerTitle").textContent=viewRecord.name;$("sceneViewerLocation").textContent=sceneLocation(viewRecord.location);
     const affiliation=String(viewRecord.affiliation||"").trim();$("sceneViewerAffiliation").hidden=!affiliation;$("sceneViewerAffiliationValue").textContent=affiliation;
     $("sceneViewerImage").src=p.url;$("sceneViewerImage").alt=viewRecord.name+" "+(index+1);
+    const description=String(p.caption||"").trim(),caption=$("sceneViewerCaption");
+    caption.textContent=description;caption.hidden=!description;
     $("sceneViewerCount").textContent=(index+1)+" / "+photos.length;
     selectSceneThumbnail($("sceneThumbnails"),index);
     $("sceneDownload").href=p.downloadUrl;$("scenePrev").hidden=$("sceneNext").hidden=photos.length<2;

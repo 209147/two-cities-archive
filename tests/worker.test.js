@@ -397,18 +397,18 @@ test("scene archive offers public original downloads and editor-only writes",asy
   assert.equal((await call(env,scene.photos[0].downloadUrl)).status,404);
   assert.deepEqual(await (await call(env,"/api/scenes")).json(),{entries:[]});
 });
-test("scenes accept five photos but reject six without affecting the character photo limit",async()=>{
+test("scenes accept eight photos but reject nine without affecting the character photo limit",async()=>{
   const env=makeEnv();
   const login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
   const cookie=login.headers.get("set-cookie").split(";")[0];
   const photos=[];
-  for(let i=0;i<6;i++)photos.push(await (await call(env,"/api/scenes/photos/stage","POST",photo,cookie)).json());
+  for(let i=0;i<9;i++)photos.push(await (await call(env,"/api/scenes/photos/stage","POST",photo,cookie)).json());
   const scene={name:"測試場景",location:"京川市・雲麓"};
   const rejected=await call(env,"/api/scenes","POST",{scene,photos},cookie);
   assert.equal(rejected.status,400);
-  assert.match((await rejected.json()).error,/5 張/);
-  assert.equal((await call(env,"/api/scenes","POST",{scene,photos:photos.slice(0,5)},cookie)).status,201);
-  assert.equal((await (await call(env,"/api/scenes")).json()).entries[0].photos.length,5);
+  assert.match((await rejected.json()).error,/8 張/);
+  assert.equal((await call(env,"/api/scenes","POST",{scene,photos:photos.slice(0,8)},cookie)).status,201);
+  assert.equal((await (await call(env,"/api/scenes")).json()).entries[0].photos.length,8);
 });
 
 test("city artwork is public, editor-only to change, independently versioned and removable",async()=>{
@@ -694,4 +694,21 @@ test("scene affiliations are optional, editable, preserved for old clients and d
   assert.equal((await call(env,"/api/scenes","POST",{scene:{...scene,id,affiliation:"傅家"},photos:[]},cookie)).status,200);
   assert.equal((await call(env,"/api/scenes/"+id,"DELETE",undefined,cookie)).status,200);
   assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM scene_affiliations").get().n,0);
+});
+
+test("scene photo descriptions remain attached to photo IDs across reorder, edits and legacy saves",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const stage=async()=>await (await call(env,"/api/scenes/photos/stage","POST",photo,cookie)).json();
+  const a=await stage(),b=await stage(),scene={name:"御鼎會館",location:"京川市"};
+  const created=await call(env,"/api/scenes","POST",{scene,photos:[{...a,caption:"外觀"},{...b,caption:"大廳\n夜景"}]},cookie);
+  assert.equal(created.status,201);const {id}=await created.json();scene.id=id;
+  const read=async()=> (await (await call(env,"/api/scenes")).json()).entries[0].photos;
+  assert.deepEqual((await read()).map(p=>[p.id,p.caption]),[[a.stageId,"外觀"],[b.stageId,"大廳\n夜景"]]);
+  assert.equal((await call(env,"/api/scenes","POST",{scene,photos:[{id:b.stageId},{id:a.stageId,caption:"新外觀"}]},cookie)).status,200);
+  assert.deepEqual((await read()).map(p=>[p.id,p.caption]),[[b.stageId,"大廳\n夜景"],[a.stageId,"新外觀"]]);
+  assert.equal((await call(env,"/api/scenes","POST",{scene,photos:[{id:a.stageId,caption:"x".repeat(501)}]},cookie)).status,400);
+  assert.equal((await read()).length,2);
+  assert.equal((await call(env,"/api/scenes","POST",{scene,photos:[{id:a.stageId,caption:""}]},cookie)).status,200);
+  assert.equal((await read())[0].caption,"");
+  assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM scene_photo_captions").get().n,0);
 });

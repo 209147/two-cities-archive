@@ -5,7 +5,7 @@ export function swipePhotoStep(dx,dy){
 }
 
 // A card has its own position and only starts a timer on mouse hover.
-export function createCardCarousel({count,display,active=()=>true,canAdvance=()=>true,schedule=setInterval,cancel=clearInterval,interval=2000}){
+export function createCardCarousel({count,display,active=()=>true,canAdvance=()=>true,schedule=setInterval,cancel=clearInterval,interval=2500,firstDelay=1000}){
   let index=0,timer=null;
   function select(next){
     if(next===index)return;
@@ -18,7 +18,14 @@ export function createCardCarousel({count,display,active=()=>true,canAdvance=()=
   }
   function start(){
     if(count<2||timer!==null)return;
-    timer=schedule(()=>{if(!active()){stop();return;}if(canAdvance())step(1);},interval);
+    const advance=()=>{if(!active()){stop();return;}if(canAdvance())step(1);};
+    // A quicker first transition acknowledges hover; subsequent slides get time to read.
+    timer=schedule(()=>{
+      if(!active()){stop();return;}
+      if(!canAdvance())return;
+      cancel(timer);timer=schedule(advance,interval);
+      step(1);
+    },firstDelay);
   }
   return {step,start,stop};
 }
