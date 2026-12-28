@@ -314,39 +314,58 @@ export function emblemAlphaBounds(pixels,width,height){
   right=Math.min(width-1,right+pad);bottom=Math.min(height-1,bottom+pad);
   return {x:left,y:top,width:right-left+1,height:bottom-top+1};
 }
-function trimEmblemForDisplay(img){
+function croppedEmblemSource(img){
   try{
-    const width=img.naturalWidth,height=img.naturalHeight;if(!width||!height)return;
+    const width=img.naturalWidth,height=img.naturalHeight;if(!width||!height)return null;
     const canvas=node("canvas");canvas.width=width;canvas.height=height;
-    const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)return;
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)return null;
     ctx.drawImage(img,0,0);
     const bounds=emblemAlphaBounds(ctx.getImageData(0,0,width,height).data,width,height);
-    if(!bounds||(bounds.width===width&&bounds.height===height))return;
+    if(!bounds||(bounds.width===width&&bounds.height===height))return null;
     const crop=node("canvas");crop.width=bounds.width;crop.height=bounds.height;
-    const cropCtx=crop.getContext("2d");if(!cropCtx)return;
+    const cropCtx=crop.getContext("2d");if(!cropCtx)return null;
     cropCtx.drawImage(canvas,bounds.x,bounds.y,bounds.width,bounds.height,0,0,bounds.width,bounds.height);
-    img.src=crop.toDataURL("image/png");
-  }catch{/* If pixel access is unavailable, keep the original, proportionally contained image. */}
+    return crop.toDataURL("image/png");
+  }catch{return null;}
+}
+const normalizedEmblemCache=new Map();
+function cacheEmblem(url,source){
+  normalizedEmblemCache.set(url,source);
+  if(normalizedEmblemCache.size>48)normalizedEmblemCache.delete(normalizedEmblemCache.keys().next().value);
+}
+// Never paint an untrimmed emblem and then replace it at a different optical scale.
+export function setEmblemArtwork(img,url,{preferredSource=null,normalize=croppedEmblemSource,onError=()=>{}}={}){
+  img.style.visibility="hidden";
+  const ready=()=>{img.dataset.emblemReady="true";img.style.visibility="";};
+  img.addEventListener("error",()=>{normalizedEmblemCache.delete(url);img.style.visibility="";onError();},{once:true});
+  const showFinal=source=>{img.addEventListener("load",ready,{once:true});img.src=source;};
+  const cached=preferredSource||normalizedEmblemCache.get(url);
+  if(cached){showFinal(cached);return;}
+  img.addEventListener("load",()=>{
+    const cropped=normalize(img),source=cropped||url;
+    cacheEmblem(url,source);
+    if(cropped)showFinal(source);else ready();
+  },{once:true});
+  img.src=url;
 }
 function emblemImage(record,cls,onError){
   const url=factionEmblemUrl(record);if(!url)return null;
   const img=node("img",cls);img.alt="";img.loading="lazy";img.draggable=false;
-  img.addEventListener("load",()=>trimEmblemForDisplay(img),{once:true});
-  img.addEventListener("error",()=>{if(onError)onError();else{img.parentElement?.classList.remove("with-faction-emblem");img.remove();}},{once:true});
-  img.src=url;return img;
+  setEmblemArtwork(img,url,{onError:()=>{if(onError)onError();else{img.parentElement?.classList.remove("with-faction-emblem");img.remove();}}});
+  return img;
 }
-function openEmblemPreview(record){
+function openEmblemPreview(record,thumbnail){
   const url=factionEmblemUrl(record);if(!url)return;
   const dialog=$("factionEmblemDialog"),host=$("factionEmblemViewer");
   $("factionEmblemTitle").textContent=record.name+"｜徽章";
   const img=node("img");img.alt=record.name+"的徽章";img.draggable=false;
-  img.addEventListener("load",()=>trimEmblemForDisplay(img),{once:true});
-  img.addEventListener("error",()=>host.replaceChildren(node("p","empty","無法載入徽章。")),{once:true});
-  img.src=url;host.replaceChildren(img);
+  const preferredSource=thumbnail?.dataset.emblemReady==="true"?(thumbnail.currentSrc||thumbnail.src):null;
+  setEmblemArtwork(img,url,{preferredSource,onError:()=>{if(host.contains(img))host.replaceChildren(node("p","empty","無法載入徽章。"));}});
+  host.replaceChildren(img);
   if(!dialog.open)archiveModalScroll.open(dialog);
 }
 function emblemTrigger(record,img,cls){
-  const trigger=btn("",cls,event=>{event.stopPropagation();openEmblemPreview(record);});
+  const trigger=btn("",cls,event=>{event.stopPropagation();openEmblemPreview(record,img);});
   trigger.setAttribute("aria-label","放大查看"+record.name+"的徽章");
   trigger.setAttribute("aria-haspopup","dialog");trigger.append(img);
   return trigger;

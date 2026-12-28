@@ -381,3 +381,27 @@ test("emblem artwork bounds ignore transparent margins without distorting propor
   assert.equal(emblemAlphaBounds(new Uint8ClampedArray(16),2,2),null);
   assert.deepEqual(emblemAlphaBounds(new Uint8ClampedArray(16).fill(255),2,2),{x:0,y:0,width:2,height:2});
 });
+
+test("emblem display waits for its normalized source and reuses that final image without a scale jump",async()=>{
+  const {setEmblemArtwork}=await import("../public/archive-pages.js");
+  class Img{
+    constructor(){this.style={};this.dataset={};this.events={};this.src="";}
+    addEventListener(event,callback){(this.events[event]??=[]).push(callback);}
+    fire(event){const callbacks=this.events[event]||[];this.events[event]=[];callbacks.forEach(fn=>fn());}
+  }
+  const url="/api/faction-emblems/stable-test",crop="data:image/png;base64,normalized";
+  const thumb=new Img();
+  setEmblemArtwork(thumb,url,{normalize:()=>crop});
+  assert.equal(thumb.style.visibility,"hidden");assert.equal(thumb.src,url);
+  thumb.fire("load");
+  assert.equal(thumb.src,crop);assert.equal(thumb.style.visibility,"hidden");
+  thumb.fire("load");
+  assert.equal(thumb.style.visibility,"");assert.equal(thumb.dataset.emblemReady,"true");
+  const viewer=new Img();
+  setEmblemArtwork(viewer,url,{normalize:()=>{throw Error("cached emblem should not be re-trimmed");}});
+  assert.equal(viewer.src,crop);assert.equal(viewer.style.visibility,"hidden");viewer.fire("load");
+  assert.equal(viewer.style.visibility,"");assert.equal(viewer.dataset.emblemReady,"true");
+  const earlyViewer=new Img();
+  setEmblemArtwork(earlyViewer,"/api/faction-emblems/uncached",{preferredSource:crop,normalize:()=>{throw Error("preferred source should not be re-trimmed");}});
+  assert.equal(earlyViewer.src,crop);earlyViewer.fire("load");assert.equal(earlyViewer.style.visibility,"");
+});
