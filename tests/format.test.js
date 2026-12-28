@@ -19,3 +19,13 @@ test("inline markdown and a direct character mention in running Chinese text",()
   assert.equal(nodes.at(-1).text,"的兄弟。");
   assert.equal(parseInline("**#許承彥**",findMentions("**#許承彥**",[person]))[0].children[0].type,"mention");
 });
+
+test("all ordinary character photos expose framing controls and crop thumbnails independently",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const js=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  assert.match(js,/state\.photos\.forEach\(\(p,i\)=>\{[\s\S]*?applyFrame\(img,p\);\s*const adjust=button\(i===0\?"封面 · 調整取景":"調整取景"/);
+  assert.match(js,/openCoverEditor\(p,i\)/);
+  assert.match(js,/if\(p\.mime!=="image\/gif"\)applyFrame\(img,p\);b\.append\(img\);gallery\.append\(b\)/);
+  assert.match(html,/id="coverDialogTitle"/);
+});

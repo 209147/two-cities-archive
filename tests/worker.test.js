@@ -712,3 +712,15 @@ test("scene photo descriptions remain attached to photo IDs across reorder, edit
   assert.equal((await read())[0].caption,"");
   assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM scene_photo_captions").get().n,0);
 });
+
+test("multiple character photos retain independent horizontal, vertical and zoom framing after reordering",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const stage=async()=>await (await call(env,"/api/photos/stage","POST",photo,cookie)).json();
+  const a=await stage(),b=await stage();
+  const save=await call(env,"/api/characters","POST",{character:person,photos:[{...a,frameX:20,frameY:70,frameZoom:150},{...b,frameX:80,frameY:35,frameZoom:240}]},cookie);
+  assert.equal(save.status,201);const id=(await save.json()).id;
+  const get=async()=>(await (await call(env,"/api/characters")).json()).characters[0];
+  assert.deepEqual((await get()).photos.map(p=>[p.frameX,p.frameY,p.frameZoom]),[[20,70,150],[80,35,240]]);
+  const reorder=await call(env,"/api/characters","POST",{character:{...person,id},photos:[{id:b.stageId},{id:a.stageId}]},cookie);
+  assert.equal(reorder.status,200);assert.deepEqual((await get()).photos.map(p=>[p.frameX,p.frameY,p.frameZoom]),[[80,35,240],[20,70,150]]);
+});

@@ -61,6 +61,7 @@ export async function renderSceneAffiliation(container,value,lookupFaction,openF
 export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,loadAffiliations=async()=>[],lookupFaction=async()=>undefined,openFaction=()=>{}}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
   let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,index=0,grouping="faction";
+  const collapsedGroups=new Set();
   const signature=()=>JSON.stringify([form.elements.name.value,form.elements.location.value,form.elements.affiliation.value,drafts.map(p=>[p.id||p.data,p.caption||""])]);
   const formStatus=(msg)=>{$("sceneStatus").textContent=msg;};
   const lock=value=>{busy=value;[...form.querySelectorAll("button,input,textarea")].forEach(el=>el.disabled=value);};
@@ -76,10 +77,15 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,load
     root.append(tabs);
     if(error){const p=node("div","group-panel empty",error);p.append(node("p","",""),button("重新載入","button button-outline",refresh));root.append(p);return;}
     if(!entries||!entries.length){root.append(node("div","group-panel empty",entries?"尚未收錄場景":"正在載入場景資料…"));return;}
-    for(const group of groupScenes(entries,grouping)){
-      const panel=node("section","group-panel"),header=node("div","group-title"),label=node("span","",group.name);
+    for(const [groupIndex,group] of groupScenes(entries,grouping).entries()){
+      const panel=node("section","group-panel"),label=node("span","",group.name),grid=node("div","scene-grid");
+      const key=JSON.stringify([grouping,group.name]);grid.id="scene-group-"+groupIndex;grid.hidden=collapsedGroups.has(key);
+      const header=button("","group-title industry-group-heading",()=>{
+        const closed=!grid.hidden;if(closed)collapsedGroups.add(key);else collapsedGroups.delete(key);
+        grid.hidden=closed;header.setAttribute("aria-expanded",String(!closed));
+      });
+      header.setAttribute("aria-controls",grid.id);header.setAttribute("aria-expanded",String(!grid.hidden));
       label.append(document.createTextNode(" "),node("small","",group.entries.length+" 個場景"));header.append(label);
-      const grid=node("div","scene-grid");
       for(const record of group.entries){
         const card=node("article","scene-card"),preview=button("","scene-preview",()=>openViewer(record)),photos=record.photos||[];
         preview.setAttribute("aria-label","查看場景 "+record.name);preview.disabled=!photos.length;
@@ -93,11 +99,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,load
         }
         else preview.append(node("span","scene-placeholder","尚無場景照片"));
         const info=node("div","scene-info");info.append(node("h3","",record.name),node("p","",sceneLocation(record.location)));
-        if(record.affiliation?.trim()){
-          const affiliation=node("p","scene-affiliation"),value=node("span");
-          affiliation.append(document.createTextNode("隸屬："),value);info.append(affiliation);
-          renderSceneAffiliation(value,record.affiliation,lookupFaction,openFaction);
-        }
+        if(record.affiliation?.trim())info.append(node("p","scene-affiliation","隸屬："+record.affiliation));
         const actions=node("div","scene-actions");
         if(photos.length===1)actions.append(downloadLink(photos[0],"下載照片"));
         else if(photos.length>1)actions.append(button("瀏覽／下載照片","button button-outline",()=>openViewer(record)));

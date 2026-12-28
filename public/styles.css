@@ -112,7 +112,7 @@ textarea[name="persona"]{height:40px;min-height:40px;line-height:1.4;padding:9px
 .cover-dialog{width:min(470px,calc(100% - 24px))}
 .cover-editor{display:grid;gap:15px}
 .cover-help{margin:0;text-align:center;color:var(--muted);font-size:12px}
-.cover-preview{width:min(250px,100%);aspect-ratio:4/4.7;margin:auto;position:relative;overflow:hidden;border:1px solid #53636c;border-radius:5px;background:#12202a;touch-action:none;user-select:none}
+.cover-preview{width:min(250px,100%);aspect-ratio:4/4.3;margin:auto;position:relative;overflow:hidden;border:1px solid #53636c;border-radius:5px;background:#12202a;touch-action:none;user-select:none}
 .cover-preview img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none;user-select:none}
 body .cover-preview{cursor:grab}
 body .cover-preview.dragging{cursor:grabbing}
@@ -725,3 +725,9 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 /* Scene affiliation links use the same gold profile-link treatment as the archives. */
 .scene-affiliation-link{text-decoration:underline;text-decoration-color:#a6937359;text-underline-offset:3px}
 .scene-affiliation-link:hover,.scene-affiliation-link:focus-visible{text-decoration-color:var(--gold2)}
+
+/* Every ordinary character photo supports independent framing. */
+.photo-adjust-secondary{background:var(--surface2);color:var(--gold2);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.photo-adjust-secondary:hover{background:#32434b;color:var(--gold2)}
+.scene-grid[hidden]{display:none}
+.group-panel:has(>.scene-grid[hidden])>.group-title{border-bottom:0}

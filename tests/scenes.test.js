@@ -58,3 +58,14 @@ test("scene affiliation links open an exact matched faction and keep unknown nam
   let finish;const pending=renderSceneAffiliation(container,"世鼎會",()=>new Promise(resolve=>{finish=resolve;}),open);
   await renderSceneAffiliation(container,"未隸屬",lookup,open);finish(factions[0]);await pending;assert.equal(container.children.length,0);
 });
+
+test("scene group headers toggle their own grid and scene affiliation links appear only in the viewer",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const js=readFileSync(new URL("../public/scenes.js",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(js,/const key=JSON\.stringify\(\[grouping,group\.name\]\)/);
+  assert.match(js,/grid\.hidden=closed;header\.setAttribute\("aria-expanded",String\(!closed\)\)/);
+  assert.match(css,/\.scene-grid\[hidden\]\{display:none\}/);
+  assert.match(js,/if\(record\.affiliation\?\.trim\(\)\)info\.append\(node\("p","scene-affiliation","隸屬："\+record\.affiliation\)\)/);
+  assert.equal((js.match(/renderSceneAffiliation\(/g)||[]).length,2);
+});

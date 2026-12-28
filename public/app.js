@@ -10,7 +10,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto} from "./archive-pages.js?v=20261228-scene-faction-link";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto} from "./archive-pages.js?v=20261228-photo-framing-scene-collapse";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -339,7 +339,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     if(c.photos?.length){
       const block=el("section","section-block"),gallery=el("div","gallery");
       block.append(el("h3","","人物照片 · "+c.photos.length+" 張"),gallery);
-      c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";if(i===0)applyFrame(img,p);b.append(img);gallery.append(b);});root.append(block);
+      c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";if(p.mime!=="image/gif")applyFrame(img,p);b.append(img);gallery.append(b);});root.append(block);
     }
     for(const f of ["appearance","personality","bio","relations"]){if(!showArchiveField(c[f],editable))continue;const block=el("section","section-block");block.append(el("h3","",labels[f]),richText(c[f]||"．．．這個人很懶，什麼都沒有留下 (｡ŏ_ŏ)"));root.append(block);}
 
@@ -366,7 +366,9 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     const list=$("photoList");list.replaceChildren();$("photoCount").textContent=state.photos.length+" / "+MAX_PHOTOS+" 張";
     state.photos.forEach((p,i)=>{
       const tile=el("div","photo-tile"),img=el("img"),crop=el("div","photo-crop");img.src=photoSource(p);img.alt="照片 "+(i+1);crop.append(img);tile.append(crop);
-      if(i===0){applyFrame(img,p);tile.append(button("封面 · 調整取景","cover-label cover-adjust",()=>openCoverEditor(p)));}
+      applyFrame(img,p);
+      const adjust=button(i===0?"封面 · 調整取景":"調整取景","cover-label cover-adjust"+(i===0?"":" photo-adjust-secondary"),()=>openCoverEditor(p,i));
+      adjust.setAttribute("aria-label","調整第 "+(i+1)+" 張照片取景");tile.append(adjust);
       const tools=el("div","photo-tools");
       const prev=button("←","",()=>movePhoto(i,-1));prev.disabled=i===0;prev.setAttribute("aria-label","向前移動照片");
       const next=button("→","",()=>movePhoto(i,1));next.disabled=i===state.photos.length-1;next.setAttribute("aria-label","向後移動照片");
@@ -378,10 +380,11 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     applyFrame($("coverPreviewImage"),frame);
     $("coverX").value=frame.frameX;$("coverY").value=frame.frameY;$("coverZoom").value=frame.frameZoom;$("zoomReadout").textContent=Math.round(frame.frameZoom)+"%";$("zoomOut").disabled=frame.frameZoom<=100;$("zoomIn").disabled=frame.frameZoom>=300;
   }
-  function openCoverEditor(photo){
+  function openCoverEditor(photo,index){
     if(state.saving)return;
     state.frameDraft={photo,frameX:frameValue(photo.frameX),frameY:frameValue(photo.frameY),frameZoom:zoomValue(photo.frameZoom)};
     state.frameDrag=null;
+    $("coverDialogTitle").textContent=index===0?"調整封面取景":"調整第 "+(index+1)+" 張照片取景";
     $("coverPreviewImage").src=photoSource(photo);updateCoverPreview();
     archiveModalScroll.open($("coverDialog"));
   }
