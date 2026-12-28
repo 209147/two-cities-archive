@@ -1,25 +1,30 @@
 import {enhanceSelect} from "./select-menu.js?v=20261228-picker-scroll";
-import {cityMapArt,cityMapMarker} from "./city-map-art.js?v=20261229-four-city-map";
+import {cityMapArt,cityMapMarker,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261229-map-art-fit";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
+export const OVERVIEW_MAP_KEY="__world_overview__";
+export const overviewMarkerKey=(city,name)=>JSON.stringify([city,name]);
+const builtinArtwork=city=>city===OVERVIEW_MAP_KEY?OVERVIEW_MAP_ART:cityMapArt(city);
 export function defaultCityMarkers(city){
-  const art=cityMapArt(city);
+  const art=builtinArtwork(city);
+  if(city===OVERVIEW_MAP_KEY)return Object.entries(art.cityPlaques).flatMap(([name,plaques])=>Object.keys(plaques).map(region=>{const m=cityMapMarker(art,region,name);return {name:overviewMarkerKey(name,region),x:m.left,y:m.top};}));
   return art?Object.keys(art.plaques).map(name=>{const m=cityMapMarker(art,name);return {name,x:m.left,y:m.top};}):[];
 }
 // Keep the pre-redraw upload untouched in storage, but use the new crop and matched markers.
 export function isLegacyCityArtwork(city,override){return city==="檳州市"&&override?.revision==="e02f313d-40f9-4929-b7ba-8a483fba0e6c";}
 export function resolveCityArtwork(city,override){
-  const builtin=cityMapArt(city);
+  const builtin=builtinArtwork(city);
   if(isLegacyCityArtwork(city,override))return builtin;
   if(override?.src)return {src:override.src,width:override.width,height:override.height,markers:override.markers,uploaded:true};
   if(!builtin)return null;
   return override?{...builtin,markers:override.markers}:builtin;
 }
-export function artworkMarker(art,name){
+export function artworkMarker(art,name,city){
   if(!art)return null;
-  if(!Array.isArray(art.markers))return cityMapMarker(art,name);
-  const point=art.markers.find(p=>p.name===name);
+  if(!Array.isArray(art.markers))return cityMapMarker(art,name,city);
+  const key=city?overviewMarkerKey(city,name):name;
+  const point=art.markers.find(p=>p.name===key);
   if(!point)return null;
-  const original=art.uploaded?null:cityMapMarker(art,name);
+  const original=art.uploaded?null:cityMapMarker(art,name,city);
   const unchanged=original&&Math.abs(original.left-point.x)<.001&&Math.abs(original.top-point.y)<.001;
   return {left:point.x,top:point.y,width:unchanged?original.width:12,height:unchanged?original.height:5,custom:!unchanged||!!original?.custom||!!art.unlabelled};
 }
@@ -48,7 +53,7 @@ async function prepareMapImage(file){
 export function initMapArtEditor({api,canEdit,status,onSaved}){
   const $=id=>document.getElementById(id),dialog=$("mapArtEditor"),file=$("mapArtFile"),select=$("mapArtRegion"),stage=$("mapArtStage"),img=$("mapArtPreview"),layer=$("mapArtMarkers"),message=$("mapArtStatus");
   const regionMenu=enhanceSelect(select);
-  let city="",regions=[],existing=null,markers=[],draftImage=undefined,source=null,baseline="",busy=false,drag=null,reset=false;
+  let city="",regions=[],regionLabels=new Map(),markerLabels=new Map(),existing=null,markers=[],draftImage=undefined,source=null,baseline="",busy=false,drag=null,reset=false;
   const signature=()=>JSON.stringify([draftImage===undefined?"keep":draftImage===null?"reset":draftImage.data,markers,reset]);
   const say=text=>{message.textContent=text;};
   const exists=name=>markers.some(m=>m.name===name);
@@ -61,7 +66,7 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
   function updateOptions(){
     const old=selected();
     select.replaceChildren();
-    for(const name of regions){const o=document.createElement("option");o.value=name;o.textContent=name+(exists(name)?" · 已標記":" · 未標記");select.append(o);}
+    for(const name of regions){const o=document.createElement("option");o.value=name;o.textContent=(regionLabels.get(name)||name)+(exists(name)?" · 已標記":" · 未標記");select.append(o);}
     if(!regions.length){const placeholder=document.createElement("option");placeholder.textContent="尚無行政區";placeholder.value="";select.append(placeholder);}
     if(regions.includes(old))select.value=old;
     $("mapArtRemoveMarker").disabled=busy||!exists(selected());
@@ -72,8 +77,8 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
     layer.replaceChildren();
     for(const point of markers){
       if(!regions.includes(point.name))continue;
-      const b=document.createElement("button");b.type="button";b.className="map-editor-marker"+(selected()===point.name?" is-selected":"");b.textContent=point.name;b.style.left=point.x+"%";b.style.top=point.y+"%";b.dataset.name=point.name;
-      b.setAttribute("aria-label","移動 "+point.name+" 標記");
+      const b=document.createElement("button");b.type="button";b.className="map-editor-marker"+(selected()===point.name?" is-selected":"");b.textContent=markerLabels.get(point.name)||point.name;b.style.left=point.x+"%";b.style.top=point.y+"%";b.dataset.name=point.name;
+      b.setAttribute("aria-label","移動 "+(regionLabels.get(point.name)||point.name)+" 標記");
       b.addEventListener("pointerdown",e=>{
         if(busy||e.button!==0)return;e.preventDefault();e.stopPropagation();select.value=point.name;drag={id:e.pointerId,name:point.name,button:b};b.setPointerCapture(e.pointerId);
         for(const el of layer.children)el.classList.toggle("is-selected",el===b);
@@ -104,10 +109,18 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
   function setBusy(v){busy=v;file.disabled=v;$("mapArtReset").disabled=v;redraw();}
   function open(name,places,override){
     if(!canEdit()||busy)return;
-    city=name;regions=places.filter(p=>p.city===city).map(p=>p.name);existing=override||null;draftImage=undefined;reset=false;drag=null;
+    city=name;
+    const overview=city===OVERVIEW_MAP_KEY;
+    const districts=places.filter(p=>overview?!!p.city:p.city===city);
+    const key=p=>overview?overviewMarkerKey(p.city,p.name):p.name;
+    regions=districts.map(key);
+    regionLabels=new Map(districts.map(p=>[key(p),overview?p.city+"・"+p.name:p.name]));
+    markerLabels=new Map(districts.map(p=>[key(p),p.name]));
+    stage.classList.toggle("map-editor-overview",overview);
+    existing=override||null;draftImage=undefined;reset=false;drag=null;
     const legacy=isLegacyCityArtwork(city,existing),art=resolveCityArtwork(city,existing);source=art?.src||null;markers=((legacy?null:existing?.markers)??defaultCityMarkers(city)).filter(m=>regions.includes(m.name)).map(m=>({...m}));
     if(legacy){draftImage=null;reset=true;}
-    $("mapArtTitle").textContent=city+" · 地圖編輯";$("mapArtReset").textContent=cityMapArt(city)?"恢復預設地圖":"移除地圖";
+    $("mapArtTitle").textContent=(overview?"全地圖":city)+" · 地圖編輯";$("mapArtReset").textContent=builtinArtwork(city)?"恢復預設地圖":"移除地圖";
     file.value="";say("");baseline=signature();redraw();openEditorAtTop(dialog);
   }
   function mayClose(){return !busy&&(signature()===baseline||confirm("地圖與標記尚未儲存，確定取消？"));}
@@ -125,8 +138,8 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
     catch(e){say(e.message);}finally{setBusy(false);}
   });
   $("mapArtReset").addEventListener("click",()=>{
-    if(busy||!confirm(cityMapArt(city)?"確定恢復預設地圖與標記？按下儲存才會生效。":"確定移除地圖與標記？城市與行政區介紹不會刪除。"))return;
-    draftImage=null;reset=true;source=cityMapArt(city)?.src||null;markers=defaultCityMarkers(city).filter(p=>regions.includes(p.name));redraw();say("請按儲存套用變更。");
+    if(busy||!confirm(builtinArtwork(city)?"確定恢復預設地圖與標記？按下儲存才會生效。":"確定移除地圖與標記？城市與行政區介紹不會刪除。"))return;
+    draftImage=null;reset=true;source=builtinArtwork(city)?.src||null;markers=defaultCityMarkers(city).filter(p=>regions.includes(p.name));redraw();say("請按儲存套用變更。");
   });
   $("mapArtForm").addEventListener("submit",async e=>{
     e.preventDefault();if(busy||!canEdit()||(!source&&!reset))return;
@@ -139,7 +152,7 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
         const body={city,revision,markers};if(draftImage!==undefined)body.image=draftImage;
         const result=await api("/api/map-art",{method:"POST",body});onSaved(city,result.map);
       }
-      dialog.close();status("城市地圖及標記已儲存。");
+      dialog.close();status(city===OVERVIEW_MAP_KEY?"全地圖及標記已儲存。":"城市地圖及標記已儲存。");
     }catch(e){say(e.message);}finally{setBusy(false);}
   });
   dialog.addEventListener("close",()=>{if(!dialog.open){draftImage=undefined;source=null;markers=[];drag=null;img.removeAttribute("src");layer.replaceChildren();}});

@@ -2,8 +2,8 @@ import {industryBranches} from "./industry-branches.js?v=20261228-picker-scroll"
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {waitForMapArtwork} from "./map-image-ready.js?v=20261227-map-label-load";
-import {cityMapArt,cityMapMarker,mapFitRect,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261229-map-art-fit";
-import {initMapArtEditor,resolveCityArtwork,artworkMarker} from "./map-art-editor.js?v=20261229-four-city-map";
+import {mapFitRect} from "./city-map-art.js?v=20261229-map-art-fit";
+import {initMapArtEditor,resolveCityArtwork,artworkMarker,OVERVIEW_MAP_KEY} from "./map-art-editor.js?v=20261229-overview-map-editor";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {defaultMapZoom,installMapZoom} from "./map-zoom.js?v=20261227-map-reading";
 // Coordinates are relative to the approved preview artwork, not real-world geography.
@@ -408,23 +408,23 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     document.getElementById("mapPlaceEditorTitle").textContent=label;placeBody.replaceChildren(form);openEditorAtTop(placeDialog);
   }
   function mapImage(root,places,current){
-    const art=current?artwork(current.name):OVERVIEW_MAP_ART;
+    const art=artwork(current?current.name:OVERVIEW_MAP_KEY);
     const overview=!current;
     const bounds=art?[0,0,art.width,art.height]:(current?.bounds||[0,0,WIDTH,HEIGHT]);
     const [x,y,w,h]=bounds;
-    const frame=el("div","map-image-frame"),ratio=w/h,fit=mapFitRect(w,h,ratio);frame.style.aspectRatio=String(ratio);
+    const frame=el("div","map-image-frame"),ratio=w/h,fit=mapFitRect(w,h,ratio);frame.style.aspectRatio=String(ratio);if(overview&&Array.isArray(art.markers))frame.classList.add("map-overview-custom");
     const scene=el("div","map-zoom-scene");frame.append(scene);
     const image=el("img","map-image");const source=art?art.src:"./map-three-cities-coast.webp";image.alt=current?current.name+"夜景地圖":"四城夜景地圖：京川市、臨港市、青陵市與檳州市";image.draggable=false;
     image.style.width=((art?art.width:WIDTH)/w*fit.width)+"%";image.style.height=((art?art.height:HEIGHT)/h*fit.height)+"%";image.style.left=(fit.left-x/w*fit.width)+"%";image.style.top=(fit.top-y/h*fit.height)+"%";
     scene.append(image);
-    if(overview)for(const [name,[cx,cy]] of Object.entries(art.cityLabels)){
+    if(overview)for(const [name,[cx,cy]] of Object.entries(art.cityLabels||{})){
       if(hiddenCities.includes(name))continue;
       const cityLabel=el("span","map-static-city-label",name);
       cityLabel.style.left=cx/art.width*100+"%";cityLabel.style.top=cy/art.height*100+"%";
       scene.append(cityLabel);
     }
-    for(const p of (current?places.filter(p=>p.city===current.name):places.filter(p=>p.city&&cityMapMarker(art,p.name,p.city)))){
-      const marker=art?(current?artworkMarker(art,p.name):cityMapMarker(art,p.name,p.city)):{left:(p.x-x)/w*100,top:(p.y-y)/h*100,width:96/w*100,height:36/h*100};
+    for(const p of (current?places.filter(p=>p.city===current.name):places.filter(p=>p.city))){
+      const marker=art?(artworkMarker(art,p.name,overview?p.city:undefined)):{left:(p.x-x)/w*100,top:(p.y-y)/h*100,width:96/w*100,height:36/h*100};
       if(!marker)continue;
       const hot=button(p.name,"map-hotspot"+(art?" map-city-label":"")+(marker.custom?" map-custom-label":"")+(overview?" map-overview-label":"")+(selected===placeKey(p)?" is-selected":""),()=>selectPlace(p,{toggle:true}));
       hot.style.left=(fit.left+marker.left/100*fit.width)+"%";hot.style.top=(fit.top+marker.top/100*fit.height)+"%";
@@ -455,7 +455,8 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     nav.append(cityTabs);
     if(canEdit()&&loaded){
       nav.append(button("＋ 新增城市","button button-gold",beginCityEdit));
-      if(current){nav.append(button("＋ 新增區域","button button-outline",()=>beginEdit()));if(artLoaded)nav.append(button(currentArt?"編輯地圖":"上傳地圖","button button-gold",()=>{if(mayLeave()){render();artEditor.open(current.name,directory(),artRecords.get(current.name));}}));}
+      if(current)nav.append(button("＋ 新增區域","button button-outline",()=>beginEdit()));
+      if(artLoaded)nav.append(button(!current||currentArt?"編輯地圖":"上傳地圖","button button-gold",()=>{if(mayLeave()){const name=current?current.name:OVERVIEW_MAP_KEY;render();artEditor.open(name,directory(),artRecords.get(name));}}));
     }
     panel.append(nav);
     if(error){const warning=el("div","notice",error);warning.append(button("重新載入","button button-outline",refresh));panel.append(warning);}

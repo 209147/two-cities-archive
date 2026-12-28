@@ -483,7 +483,7 @@ async function createMapCity(req,env){
   const input=await parseJson(req);
   if(!input||typeof input!=="object"||Array.isArray(input)||!Array.isArray(input.regions)||input.regions.length>30)fail(400,"城市資料格式不正確。");
   const city=archiveText(input.name,120);
-  if(!city||city==="海外"||/[\r\n]/.test(city))fail(400,"城市名稱不正確。");
+  if(!city||city==="海外"||city===OVERVIEW_MAP_KEY||/[\r\n]/.test(city))fail(400,"城市名稱不正確。");
   if(await mapCityExists(env,city))fail(409,"已有相同城市，請從該城市新增區域。");
   const names=new Set(),records=[{name:city,city:"",type:"",intro:archiveText(input.intro,16000),details:archiveText(input.details,16000),saved:true}];
   for(const row of input.regions){
@@ -497,6 +497,7 @@ async function createMapCity(req,env){
   return json({places:records},201);
 }
 const BUILTIN_MAP_CITIES=["京川市","臨港市","青陵市"];
+const OVERVIEW_MAP_KEY="__world_overview__";
 async function mapCityExists(env,city){
   if(await env.DB.prepare("SELECT name FROM map_city_hidden WHERE name=?").bind(city).first())return false;
   return BUILTIN_MAP_CITIES.includes(city)||!!(await env.DB.prepare("SELECT 1 FROM map_places WHERE (city='' AND name=?) OR city=? LIMIT 1").bind(city,city).first()||await env.DB.prepare("SELECT 1 FROM characters WHERE trim(city)=? LIMIT 1").bind(city).first());
@@ -506,7 +507,7 @@ async function changeMapCity(req,env,remove){
   const input=await parseJson(req);
   if(!input||typeof input!=="object"||Array.isArray(input))fail(400,"城市資料格式不正確。");
   const name=archiveText(input.name,120),oldName=remove?name:archiveText(input.oldName,120);
-  if(!name||!oldName||[name,oldName].includes("海外")||/[\r\n]/.test(name+oldName))fail(400,"城市名稱不正確。");
+  if(!name||!oldName||[name,oldName].some(value=>value==="海外"||value===OVERVIEW_MAP_KEY)||/[\r\n]/.test(name+oldName))fail(400,"城市名稱不正確。");
   if(!await mapCityExists(env,oldName))fail(404,"找不到此城市。");
   const db=env.DB;
   if(remove){
@@ -544,12 +545,12 @@ async function listMapArt(env){
   const rows=(await env.DB.prepare("SELECT city,revision,image_id,width,height,markers FROM map_art ORDER BY city").all()).results||[];
   return json({maps:rows.map(mapArtMeta)});
 }
-function cleanMapMarkers(value){
+function cleanMapMarkers(value,overview=false){
   if(!Array.isArray(value)||value.length>200)fail(400,"行政區標記最多 200 個。");
   const seen=new Set();
   return value.map(marker=>{
     const name=typeof marker?.name==="string"?marker.name.trim():"";
-    if(!name||name.length>120||/[\r\n\x00-\x1f]/.test(name)||seen.has(name)||
+    if(!name||name.length>(overview?512:120)||/[\r\n\x00-\x1f]/.test(name)||seen.has(name)||
        typeof marker.x!=="number"||typeof marker.y!=="number"||
        !Number.isFinite(marker.x)||!Number.isFinite(marker.y)||marker.x<0||marker.x>100||marker.y<0||marker.y>100)fail(400,"行政區標記資料不正確。");
     seen.add(name);return {name,x:Math.round(marker.x*10000)/10000,y:Math.round(marker.y*10000)/10000};
@@ -566,7 +567,7 @@ async function writeMapArt(req,env,remove=false){
     if(old){const r=await db.prepare("DELETE FROM map_art WHERE city=? AND revision=?").bind(city,old.revision).run();if((r.meta?.changes??r.changes)===0)fail(409,"地圖已更新，請重新開啟。");}
     return json({ok:true});
   }
-  const markers=JSON.stringify(cleanMapMarkers(body.markers)),revision=crypto.randomUUID();
+  const markers=JSON.stringify(cleanMapMarkers(body.markers,city===OVERVIEW_MAP_KEY)),revision=crypto.randomUUID();
   let imageId=old?.image_id||null,width=old?.width??null,height=old?.height??null,mime=null,payload=null;
   const replace=Object.hasOwn(body,"image");
   if(replace){
