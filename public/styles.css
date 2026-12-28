@@ -771,8 +771,8 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 
 .gif-upload[hidden]{display:none}
 
-/* Keep persona slides opaque and switch instantly so GIFs never overlap. */
-.persona-portrait.card-carousel .card-carousel-image{background:#101c24;transition:none;object-fit:contain}
+/* Keep persona slides opaque at rest and inherit the standard fade. */
+.persona-portrait.card-carousel .card-carousel-image{background:#101c24;object-fit:contain}
 .persona-portrait .photo-number{pointer-events:none}
 /* Reuse scene thumbnail styling; a scrollable single row fits up to 14 photos. */
 .lightbox:has(.lightbox-thumbnails:not([hidden])) .lightbox-body{height:min(76vh,calc(94vh - 158px));height:min(76dvh,calc(94dvh - 158px))}

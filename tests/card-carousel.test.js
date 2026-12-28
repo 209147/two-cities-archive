@@ -90,3 +90,12 @@ test("character carousel skips GIF previews and never starts if only one regular
   const js=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
   assert.match(js,/installCardCarousel\(b,picture,photos,\{prepareImage:applyFrame,excludeGif:true\}\)/);
 });
+
+test("persona GIF slides inherit the regular fade while preserving the opaque persona background",()=>{
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  const rule=css.match(/\.persona-portrait\.card-carousel \.card-carousel-image\{([^}]+)\}/)?.[1];
+  assert.match(rule,/background:#101c24/);
+  assert.match(rule,/object-fit:contain/);
+  assert.doesNotMatch(rule,/transition\s*:/);
+  assert.match(css,/transition:opacity \.32s ease/);
+});
