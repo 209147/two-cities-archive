@@ -724,3 +724,22 @@ test("multiple character photos retain independent horizontal, vertical and zoom
   const reorder=await call(env,"/api/characters","POST",{character:{...person,id},photos:[{id:b.stageId},{id:a.stageId}]},cookie);
   assert.equal(reorder.status,200);assert.deepEqual((await get()).photos.map(p=>[p.frameX,p.frameY,p.frameZoom]),[[80,35,240],[20,70,150]]);
 });
+
+test("character aliases are optional, editable, searchable by clients, preserved for legacy updates and removable",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  const created=await call(env,"/api/characters","POST",{character:person,photos:[]},cookie);
+  assert.equal(created.status,201);const {id}=await created.json();
+  const get=async()=>(await (await call(env,"/api/characters")).json()).characters[0];
+  assert.equal((await get()).alias,"");
+  const update=alias=>call(env,"/api/characters","POST",{character:{...person,id,alias},photos:[]},cookie);
+  assert.equal((await update("  Lucien  ")).status,200);assert.equal((await get()).alias,"Lucien");
+  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id,role:"更新職位"},photos:[]},cookie)).status,200);
+  assert.equal((await get()).alias,"Lucien");assert.equal((await get()).role,"更新職位");
+  assert.equal((await update(123)).status,400);
+  assert.equal((await update("a".repeat(161))).status,400);
+  assert.equal((await update("")).status,200);assert.equal((await get()).alias,"");
+  assert.equal((await update("Lucien")).status,200);
+  assert.equal((await call(env,"/api/characters/"+id,"DELETE",undefined,cookie)).status,200);
+  assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS count FROM character_aliases").get().count,0);
+});

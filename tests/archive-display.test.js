@@ -11,3 +11,12 @@ test("member names reserve three characters without changing their stored text",
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.match(css,/\.linked-members>\.character-mention\{[^}]*min-inline-size:3em;[^}]*text-align-last:justify/);
 });
+
+test("character alias is included in the shared form and search fields and shown after the role only when set",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const js=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  assert.match(js,/const fields = \["name","role","alias","city"/);
+  assert.match(js,/if\(hasArchiveValue\(c\.alias\)\)info\.append\(el\("p","detail-alias"/);
+  assert.match(html,/name="role"[^>]*>[^]*?name="alias" maxlength="160"/);
+});

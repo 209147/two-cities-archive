@@ -23,7 +23,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   let characterGrouping="all",lastCharacterQuery="";
   const collapsedCharacterGroups=new Set(),searchCollapsedCharacterGroups=new Set();
   const MAX_GIF_BYTES = 102_400;
-  const fields = ["name","role","city","family","faction","age","persona","bio","appearance","personality","relations"];
+  const fields = ["name","role","alias","city","family","faction","age","persona","bio","appearance","personality","relations"];
   const labels = {city:"城市",family:"家族",faction:"勢力",age:"年齡",persona:"人素",bio:"人物經歷",appearance:"人物外貌",personality:"人物個性",relations:"人物關係"};
   const profileStack=createProfileStack({canClose:dialog=>archivePages.mayClose(dialog.id)});
   const state = {characters:[], authorized:false, editing:null, photos:[], gif:null, loading:true, uploading:false, saving:false, lightbox:[], lightboxIndex:0,frameDraft:null,frameDrag:null,editBaseline:null};
@@ -318,6 +318,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     const editable=mode()&&state.authorized;
     info.append(el("h3","detail-name",c.name));
     if(showArchiveField(c.role,editable))info.append(el("p","detail-role",c.role||"身分未設定"));
+    if(hasArchiveValue(c.alias))info.append(el("p","detail-alias","別名： "+c.alias));
     const meta=el("div","detail-meta");
     for(const f of ["city","family","faction","age","persona"]){
       if(!showArchiveField(c[f],editable))continue;

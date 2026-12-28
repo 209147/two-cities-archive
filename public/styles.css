@@ -754,3 +754,8 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 
 /* Keep two-character and three-character member names on the same rhythm. */
 .linked-members>.character-mention{min-inline-size:3em;white-space:nowrap;text-align:justify;text-align-last:justify;text-justify:inter-character}
+
+/* Optional aliases sit immediately beneath the position in the profile. */
+.character-alias-field{grid-column:1/-1}
+.detail-role:has(+.detail-alias){margin-bottom:4px}
+.detail-alias{font-size:13px;color:var(--muted);margin:0 0 17px;overflow-wrap:anywhere}
