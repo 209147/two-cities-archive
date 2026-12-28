@@ -85,7 +85,7 @@ test("configuration errors identify the field without exposing secrets",async()=
 });
 
 
-test("GIF retains original bytes and is forced to the last slot; duplicates are rejected",async()=>{
+test("GIFs retain original bytes and occupy the last two slots; a third or duplicate is rejected",async()=>{
   const env=makeEnv();const login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
   const cookie=login.headers.get("set-cookie").split(";")[0];
   const gif={mime:"image/gif",data:"R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"};
@@ -97,9 +97,19 @@ test("GIF retains original bytes and is forced to the last slot; duplicates are 
   assert.equal(entry.photos[0].mime,"image/webp");assert.equal(entry.photos[1].mime,"image/gif");
   const response=await call(env,entry.photos[1].url);assert.equal(response.headers.get("content-type"),"image/gif");assert.deepEqual(new Uint8Array(await response.arrayBuffer()),Uint8Array.from(atob(gif.data),c=>c.charCodeAt(0)));
   const second=await (await call(env,"/api/photos/stage","POST",gif,cookie)).json();
-  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id:entry.id},photos:[{id:entry.photos[1].id},second]},cookie)).status,400);
-  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id:entry.id},photos:[{id:entry.photos[1].id},{id:entry.photos[0].id}]},cookie)).status,200);
-  assert.equal((await (await call(env,"/api/characters")).json()).characters[0].photos[1].mime,"image/gif");
+  const third=await (await call(env,"/api/photos/stage","POST",gif,cookie)).json();
+  const a={id:entry.photos[1].id},normal={id:entry.photos[0].id};
+  const update=photos=>call(env,"/api/characters","POST",{character:{...person,id:entry.id},photos},cookie);
+  assert.equal((await update([a,second,normal])).status,200);
+  const get=async()=>(await (await call(env,"/api/characters")).json()).characters[0].photos;
+  let images=await get();assert.deepEqual(images.map(p=>p.mime),["image/webp","image/gif","image/gif"]);
+  const b={id:images[2].id};
+  assert.equal((await update([normal,a,b,third])).status,400);
+  assert.equal((await update([normal,a,a])).status,400);
+  assert.equal((await update([b,normal,a])).status,200);
+  images=await get();assert.deepEqual(images.map(p=>p.id),[normal.id,b.id,a.id]);
+  assert.equal((await update([normal,b])).status,200);
+  assert.deepEqual((await get()).map(p=>p.id),[normal.id,b.id]);
 });
 
 
@@ -742,4 +752,17 @@ test("character aliases are optional, editable, searchable by clients, preserved
   assert.equal((await update("Lucien")).status,200);
   assert.equal((await call(env,"/api/characters/"+id,"DELETE",undefined,cookie)).status,200);
   assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS count FROM character_aliases").get().count,0);
+});
+
+test("twelve regular pictures plus two persona GIFs are accepted, without raising the regular photo limit",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0],gif={mime:"image/gif",data:btoa("GIF89a000000000000")};
+  const stage=async payload=>(await (await call(env,"/api/photos/stage","POST",payload,cookie)).json());
+  const regular=[];for(let i=0;i<13;i++)regular.push(await stage(photo));
+  const gifs=[await stage(gif),await stage(gif)];
+  const saved=await call(env,"/api/characters","POST",{character:person,photos:[...gifs,...regular.slice(0,12)]},cookie);
+  assert.equal(saved.status,201);const {id}=await saved.json();
+  const entry=(await (await call(env,"/api/characters")).json()).characters[0];
+  assert.equal(entry.photos.length,14);assert.deepEqual(entry.photos.slice(-2).map(p=>p.mime),["image/gif","image/gif"]);
+  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id},photos:[...entry.photos.slice(0,12).map(p=>({id:p.id})),regular[12],{id:entry.photos[12].id}]},cookie)).status,400);
 });

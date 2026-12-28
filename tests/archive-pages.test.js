@@ -300,3 +300,16 @@ test("faction emblem URLs accept only the archive's own media endpoint",async()=
   assert.equal(factionEmblemUrl({emblemUrl:"https://example.com/emblem.png"}),null);
   assert.equal(factionEmblemUrl({}),null);
 });
+
+test("two persona GIFs remain in original order while character ordering includes each person only once",async()=>{
+  const {characterPersonaPhotos,characterDirectoryGroups}=await import("../public/archive-pages.js");
+  const person={id:"a",name:"A",photos:[{id:"normal",mime:"image/webp"},{id:"gif1",mime:"image/gif"},{id:"gif2",mime:"image/gif"}]};
+  assert.deepEqual(characterPersonaPhotos(person).map(p=>p.id),["gif1","gif2"]);
+  const group=characterDirectoryGroups([person],"persona")[0];
+  assert.equal(group.entries.length,1);
+  const {readFileSync}=await import("node:fs");
+  const js=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
+  assert.match(js,/characterPersonaPhotos\(person\)\.forEach\(\(_,personaIndex\)=>grid\.append\(card\(person,\{persona:true,personaIndex\}\)\)\)/);
+  assert.match(js,/persona\?openLightbox\(personaPhotos,personaIndex\)/);
+  assert.match(js,/orderedPhotos=\[\.\.\.state\.photos,\.\.\.state\.gifs\]/);
+});

@@ -2,6 +2,7 @@ import {handleMusicApi} from "./music.js";
 import {sceneKey,removeMediaObjects} from "./media.js";
 const encoder = new TextEncoder();
 const LIMIT = 12;
+const GIF_LIMIT = 2;
 const MAX_GIF_BYTES = 102_400;
 const MAX_GIF_B64 = Math.ceil(MAX_GIF_BYTES/3)*4;
 const MAX_IMAGE_B64 = 1_450_000;
@@ -192,7 +193,7 @@ async function saveCharacter(req,env){
   const body=await parseJson(req);
   const data=cleanFields(body?.character);
   const photos=body?.photos;
-  if(!Array.isArray(photos)||photos.length>LIMIT+1)fail(400,"每位人物最多 12 張一般照片與 1 張 GIF。");
+  if(!Array.isArray(photos)||photos.length>LIMIT+GIF_LIMIT)fail(400,"每位人物最多 12 張一般照片與 2 張 GIF。");
   const parsed=photos.map(p=>{
     if(!p||typeof p!=="object")fail(400,"圖片資料格式不正確。");
     const frame=cleanFrame(p);
@@ -220,7 +221,7 @@ async function saveCharacter(req,env){
     for(const p of available.results||[])mimeById.set(p.id,p.mime);
   }
   const gifCount=parsed.filter(p=>mimeById.get(p.id)==="image/gif").length;
-  if(gifCount>1||parsed.length-gifCount>LIMIT)fail(400,"每位人物最多 12 張一般照片與 1 張 GIF。");
+  if(gifCount>GIF_LIMIT||parsed.length-gifCount>LIMIT)fail(400,"每位人物最多 12 張一般照片與 2 張 GIF。");
   parsed.sort((a,b)=>Number(mimeById.get(a.id)==="image/gif")-Number(mimeById.get(b.id)==="image/gif"));
   await ensureFraming(env);
   await ensureTraits(env);

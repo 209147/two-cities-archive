@@ -10,7 +10,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto} from "./archive-pages.js?v=20261228-carousel-2000";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos} from "./archive-pages.js?v=20261228-two-persona-gifs";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -22,11 +22,11 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   const characterTransition=createGroupTransition($("characters"));
   let characterGrouping="all",lastCharacterQuery="";
   const collapsedCharacterGroups=new Set(),searchCollapsedCharacterGroups=new Set();
-  const MAX_GIF_BYTES = 102_400;
+  const MAX_GIF_BYTES = 102_400, MAX_GIFS = 2;
   const fields = ["name","role","alias","city","family","faction","age","persona","bio","appearance","personality","relations"];
   const labels = {city:"城市",family:"家族",faction:"勢力",age:"年齡",persona:"人素",bio:"人物經歷",appearance:"人物外貌",personality:"人物個性",relations:"人物關係"};
   const profileStack=createProfileStack({canClose:dialog=>archivePages.mayClose(dialog.id)});
-  const state = {characters:[], authorized:false, editing:null, photos:[], gif:null, loading:true, uploading:false, saving:false, lightbox:[], lightboxIndex:0,frameDraft:null,frameDrag:null,editBaseline:null};
+  const state = {characters:[], authorized:false, editing:null, photos:[], gifs:[], loading:true, uploading:false, saving:false, lightbox:[], lightboxIndex:0,frameDraft:null,frameDrag:null,editBaseline:null};
   function el(tag, className, text){
     const node=document.createElement(tag);
     if(className)node.className=className;
@@ -118,10 +118,13 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     return wrap;
   }
   function placeholder(){const p=el("div","placeholder");p.append(el("span","person-icon"),el("span","","尚未設定照片"));return p;}
-  function card(c,{reorder=false,persona=false}={}){
+  function card(c,{reorder=false,persona=false,personaIndex=0}={}){
     const b=el("button","card");b.type="button";b.setAttribute("aria-label","查看 "+c.name);
     const picture=persona?el("div","portrait persona-portrait"):portrait(c);
-    if(persona){const photo=characterPersonaPhoto(c),url=safePhotoUrl(photo?.url);if(url){const img=el("img");img.src=url;img.alt=c.name+" 人素";img.loading="lazy";picture.append(img);}}
+    const personaPhotos=persona?characterPersonaPhotos(c):[];
+    if(persona){const photo=personaPhotos[personaIndex],url=safePhotoUrl(photo?.url);if(url){const img=el("img");img.src=url;img.alt=c.name+" 人素 "+(personaIndex+1);img.loading="lazy";picture.append(img);}
+      if(personaPhotos.length>1){picture.append(el("span","photo-number",reorder?personaPhotos.length+" 張人素":(personaIndex+1)+" / "+personaPhotos.length));b.setAttribute("aria-label","查看 "+c.name+" 人素 "+(personaIndex+1));}
+    }
     b.append(picture);
     if(!persona&&!reorder&&safePhotoUrl(c.photos?.[0]?.url)){
       const photos=(c.photos||[]).map(p=>({...p,url:safePhotoUrl(p.url)})).filter(p=>p.url);
@@ -134,7 +137,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     if(persona&&hasArchiveValue(c.persona))info.append(el("div","card-meta",decodeMentions(c.persona,mentionTargets()).text));
     if(!persona&&showArchiveField(affiliation,editable))info.append(el("div","card-meta",affiliation||"所屬未設定"));
     b.append(info);
-    if(!reorder)b.addEventListener("click",()=>persona?openLightbox([characterPersonaPhoto(c)],0):showDetail(c));return b;
+    if(!reorder)b.addEventListener("click",()=>persona?openLightbox(personaPhotos,personaIndex):showDetail(c));return b;
   }
   let characterOrderDraft=null;
   function closeCharacterOrder(){
@@ -169,7 +172,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     });
     if(lastCharacterQuery!==query){searchCollapsedCharacterGroups.clear();lastCharacterQuery=query;}
     const groups=characterDirectoryGroups(filtered,characterGrouping,archivePages.characterGroupOrder());
-    $("resultCount").textContent="共 "+filtered.length+" 位人物";
+    $("resultCount").textContent="共 "+filtered.length+" 位人物"+(characterGrouping==="persona"?" · "+filtered.reduce((sum,c)=>sum+characterPersonaPhotos(c).length,0)+" 張人素":"");
     const root=$("characters");root.replaceChildren();
     if(!filtered.length){
       const panel=el("section","group-panel");panel.append(groupTitle(characterGrouping==="persona"?"人素":"全部人物",0),el("div","empty",characterGrouping==="persona"&&!available.length?"目前尚無人物上傳人素照片。":state.characters.length?"沒有符合目前篩選條件的人物。":mode()&&state.authorized?"尚無人物檔案，點擊「新增人物」開始建立。":"目前尚無人物檔案。"));root.append(panel);return;
@@ -183,7 +186,10 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
         render();$(id+"-toggle")?.focus({preventScroll:true});
       }}:null));
       if(grouped){grid.id=id;grid.hidden=closed;}
-      for(const person of group.entries)grid.append(card(person,{persona:characterGrouping==="persona"}));
+      for(const person of group.entries){
+        if(characterGrouping==="persona")characterPersonaPhotos(person).forEach((_,personaIndex)=>grid.append(card(person,{persona:true,personaIndex})));
+        else grid.append(card(person));
+      }
       panel.append(grid);root.append(panel);
     }
   }
@@ -362,7 +368,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   function openEditor(c=null){
     if(!state.authorized||!mode())return;
     characterDraft?.close();characterDraft=null;
-    state.editing=c?.id||null;state.photos=(c?.photos||[]).filter(p=>p.mime!=="image/gif").map(p=>({id:p.id,url:p.url,mime:p.mime||"image/webp",frameX:frameValue(p.frameX),frameY:frameValue(p.frameY),frameZoom:zoomValue(p.frameZoom)}));state.gif=(c?.photos||[]).find(p=>p.mime==="image/gif")||null;state.saving=false;
+    state.editing=c?.id||null;state.photos=(c?.photos||[]).filter(p=>p.mime!=="image/gif").map(p=>({id:p.id,url:p.url,mime:p.mime||"image/webp",frameX:frameValue(p.frameX),frameY:frameValue(p.frameY),frameZoom:zoomValue(p.frameZoom)}));state.gifs=characterPersonaPhotos(c||{}).map(p=>({...p}));state.saving=false;
     $("editTitle").textContent=c?"編輯人物":"新增人物";
     for(const f of fields)setMentionValue($("editForm").elements[f],c?.[f]||"");
     $("deleteCharacter").hidden=!c;$("photoInput").value="";$("gifInput").value="";formStatus();renderPhotos();renderGif();state.editBaseline=editSignature();
@@ -417,34 +423,43 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   }
   function renderGif(){
     const list=$("gifList");list.replaceChildren();
-    $("gifCount").textContent=(state.gif?1:0)+" / 1 張";
-    $("gifUploadText").textContent=state.gif?"更換照片":"選擇照片";
-    if(!state.gif)return;
-    const p=state.gif,tile=el("div","photo-tile"),img=el("img");
-    img.src=p.data?"data:image/gif;base64,"+p.data:safePhotoUrl(p.url);img.alt="人素照片";tile.append(img,el("div","cover-label","人素照片 · 固定最後"));
-    const tools=el("div","photo-tools");
-    tools.append(button("移除","",()=>{state.gif=null;renderGif();}));
-    tile.append(tools);list.append(tile);
+    $("gifCount").textContent=state.gifs.length+" / "+MAX_GIFS+" 張";
+    const full=state.gifs.length>=MAX_GIFS;
+    $("gifInput").disabled=full;
+    $("gifUploadArea").hidden=full;
+    state.gifs.forEach((p,i)=>{
+      const tile=el("div","photo-tile"),img=el("img");
+      img.src=p.data?"data:image/gif;base64,"+p.data:safePhotoUrl(p.url);img.alt="人素照片 "+(i+1);tile.append(img,el("div","cover-label","人素照片 "+(i+1)));
+      const tools=el("div","photo-tools");
+      const move=delta=>{const j=i+delta;if(j<0||j>=state.gifs.length)return;[state.gifs[i],state.gifs[j]]=[state.gifs[j],state.gifs[i]];renderGif();};
+      const prev=button("←","",()=>move(-1)),next=button("→","",()=>move(1));prev.disabled=i===0;next.disabled=i===state.gifs.length-1;prev.setAttribute("aria-label","向前移動人素照片");next.setAttribute("aria-label","向後移動人素照片");
+      tools.append(prev,next,button("移除","",()=>{state.gifs.splice(i,1);renderGif();}));
+      tile.append(tools);list.append(tile);
+    });
   }
-  async function uploadGif(file){
-    if(!file||state.uploading||state.saving)return;
-    if((file.type!=="image/gif"&&!/\.gif$/i.test(file.name))||file.size>MAX_GIF_BYTES){
-      formStatus("請選擇 100KB 以內的 GIF 人素照片。",true);return;
-    }
+  async function uploadGif(files){
+    if(!files?.length||state.uploading||state.saving)return;
+    if(state.gifs.length>=MAX_GIFS){formStatus("人素照片已達 2 張上限。",true);return;}
     state.uploading=true;$("saveCharacter").disabled=true;formStatus("正在處理人素照片…");
+    const errors=[];
     try{
-      const signature=await file.slice(0,6).text();
-      if(signature!=="GIF87a"&&signature!=="GIF89a")throw new Error("GIF 檔案格式不正確。");
-      const dataUrl=await new Promise((resolve,reject)=>{
-        const reader=new FileReader();
-        reader.onload=()=>resolve(String(reader.result));
-        reader.onerror=()=>reject(new Error("無法讀取 GIF 檔案。"));
-        reader.readAsDataURL(file);
-      });
-      state.gif={mime:"image/gif",data:dataUrl.split(",")[1]};
-      renderGif();formStatus("人素照片已準備完成，請儲存人物。");
-    }catch(e){formStatus(e.message,true);}
-    finally{state.uploading=false;$("saveCharacter").disabled=false;}
+      for(const file of files){
+        if(state.gifs.length>=MAX_GIFS){errors.push("已達 2 張人素照片上限，部分照片未加入。");break;}
+        try{
+          if((file.type!=="image/gif"&&!/\.gif$/i.test(file.name))||file.size>MAX_GIF_BYTES)throw new Error("請選擇 100KB 以內的 GIF 人素照片。");
+          const signature=await file.slice(0,6).text();
+          if(signature!=="GIF87a"&&signature!=="GIF89a")throw new Error("GIF 檔案格式不正確。");
+          const dataUrl=await new Promise((resolve,reject)=>{
+            const reader=new FileReader();
+            reader.onload=()=>resolve(String(reader.result));
+            reader.onerror=()=>reject(new Error("無法讀取 GIF 檔案。"));
+            reader.readAsDataURL(file);
+          });
+          state.gifs.push({mime:"image/gif",data:dataUrl.split(",")[1]});
+        }catch(e){errors.push(file.name+"："+e.message);}
+      }
+      renderGif();formStatus(errors.length?errors.join("\n"):"人素照片已準備完成，請儲存人物。",errors.length>0);
+    }finally{state.uploading=false;$("saveCharacter").disabled=false;}
   }
   function movePhoto(i,delta){const j=i+delta;if(j<0||j>=state.photos.length)return;[state.photos[i],state.photos[j]]=[state.photos[j],state.photos[i]];renderPhotos();}
   async function loadImage(file){
@@ -482,7 +497,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     const character=Object.fromEntries(fields.map(f=>[f,getMentionValue($("editForm").elements[f])]));
     if(state.editing)character.id=state.editing;
     try{
-      const orderedPhotos=[...state.photos,...(state.gif?[state.gif]:[])];
+      const orderedPhotos=[...state.photos,...state.gifs];
       const photos=[];const total=orderedPhotos.filter(p=>!p.id).length;let done=0;
       for(const p of orderedPhotos){
         const frame=p.mime==="image/gif"?{}:{frameX:frameValue(p.frameX),frameY:frameValue(p.frameY),frameZoom:zoomValue(p.frameZoom)};
@@ -550,7 +565,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   for(const f of ["persona","appearance","personality","bio","relations"])initMentionEditor($("editForm").elements[f]);
   $("newCharacter").addEventListener("click",()=>openEditor());
   $("photoInput").addEventListener("change",async e=>{await upload(e.target.files);e.target.value="";});
-  $("gifInput").addEventListener("change",async e=>{await uploadGif(e.target.files[0]);e.target.value="";});
+  $("gifInput").addEventListener("change",async e=>{await uploadGif(e.target.files);e.target.value="";});
   $("coverPreview").addEventListener("pointerdown",startCoverDrag);
   $("coverPreview").addEventListener("pointermove",moveCoverDrag);
   for(const type of ["pointerup","pointercancel","lostpointercapture"])$("coverPreview").addEventListener(type,endCoverDrag);
@@ -565,7 +580,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   $("editDialog").addEventListener("close",()=>{if(!$("editDialog").open){characterDraft?.close();characterDraft=null;}});
   $("editForm").addEventListener("submit",save);$("deleteCharacter").addEventListener("click",remove);
   function editSignature(){
-    return JSON.stringify([fields.map(f=>getMentionValue($("editForm").elements[f])),state.photos.map(p=>[p.id||"new",frameValue(p.frameX),frameValue(p.frameY),zoomValue(p.frameZoom)]),state.gif?.id||(state.gif?"new":null)]);
+    return JSON.stringify([fields.map(f=>getMentionValue($("editForm").elements[f])),state.photos.map(p=>[p.id||"new",frameValue(p.frameX),frameValue(p.frameY),zoomValue(p.frameZoom)]),state.gifs.map(p=>p.id||p.data||"new")]);
   }
   function requestClose(dialog){
     if(!dialog.open||!archivePages.mayClose(dialog.id))return;

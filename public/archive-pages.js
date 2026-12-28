@@ -75,7 +75,8 @@ export function filterCharacterCategory(entries,selection){
   if(colon<0||!category)return {name:"全部人物",entries};
   return {name:value||"未設定"+category[1],entries:entries.filter(c=>categoryValue(c[field])===value)};
 }
-export const characterPersonaPhoto=record=>record.photos?.find(photo=>photo.mime==="image/gif");
+export const characterPersonaPhotos=record=>(record.photos||[]).filter(photo=>photo.mime==="image/gif");
+export const characterPersonaPhoto=record=>characterPersonaPhotos(record)[0];
 const orderRank=value=>Number.isInteger(value)&&value>=0?value:Infinity;
 export function orderCharactersByDimension(entries,dimension){
   if(dimension==="all")return orderCharacters(entries);

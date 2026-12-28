@@ -768,3 +768,5 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .detail-meta>.detail-city{grid-column:2;grid-row:1}
 .detail-meta>.detail-family{grid-column:1;grid-row:2}
 .detail-meta>.detail-faction{grid-column:2;grid-row:2}
+
+.gif-upload[hidden]{display:none}
