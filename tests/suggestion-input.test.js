@@ -115,3 +115,13 @@ test("event location chips use map options and retain custom locations",async()=
   assert.equal(appendMultiValue("京川市・雲麓","臨港市・月灣","\n"),"京川市・雲麓\n臨港市・月灣");
   assert.match(source("archive-pages.js"),/kind==="events"&&key==="location"\)\{\s*attachSuggestedInput\(field,\(\)=>locationSuggestions\(map.directory\(\)\),\{label,multipleSeparator:"\\n"\}/);
 });
+
+test("editable dropdowns share the same placeholder and new faction names use plain text",async()=>{
+  const {SUGGESTION_PLACEHOLDER}=await import("../public/suggestion-input.js");
+  assert.equal(SUGGESTION_PLACEHOLDER,"自行輸入或選擇既有項目");
+  const picker=source("suggestion-input.js"),archive=source("archive-pages.js");
+  assert.match(picker,/field.placeholder=SUGGESTION_PLACEHOLDER/);
+  assert.match(picker,/queryInput.placeholder=SUGGESTION_PLACEHOLDER/);
+  assert.doesNotMatch(archive,/kind==="factions"&&key==="name"/);
+  assert.match(archive,/if\(kind==="industries"&&key==="owner"\)\{\s*attachSuggestedInput/);
+});

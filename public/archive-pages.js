@@ -1,11 +1,11 @@
 import {mountEditorTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261228-editor-text-tabs";
-import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20261228-mobile-picker";
+import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20261228-dropdown-placeholder";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-mobile-picker";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-dropdown-placeholder";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes} from "./scenes.js?v=20261228-scene-edit-right";
+import {initScenes} from "./scenes.js?v=20261228-dropdown-placeholder";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261228-mobile-picker";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261228-dropdown-placeholder";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {compareNames} from "./format.js";
@@ -994,8 +994,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(key==="relatedEvents")field.placeholder="點選右側箭頭加入事件，或每行輸入一個事件名稱";
       if(key==="time")field.placeholder="例如：2026-12-26 23:30 或劇情時間";
       wrapper.append(field);(type==="textarea"?root:basic).append(wrapper);
-      if((kind==="factions"&&key==="name")||(kind==="industries"&&key==="owner")){
-        attachSuggestedInput(field,()=>[...characters().flatMap(c=>[c.faction,c.family]),...(list.factions||[]).map(f=>f.name),...(kind==="industries"?(list.industries||[]).map(i=>i.owner):[])],{label});
+      if(kind==="industries"&&key==="owner"){
+        attachSuggestedInput(field,()=>[...characters().flatMap(c=>[c.faction,c.family]),...(list.factions||[]).map(f=>f.name),...(list.industries||[]).map(i=>i.owner)],{label});
       }else if(kind==="factions"&&key==="type"){
         attachSuggestedInput(field,()=>orderArchiveEntries("factions",list.factions||[]).map(f=>f.type),{label});
       }else if(kind==="factions"&&key==="base"){

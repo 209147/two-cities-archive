@@ -60,6 +60,7 @@ export function removeMultiValue(text,separator,index){
   const end=index===parts.length-1?String(text).length:parts[index+1].start;
   return String(text).slice(0,start)+String(text).slice(end);
 }
+export const SUGGESTION_PLACEHOLDER="自行輸入或選擇既有項目";
 export function attachSuggestedInput(field,getValues,{label,mention=false,multipleSeparator=null,onMultiSelect=null}={}){
   const doc=field.ownerDocument,make=(tag,cls,text)=>{
     const el=doc.createElement(tag);el.className=cls;if(text!==undefined)el.textContent=text;return el;
@@ -73,7 +74,7 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
     parent.classList.remove("block-label");
     parent.before(box);box.append(parent,control);parent.htmlFor=field.id;
   }else field.before(control);
-  field.removeAttribute("list");field.autocomplete="off";
+  field.removeAttribute("list");field.autocomplete="off";field.placeholder=SUGGESTION_PLACEHOLDER;
   toggle.type="button";menu.id="suggestions-"+id;menu.hidden=true;
   menu.setAttribute("role","group");menu.setAttribute("aria-label",label+"選項");
   toggle.setAttribute("aria-label","顯示"+label+"選項");toggle.setAttribute("aria-controls",menu.id);toggle.setAttribute("aria-expanded","false");
@@ -84,7 +85,7 @@ export function attachSuggestedInput(field,getValues,{label,mention=false,multip
   if(multi){
     row.classList.add("suggestion-multiple","suggestion-chip-field");
     chipList=make("div","suggestion-chips");queryInput=make("input","suggestion-chip-input");
-    queryInput.type="text";queryInput.id="suggestion-query-"+id;queryInput.placeholder="輸入或選擇"+label;queryInput.setAttribute("aria-label","搜尋或新增"+label);queryInput.autocomplete="off";
+    queryInput.type="text";queryInput.id="suggestion-query-"+id;queryInput.placeholder=SUGGESTION_PLACEHOLDER;queryInput.setAttribute("aria-label","搜尋或新增"+label);queryInput.autocomplete="off";
     field.hidden=true;field.tabIndex=-1;field.setAttribute("aria-hidden","true");
     if(parent?.tagName==="LABEL")parent.htmlFor=queryInput.id;
     chipList.append(queryInput);row.insertBefore(chipList,keyboard);
