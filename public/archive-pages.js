@@ -348,7 +348,7 @@ function openEmblemPreview(record){
 function emblemTrigger(record,img,cls){
   const trigger=btn("",cls,event=>{event.stopPropagation();openEmblemPreview(record);});
   trigger.setAttribute("aria-label","放大查看"+record.name+"的徽章");
-  trigger.setAttribute("aria-haspopup","dialog");trigger.title="放大查看徽章";trigger.append(img);
+  trigger.setAttribute("aria-haspopup","dialog");trigger.append(img);
   return trigger;
 }
 export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,openProfile,activeProfiles,renderCharacterCard,cancelCharacterOrder,resetCharacterSearch,renderCharacters,onCounts,status,onUnauthorized,compressPhoto}){
