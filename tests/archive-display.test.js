@@ -12,11 +12,13 @@ test("member names reserve three characters without changing their stored text",
   assert.match(css,/\.linked-members>\.character-mention\{[^}]*min-inline-size:3em;[^}]*text-align-last:justify/);
 });
 
-test("character alias is included in the shared form and search fields and shown after the role only when set",async()=>{
+test("character alias is included in the shared form and search fields and shown next to the character name only when set",async()=>{
   const {readFileSync}=await import("node:fs");
   const js=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
   const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
   assert.match(js,/const fields = \["name","role","alias","city"/);
-  assert.match(js,/if\(hasArchiveValue\(c\.alias\)\)info\.append\(el\("p","detail-alias"/);
-  assert.match(html,/name="role"[^>]*>[^]*?name="alias" maxlength="160"/);
+  assert.match(js,/for\(const value of \[c\.alias,c\.age\]\.filter\(hasArchiveValue\)\)title\.append/);
+  const fields=html.match(/<form id="editForm"[^>]*>\s*<div class="form-grid">([^]*?)<\/div>/)?.[1];
+  assert.deepEqual([...fields.matchAll(/name="([^"]+)"/g)].map(m=>m[1]),["name","role","alias","persona","age","city","family","faction"]);
+  assert.match(js,/for\(const f of \["persona","city","family","faction"\]\)/);
 });

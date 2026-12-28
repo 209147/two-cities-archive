@@ -46,7 +46,7 @@ textarea[name="persona"]{height:40px;min-height:40px;line-height:1.4;padding:9px
  body button:disabled{cursor:not-allowed}
 }
 
-.detail-meta .detail-persona{grid-column:1/-1}.detail-meta .detail-persona span{white-space:pre-wrap;overflow-wrap:anywhere}
+.detail-meta .detail-persona span{white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* Keep the controls without a separate header bar or brand area. */
 .topbar{background:none;border:0}.nav{height:auto;min-height:50px;justify-content:flex-end}.hero{padding-top:24px}
@@ -755,7 +755,16 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 /* Keep two-character and three-character member names on the same rhythm. */
 .linked-members>.character-mention{min-inline-size:3em;white-space:nowrap;text-align:justify;text-align-last:justify;text-justify:inter-character}
 
-/* Optional aliases sit immediately beneath the position in the profile. */
-.character-alias-field{grid-column:1/-1}
-.detail-role:has(+.detail-alias){margin-bottom:4px}
-.detail-alias{font-size:13px;color:var(--muted);margin:0 0 17px;overflow-wrap:anywhere}
+/* Character details use matched two-column basic fields and one heading line. */
+#editForm .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#editForm .form-grid label{min-width:0}
+#editForm .form-grid input,#editForm .form-grid textarea{height:44px;min-height:44px;display:block}
+#editForm .form-grid textarea[name="persona"]{line-height:1.55;padding:10px 12px}
+.detail-name{line-height:1.35;overflow-wrap:anywhere}
+.detail-name-extra{font-size:.68em;letter-spacing:.02em;color:var(--muted)}
+.detail-meta{grid-template-columns:repeat(2,minmax(0,1fr))}
+.detail-meta>.detail-field{min-width:0}
+.detail-meta>.detail-persona{grid-column:1;grid-row:1}
+.detail-meta>.detail-city{grid-column:2;grid-row:1}
+.detail-meta>.detail-family{grid-column:1;grid-row:2}
+.detail-meta>.detail-faction{grid-column:2;grid-row:2}

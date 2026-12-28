@@ -316,13 +316,14 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       const b=button("","detail-image-button",()=>openLightbox(c.photos,0)),img=el("img","detail-image");img.alt=c.name;img.src=first;applyFrame(img,c.photos[0]);b.append(img);top.append(b);
     }else top.append(portrait(c));
     const editable=mode()&&state.authorized;
-    info.append(el("h3","detail-name",c.name));
+    const title=el("h3","detail-name",c.name);
+    for(const value of [c.alias,c.age].filter(hasArchiveValue))title.append(el("span","detail-name-extra","．"+value));
+    info.append(title);
     if(showArchiveField(c.role,editable))info.append(el("p","detail-role",c.role||"身分未設定"));
-    if(hasArchiveValue(c.alias))info.append(el("p","detail-alias","別名： "+c.alias));
     const meta=el("div","detail-meta");
-    for(const f of ["city","family","faction","age","persona"]){
+    for(const f of ["persona","city","family","faction"]){
       if(!showArchiveField(c[f],editable))continue;
-      const d=el("div",f==="persona"?"detail-persona":""),value=f==="persona"?richText(c[f]||"未設定"):el("span","",c[f]||"未設定");
+      const d=el("div","detail-field detail-"+f),value=f==="persona"?richText(c[f]||"未設定"):el("span","",c[f]||"未設定");
       d.append(el("small","",labels[f]),value);meta.append(d);
       if((f==="faction"||f==="family")&&c[f])archivePages.lookupFaction(c[f]).then(record=>{
         if(!record||!value.isConnected)return;
