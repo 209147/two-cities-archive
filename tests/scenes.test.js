@@ -148,3 +148,14 @@ test("scene viewer reserves fixed side arrow columns and scrolls sixteen thumbna
   selectSceneThumbnail(strip,15);
   assert.equal(strip.scrollLeft,1283);
 });
+
+test("scene viewer keeps the bottom count hidden while retaining thumbnail selection and navigation",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  const js=readFileSync(new URL("../public/scenes.js",import.meta.url),"utf8");
+  assert.match(html,/class="scene-viewer-pager" hidden aria-hidden="true"/);
+  assert.match(css,/\.scene-viewer-pager\{display:none\}/);
+  assert.match(js,/\$\("sceneViewerCount"\).parentElement.hidden=true/);
+  assert.match(js,/selectSceneThumbnail\(\$\("sceneThumbnails"\),index\)/);
+});

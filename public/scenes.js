@@ -261,7 +261,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     const captionSlot=$("sceneViewerCaptionSlot");if(captionSlot){captionSlot.hidden=!photos.some(photo=>String(photo.caption||"").trim());captionSlot.scrollTop=0;}
     $("sceneViewerTitle").textContent=viewRecord.name;$("sceneViewerLocation").textContent=sceneLocation(viewRecord.location);
     const image=$("sceneViewerImage"),empty=$("sceneViewerEmpty");image.parentElement.hidden=!p;empty.hidden=!!p;
-    $("sceneViewerCount").parentElement.hidden=!p;
+    $("sceneViewerCount").parentElement.hidden=true;
     $("sceneDownload").hidden=!p;
     const controls=$("sceneViewerControls");if(controls)controls.hidden=!p&&!canEdit();
     if(!p){

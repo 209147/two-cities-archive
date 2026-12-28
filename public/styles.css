@@ -487,7 +487,8 @@ body :is(textarea:not([readonly]):not([disabled]),input:not([readonly]):not([dis
 .scene-viewer-image #scenePrev{grid-column:1;grid-row:1}.scene-viewer-image #sceneNext{grid-column:3;grid-row:1}
 @media(max-width:580px){.scene-viewer-image{gap:5px;min-height:120px}}
 .scene-viewer-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.scene-viewer-pager,.scene-viewer-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.scene-viewer-pager{display:none}
+.scene-viewer-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
 .scene-viewer-actions{margin-left:auto}
 .scene-viewer-actions .button{white-space:nowrap}
 .scene-drafts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
