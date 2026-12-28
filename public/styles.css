@@ -856,3 +856,14 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
   .suggestion-chip-field .suggestion-chip-input{flex-basis:110px}
   .archive-select-keyboard{flex:0 0 32px}
 }
+
+/* Long-form fields share one editor area; basic/selection fields stay visible. */
+.editor-text-tabs{margin-top:17px}
+.editor-text-tablist{display:flex;gap:4px;padding:4px;border:1px solid var(--border);border-radius:7px;background:var(--field)}
+.editor-text-tablist button{flex:1 1 0;min-width:0;min-height:38px;padding:5px 3px;border:1px solid transparent;border-radius:5px;color:var(--muted);background:transparent;font-size:13px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.editor-text-tablist button:hover{background:var(--surface2);color:var(--gold2)}
+.editor-text-tablist button[aria-selected=true]{background:#263943;border-color:#82765e;color:var(--gold2);font-weight:650}
+.editor-text-panel{margin-top:10px}
+.editor-text-panel .block-label{margin:0}
+.editor-text-panel textarea{display:block;margin:0;min-height:150px}
+@media(max-width:580px){.editor-text-tablist{gap:3px}.editor-text-tablist button{font-size:12px;min-height:38px;padding-inline:2px}.editor-text-panel textarea{min-height:140px}}

@@ -1,3 +1,4 @@
+import {mountEditorTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261228-editor-text-tabs";
 import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20261228-mobile-picker";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-mobile-picker";
@@ -1016,6 +1017,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       basic.after(branchHost);
       branchEditor=createIndustryBranchEditor({container:branchHost,form:entryForm,branches:industryBranches(record),locations:()=>locationSuggestions(map.directory())});
     }
+    mountEditorTextTabs(entryForm,ARCHIVE_TEXT_TABS[kind]);
     baseline=signature();
     entryDraft=bindTextDraft({form:entryForm,key:draftKey(kind,record?.id||null),
       read:()=>editorValues(kind),

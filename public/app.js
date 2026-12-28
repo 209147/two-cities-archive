@@ -1,3 +1,4 @@
+import {mountEditorTextTabs,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20261228-editor-text-tabs";
 import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
 import {attachSuggestedInput} from "./suggestion-input.js?v=20261228-mobile-picker";
 import {initMusicPlayer} from "./music-player.js?v=20261228-play-ripple";
@@ -12,7 +13,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261228-scene-edit-right";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261228-editor-text-tabs";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -398,12 +399,12 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     $("prevPhoto").disabled=$("nextPhoto").disabled=state.lightbox.length<2;
     selectLightboxThumbnail();
   }
-  let characterDraft=null;
+  let characterDraft=null,characterTextTabs;
   function openEditor(c=null){
     if(!state.authorized||!mode())return;
     characterDraft?.close();characterDraft=null;
     state.editing=c?.id||null;state.photos=(c?.photos||[]).filter(p=>p.mime!=="image/gif").map(p=>({id:p.id,url:p.url,mime:p.mime||"image/webp",frameX:frameValue(p.frameX),frameY:frameValue(p.frameY),frameZoom:zoomValue(p.frameZoom)}));state.gifs=characterPersonaPhotos(c||{}).map(p=>({...p}));state.saving=false;
-    $("editTitle").textContent=c?"編輯人物":"新增人物";
+    $("editTitle").textContent=c?"編輯人物":"新增人物";characterTextTabs?.reset();
     for(const f of fields)setMentionValue($("editForm").elements[f],c?.[f]||"");
     $("deleteCharacter").hidden=!c;$("photoInput").value="";$("gifInput").value="";formStatus();renderPhotos();renderGif();state.editBaseline=editSignature();
     characterDraft=bindTextDraft({form:$("editForm"),key:draftKey("characters",c?.id||null),
@@ -597,6 +598,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     catch(e){status(e.message,true);}finally{b.disabled=false;}
   });
   for(const f of ["persona","appearance","personality","bio","relations"])initMentionEditor($("editForm").elements[f]);
+  characterTextTabs=mountEditorTextTabs($("editForm"),CHARACTER_TEXT_TABS);
   $("newCharacter").addEventListener("click",()=>openEditor());
   $("photoInput").addEventListener("change",async e=>{await upload(e.target.files);e.target.value="";});
   $("gifInput").addEventListener("change",async e=>{await uploadGif(e.target.files);e.target.value="";});

@@ -1,0 +1,41 @@
+// Keep all long-text fields mounted in the same form so drafts, mentions and
+// the existing save flow continue to read every value, including inactive tabs.
+export const CHARACTER_TEXT_TABS=[["appearance","人物外貌"],["personality","人物個性"],["bio","人物經歷"],["relations","人物關係"]];
+export const ARCHIVE_TEXT_TABS={
+  factions:[["intro","勢力介紹"],["history","勢力經歷"],["structure","勢力架構"],["outposts","勢力據點"]],
+  events:[["background","事件背景"],["details","詳細內容"],["otherRelated","其他相關"]]
+};
+let sequence=0;
+export function mountEditorTextTabs(form,definitions){
+  const entries=(definitions||[]).map(([name,label])=>{
+    const field=form.elements[name],wrapper=field?.closest("label");
+    return {name,label,field,wrapper};
+  }).filter(entry=>entry.field&&entry.wrapper);
+  if(entries.length<2)return {reset(){}};
+  const doc=form.ownerDocument,id="editor-text-"+(++sequence),section=doc.createElement("section"),tabs=doc.createElement("div");
+  section.className="editor-text-tabs";tabs.className="editor-text-tablist";tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","文字內容分頁");
+  entries[0].wrapper.before(section);section.append(tabs);
+  let selected=0;
+  const buttons=[],panels=[];
+  function select(index){
+    selected=(index+entries.length)%entries.length;
+    buttons.forEach((button,i)=>{button.setAttribute("aria-selected",String(i===selected));button.tabIndex=i===selected?0:-1;panels[i].hidden=i!==selected;});
+  }
+  entries.forEach(({name,label,field,wrapper},i)=>{
+    const button=doc.createElement("button"),panel=doc.createElement("div");
+    button.type="button";button.textContent=label;button.id=id+"-tab-"+name;button.setAttribute("role","tab");button.setAttribute("aria-controls",id+"-panel-"+name);
+    panel.id=id+"-panel-"+name;panel.className="editor-text-panel";panel.setAttribute("role","tabpanel");panel.setAttribute("aria-labelledby",button.id);
+    field.setAttribute("aria-label",label);field.rows=Math.max(6,field.rows);
+    // The visible tab is the heading; retain the field's accessible label.
+    for(const child of [...wrapper.childNodes])if(child.nodeType===3)child.remove();
+    panel.append(wrapper);tabs.append(button);section.append(panel);buttons.push(button);panels.push(panel);
+    button.addEventListener("click",()=>select(i));
+    button.addEventListener("keydown",e=>{
+      const next=e.key==="ArrowRight"?selected+1:e.key==="ArrowLeft"?selected-1:e.key==="Home"?0:e.key==="End"?entries.length-1:null;
+      if(next===null||e.isComposing)return;
+      e.preventDefault();e.stopPropagation();select(next);buttons[selected].focus({preventScroll:true});
+    });
+  });
+  select(0);
+  return {reset:()=>select(0)};
+}
