@@ -86,3 +86,12 @@ test("new industry editor stages photos inline and includes them in the single s
   assert.match(source,/readScenePhotoFiles\(files,drafts,compressPhoto,errors\)/);
   assert.match(source,/body\.sceneDraft=\{scene:/);
 });
+test("neutral industry affiliation is inherited without requiring a faction record and appears in the scene picker",async()=>{
+  const {industrySceneAffiliation}=await import("../public/archive-pages.js");
+  const {sceneAffiliationOptions}=await import("../public/scenes.js");
+  assert.equal(industrySceneAffiliation([]," 中立 "),"中立");
+  assert.equal(industrySceneAffiliation([{name:"盛方會"}],"盛方集團"),"盛方會");
+  assert.equal(industrySceneAffiliation([],"未知集團"),"");
+  assert.deepEqual(sceneAffiliationOptions([]),["中立"]);
+  assert.deepEqual(sceneAffiliationOptions(["世鼎會","中立"]),["世鼎會","中立"]);
+});
