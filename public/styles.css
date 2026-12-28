@@ -751,3 +751,6 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .map-search-results[hidden]{display:none}
 .map-search-results p{margin:0}
 @media(prefers-reduced-motion:reduce){.title-line .search-panel:not([hidden]){animation:none}}
+
+/* Keep two-character and three-character member names on the same rhythm. */
+.linked-members>.character-mention{min-inline-size:3em;white-space:nowrap;text-align:justify;text-align-last:justify;text-justify:inter-character}
