@@ -274,6 +274,11 @@ export function factionEmblemUrl(record){
   const url=record?.emblemUrl;
   return typeof url==="string"&&/^\/api\/faction-emblems\/[0-9a-f-]{36}$/i.test(url)?url:null;
 }
+export function archiveMentionTarget(kind,record){
+  return {id:record.id,name:kind==="events"?record.title:record.name,
+    kind:({factions:"faction",industries:"industry",events:"event"})[kind],
+    ...(kind==="factions"?{emblemUrl:factionEmblemUrl(record)}:{})};
+}
 function emblemImage(record,cls){
   const url=factionEmblemUrl(record);if(!url)return null;
   const img=node("img",cls);img.src=url;img.alt="";img.loading="lazy";img.draggable=false;
@@ -285,7 +290,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   let active="characters",editing=null,editingKind=null,busy=false,baseline="",commentBusy=false,commentField=null,detailGeneration=0,orderBusy=false,expanded=null;
   const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:kind==="industries"?INDUSTRY_FIELDS:EVENT_FIELDS;
   const nameOf=(kind,record)=>kind==="events"?record.title:record.name;
-  const targets=()=>[...characters(),...["factions","industries","events"].flatMap(kind=>(list[kind]||[]).map(record=>({id:record.id,name:nameOf(kind,record),kind:({factions:"faction",industries:"industry",events:"event"})[kind]})))];
+  const targets=()=>[...characters(),...["factions","industries","events"].flatMap(kind=>(list[kind]||[]).map(record=>archiveMentionTarget(kind,record)))];
   const display=value=>decodeMentions(value||"",targets()).text;
   const profileRecords=new WeakMap(),profileComments=new WeakMap();
   const commentsDialog=$("eventCommentsDialog");let commentPopup=null;

@@ -10,7 +10,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos} from "./archive-pages.js?v=20261228-single-map-detail";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261228-mention-emblems";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -272,8 +272,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     options.forEach((c,i)=>{
       const b=button("","mention-option",()=>selectMention(editor,c));
       b.id=editor.menu.id+"-"+i;b.setAttribute("role","option");b.setAttribute("aria-selected",String(i===0));b.tabIndex=-1;
-      const avatar=el("span","mention-avatar"),url=safePhotoUrl(c.photos?.[0]?.url);
-      if(url){const img=el("img");img.src=url;img.alt="";img.addEventListener("error",()=>{img.remove();avatar.textContent=c.name.slice(0,1);});avatar.append(img);}
+      const emblem=c.kind==="faction",avatar=el("span","mention-avatar"),url=emblem?factionEmblemUrl(c):safePhotoUrl(c.photos?.[0]?.url);
+      if(url){const img=el("img");img.src=url;img.alt="";if(emblem)avatar.classList.add("mention-emblem");img.addEventListener("error",()=>{img.remove();avatar.classList.remove("mention-emblem");avatar.textContent=c.name.slice(0,1);},{once:true});avatar.append(img);}
       else avatar.textContent=c.name.slice(0,1);
       b.append(avatar,el("span","mention-name",c.name));
       b.append(el("span","mention-role",mentionLabel(c.kind)+(c.role?" · "+c.role:"")));

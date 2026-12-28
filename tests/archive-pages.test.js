@@ -355,3 +355,19 @@ test("faction regions follow map city order, duplicate multi-city records once e
   assert.equal(grouped.flatMap(g=>g.entries).filter(e=>e.id==="a").length,2);
   assert.equal(records.length,6);
 });
+
+test("faction mention options carry their current emblem URLs while other target kinds remain unchanged",async()=>{
+  const {archiveMentionTarget}=await import("../public/archive-pages.js");
+  const url="/api/faction-emblems/12345678-1234-1234-1234-123456789abc",base={id:"f",name:"盛方會"};
+  assert.deepEqual(archiveMentionTarget("factions",{...base,emblemUrl:url}),{...base,kind:"faction",emblemUrl:url});
+  assert.deepEqual(archiveMentionTarget("factions",base),{...base,kind:"faction",emblemUrl:null});
+  assert.deepEqual(archiveMentionTarget("factions",{...base,emblemUrl:"https://invalid.example/logo.png"}),{...base,kind:"faction",emblemUrl:null});
+  assert.deepEqual(archiveMentionTarget("industries",{...base,emblemUrl:url}),{...base,kind:"industry"});
+  assert.deepEqual(archiveMentionTarget("events",{id:"e",title:"事件"}),{id:"e",name:"事件",kind:"event"});
+  const {readFileSync}=await import("node:fs");
+  const js=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(js,/url=emblem\?factionEmblemUrl\(c\):safePhotoUrl\(c.photos\?\.\[0\]\?\.url\)/);
+  assert.match(js,/avatar.classList.remove\("mention-emblem"\);avatar.textContent=c.name.slice\(0,1\)/);
+  assert.match(css,/\.mention-avatar\.mention-emblem img\{object-fit:contain/);
+});
