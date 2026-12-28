@@ -829,8 +829,8 @@ test("scene introductions inherit live linked industry type until a custom intro
 });
 
 
-test("city creation atomically saves all named districts with editor authorization and no city introduction",async()=>{
-  const env=makeEnv(),body={name:"新測試市",regions:[{name:"北區",intro:"北區介紹",details:"北區地標"},{name:"南區",intro:"南區介紹",details:"南區地標"}]};
+test("city creation atomically saves all named districts with editor authorization and city introduction",async()=>{
+  const env=makeEnv(),body={name:"新測試市",intro:"城市介紹",details:"城市地標",regions:[{name:"北區",intro:"北區介紹",details:"北區地標"},{name:"南區",intro:"南區介紹",details:"南區地標"}]};
   assert.equal((await call(env,"/api/map-cities","POST",body)).status,401);
   const login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
   assert.equal((await call(env,"/api/map-cities","POST",{name:"重複測試市",regions:[{name:"北區"},{name:"北區"}]},cookie)).status,400);
@@ -838,7 +838,7 @@ test("city creation atomically saves all named districts with editor authorizati
   const response=await call(env,"/api/map-cities","POST",body,cookie);
   assert.equal(response.status,201);
   const {places}=await response.json();assert.equal(places.length,3);
-  assert.deepEqual(places[0],{name:body.name,city:"",type:"",intro:"",details:"",saved:true});
+  assert.deepEqual(places[0],{name:body.name,city:"",type:"",intro:body.intro,details:body.details,saved:true});
   const records=(await (await call(env,"/api/map-places")).json()).places;
   assert.equal(records.length,3);
   assert.equal(records.find(p=>p.name==="北區"&&p.city===body.name).intro,"北區介紹");
@@ -846,4 +846,30 @@ test("city creation atomically saves all named districts with editor authorizati
   assert.equal((await call(env,"/api/map-cities","POST",{...body,regions:[{name:"西區"}]},cookie)).status,409);
   assert.equal((await call(env,"/api/map-cities","POST",{name:"京川市",regions:[]},cookie)).status,409);
   assert.equal((await (await call(env,"/api/map-places")).json()).places.length,3);
+});
+
+test("city delete is authorized, removes map data and districts, preserves people, and supports recreating the name",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const name="測試港市";
+  assert.equal((await call(env,"/api/map-cities","POST",{name,intro:"介紹",regions:[{name:"北區"}]},cookie)).status,201);
+  assert.equal((await call(env,"/api/characters","POST",{character:{...person,city:name},photos:[]},cookie)).status,201);
+  assert.equal((await call(env,"/api/map-cities","DELETE",{name})).status,401);
+  assert.equal((await call(env,"/api/map-cities","DELETE",{name},cookie)).status,200);
+  const read=async()=>await (await call(env,"/api/map-places")).json();
+  const after=await read();assert.ok(after.hiddenCities.includes(name));assert.ok(!after.places.some(p=>p.city===name||p.name===name));
+  assert.equal((await (await call(env,"/api/characters")).json()).characters[0].city,name);
+  assert.equal((await call(env,"/api/map-cities","POST",{name,regions:[]},cookie)).status,201);
+  assert.ok(!(await read()).hiddenCities.includes(name));
+});
+
+test("renaming a custom city moves its districts and preserves the edited introduction",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const oldName="原城市",name="新城市";
+  assert.equal((await call(env,"/api/map-cities","POST",{name:oldName,regions:[{name:"北區",intro:"區域內容"}]},cookie)).status,201);
+  assert.equal((await call(env,"/api/map-cities","PUT",{oldName,name,intro:"新介紹",details:"地標"},cookie)).status,200);
+  const after=await (await call(env,"/api/map-places")).json();
+  assert.ok(after.hiddenCities.includes(oldName));
+  assert.equal(after.places.find(p=>p.name===name).intro,"新介紹");
+  assert.equal(after.places.find(p=>p.city===name&&p.name==="北區").intro,"區域內容");
+  assert.ok(!after.places.some(p=>p.name===oldName||p.city===oldName));
 });

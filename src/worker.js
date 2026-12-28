@@ -300,6 +300,7 @@ async function ensureArchive(env){
     city TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL,
     updated_at TEXT NOT NULL, PRIMARY KEY(city,name)
   )`).run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS map_city_hidden (name TEXT PRIMARY KEY)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS industry_region_orders (id INTEGER PRIMARY KEY CHECK(id=1), baseline TEXT NOT NULL, groups TEXT NOT NULL DEFAULT '[]')").run();
   await env.DB.prepare("INSERT OR IGNORE INTO industry_region_orders(id,baseline) SELECT 1,json_group_array(id) FROM (SELECT id FROM industry_entries WHERE json_type(data,'$.directoryOrder')='integer' ORDER BY json_extract(data,'$.directoryOrder'),id)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS faction_region_orders (id INTEGER PRIMARY KEY CHECK(id=1), baseline TEXT NOT NULL, groups TEXT NOT NULL DEFAULT '[]')").run();
@@ -457,7 +458,8 @@ async function addComment(req,env,id){
 async function listMapPlaces(env){
   await ensureArchive(env);
   const rows=(await env.DB.prepare("SELECT city,name,data FROM map_places ORDER BY city,name").all()).results||[];
-  return json({places:rows.map(row=>({...JSON.parse(row.data),city:row.city,name:row.name,saved:true}))});
+  const hidden=(await env.DB.prepare("SELECT name FROM map_city_hidden ORDER BY name").all()).results||[];
+  return json({places:rows.map(row=>({...JSON.parse(row.data),city:row.city,name:row.name,saved:true})),hiddenCities:hidden.map(row=>row.name)});
 }
 async function writeMapPlace(req,env,remove=false){
   await ensureArchive(env);
@@ -482,8 +484,8 @@ async function createMapCity(req,env){
   if(!input||typeof input!=="object"||Array.isArray(input)||!Array.isArray(input.regions)||input.regions.length>30)fail(400,"城市資料格式不正確。");
   const city=archiveText(input.name,120);
   if(!city||city==="海外"||/[\r\n]/.test(city))fail(400,"城市名稱不正確。");
-  if(["京川市","臨港市","青陵市"].includes(city)||await env.DB.prepare("SELECT 1 FROM map_places WHERE (city='' AND name=?) OR city=? LIMIT 1").bind(city,city).first()||await env.DB.prepare("SELECT 1 FROM characters WHERE trim(city)=? LIMIT 1").bind(city).first())fail(409,"已有相同城市，請從該城市新增區域。");
-  const names=new Set(),records=[{name:city,city:"",type:"",intro:"",details:"",saved:true}];
+  if(await mapCityExists(env,city))fail(409,"已有相同城市，請從該城市新增區域。");
+  const names=new Set(),records=[{name:city,city:"",type:"",intro:archiveText(input.intro,16000),details:archiveText(input.details,16000),saved:true}];
   for(const row of input.regions){
     if(!row||typeof row!=="object"||Array.isArray(row))fail(400,"區域資料格式不正確。");
     const name=archiveText(row.name,120),intro=archiveText(row.intro,16000),details=archiveText(row.details,16000);
@@ -491,8 +493,39 @@ async function createMapCity(req,env){
     names.add(name);records.push({name,city,type:"",intro,details,saved:true});
   }
   const now=new Date().toISOString();
-  await env.DB.batch(records.map(({name,city,type,intro,details})=>env.DB.prepare("INSERT INTO map_places(city,name,data,updated_at) VALUES(?,?,?,?)").bind(city,name,JSON.stringify({type,intro,details}),now)));
+  await env.DB.batch([...records.map(({name,city,type,intro,details})=>env.DB.prepare("INSERT INTO map_places(city,name,data,updated_at) VALUES(?,?,?,?)").bind(city,name,JSON.stringify({type,intro,details}),now)),env.DB.prepare("DELETE FROM map_city_hidden WHERE name=?").bind(city)]);
   return json({places:records},201);
+}
+const BUILTIN_MAP_CITIES=["京川市","臨港市","青陵市"];
+async function mapCityExists(env,city){
+  if(await env.DB.prepare("SELECT name FROM map_city_hidden WHERE name=?").bind(city).first())return false;
+  return BUILTIN_MAP_CITIES.includes(city)||!!(await env.DB.prepare("SELECT 1 FROM map_places WHERE (city='' AND name=?) OR city=? LIMIT 1").bind(city,city).first()||await env.DB.prepare("SELECT 1 FROM characters WHERE trim(city)=? LIMIT 1").bind(city).first());
+}
+async function changeMapCity(req,env,remove){
+  await ensureArchive(env);await ensureMapArt(env);
+  const input=await parseJson(req);
+  if(!input||typeof input!=="object"||Array.isArray(input))fail(400,"城市資料格式不正確。");
+  const name=archiveText(input.name,120),oldName=remove?name:archiveText(input.oldName,120);
+  if(!name||!oldName||[name,oldName].includes("海外")||/[\r\n]/.test(name+oldName))fail(400,"城市名稱不正確。");
+  if(!await mapCityExists(env,oldName))fail(404,"找不到此城市。");
+  const db=env.DB;
+  if(remove){
+    // A tombstone also prevents a built-in or character-derived city from reappearing.
+    await db.batch([db.prepare("DELETE FROM map_places WHERE (city='' AND name=?) OR city=?").bind(name,name),db.prepare("DELETE FROM map_art WHERE city=?").bind(name),db.prepare("INSERT OR IGNORE INTO map_city_hidden(name) VALUES(?)").bind(name)]);
+  }else{
+    if(name===oldName||BUILTIN_MAP_CITIES.includes(oldName)||BUILTIN_MAP_CITIES.includes(name))fail(400,"內建地圖城市名稱不可變更。");
+    if(await mapCityExists(env,name))fail(409,"已有相同城市。");
+    const data={type:archiveText(input.type,120),intro:archiveText(input.intro,16000),details:archiveText(input.details,16000)},now=new Date().toISOString();
+    await db.batch([
+      db.prepare("DELETE FROM map_places WHERE city='' AND name=?").bind(oldName),
+      db.prepare("UPDATE map_places SET city=?,updated_at=? WHERE city=?").bind(name,now,oldName),
+      db.prepare("INSERT INTO map_places(city,name,data,updated_at) VALUES('',?,?,?)").bind(name,JSON.stringify(data),now),
+      db.prepare("UPDATE map_art SET city=? WHERE city=?").bind(name,oldName),
+      db.prepare("INSERT OR IGNORE INTO map_city_hidden(name) VALUES(?)").bind(oldName),
+      db.prepare("DELETE FROM map_city_hidden WHERE name=?").bind(name)
+    ]);
+  }
+  return json({ok:true});
 }
 const mapArtReady=new WeakSet();
 async function ensureMapArt(env){
@@ -780,6 +813,7 @@ async function api(req,env,path){
   if(path==="/api/map-art"&&["POST","DELETE"].includes(method))return writeMapArt(req,env,method==="DELETE");
   if(path==="/api/map-places"&&["POST","DELETE"].includes(method))return writeMapPlace(req,env,method==="DELETE");
   if(path==="/api/map-cities"&&method==="POST")return createMapCity(req,env);
+  if(path==="/api/map-cities"&&["PUT","DELETE"].includes(method))return changeMapCity(req,env,method==="DELETE");
   if(commentPath&&!commentPath[2]&&method==="GET")return listComments(env,commentPath[1]);
   const orderPath=path.match(/^\/api\/(factions|industries|events)\/order$/);
   if(orderPath&&method==="POST")return saveArchiveOrder(req,env,orderPath[1]);

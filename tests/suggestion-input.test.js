@@ -142,3 +142,10 @@ test("multi-picker restores scroll position and keeps the chosen option anchored
   assert.match(picker,/custom.addEventListener\("click",\(\)=>\{const position=captureSuggestionScroll/);
   assert.match(picker,/if\(!menu.hidden\)render\(position\)/);
 });
+
+test("chip removal control keeps a centered cross with theme-matched hover",()=>{
+  const css=source("styles.css");
+  assert.match(css,/\.suggestion-chip-remove\{[^}]*display:inline-grid;place-items:center/);
+  assert.match(css,/\.suggestion-chip-remove::before,\.suggestion-chip-remove::after\{[^}]*inset:0;margin:auto/);
+  assert.match(css,/\.suggestion-chip-remove:hover,\.suggestion-chip-remove:focus-visible\{background:#514b3b;color:var\(--gold2\)/);
+});

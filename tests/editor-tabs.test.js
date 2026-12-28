@@ -44,3 +44,9 @@ for(const [kind,definitions] of Object.entries({characters:CHARACTER_TEXT_TABS,.
 test("short forms remain unchanged",()=>{
   const form=fixture([]);mountEditorTextTabs(form,undefined).reset();assert.equal(form.childNodes.length,1);
 });
+
+test("all shared tabbed text editors use the enlarged height",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(css,/\.editor-text-panel textarea\{[^}]*height:800px;min-height:300px/);
+});
