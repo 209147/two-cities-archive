@@ -73,7 +73,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
     $("musicTitle").textContent=current?.title||(loading?"正在載入音樂…":"尚無音樂");
     const on=playing();player.classList.toggle("is-playing",on);
     $("musicToggle").setAttribute("aria-label",on?"背景音樂播放中，展開播放器":"展開音樂播放器");
-    $("musicPlay").textContent=on?"Ⅱ":"▶";$("musicPlay").setAttribute("aria-label",on?"暫停":"播放");
+    $("musicPlay").setAttribute("aria-label",on?"暫停":"播放");
     for(const id of ["musicPlay","musicPrev","musicNext","musicShuffle","musicRepeat"])$(id).disabled=!tracks.length;
     $("musicShuffle").setAttribute("aria-pressed",String(prefs.shuffle));
     $("musicRepeat").setAttribute("aria-label","重複循環");
