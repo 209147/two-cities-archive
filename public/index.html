@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#101a21">
 <title>雙城之下｜世界圖鑑</title>
 <link rel="stylesheet" href="./styles.css?v=20261228-uniform-group-buttons">
-<script type="module" src="./app.js?v=20261228-uniform-group-buttons"></script>
+<script type="module" src="./app.js?v=20261228-faction-regions"></script>
 </head>
 <body spellcheck="false">
 <main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
@@ -69,6 +69,7 @@
 <section id="recordPanel" role="tabpanel" aria-labelledby="tabFactions" hidden>
 <div class="section-heading archive-section-heading"><div class="heading-title"><h2 id="recordHeading">勢力名錄</h2><p id="recordCount" aria-live="polite"></p></div>
 <div class="record-controls"><input id="recordSearch" type="search" spellcheck="false" aria-label="搜尋紀錄" placeholder="搜尋名稱或關鍵字"><label id="timelineOrderControl" class="group" hidden>排序 <select id="timelineOrder"><option value="asc">時間正序</option><option value="desc">時間倒序</option></select></label></div></div>
+<div id="factionGrouping" class="archive-group-switch" role="group" aria-label="勢力分類" hidden><button type="button" data-faction-group="category" aria-pressed="true">類別</button><button type="button" data-faction-group="region" aria-pressed="false">地區</button></div>
 <div id="industryGrouping" class="archive-group-switch" role="group" aria-label="產業分類" hidden><button type="button" data-industry-group="owner" aria-pressed="true">勢力</button><button type="button" data-industry-group="region" aria-pressed="false">地區</button></div>
 <div id="recordList" aria-live="polite"></div>
 </section>

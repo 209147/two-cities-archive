@@ -766,3 +766,19 @@ test("twelve regular pictures plus two persona GIFs are accepted, without raisin
   assert.equal(entry.photos.length,14);assert.deepEqual(entry.photos.slice(-2).map(p=>p.mime),["image/gif","image/gif"]);
   assert.equal((await call(env,"/api/characters","POST",{character:{...person,id},photos:[...entry.photos.slice(0,12).map(p=>({id:p.id})),regular[12],{id:entry.photos[12].id}]},cookie)).status,400);
 });
+
+test("faction city-specific directory order is independent of category order and other cities",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const create=async(name)=>(await (await call(env,"/api/factions","POST",{name,type:"地下勢力",base:"京川市、臨港市"},cookie)).json()).id;
+  const a=await create("甲會"),b=await create("乙會");
+  const k=JSON.stringify(["京川市",""]),l=JSON.stringify(["臨港市",""]);
+  const groups=[{key:k,ids:[a,b]},{key:l,ids:[b,a]}];
+  assert.equal((await call(env,"/api/factions/order","POST",{dimension:"region",groups})).status,401);
+  assert.equal((await call(env,"/api/factions/order","POST",{dimension:"region",groups},cookie)).status,200);
+  assert.equal((await call(env,"/api/factions/order","POST",{ids:[b,a]},cookie)).status,200);
+  const records=(await (await call(env,"/api/factions")).json()).entries;
+  assert.equal(records.find(e=>e.id===a).directoryOrder,1);
+  assert.deepEqual(records.find(e=>e.id===a).regionOrders,{[k]:0,[l]:1});
+  assert.deepEqual(records.find(e=>e.id===b).regionOrders,{[k]:1,[l]:0});
+  assert.equal((await call(env,"/api/factions/order","POST",{dimension:"region",groups:[{key:k,ids:[a]}]},cookie)).status,409);
+});

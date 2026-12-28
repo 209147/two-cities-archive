@@ -333,3 +333,25 @@ test("all directory grouping controls share the same fixed cell dimensions and m
   assert.match(css,/--group-button-width:min\(84px,calc\(\(100vw - 48px\)\/5\)\)/);
   assert.doesNotMatch(css,/\.scene-grouping button\s*\{|#characterGrouping button\s*\{/);
 });
+
+test("faction regions follow map city order, duplicate multi-city records once each and expand 雙城",async()=>{
+  const {factionRegionGroups}=await import("../public/archive-pages.js");
+  const {mapDirectory}=await import("../public/map-places.js");
+  const key=city=>JSON.stringify([city,""]);
+  const records=[
+    {id:"a",name:"甲",base:"京川市・青陵市",regionOrders:{[key("京川市")]:1}},
+    {id:"b",name:"乙",base:"雙城",regionOrders:{[key("京川市")]:0}},
+    {id:"c",name:"丙",base:"臨港市、臨港市"},
+    {id:"d",name:"丁",base:"海外"},
+    {id:"e",name:"戊",base:"蘭洲市"},
+    {id:"f",name:"己",base:""},
+  ];
+  const grouped=factionRegionGroups(records,mapDirectory([{name:"蘭洲市",city:""}]));
+  assert.deepEqual(grouped.map(g=>g.name),["京川市","臨港市","青陵市","蘭洲市","海外","未分類"]);
+  assert.deepEqual(grouped[0].entries.map(e=>e.id),["b","a"]);
+  assert.deepEqual(new Set(grouped[1].entries.map(e=>e.id)),new Set(["b","c"]));
+  assert.equal(grouped[1].entries.length,2);
+  assert.deepEqual(grouped[2].entries.map(e=>e.id),["a"]);
+  assert.equal(grouped.flatMap(g=>g.entries).filter(e=>e.id==="a").length,2);
+  assert.equal(records.length,6);
+});

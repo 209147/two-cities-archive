@@ -175,6 +175,24 @@ export function factionFamilyGroups(entries){
   }
   return groups;
 }
+// Regional faction groups are city-level only. A shared faction appears once in each city.
+export function factionRegionGroups(entries,places,format=value=>value){
+  const cities=[...mapCityOptions(places),{name:"海外",city:""}],matched=new Set(),groups=[];
+  const baseline=entry=>orderRank(entry.regionBaseline===undefined?entry.directoryOrder:entry.regionBaseline);
+  const sorted=(records,key)=>[...records].sort((a,b)=>orderRank(a.regionOrders?.[key])-orderRank(b.regionOrders?.[key])||baseline(a)-baseline(b)||compareNames(a.name,b.name));
+  for(const city of cities){
+    const key=JSON.stringify([city.name,""]);
+    const records=entries.filter(entry=>{
+      const base=format(entry.base||"");
+      return (base.includes("雙城")&&["京川市","臨港市"].includes(city.name))||
+        mapBusinessRelations(city,places,{factions:[{base}]}).factions.length>0;
+    });
+    if(records.length){groups.push({key,name:city.name,entries:sorted(records,key)});records.forEach(record=>matched.add(record));}
+  }
+  const unmatched=entries.filter(entry=>!matched.has(entry));
+  if(unmatched.length){const key=JSON.stringify(["",""]);groups.push({key,name:"未分類",entries:sorted(unmatched,key)});}
+  return groups;
+}
 export function archiveCategoryGroups(kind,entries,selection,format=value=>value){
   const sorted=orderArchiveEntries(kind,entries);
   if(kind==="factions"){
@@ -262,7 +280,7 @@ function emblemImage(record,cls){
   img.addEventListener("error",()=>{img.parentElement?.classList.remove("with-faction-emblem");img.remove();},{once:true});return img;
 }
 export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,openProfile,activeProfiles,renderCharacterCard,cancelCharacterOrder,resetCharacterSearch,renderCharacters,onCounts,status,onUnauthorized,compressPhoto}){
-  const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={industries:"owner"};
+  const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={industries:"owner",factions:"category"};
   const collapsedIndustryGroups=new Set(),searchCollapsedIndustryGroups=new Set(),collapsedFactionGroups=new Set(),searchCollapsedFactionGroups=new Set();let lastIndustryQuery="",lastFactionQuery="";
   let active="characters",editing=null,editingKind=null,busy=false,baseline="",commentBusy=false,commentField=null,detailGeneration=0,orderBusy=false,expanded=null;
   const fieldsFor=kind=>kind==="factions"?FACTION_FIELDS:kind==="industries"?INDUSTRY_FIELDS:EVENT_FIELDS;
@@ -279,7 +297,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     return text;
   }
   const tabs=[...document.querySelectorAll("[data-tab]")],entryForm=$("entryForm"),entryDialog=$("entryEditor");
-  const industryGrouping=$("industryGrouping"),industryTransition=createGroupTransition($("recordList"));
+  const industryGrouping=$("industryGrouping"),factionGrouping=$("factionGrouping"),industryTransition=createGroupTransition($("recordList")),factionTransition=createGroupTransition($("recordList"));
   const recordSearch=$("recordSearch"),recordControls=recordSearch.parentElement,recordHeading=$("recordHeading");
   const titleLine=node("div","title-line"),searchButton=btn("","button search-toggle",()=>setEventSearchOpen(eventSearchPanel.hidden));
   const eventSearchPanel=node("div","search-panel"),searchRow=node("div","search-row"),searchBox=node("div","search");
@@ -305,9 +323,16 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(selection===categorySelections.industries){industryTransition.cancel();return;}
     industryTransition.run(()=>{categorySelections.industries=selection;render();});
   });
+  factionGrouping.addEventListener("click",event=>{
+    const button=event.target.closest("[data-faction-group]");
+    if(!button)return;
+    const selection=button.dataset.factionGroup;
+    if(selection===categorySelections.factions){factionTransition.cancel();return;}
+    factionTransition.run(()=>{categorySelections.factions=selection;render();});
+  });
   function categoryPanel(root,name,count,first,{collapse}={}){
     const panel=node("section","group-panel archive-category-panel"),heading=node(collapse?"button":"div","group-title"+(collapse?" industry-group-heading":"")),left=node("span","",name),right=node("div","group-title-actions");
-    if(count>0)left.append(document.createTextNode(" "),node("small","",count+" 筆"+(active==="factions"?name:ITEM_NAMES[active])));
+    if(count>0)left.append(document.createTextNode(" "),node("small","",count+" 筆"+(active==="factions"&&categorySelections.factions==="category"?name:ITEM_NAMES[active])));
     if(collapse){
       heading.type="button";
       heading.id=collapse.id+"-toggle";
@@ -344,7 +369,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   function resetPageState(){
     if(active==="characters"){cancelCharacterOrder?.();resetCharacterSearch?.();}
     else if(directoryDrafts[active]){directoryDrafts[active].remove();delete directoryDrafts[active];}
-    clearExpanded();if(active==="industries"){industryTransition.cancel();categorySelections.industries="owner";collapsedIndustryGroups.clear();searchCollapsedIndustryGroups.clear();}if(active==="factions"){collapsedFactionGroups.clear();searchCollapsedFactionGroups.clear();}$("recordSearch").value="";
+    clearExpanded();if(active==="industries"){industryTransition.cancel();categorySelections.industries="owner";collapsedIndustryGroups.clear();searchCollapsedIndustryGroups.clear();}if(active==="factions"){factionTransition.cancel();categorySelections.factions="category";collapsedFactionGroups.clear();searchCollapsedFactionGroups.clear();}$("recordSearch").value="";
     setEventSearchOpen(false,false);syncSearchIndicator();
   }
   function leaveForWelcome(){
@@ -481,7 +506,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       };
       if(groups)groups.forEach((group,index)=>{
         const section=node("section","group-panel archive-category-panel"),grid=node("div",kind==="characters"?"cards order-card-grid":"faction-grid order-card-grid"),title=node("span","",group.name);
-        title.append(document.createTextNode(" "),node("small","",group.entries.length+(kind==="characters"?" 位人物":" 筆"+(kind==="factions"?group.name:"產業"))));
+        title.append(document.createTextNode(" "),node("small","",group.entries.length+(kind==="characters"?" 位人物":" 筆"+(kind==="factions"?(categorySelections.factions==="region"?"勢力":group.name):"產業"))));
         const toggle=btn("","group-title industry-group-heading",()=>{
           if(closedGroups.has(index))closedGroups.delete(index);else closedGroups.add(index);
           if(selectedId&&groupIds.get(selectedId)===index){selectedId=null;grid.querySelectorAll("[aria-pressed=true]").forEach(c=>c.setAttribute("aria-pressed","false"));message.textContent="";}
@@ -508,12 +533,13 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     const kind=active;
     if(!canEdit()||!list[kind]?.length||directoryDrafts[kind]||pending[kind])return;
     if(kind==="industries")industryTransition.cancel();
+    if(kind==="factions")factionTransition.cancel();
     recordSearch.value="";setEventSearchOpen(false,false);syncSearchIndicator();
-    const regional=kind==="industries"&&categorySelections.industries==="region";
+    const regional=["industries","factions"].includes(kind)&&categorySelections[kind]==="region";
     let items=orderArchiveEntries(kind,list[kind]);
     let groups=kind==="industries"?archiveCategoryGroups(kind,items,"owner",preview):kind==="factions"?factionFamilyGroups(items).filter(g=>g.entries.length):null;
     if(regional){
-      groups=industryRegionGroups(items,map.directory()).map(group=>({...group,entries:group.entries.map(entry=>({...entry,id:JSON.stringify([group.key,entry.id])}))}));
+      groups=(kind==="factions"?factionRegionGroups(items,map.directory(),display):industryRegionGroups(items,map.directory())).map(group=>({...group,entries:group.entries.map(entry=>({...entry,id:JSON.stringify([group.key,entry.id])}))}));
       items=groups.flatMap(group=>group.entries);
     }
     directoryDrafts[kind]=orderPanel(directoryOrderLabel(kind),items,async ids=>{
@@ -593,6 +619,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   }
   function render(){
     if(!canEdit()){for(const kind of Object.keys(directoryDrafts))delete directoryDrafts[kind];}
+    factionGrouping.hidden=active!=="factions"||!!directoryDrafts.factions;
+    for(const button of factionGrouping.querySelectorAll("[data-faction-group]"))button.setAttribute("aria-pressed",String(button.dataset.factionGroup===categorySelections.factions));
     industryGrouping.hidden=active!=="industries"||!!directoryDrafts.industries;
     for(const button of industryGrouping.querySelectorAll("[data-industry-group]"))button.setAttribute("aria-pressed",String(button.dataset.industryGroup===categorySelections.industries));
     directoryOrderButton.hidden=active==="characters"||!canEdit()||!list[active]||!!errors[active]||!!directoryDrafts[active];
@@ -617,7 +645,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(kind==="factions"&&lastFactionQuery!==query){searchCollapsedFactionGroups.clear();lastFactionQuery=query;}
     const entries=list[kind].filter(entry=>!query||[...fieldsFor(kind).map(([key])=>display(entry[key])),kind==="industries"?industryBranchSearch(entry):""].join(" ").toLocaleLowerCase().includes(query));
     if(kind!=="events"){
-      const groups=kind==="factions"?factionFamilyGroups(entries):categorySelections[kind]==="region"?industryRegionGroups(entries,map.directory()):archiveCategoryGroups(kind,entries,categorySelections[kind],preview);
+      const groups=kind==="factions"?(categorySelections.factions==="region"?factionRegionGroups(entries,map.directory(),display):factionFamilyGroups(entries)):categorySelections[kind]==="region"?industryRegionGroups(entries,map.directory()):archiveCategoryGroups(kind,entries,categorySelections[kind],preview);
       const count=entries.length;
       $("recordCount").textContent="共 "+count+" 筆"+label;
       if(!count){

@@ -301,6 +301,8 @@ async function ensureArchive(env){
   )`).run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS industry_region_orders (id INTEGER PRIMARY KEY CHECK(id=1), baseline TEXT NOT NULL, groups TEXT NOT NULL DEFAULT '[]')").run();
   await env.DB.prepare("INSERT OR IGNORE INTO industry_region_orders(id,baseline) SELECT 1,json_group_array(id) FROM (SELECT id FROM industry_entries WHERE json_type(data,'$.directoryOrder')='integer' ORDER BY json_extract(data,'$.directoryOrder'),id)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS faction_region_orders (id INTEGER PRIMARY KEY CHECK(id=1), baseline TEXT NOT NULL, groups TEXT NOT NULL DEFAULT '[]')").run();
+  await env.DB.prepare("INSERT OR IGNORE INTO faction_region_orders(id,baseline) SELECT 1,json_group_array(id) FROM (SELECT id FROM archive_entries WHERE kind='factions' AND json_type(data,'$.directoryOrder')='integer' ORDER BY json_extract(data,'$.directoryOrder'),id)").run();
   archiveReady.add(env.DB);
 }
 function archiveText(value,max){
@@ -342,14 +344,15 @@ const archiveTable=kind=>kind==="industries"?"industry_entries":"archive_entries
 async function listEntries(env,kind){
   await ensureArchive(env);
   const rows=(await env.DB.prepare(`SELECT id,data,created_at,updated_at FROM ${archiveTable(kind)} WHERE kind=? ORDER BY created_at,id`).bind(kind).all()).results||[];
-  const entries=rows.map(r=>({...JSON.parse(r.data),id:r.id,created_at:r.created_at,updated_at:r.updated_at}));
+  let entries=rows.map(r=>({...JSON.parse(r.data),id:r.id,created_at:r.created_at,updated_at:r.updated_at}));
   if(kind==="factions"){
     const emblems=(await env.DB.prepare("SELECT id,faction_id FROM faction_emblems").all()).results||[];
     const urls=new Map(emblems.map(e=>[e.faction_id,"/api/faction-emblems/"+e.id]));
-    return entries.map(e=>({...e,emblemUrl:urls.get(e.id)||null}));
+    entries=entries.map(e=>({...e,emblemUrl:urls.get(e.id)||null}));
   }
-  if(kind!=="industries")return entries;
-  const order=await env.DB.prepare("SELECT baseline,groups FROM industry_region_orders WHERE id=1").first();
+  if(!["industries","factions"].includes(kind))return entries;
+  const regionTable=kind==="factions"?"faction_region_orders":"industry_region_orders";
+  const order=await env.DB.prepare(`SELECT baseline,groups FROM ${regionTable} WHERE id=1`).first();
   const baseline=new Map(JSON.parse(order.baseline).map((id,index)=>[id,index]));
   const groups=JSON.parse(order.groups).map(({key,ids})=>[key,new Map(ids.map((id,index)=>[id,index]))]);
   return entries.map(entry=>({...entry,regionBaseline:baseline.get(entry.id)??null,regionOrders:Object.fromEntries(groups.filter(([,ranks])=>ranks.has(entry.id)).map(([key,ranks])=>[key,ranks.get(entry.id)]))}));
@@ -386,7 +389,7 @@ async function saveArchiveOrder(req,env,kind){
   await ensureArchive(env);
   const body=await parseJson(req),ids=body?.ids;
   if(body?.dimension==="region"){
-    if(kind!=="industries"||!Array.isArray(body.groups)||body.groups.length>1000)fail(400,"排序分類不正確。");
+    if(!["industries","factions"].includes(kind)||!Array.isArray(body.groups)||body.groups.length>1000)fail(400,"排序分類不正確。");
     const keys=new Set(),covered=new Set();
     const groups=body.groups.map(group=>{
       if(!group||typeof group.key!=="string"||!group.key||group.key.length>300||keys.has(group.key)||!Array.isArray(group.ids)||!group.ids.length||group.ids.length>1000||group.ids.some(id=>typeof id!=="string"||!UUID.test(id))||new Set(group.ids).size!==group.ids.length)fail(400,"排序資料不正確。");
@@ -395,7 +398,8 @@ async function saveArchiveOrder(req,env,kind){
     });
     const entries=await listEntries(env,kind),known=new Set(entries.map(e=>e.id));
     if(covered.size!==known.size||[...covered].some(id=>!known.has(id)))fail(409,"名錄已有變動，請重新載入。");
-    await env.DB.prepare("UPDATE industry_region_orders SET groups=? WHERE id=1").bind(JSON.stringify(groups)).run();
+    const regionTable=kind==="factions"?"faction_region_orders":"industry_region_orders";
+    await env.DB.prepare(`UPDATE ${regionTable} SET groups=? WHERE id=1`).bind(JSON.stringify(groups)).run();
     return json({ok:true});
   }
   if(body?.dimension!==undefined&&body.dimension!=="owner")fail(400,"排序分類不正確。");
