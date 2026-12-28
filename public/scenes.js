@@ -157,6 +157,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
       }
     }else preview.append(node("span","scene-placeholder","尚無場景照片"));
     const info=node("div","scene-info");info.append(node("h3","",record.name));
+    if(!reorder&&canEdit())info.append(button("編輯","button button-outline scene-card-edit",()=>openEditor(record)));
     card.append(preview,info);
     return card;
   }

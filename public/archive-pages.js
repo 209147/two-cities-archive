@@ -2,7 +2,7 @@ import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocat
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261228-mobile-picker";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes} from "./scenes.js?v=20261228-scene-card-title";
+import {initScenes} from "./scenes.js?v=20261228-scene-edit-right";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261228-mobile-picker";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";

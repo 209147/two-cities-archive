@@ -68,7 +68,9 @@ test("scene group headers toggle their own grid and scene affiliation links appe
   assert.match(css,/\.scene-grid\[hidden\]\{display:none\}/);
   const card=js.split("function sceneCard(")[1].split("async function refresh(")[0];
   assert.match(card,/info.append\(node\("h3","",record.name\)\)/);
-  assert.doesNotMatch(card,/record\.(location|affiliation)|scene-branch-label|scene-actions|openEditor/);
+  assert.doesNotMatch(card,/record\.(location|affiliation)|scene-branch-label|scene-actions/);
+  assert.match(card,/if\(!reorder&&canEdit\(\)\)info.append\(button\("編輯","button button-outline scene-card-edit",\(\)=>openEditor\(record\)\)\)/);
+  assert.match(css,/\.scene-card \.scene-info\{[^}]*display:flex;align-items:center;justify-content:space-between/);
   const markup=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
   assert.match(markup,/id="sceneViewerEdit" hidden>編輯/);
   assert.match(js,/\$\("sceneViewerEdit"\).hidden=!canEdit\(\)/);

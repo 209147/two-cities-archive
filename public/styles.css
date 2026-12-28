@@ -816,7 +816,10 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .suggestion-option[aria-pressed=true]::after{content:"✓";color:var(--gold2)}
 .scene-field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .scene-field-grid>:last-child{grid-column:1/-1}
-.scene-card .scene-info{padding-bottom:12px}
+.scene-card .scene-info{padding-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.scene-card .scene-info h3{min-width:0;flex:1}
+.scene-card-edit{flex:0 0 auto;white-space:nowrap;font-size:12px;min-height:34px;padding:6px 10px}
+@media(max-width:700px){.scene-card .scene-info{gap:5px}.scene-card-edit{padding:6px 8px}}
 .scene-viewer-header-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .scene-viewer-header-actions .button{white-space:nowrap}
 .scene-viewer-branches{margin:14px 0}
