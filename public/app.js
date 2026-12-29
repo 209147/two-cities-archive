@@ -1,4 +1,4 @@
-import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-markdown";
+import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-mention-style";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {mountEditorTextTabs,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20261228-editor-text-tabs";
 import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
@@ -293,7 +293,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     if(!field||mentionEditors.has(field))return;
     const menu=el("div","mention-menu");menu.id="mentions-"+field.name+"-"+(++mentionMenuId);menu.hidden=true;menu.setAttribute("role","listbox");menu.setAttribute("aria-label","搜尋人物、勢力、產業、事件");
     let markdown=null;
-    if(field.tagName==="TEXTAREA"&&!field.closest(".suggestion-input"))try{markdown=createMarkdownEditor(field);}catch(err){field.hidden=false;if(field.nextElementSibling?.classList.contains("markdown-editor"))field.nextElementSibling.remove();console.warn("Markdown editor fallback",err);}
+    if(field.tagName==="TEXTAREA"&&!field.closest(".suggestion-input"))try{markdown=createMarkdownEditor(field,{getMentions:raw=>{if(!raw.includes("#"))return [];const current=mentionEditors.get(field),refs=current?updateRefs(current.text,raw,current.refs):[];return findMentions(raw,mentionTargets(),refs);}});}catch(err){field.hidden=false;if(field.nextElementSibling?.classList.contains("markdown-editor"))field.nextElementSibling.remove();console.warn("Markdown editor fallback",err);}
     const control=markdown?.view||field;
     const anchor=field.closest(".suggestion-input")||control;anchor.parentElement.classList.add("mention-anchor");anchor.after(menu);control.setAttribute("aria-controls",menu.id);control.setAttribute("aria-expanded","false");control.setAttribute("aria-autocomplete","list");
     const editor={field,control,markdown,menu,text:field.value,refs:[],options:[],active:-1,composing:false};mentionEditors.set(field,editor);

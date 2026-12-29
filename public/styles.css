@@ -1013,3 +1013,6 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .event-comments-dialog .comment-form .markdown-editor{min-height:90px;max-height:180px}
 .inline-event .comment-form .markdown-editor{min-height:90px;max-height:120px}
 @media(max-width:580px){.editor-text-panel .markdown-editor{min-height:140px}}
+
+/* Recognized archive mentions keep their existing gold link appearance while remaining editable. */
+.markdown-editor-mention{color:var(--mention);text-decoration:underline;text-decoration-color:var(--mention-underline);text-underline-offset:3px}

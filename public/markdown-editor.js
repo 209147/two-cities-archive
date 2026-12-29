@@ -3,7 +3,19 @@ export function markdownBlock(line){
   const match=String(line).match(/^(#{1,3}|-#|>|-) +/);
   return {prefix:match?.[0]||"",kind:({"#":"h1","##":"h2","###":"h3",">":"quote","-#":"subtext","-":"list"})[match?.[1]]||"plain",text:String(line).slice(match?.[0].length||0)};
 }
-export function createMarkdownEditor(field){
+// Split a visual line into ordinary text and recognized archive references. Offsets
+// remain in original Markdown coordinates, including the hidden block prefix.
+export function markdownMentionSegments(text,offset,refs=[]){
+  const end=offset+text.length,out=[];let cursor=offset;
+  for(const ref of refs){
+    if(ref.start<cursor||ref.end>end||ref.start>=end||ref.end<=ref.start)continue;
+    if(ref.start>cursor)out.push({text:text.slice(cursor-offset,ref.start-offset),mention:false});
+    out.push({text:text.slice(ref.start-offset,ref.end-offset),mention:true});cursor=ref.end;
+  }
+  if(cursor<end)out.push({text:text.slice(cursor-offset),mention:false});
+  return out;
+}
+export function createMarkdownEditor(field,{getMentions=()=>[]}={}){
   const doc=field.ownerDocument,view=doc.createElement("div");
   view.className="markdown-editor";view.dataset.field=field.name;
   view.contentEditable="plaintext-only";view.setAttribute("role","textbox");view.setAttribute("aria-multiline","true");view.setAttribute("aria-label",field.getAttribute("aria-label")||field.closest("label")?.textContent.trim()||field.name);
@@ -14,12 +26,16 @@ export function createMarkdownEditor(field){
   const normalized=s=>s.replace(/\r\n?/g,"\n").replace(/\u00a0/g," ");
   const rows=()=>Array.from(view.children);
   function render(raw){
-    const top=view.scrollTop,fragment=doc.createDocumentFragment();
+    const top=view.scrollTop,fragment=doc.createDocumentFragment(),refs=getMentions(raw);let offset=0;
     for(const line of raw.split("\n")){
       const block=markdownBlock(line),row=doc.createElement("div");
       row.className="markdown-editor-line markdown-editor-"+block.kind;row.dataset.prefix=block.prefix;
-      if(block.text)row.textContent=block.text;else row.append(doc.createElement("br"));
-      fragment.append(row);
+      for(const part of markdownMentionSegments(block.text,offset+block.prefix.length,refs)){
+        if(part.mention){const span=doc.createElement("span");span.className="markdown-editor-mention";span.textContent=part.text;row.append(span);}
+        else row.append(doc.createTextNode(part.text));
+      }
+      if(!block.text)row.append(doc.createElement("br"));
+      fragment.append(row);offset+=line.length+1;
     }
     view.replaceChildren(fragment);view.scrollTop=top;view.dataset.empty=String(raw==="");
   }
@@ -61,7 +77,21 @@ export function createMarkdownEditor(field){
   }
   function dispatch(){field.dispatchEvent(new Event("input",{bubbles:true}));}
   function compatible(raw){
-    const lines=raw.split("\n");return view.childNodes.length===lines.length&&rows().length===lines.length&&rows().every((row,i)=>{const b=markdownBlock(lines[i]);return row.dataset.prefix===b.prefix&&rowText(row)===b.text;});
+    const lines=raw.split("\n"),refs=getMentions(raw);let offset=0;
+    return view.childNodes.length===lines.length&&rows().length===lines.length&&rows().every((row,i)=>{
+      const b=markdownBlock(lines[i]),expected=markdownMentionSegments(b.text,offset+b.prefix.length,refs);
+      offset+=lines[i].length+1;
+      if(row.dataset.prefix!==b.prefix||rowText(row)!==b.text)return false;
+      let cursor=0;const actual=[];
+      for(const child of row.childNodes){
+        const text=normalized(child.textContent||"");
+        if(child.nodeType===1&&child.classList.contains("markdown-editor-mention"))actual.push([cursor,text]);
+        cursor+=text.length;
+      }
+      cursor=0;const wanted=[];
+      for(const part of expected){if(part.mention)wanted.push([cursor,part.text]);cursor+=part.text.length;}
+      return JSON.stringify(actual)===JSON.stringify(wanted);
+    });
   }
   function update(raw,start,end=start,{record=true,emit=true,force=false}={}){
     raw=normalized(raw);
