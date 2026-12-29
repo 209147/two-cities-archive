@@ -1,8 +1,8 @@
-import {scenePhotoGroups,sceneBranchOptions,inferScenePhotoBranch,MAIN_SCENE_BRANCH,UNASSIGNED_SCENE_BRANCH} from "./scene-branches.js?v=20261229-main-branch-tabs";
+import {scenePhotoGroups,sceneBranchOptions,inferScenePhotoBranch,MAIN_SCENE_BRANCH,UNASSIGNED_SCENE_BRANCH} from "./scene-branches.js?v=20261229-optional-main-branch";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {sceneLocation,sceneRegionNames,SCENE_PHOTO_LIMIT} from "./scene-regions.js?v=20261229-scene-sixteen";
 export {sceneLocation};
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-main-branch-tabs";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-optional-main-branch";
 import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261228-picker-scroll";

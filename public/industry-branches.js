@@ -16,8 +16,11 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
   const main=make("div","industry-branch-row industry-main-row"),mainLabel=make("label","","本館名稱"),mainInput=make("input"),hint=make("p","record-meta industry-branch-inherited","館名及分店資料由連結產業帶入");
   mainInput.type="text";mainInput.name="mainName";mainInput.maxLength=120;mainInput.placeholder="例如：南埠本館（選填）";mainInput.value=mainName||"";mainLabel.append(mainInput);main.append(mainLabel);
   const locationWrap=mainLocationField?.closest(".suggested-field")||mainLocationField?.closest("label");
-  if(locationWrap)main.append(locationWrap);
-  add.type="button";heading.append(make("h3","","本館／分店／分部"),add);
+  // Keep the standalone location in its original form grid until a branch exists.
+  const locationAnchor=locationWrap?doc.createComment("industry-main-location"):null;
+  if(locationAnchor)locationWrap.before(locationAnchor);
+  const headingTitle=make("h3","","分店／分部");
+  add.type="button";heading.append(headingTitle,add);
   tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","本館與分店分頁");
   section.append(heading,tabs,hint,list);container.append(section);list.append(main);
   const rows=[];let selected=0,sequence=0,inherited=false,invalidInCycle=false;
@@ -31,8 +34,15 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
   }
   const mainTab=makeTab(main,"本館");
   function sync(){
-    add.disabled=inherited||rows.length>=MAX_INDUSTRY_BRANCHES;add.hidden=inherited;hint.hidden=!inherited;mainInput.readOnly=inherited;
-    main.hidden=selected!==0;mainTab.tabIndex=selected===0?0:-1;mainTab.setAttribute("aria-selected",String(selected===0));
+    const hasBranches=rows.length>0;
+    section.hidden=inherited&&!hasBranches;tabs.hidden=list.hidden=!hasBranches;
+    headingTitle.textContent=hasBranches?"本館／分店／分部":"分店／分部";
+    if(locationWrap){
+      if(hasBranches&&locationWrap.parentNode!==main)main.append(locationWrap);
+      else if(!hasBranches&&locationAnchor.nextSibling!==locationWrap)locationAnchor.after(locationWrap);
+    }
+    add.disabled=inherited||rows.length>=MAX_INDUSTRY_BRANCHES;add.hidden=inherited;hint.hidden=!inherited||!hasBranches;mainInput.readOnly=inherited;
+    main.hidden=!hasBranches||selected!==0;mainTab.tabIndex=selected===0?0:-1;mainTab.setAttribute("aria-selected",String(selected===0));
     rows.forEach((r,i)=>{
       const active=selected===i+1,label=r.name.value.trim()||"分店／分部 "+(i+1);
       r.row.hidden=!active;r.tab.textContent=label;r.tab.title=label;r.tab.tabIndex=active?0:-1;r.tab.setAttribute("aria-selected",String(active));
@@ -43,7 +53,7 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
   function select(index,focusTab=false){
     const count=rows.length+1;selected=(index+count)%count;sync();
     const tab=selected===0?mainTab:rows[selected-1].tab;
-    tab.scrollIntoView({block:"nearest",inline:"nearest"});if(focusTab)tab.focus({preventScroll:true});
+    if(rows.length){tab.scrollIntoView({block:"nearest",inline:"nearest"});if(focusTab)tab.focus({preventScroll:true});}
   }
   function append(branch={},focus=false){
     if(rows.length>=MAX_INDUSTRY_BRANCHES)return;

@@ -406,14 +406,19 @@ test("emblem display waits for its normalized source and reuses that final image
   assert.equal(earlyViewer.src,crop);earlyViewer.fire("load");assert.equal(earlyViewer.style.visibility,"");
 });
 
-test("shared branch editors keep one permanent main hall and only one visible branch panel",async()=>{
+test("shared branch editors show a main hall only when branches exist",async()=>{
   const {readFileSync}=await import("node:fs");
   const code=readFileSync(new URL("../public/industry-branches.js",import.meta.url),"utf8");
   assert.match(code,/makeTab\(main,"本館"\)/);
   assert.match(code,/mainInput.name="mainName"/);
   assert.match(code,/r.row.hidden=!active/);
   assert.match(code,/select\(rows.length\)/);
-  assert.match(code,/locationWrap\)main.append\(locationWrap\)/);
+  assert.match(code,/const hasBranches=rows.length>0/);
+  assert.match(code,/tabs.hidden=list.hidden=!hasBranches/);
+  assert.match(code,/main.hidden=!hasBranches\|\|selected!==0/);
+  assert.match(code,/hasBranches&&locationWrap.parentNode!==main\)main.append\(locationWrap\)/);
+  assert.match(code,/!hasBranches&&locationAnchor.nextSibling!==locationWrap\)locationAnchor.after\(locationWrap\)/);
+  assert.match(code,/section.hidden=inherited&&!hasBranches/);
   const {industryBranchSearch}=await import("../public/industry-branches.js");
   assert.match(industryBranchSearch({mainName:"南埠本館",branches:[]}),/南埠本館/);
 });
