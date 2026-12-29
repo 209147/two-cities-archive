@@ -2,9 +2,9 @@ import {sceneDisplayGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRA
 import {mountEditorTextTabs,mountDisplayTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261229-faction-layout-sticky-tabs";
 import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-scene-no-empty-tabs";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-branch-label";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-scene-no-empty-tabs";
+import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-branch-label";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261229-no-map-reset";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
@@ -855,7 +855,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     host.replaceChildren();host.hidden=!editable&&!photos.length;
     const heading=node("div","industry-scene-heading");
     heading.append(node("h3","","場景照片"+(photos.length?"（"+photos.length+" 張）":"")));
-    if(editable)heading.append(btn(scene?"編輯場景照片":"＋ 添加場景照片","button button-outline",()=>openIndustrySceneEditor(record)));
     host.append(heading);
     if(photos.length){
       const groups=sceneDisplayGroups(scene);
@@ -871,7 +870,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         }
         if(group.photos.length)host.append(gallery);
       }
-    }else if(editable)host.append(node("p","record-meta","場景照片與場景圖鑑共用。"));
+    }else if(editable)host.append(node("p","record-meta","尚無場景照片。"));
+    if(editable){const actions=node("div","industry-scene-actions");actions.append(btn(scene?"編輯場景照片":"＋ 添加場景照片","button button-outline",()=>openIndustrySceneEditor(record)));host.append(actions);}
   }
   function refreshIndustrySceneSections(){
     for(const host of document.querySelectorAll(".industry-scene-section[data-industry-id]"))drawIndustrySceneSection(host);
@@ -1168,7 +1168,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       branchEditor=createIndustryBranchEditor({container:branchHost,form:entryForm,branches:industryBranches(record),mainName:record?.mainName||"",locations:()=>locationSuggestions(map.directory()),photoTabs:true,includeCommon:false});
       const saveActions=node("div","form-actions");saveActions.append(save);root.append(saveActions,entryStatus);
       bottomActions.style.justifyContent="flex-end";bottomActions.hidden=!record;
-      appendIndustrySceneSection(root,record);
+      if(!record?.id)appendIndustrySceneSection(root,record);
     }
     mountEditorTextTabs(entryForm,ARCHIVE_TEXT_TABS[kind]);
     baseline=signature();

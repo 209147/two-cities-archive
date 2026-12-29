@@ -898,12 +898,13 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 /* Industry and scene galleries use the same source photos. */
 .industry-scene-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
 .industry-scene-heading h3{margin:0}
-.industry-scene-heading .button{flex-shrink:0;white-space:nowrap}
+.industry-scene-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.industry-scene-actions .button{flex-shrink:0;white-space:nowrap}
 .industry-scene-gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .industry-scene-thumb{padding:0;border:1px solid var(--border);border-radius:5px;overflow:hidden;background:var(--field);cursor:zoom-in;transition:transform .18s,border-color .18s}
 .industry-scene-thumb img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover}
 @media(hover:hover){.industry-scene-thumb:hover{border-color:var(--gold);transform:translateY(-2px)}}
-@media(max-width:580px){.industry-scene-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.industry-scene-heading .button{font-size:12px;padding-inline:8px}}
+@media(max-width:580px){.industry-scene-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.industry-scene-actions .button{font-size:12px;padding-inline:8px}}
 
 
 /* Keep up to sixteen scene thumbnails legible in a horizontally scrollable row. */

@@ -108,3 +108,13 @@ test("industry inline scene photo upload shares the sixteen-photo limit with the
   const [scene]=await scenes(req);assert.equal(scene.industryId,industryId);assert.equal(scene.photos.length,16);
   assert.equal(scene.photos[15].caption,"16");
 });
+
+test("existing industry editor omits photos, and the detail view places the photo action after galleries",()=>{
+  const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
+  const editor=source.slice(source.indexOf("function openEditor(kind"),source.indexOf("function mayClose(id"));
+  assert.match(editor,/if\(!record\?\.id\)appendIndustrySceneSection\(root,record\)/);
+  const detail=source.slice(source.indexOf("function drawIndustrySceneSection"),source.indexOf("function refreshIndustrySceneSections"));
+  assert.ok(detail.indexOf('host.append(gallery)')<detail.indexOf('node("div","industry-scene-actions")'));
+  assert.match(detail,/actions\.append\(btn\(scene\?"編輯場景照片":"＋ 添加場景照片"/);
+  assert.doesNotMatch(detail,/heading\.append\(btn\(scene\?/);
+});

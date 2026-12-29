@@ -13,7 +13,7 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
   const doc=container.ownerDocument,id="branch-editor-"+(++branchEditorSequence);
   const make=(tag,cls,text)=>{const e=doc.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
   const section=make("section","industry-branch-editor"),heading=make("div","industry-branch-heading"),tabs=make("div","editor-text-tablist industry-branch-tablist"),list=make("div","industry-branch-rows"),add=make("button","button button-outline","＋ 新增分部");
-  const main=make("div","industry-branch-row industry-main-row"),mainLabel=make("label","","本館名稱"),mainInput=make("input"),hint=make("p","record-meta industry-branch-inherited","館名及分店資料由連結產業帶入");
+  const main=make("div","industry-branch-row industry-main-row"),mainLabel=make("label","","本館名稱"),mainInput=make("input"),hint=make("p","record-meta industry-branch-inherited","館名及分部資料由連結產業帶入");
   mainInput.type="text";mainInput.name="mainName";mainInput.maxLength=120;mainInput.placeholder="例如：南埠本館（選填）";mainInput.value=mainName||"";mainLabel.append(mainInput);main.append(mainLabel);
   const locationWrap=mainLocationField?.closest(".suggested-field")||mainLocationField?.closest("label");
   // Keep the standalone location in its original form grid until a branch exists.
