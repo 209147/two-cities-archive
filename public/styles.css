@@ -979,8 +979,8 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .map-editor-overview .map-editor-marker{font-size:clamp(6px,1.06cqw,14px);line-height:1.15;padding:2px 5px;border-radius:3px}
 @media(max-width:700px){.map-editor-overview .map-editor-marker{font-size:clamp(5px,1.4cqw,9px);line-height:1;padding:.12cqw .35cqw;border-width:.5px;border-radius:1.5px;box-shadow:0 1px 2px #0008}}
 /* Scene branches share one gallery record; switching tabs filters only photos. */
-.scene-branch-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 12px}
-.scene-branch-tabs button{flex:0 0 auto}
+.scene-branch-tabs{display:flex;flex-direction:row;flex-wrap:nowrap;gap:7px;margin:8px 0 12px;width:max-content;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.scene-branch-tabs button{flex:0 0 auto;width:auto;min-width:96px;padding-inline:12px;white-space:nowrap}
 .scene-branch-select{display:block;width:100%;font-size:12px;padding:5px;margin-top:4px;min-width:0}
 .scene-gallery-branch-label{color:var(--gold2);font-size:13px;margin:12px 0 6px}
 .scene-info .record-meta{margin:3px 0 0}
