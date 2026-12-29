@@ -4,6 +4,21 @@ import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 const $=id=>document.getElementById(id);
 const el=(tag,cls="",text)=>{const node=document.createElement(tag);node.className=cls;if(text!==undefined)node.textContent=text;return node;};
 const button=(text,cls,action)=>{const b=el("button",cls,text);b.type="button";if(action)b.addEventListener("click",action);return b;};
+const DEFAULT_WORKS=[{id:"muse",title:"暮色經年"},{id:"kiss",title:"以吻封罪"},{id:"forbidden",title:"禁愛無期"},{id:"series",title:"系列聯動"}];
+export const CG_CATEGORIES=[["story","劇情CG"],["character","人物CG"],["interaction","互動CG"],["special","特別CG"],["","未分類"]];
+const workTitle=(id,works=DEFAULT_WORKS)=>works.find(w=>w.id===id)?.title||"未分類";
+const categoryTitle=id=>CG_CATEGORIES.find(([key])=>key===id)?.[1]||"未分類";
+export function filterCGEntries(entries,{work=null,category="all",query="",works=DEFAULT_WORKS}={}){
+  const q=query.trim().toLocaleLowerCase();
+  return entries.filter(e=>(work===null||(e.workId||"")===work)&&(category==="all"||(e.category||"")===category)&&
+    (!q||[e.title,e.description,workTitle(e.workId,works),categoryTitle(e.category)].join(" ").toLocaleLowerCase().includes(q)));
+}
+// Preserve positions of all entries outside the selected work/category.
+export function mergeCGOrder(entries,scopeIds,orderedIds){
+  const scope=new Set(scopeIds);
+  if(scope.size!==orderedIds.length||new Set(orderedIds).size!==scope.size||orderedIds.some(id=>!scope.has(id)))throw Error("CG排序資料不正確。");
+  let index=0;return entries.map(entry=>scope.has(entry.id)?orderedIds[index++]:entry.id);
+}
 async function readCGPhoto(file,compressPhoto){
   if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("僅支援 JPG、PNG、WebP。");
   if(file.size>30_000_000)throw Error("原圖請小於 30 MB。");
@@ -15,26 +30,58 @@ async function readCGPhoto(file,compressPhoto){
 }
 export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel}){
   const root=$("cgPanel"),editor=$("cgEditor"),viewer=$("cgViewer"),form=$("cgForm"),input=$("cgInput"),preview=$("cgPreview"),save=$("cgSave"),remove=$("cgDelete");
-  let entries=[],loaded=false,pending=null,error="",order=null,editing=null,image=null,busy=false,draft=null,baseline="",viewId=null,viewList=[];
+  const workEditor=$("cgWorkEditor"),workForm=$("cgWorkForm"),workInput=$("cgWorkInput"),workPreview=$("cgWorkPreview"),workSave=$("cgWorkSave"),workRemove=$("cgWorkRemove");
+  let entries=[],works=DEFAULT_WORKS,loaded=false,pending=null,error="",order=null,editing=null,image=null,busy=false,draft=null,baseline="",viewId=null,viewList=[];
+  let selectedWork=null,selectedCategory="all",homeScroll=0,editingWork=null,workImage=null,workBusy=false;
   const search=el("input");search.type="search";search.placeholder="搜尋CG名稱或圖片說明";search.setAttribute("aria-label",search.placeholder);
   const searchBox=el("div","search-panel"),row=el("div","search-row"),field=el("div","search"),grid=el("div","cg-grid"),count=el("p","record-meta");
   field.append(search);row.append(field,button("清除","button button-outline",()=>{search.value="";renderCards();search.focus();}));searchBox.append(row);searchBox.hidden=true;
   const toggle=button("","button search-toggle",()=>{searchBox.hidden=!searchBox.hidden;toggle.setAttribute("aria-expanded",String(!searchBox.hidden));if(!searchBox.hidden)search.focus();else{search.value="";renderCards();}});
   toggle.setAttribute("aria-label","搜尋CG");toggle.setAttribute("aria-expanded","false");toggle.append(el("span","magnifier"));
-  const filtered=()=>{const q=search.value.trim().toLocaleLowerCase();return entries.filter(e=>!q||(e.title+" "+e.description).toLocaleLowerCase().includes(q));};
+  const scoped=()=>filterCGEntries(entries,{work:selectedWork,category:selectedCategory,works});
+  const filtered=()=>filterCGEntries(entries,{work:selectedWork,category:selectedCategory,query:search.value,works});
   const showMessage=(text="",isError=false)=>{$("cgStatus").textContent=text;$("cgStatus").classList.toggle("error",isError);};
+  function clearSearch(){search.value="";searchBox.hidden=true;toggle.setAttribute("aria-expanded","false");}
+  function showWork(id){
+    homeScroll=window.scrollY;selectedWork=id;selectedCategory="all";clearSearch();render();
+    window.scrollTo({top:Math.max(0,root.getBoundingClientRect().top+window.scrollY-12),behavior:"instant"});
+  }
+  function showWorks(){
+    selectedWork=null;selectedCategory="all";clearSearch();render();
+    requestAnimationFrame(()=>window.scrollTo({top:homeScroll,behavior:"instant"}));
+  }
   function card(entry,reorder=false){
     const card=button("","cg-card",reorder?null:()=>openViewer(entry.id));
     const img=el("img");img.src=entry.url;img.alt=entry.title||"CG";img.loading="lazy";img.draggable=false;card.append(img);
     if(entry.title)card.append(el("span","cg-card-title",entry.title));
+    if(selectedWork===null&&!reorder)card.append(el("span","cg-card-meta",workTitle(entry.workId,works)+" · "+categoryTitle(entry.category)));
     card.setAttribute("aria-label","查看 "+(entry.title||"CG"));return card;
   }
+  function workCard(work,compact=false){
+    const items=entries.filter(e=>(e.workId||"")===work.id),wrap=el("article","cg-work-tile"+(compact?" cg-work-secondary":""));
+    const tile=button("","cg-work-card",()=>showWork(work.id));
+    const visual=el("div","cg-work-cover");
+    if(work.coverUrl){const img=el("img");img.src=work.coverUrl;img.alt="";img.loading="lazy";img.draggable=false;visual.append(img);}
+    else {visual.classList.add("cg-work-placeholder");visual.append(el("span","cg-work-placeholder-title",work.title));}
+    const labels=el("div","cg-work-label");labels.append(el("span","cg-work-title",work.title),el("span","cg-work-count",items.length+" 張CG"));
+    tile.append(visual,labels);wrap.append(tile);
+    if(canEdit()&&work.id!=="")wrap.append(button("編輯封面","button button-outline cg-cover-edit",()=>openWorkEditor(work)));
+    return wrap;
+  }
   function renderCards(){
-    const items=filtered();grid.replaceChildren();count.textContent="共 "+items.length+" 張CG";
+    const items=filtered(),home=selectedWork===null&&!search.value.trim();
+    grid.className=home?"cg-works-home":"cg-grid";grid.replaceChildren();count.textContent="共 "+items.length+" 張CG";
     toggle.classList.toggle("has-query",!!search.value.trim());
     if(error){const empty=el("div","empty",error);empty.append(button("重新載入","button button-outline",refresh));grid.append(empty);return;}
     if(!loaded){grid.append(el("div","empty","正在載入CG…"));return;}
-    if(!items.length){grid.append(el("div","empty",search.value?"找不到符合的CG":"尚未收錄CG"));return;}
+    if(home){
+      const main=el("div","cg-works-grid"),secondary=el("div","cg-works-secondary");
+      for(const work of works.filter(w=>w.id!=="series"))main.append(workCard(work));
+      const series=works.find(w=>w.id==="series");if(series)secondary.append(workCard(series,true));
+      if(entries.some(e=>!e.workId))secondary.append(workCard({id:"",title:"未分類"},true));
+      grid.append(main,secondary);return;
+    }
+    if(!items.length){grid.append(el("div","empty",search.value.trim()?"找不到符合的CG":"尚未收錄CG"));return;}
     for(const e of items)grid.append(card(e));
   }
   function render(){
@@ -43,30 +90,41 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     if(order){if(!root.contains(order))root.replaceChildren(order);return;}
     root.replaceChildren();
     const header=el("div","section-heading"),title=el("div","heading-title"),line=el("div","title-line");
-    line.append(el("h2","","CG大賞"),toggle,searchBox);title.append(line,count);header.append(title);
-    if(canEdit()&&loaded&&entries.length>1)header.append(button("調整CG順序","button button-outline directory-order-button",openOrder));
-    root.append(header,grid);renderCards();
+    if(selectedWork!==null)line.append(button("‹ 作品列表","button button-outline cg-back",showWorks));
+    line.append(el("h2","",selectedWork===null?"CG大賞":workTitle(selectedWork,works)),toggle,searchBox);title.append(line,count);header.append(title);
+    if(canEdit()&&loaded&&selectedWork!==null&&scoped().length>1)header.append(button("調整CG順序","button button-outline directory-order-button",openOrder));
+    root.append(header);
+    if(selectedWork!==null){
+      const tabs=el("div","cg-category-tabs");tabs.setAttribute("role","group");tabs.setAttribute("aria-label","CG分類");
+      const categories=[["all","全部"],...CG_CATEGORIES.filter(([key])=>key||entries.some(e=>(e.workId||"")===selectedWork&&!e.category)||selectedCategory==="")];
+      for(const [key,label] of categories){const tab=button(label,"button button-outline cg-category-tab",()=>{selectedCategory=key;render();});tab.setAttribute("aria-pressed",String(selectedCategory===key));tabs.append(tab);}
+      root.append(tabs);
+    }
+    root.append(grid);renderCards();
     if(viewer.open)renderViewer();
   }
   async function refresh(){
     if(pending)return pending;
-    pending=(async()=>{try{const result=await api("/api/cg");entries=result.entries||[];loaded=true;error="";}catch(e){error=e.message;}finally{pending=null;render();}})();
+    pending=(async()=>{try{const result=await api("/api/cg");entries=result.entries||[];works=result.works||DEFAULT_WORKS;loaded=true;error="";}catch(e){error=e.message;}finally{pending=null;render();}})();
     return pending;
   }
   function closeOrder(){order=null;render();}
   function openOrder(){
-    if(!canEdit()||order||pending||entries.length<2)return;
-    search.value="";searchBox.hidden=true;toggle.setAttribute("aria-expanded","false");
-    order=orderPanel("調整CG順序",entries.map(e=>({...e,name:e.title||"CG"})),async ids=>{
-      await api("/api/cg/order",{method:"POST",body:{ids}});
-      const byId=new Map(entries.map(e=>[e.id,e]));entries=ids.map(id=>byId.get(id)).filter(Boolean);closeOrder();status("CG順序已儲存。");
-    },closeOrder,{kind:"cg",renderItem:e=>card(e,true)});
+    if(!canEdit()||order||pending||selectedWork===null)return;
+    const items=scoped();if(items.length<2)return;clearSearch();
+    const ids=items.map(e=>e.id);
+    order=orderPanel("調整CG順序",items.map(e=>({...e,name:e.title||"CG"})),async ordered=>{
+      const allIds=mergeCGOrder(entries,ids,ordered);
+      await api("/api/cg/order",{method:"POST",body:{ids:allIds}});
+      const byId=new Map(entries.map(e=>[e.id,e]));entries=allIds.map(id=>byId.get(id)).filter(Boolean);closeOrder();status("CG順序已儲存。");
+    },closeOrder,{kind:"cg",renderItem:e=>card(e,true),viewLabel:workTitle(selectedWork,works)+" · "+(selectedCategory==="all"?"全部":categoryTitle(selectedCategory))});
     render();
   }
-  function resetPage(){order=null;search.value="";searchBox.hidden=true;toggle.setAttribute("aria-expanded","false");}
+  function resetPage(){order=null;selectedWork=null;selectedCategory="all";homeScroll=0;clearSearch();}
   function cancelAction(){
     if(order){closeOrder();return true;}
-    if(!searchBox.hidden||search.value){search.value="";searchBox.hidden=true;toggle.setAttribute("aria-expanded","false");render();return true;}
+    if(!searchBox.hidden||search.value){clearSearch();render();return true;}
+    if(selectedWork!==null){showWorks();return true;}
     return false;
   }
   function renderViewer(){
@@ -85,17 +143,20 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   $("cgPrev").addEventListener("click",()=>step(-1));$("cgNext").addEventListener("click",()=>step(1));
   viewer.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();step(e.key==="ArrowLeft"?-1:1);}});
   $("cgViewerEdit").addEventListener("click",()=>openEditor(entries.find(e=>e.id===viewId)));
-  const values=()=>({title:form.elements.title.value,description:form.elements.description.value});
-  const write=v=>{form.elements.title.value=v.title||"";form.elements.description.value=v.description||"";};
+  function populateSelect(select,choices){select.replaceChildren();for(const [id,label] of choices){const option=el("option","",label);option.value=id;select.append(option);}}
+  const values=()=>({title:form.elements.title.value,description:form.elements.description.value,workId:form.elements.workId.value,category:form.elements.category.value});
+  const write=v=>{form.elements.title.value=v.title||"";form.elements.description.value=v.description||"";form.elements.workId.value=v.workId||"";form.elements.category.value=v.category||"";};
   function updatePreview(){
     const source=image?"data:"+image.mime+";base64,"+image.data:editing?.url;
     preview.hidden=!source;if(source)preview.src=source;else preview.removeAttribute("src");
     $("cgUploadLabel").textContent=source?"更換照片":"選擇照片";
   }
-  function setBusy(value){busy=value;save.disabled=value;remove.disabled=value;input.disabled=value;form.elements.title.disabled=value;form.elements.description.disabled=value;}
+  function setBusy(value){busy=value;save.disabled=value;remove.disabled=value;input.disabled=value;for(const key of ["title","description","workId","category"])form.elements[key].disabled=value;}
   function openEditor(entry=null){
     if(!canEdit()||busy||editor.open)return;
-    draft?.close();editing=entry;image=null;write(entry||{});baseline=JSON.stringify(values());input.value="";
+    draft?.close();editing=entry;image=null;
+    populateSelect(form.elements.workId,[...works.map(w=>[w.id,w.title]),["","未分類"]]);populateSelect(form.elements.category,CG_CATEGORIES);
+    write(entry||{workId:selectedWork||"",category:selectedCategory==="all"?"":selectedCategory});baseline=JSON.stringify(values());input.value="";
     $("cgEditorTitle").textContent=entry?"編輯CG":"新增CG";remove.hidden=!entry;showMessage();updatePreview();
     draft=bindTextDraft({form,key:draftKey("cg",entry?.id||null),read:values,write});openEditorAtTop(editor);
   }
@@ -114,7 +175,8 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     try{
       const result=await api("/api/cg",{method:"POST",body:data});
       draft?.complete();draft=null;baseline=JSON.stringify(values());image=null;editor.close();await refresh();
-      if(viewer.open){viewId=result.id;renderViewer();}
+      if(!data.id&&!error){selectedWork=data.workId;selectedCategory="all";clearSearch();render();}
+      if(viewer.open){viewList=filtered().map(e=>e.id);if(viewList.includes(result.id)){viewId=result.id;renderViewer();}else viewer.close();}
       status(error?"CG已儲存，但名錄重新載入失敗。":"CG已儲存。",!!error);
     }catch(e){showMessage(e.message,true);if(e.status===401){editor.close();onUnauthorized();}}
     finally{setBusy(false);}
@@ -128,7 +190,37 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     }catch(e){showMessage(e.message,true);if(e.status===401){editor.close();onUnauthorized();}}
     finally{setBusy(false);}
   });
+  function workMessage(text="",isError=false){$("cgWorkStatus").textContent=text;$("cgWorkStatus").classList.toggle("error",isError);}
+  function updateWorkPreview(){
+    const source=workImage?"data:"+workImage.mime+";base64,"+workImage.data:editingWork?.coverUrl;
+    workPreview.hidden=!source;if(source)workPreview.src=source;else workPreview.removeAttribute("src");
+    $("cgWorkUploadLabel").textContent=source?"更換封面":"選擇封面";workRemove.hidden=!editingWork?.coverUrl;
+    workSave.disabled=workBusy||!workImage;
+  }
+  function setWorkBusy(value){workBusy=value;workInput.disabled=value;workRemove.disabled=value;workSave.disabled=value||!workImage;}
+  function openWorkEditor(work){
+    if(!canEdit()||workBusy||workEditor.open)return;
+    editingWork=work;workImage=null;workInput.value="";$("cgWorkEditorTitle").textContent="編輯"+work.title+"封面";workMessage();updateWorkPreview();openEditorAtTop(workEditor);
+  }
+  function mayCloseWork(){return !workBusy&&(!workImage||confirm("尚未儲存封面，確定離開？"));}
+  workEditor.addEventListener("close",()=>{editingWork=null;workImage=null;workInput.value="";updateWorkPreview();});
+  workInput.addEventListener("change",async()=>{
+    const file=workInput.files?.[0];workInput.value="";if(!file||workBusy||!canEdit())return;
+    setWorkBusy(true);workMessage("正在處理封面…");
+    try{workImage=await readCGPhoto(file,compressPhoto);updateWorkPreview();workMessage();}
+    catch(e){workMessage(e.message,true);}finally{setWorkBusy(false);}
+  });
+  async function saveWorkCover(removeCover=false){
+    if(!canEdit()||workBusy||!editingWork||(!removeCover&&!workImage))return;
+    setWorkBusy(true);workMessage("正在儲存封面…");
+    try{
+      await api("/api/cg/works",{method:"POST",body:{id:editingWork.id,...(removeCover?{removeCover:true}:{image:workImage})}});
+      workImage=null;workEditor.close();await refresh();status(error?"封面已儲存，但名錄重新載入失敗。":"作品封面已更新。",!!error);
+    }catch(e){workMessage(e.message,true);if(e.status===401){workEditor.close();onUnauthorized();}}
+    finally{setWorkBusy(false);}
+  }
+  workForm.addEventListener("submit",e=>{e.preventDefault();saveWorkCover();});
+  workRemove.addEventListener("click",()=>{if(confirm("確定移除作品封面？不會刪除CG。"))saveWorkCover(true);});
   search.addEventListener("input",renderCards);
-  return {render,refresh,openEditor,mayClose,resetPage,cancelAction};
+  return {render,refresh,openEditor,mayClose,mayCloseWork,resetPage,cancelAction};
 }
-

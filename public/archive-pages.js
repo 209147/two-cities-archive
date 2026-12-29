@@ -14,7 +14,7 @@ import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261229-leader-name-auto";
 import {resolveIndustryOwner,industryOwnerOptions} from "./industry-ownership.js?v=20261229-industry-ownership";
 
-import {initCGGallery} from "./cg-gallery.js?v=20261230-cg-gallery";
+import {initCGGallery} from "./cg-gallery.js?v=20261230-cg-works";
 
 const PAGE_NAMES={cg:"CG大賞",characters:"人物圖鑑",factions:"勢力圖鑑",industries:"產業圖鑑",scenes:"場景圖鑑",events:"事件紀錄",map:"地圖圖鑑"};
 const ITEM_NAMES={cg:"CG",factions:"勢力",industries:"產業",scenes:"場景",events:"事件"};
@@ -1194,6 +1194,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(id==="mapPlaceEditor")return map.mayClosePlace();
     if(id==="sceneEditor")return scenes.mayClose();
     if(id==="cgEditor")return cg.mayClose();
+    if(id==="cgWorkEditor")return cg.mayCloseWork();
     if(id==="entryEditor"){if(busy)return false;if(editingKind&&signature()!==baseline&&!confirm("尚有未正式儲存的修改，確定離開？文字草稿會保留，尚未儲存的圖片變更不會保留。"))return false;}
     if(id==="eventCommentsDialog"||id==="entryDetail"||id==="entryDetail2"){
       if(id!=="eventCommentsDialog"&&orderBusy)return false;

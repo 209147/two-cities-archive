@@ -959,3 +959,38 @@ test("CG gallery is independent, editor-authorized, supports image downloads and
   assert.deepEqual((await read()).map(e=>e.id),[b]);
 });
 
+
+test("CG work categories preserve old entries, allow reassignment and persist covers without exposing payload",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  // Simulate an existing archive on the previous schema, before classification was introduced.
+  const legacyId=crypto.randomUUID();
+  env.DB.db.exec("CREATE TABLE cg_entries (id TEXT PRIMARY KEY,title TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',mime TEXT NOT NULL,payload TEXT NOT NULL,position INTEGER NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)");
+  env.DB.db.prepare("INSERT INTO cg_entries VALUES(?,?,?,?,?,?,?,?)").run(legacyId,"舊CG","原說明",photo.mime,photo.data,0,"2026-12-29","2026-12-29");
+  const read=async()=>await (await call(env,"/api/cg")).json();
+  const before=await read();
+  assert.deepEqual(before.works.map(x=>x.title),["暮色經年","以吻封罪","禁愛無期","系列聯動"]);
+  assert.equal(before.entries[0].workId,"");assert.equal(before.entries[0].category,"");
+  assert.equal((await call(env,before.entries[0].url)).status,200);
+  assert.equal((await call(env,"/api/cg","POST",{id:legacyId,title:"舊CG",description:"原說明",workId:"kiss",category:"story"},cookie)).status,200);
+  assert.equal((await read()).entries[0].workId,"kiss");
+  assert.equal((await read()).entries[0].category,"story");
+  assert.equal((await call(env,"/api/cg","POST",{id:legacyId,title:"改標題",description:"原說明"},cookie)).status,200);
+  assert.equal((await read()).entries[0].workId,"kiss");assert.equal((await read()).entries[0].category,"story");
+  assert.equal((await call(env,"/api/cg","POST",{id:legacyId,title:"CG",workId:"invalid"},cookie)).status,400);
+  assert.equal((await call(env,"/api/cg","POST",{id:legacyId,title:"CG",category:"invalid"},cookie)).status,400);
+  const response=await call(env,"/api/cg","POST",{title:"聯動",workId:"series",category:"interaction",image:photo},cookie);
+  assert.equal(response.status,201);const second=(await response.json()).id;
+  assert.deepEqual((await read()).entries.map(e=>[e.id,e.workId,e.category]),[[legacyId,"kiss","story"],[second,"series","interaction"]]);
+  assert.equal((await call(env,"/api/cg/works","POST",{id:"kiss",image:photo})).status,401);
+  assert.equal((await call(env,"/api/cg/works","POST",{id:"invalid",image:photo},cookie)).status,400);
+  assert.equal((await call(env,"/api/cg/works","POST",{id:"kiss",image:photo},cookie)).status,200);
+  const work=(await read()).works.find(w=>w.id==="kiss");
+  assert.ok(work.coverUrl);assert.equal(work.payload,undefined);
+  assert.equal((await call(env,work.coverUrl)).headers.get("content-type"),"image/webp");
+  assert.equal((await call(env,"/api/cg/works","POST",{id:"kiss",removeCover:true},cookie)).status,200);
+  assert.equal((await read()).works.find(w=>w.id==="kiss").coverUrl,null);
+  assert.equal((await call(env,work.coverUrl)).status,404);
+  assert.equal((await call(env,"/api/cg/"+legacyId,"DELETE",undefined,cookie)).status,200);
+  assert.equal(env.DB.db.prepare("SELECT COUNT(*) n FROM cg_classifications WHERE entry_id=?").get(legacyId).n,0);
+  assert.equal((await read()).entries[0].id,second);
+});

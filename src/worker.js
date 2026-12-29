@@ -827,15 +827,45 @@ async function deleteScene(env,id){
 
 
 const cgReady=new WeakSet();
+const CG_WORKS=[{id:"muse",title:"暮色經年"},{id:"kiss",title:"以吻封罪"},{id:"forbidden",title:"禁愛無期"},{id:"series",title:"系列聯動"}];
+const CG_CATEGORIES=new Set(["","story","character","interaction","special"]);
+const validCGWork=id=>CG_WORKS.some(work=>work.id===id);
 async function ensureCG(env){
   if(cgReady.has(env.DB))return;
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS cg_entries (id TEXT PRIMARY KEY,title TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',mime TEXT NOT NULL,payload TEXT NOT NULL,position INTEGER NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS cg_classifications (entry_id TEXT PRIMARY KEY REFERENCES cg_entries(id) ON DELETE CASCADE,work_id TEXT NOT NULL DEFAULT '',category TEXT NOT NULL DEFAULT '')").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS cg_work_covers (work_id TEXT PRIMARY KEY,mime TEXT NOT NULL,payload TEXT NOT NULL,updated_at TEXT NOT NULL)").run();
   cgReady.add(env.DB);
 }
 async function listCG(env){
   await ensureCG(env);
-  const {results}=await env.DB.prepare("SELECT id,title,description,mime FROM cg_entries ORDER BY position,created_at,id").all();
-  return json({entries:(results||[]).map(row=>({...row,url:"/api/cg/"+row.id+"/image",downloadUrl:"/api/cg/"+row.id+"/image/download"}))});
+  const {results}=await env.DB.prepare("SELECT e.id,e.title,e.description,e.mime,COALESCE(c.work_id,'') AS workId,COALESCE(c.category,'') AS category FROM cg_entries e LEFT JOIN cg_classifications c ON c.entry_id=e.id ORDER BY e.position,e.created_at,e.id").all();
+  const covers=await env.DB.prepare("SELECT work_id,updated_at FROM cg_work_covers").all();
+  const coverMap=new Map((covers.results||[]).map(row=>[row.work_id,row.updated_at]));
+  const works=CG_WORKS.map(work=>({...work,coverUrl:coverMap.has(work.id)?"/api/cg/works/"+work.id+"/cover?v="+encodeURIComponent(coverMap.get(work.id)):null}));
+  return json({works,entries:(results||[]).map(row=>({...row,url:"/api/cg/"+row.id+"/image",downloadUrl:"/api/cg/"+row.id+"/image/download"}))});
+}
+async function getCGWorkCover(env,id){
+  await ensureCG(env);
+  if(!validCGWork(id))fail(404,"作品不存在。");
+  const row=await env.DB.prepare("SELECT mime,payload FROM cg_work_covers WHERE work_id=?").bind(id).first();
+  if(!row)fail(404,"尚未設定作品封面。");
+  return new Response(Uint8Array.from(atob(row.payload),char=>char.charCodeAt(0)),{headers:secureHeaders({"Content-Type":row.mime,"Content-Disposition":"inline"})});
+}
+async function saveCGWorkCover(req,env){
+  await ensureCG(env);
+  const body=await parseJson(req);
+  if(!body||!validCGWork(body.id))fail(400,"作品分類不正確。");
+  if(body.removeCover===true){
+    if(body.image)fail(400,"不能同時移除及更換封面。");
+    await env.DB.prepare("DELETE FROM cg_work_covers WHERE work_id=?").bind(body.id).run();
+  }else{
+    if(!body.image)fail(400,"請選擇作品封面。");
+    const image=validatePhoto(body.image,{allowOriginal:true});
+    if(!image.data||!["image/jpeg","image/png","image/webp"].includes(image.mime))fail(400,"封面必須為 JPG、PNG 或 WebP。");
+    await env.DB.prepare("INSERT INTO cg_work_covers(work_id,mime,payload,updated_at) VALUES(?,?,?,?) ON CONFLICT(work_id) DO UPDATE SET mime=excluded.mime,payload=excluded.payload,updated_at=excluded.updated_at").bind(body.id,image.mime,image.data,new Date().toISOString()).run();
+  }
+  return json({ok:true});
 }
 async function getCGImage(env,id,download){
   await ensureCG(env);
@@ -850,7 +880,12 @@ async function saveCG(req,env){
   if(!body||typeof body!=="object"||Array.isArray(body))fail(400,"CG資料格式不正確。");
   const title=archiveText(body.title,120),description=archiveText(body.description,4000),existing=body.id;
   if(existing&&(typeof existing!=="string"||!UUID.test(existing)))fail(400,"CG識別碼不正確。");
-  if(existing&&!await env.DB.prepare("SELECT id FROM cg_entries WHERE id=?").bind(existing).first())fail(404,"CG不存在。");
+  const previous=existing?await env.DB.prepare("SELECT e.id,COALESCE(c.work_id,'') AS workId,COALESCE(c.category,'') AS category FROM cg_entries e LEFT JOIN cg_classifications c ON c.entry_id=e.id WHERE e.id=?").bind(existing).first():null;
+  if(existing&&!previous)fail(404,"CG不存在。");
+  const workId=Object.hasOwn(body,"workId")?body.workId:previous?.workId||"";
+  const category=Object.hasOwn(body,"category")?body.category:previous?.category||"";
+  if(workId!==""&&!validCGWork(workId))fail(400,"作品分類不正確。");
+  if(!CG_CATEGORIES.has(category))fail(400,"CG類別不正確。");
   let image=null;
   if(body.image){
     image=validatePhoto(body.image,{allowOriginal:true});
@@ -858,10 +893,11 @@ async function saveCG(req,env){
   }
   if(!existing&&!image)fail(400,"請選擇CG照片。");
   const id=existing||crypto.randomUUID(),now=new Date().toISOString();
-  if(existing){
-    if(image)await env.DB.prepare("UPDATE cg_entries SET title=?,description=?,mime=?,payload=?,updated_at=? WHERE id=?").bind(title,description,image.mime,image.data,now,id).run();
-    else await env.DB.prepare("UPDATE cg_entries SET title=?,description=?,updated_at=? WHERE id=?").bind(title,description,now,id).run();
-  }else await env.DB.prepare("INSERT INTO cg_entries(id,title,description,mime,payload,position,created_at,updated_at) VALUES(?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM cg_entries),?,?)").bind(id,title,description,image.mime,image.data,now,now).run();
+  const entryStatement=existing
+    ?image?env.DB.prepare("UPDATE cg_entries SET title=?,description=?,mime=?,payload=?,updated_at=? WHERE id=?").bind(title,description,image.mime,image.data,now,id)
+      :env.DB.prepare("UPDATE cg_entries SET title=?,description=?,updated_at=? WHERE id=?").bind(title,description,now,id)
+    :env.DB.prepare("INSERT INTO cg_entries(id,title,description,mime,payload,position,created_at,updated_at) VALUES(?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM cg_entries),?,?)").bind(id,title,description,image.mime,image.data,now,now);
+  await env.DB.batch([entryStatement,env.DB.prepare("INSERT INTO cg_classifications(entry_id,work_id,category) VALUES(?,?,?) ON CONFLICT(entry_id) DO UPDATE SET work_id=excluded.work_id,category=excluded.category").bind(id,workId,category)]);
   return json({id},existing?200:201);
 }
 async function saveCGOrder(req,env){
@@ -890,6 +926,8 @@ async function api(req,env,path){
   if(entryPath&&!entryPath[2]&&method==="GET")return json({entries:await listEntries(env,entryPath[1])});
   if(path==="/api/scenes"&&method==="GET")return listScenes(env);
   if(path==="/api/cg"&&method==="GET")return listCG(env);
+  const cgCover=path.match(/^\/api\/cg\/works\/([a-z-]+)\/cover$/);
+  if(cgCover&&method==="GET")return getCGWorkCover(env,cgCover[1]);
   const cgImage=path.match(/^\/api\/cg\/([0-9a-fA-F-]{36})\/image(\/download)?$/);
   if(cgImage&&method==="GET"&&UUID.test(cgImage[1]))return getCGImage(env,cgImage[1],!!cgImage[2]);
   const scenePhoto=path.match(/^\/api\/scene-photos\/([0-9a-fA-F-]{36})(\/download)?$/);
@@ -911,6 +949,7 @@ async function api(req,env,path){
   if(path==="/api/logout"&&method==="POST")return json({authorized:false},200,{"Set-Cookie":sessionCookie(req,"",0)});
   if(!await validSession(req,env))fail(401,"請先輸入編輯密碼。");
   if(path==="/api/scenes/photos/stage"&&method==="POST")return stageScenePhoto(req,env);
+  if(path==="/api/cg/works"&&method==="POST")return saveCGWorkCover(req,env);
   if(path==="/api/cg/order"&&method==="POST")return saveCGOrder(req,env);
   if(path==="/api/cg"&&method==="POST")return saveCG(req,env);
   if(method==="DELETE"&&path.startsWith("/api/cg/")&&UUID.test(path.slice(8)))return deleteCG(env,path.slice(8));
