@@ -145,12 +145,12 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       installCardCarousel(b,picture,photos,{prepareImage:applyFrame,excludeGif:true});
     }
     const info=el("div","card-info");
-    const editable=mode()&&state.authorized,cities=characterAffiliations(c.city),factions=characterAffiliations(c.faction),multiple=cities.length>1||factions.length>1;
-    const affiliation=[...cities,c.family,...factions].filter(hasArchiveValue).join(multiple?"\n":" · ");
+    const editable=mode()&&state.authorized,cities=characterAffiliations(c.city),factions=characterAffiliations(c.faction);
+    const affiliation=[...cities,c.family,...factions].filter(hasArchiveValue).join(" · ");
     if(!persona&&showArchiveField(c.role,editable))info.append(el("div","card-role",formatCharacterField("role",c.role)||"身分未設定"));
     info.append(el("h3","card-name",c.name));
     if(persona&&hasArchiveValue(c.persona))info.append(el("div","card-meta",decodeMentions(c.persona,mentionTargets()).text));
-    if(!persona&&showArchiveField(affiliation,editable))info.append(el("div","card-meta"+(multiple?" card-meta-multiple":""),affiliation||"所屬未設定"));
+    if(!persona&&showArchiveField(affiliation,editable))info.append(el("div","card-meta",affiliation||"所屬未設定"));
     b.append(info);
     if(!reorder)b.addEventListener("click",()=>persona?openLightbox(personaPhotos,0):showDetail(c));return b;
   }
