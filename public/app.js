@@ -13,9 +13,9 @@ import {installCardCarousel} from "./card-carousel.js?v=20261228-carousel-2000";
 import {initBackToTop} from "./back-to-top.js?v=20261227-compact-top";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
-import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
+import {createProfileStack} from "./profile-stack.js?v=20261229-profile-history";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261229-map-sections";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261229-profile-history";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -30,7 +30,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   const MAX_GIF_BYTES = 102_400, MAX_GIFS = 2;
   const fields = ["name","role","alias","city","family","faction","age","persona","bio","appearance","personality","relations"];
   const labels = {city:"城市",family:"家族",faction:"勢力",age:"年齡",persona:"人素",bio:"人物經歷",appearance:"人物外貌",personality:"人物個性",relations:"人物關係"};
-  const profileStack=createProfileStack({canClose:dialog=>archivePages.mayClose(dialog.id)});
+  const profileStack=createProfileStack({canClose:dialog=>archivePages.mayClose(dialog.id)&&(!dialog.querySelector(".order-panel")||confirm("尚有未儲存的成員排序，確定離開？"))});
   const state = {characters:[], authorized:false, editing:null, photos:[], gifs:[], loading:true, uploading:false, saving:false, lightbox:[], lightboxIndex:0,frameDraft:null,frameDrag:null,editBaseline:null};
   function el(tag, className, text){
     const node=document.createElement(tag);
@@ -323,10 +323,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     return encodeMentions(text,mentionTargets(),refs).trim();
   }
   function showDetail(c){
-    const dialogs=[$("detailDialog"),$("detailDialog2")],open=profileStack.active();
-    const dialog=open.find(d=>dialogs.includes(d)&&d.dataset.profileId===c.id)||dialogs.find(d=>!d.open)||open.find(d=>dialogs.includes(d));
-    if(!dialog)return;
-    profileStack.open(dialog,()=>renderCharacterDetail(c,dialog));
+    const dialog=$("detailDialog");
+    profileStack.open(dialog,()=>renderCharacterDetail(state.characters.find(item=>item.id===c.id)||c,dialog),{key:"character:"+c.id,label:c.name});
   }
   function renderCharacterDetail(c,dialog){
     dialog.dataset.profileId=c.id;
@@ -638,7 +636,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       characterDraft?.close();characterDraft=null;dialog.close();state.editing=null;state.editBaseline=null;
       return;
     }
-    dialog.close();
+    if(!profileStack.close(dialog))dialog.close();
   }
   document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>requestClose($(b.dataset.close))));
   for(const dialog of document.querySelectorAll("dialog")){
@@ -654,7 +652,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   $("lightbox").addEventListener("wheel",event=>photoWheel.handle(event),{passive:false});
   document.addEventListener("wheel",event=>archiveModalScroll.wheel(event,{photoDialog:$("lightbox"),photoWheel:e=>photoWheel.handle(e)}),{passive:false});
   $("lightbox").addEventListener("keydown",event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();stepLightbox(event.key==="ArrowLeft"?-1:1);}});
-  const archivePages=initArchivePages({api,compressPhoto:compress,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,openProfile:(dialog,render)=>profileStack.open(dialog,render),activeProfiles:()=>profileStack.active(),renderCharacterCard:card,cancelCharacterOrder:()=>{if(characterOrderDraft){closeCharacterOrder();render();}},renderCharacters:render,resetCharacterSearch:()=>{characterTransition.cancel();characterGrouping="all";collapsedCharacterGroups.clear();searchCollapsedCharacterGroups.clear();$("search").value="";syncSearchIndicator();setSearchOpen(false,false);render();},onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["eventCommentsDialog","entryEditor","entryDetail","entryDetail2"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
+  const archivePages=initArchivePages({api,compressPhoto:compress,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,openProfile:(dialog,render,options)=>profileStack.open(dialog,render,options),backProfile:()=>profileStack.back(),activeProfiles:()=>profileStack.active(),renderCharacterCard:card,cancelCharacterOrder:()=>{if(characterOrderDraft){closeCharacterOrder();render();}},renderCharacters:render,resetCharacterSearch:()=>{characterTransition.cancel();characterGrouping="all";collapsedCharacterGroups.clear();searchCollapsedCharacterGroups.clear();$("search").value="";syncSearchIndicator();setSearchOpen(false,false);render();},onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["eventCommentsDialog","entryEditor","entryDetail","entryDetail2"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   for(const field of ["city","family","faction"])attachSuggestedInput($("editForm").elements[field],()=>archivePages.characterSuggestions(field),{label:labels[field]});
   const music=initMusicPlayer({api,canEdit:()=>mode()&&state.authorized,onUnauthorized:async()=>{state.authorized=false;await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   initBackToTop($("backToTop"));

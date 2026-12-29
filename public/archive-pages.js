@@ -4,7 +4,7 @@ import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocat
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-branch-label";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-linked-location";
+import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-profile-history";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261229-map-sections";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
@@ -360,7 +360,7 @@ function emblemTrigger(record,img,cls){
   trigger.setAttribute("aria-haspopup","dialog");trigger.append(img);
   return trigger;
 }
-export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,openProfile,activeProfiles,renderCharacterCard,cancelCharacterOrder,resetCharacterSearch,renderCharacters,onCounts,status,onUnauthorized,compressPhoto}){
+export function initArchivePages({api,canEdit,characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter,openProfile,backProfile,activeProfiles,renderCharacterCard,cancelCharacterOrder,resetCharacterSearch,renderCharacters,onCounts,status,onUnauthorized,compressPhoto}){
   const list={factions:null,industries:null,events:null},errors={},pending={},directoryDrafts={},categorySelections={industries:"owner",factions:"category"};
   const collapsedIndustryGroups=new Set(),searchCollapsedIndustryGroups=new Set(),collapsedFactionGroups=new Set(),searchCollapsedFactionGroups=new Set();let lastIndustryQuery="",lastFactionQuery="";
   let active="characters",editing=null,editingKind=null,busy=false,baseline="",commentBusy=false,commentField=null,detailGeneration=0,orderBusy=false,expanded=null;
@@ -390,7 +390,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   directoryOrderButton.id="archiveOrderButton";directoryOrderButton.hidden=true;
   recordHeading.before(titleLine);titleLine.append(recordHeading,searchButton,eventSearchPanel);recordHeading.closest(".section-heading").append(directoryOrderButton);
   const allData=()=>({characters:characters(),factions:list.factions||[],industries:list.industries||[],events:list.events||[]});
-  const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized,lookupFaction,openFaction,lookupIndustry,openIndustry,orderPanel,onChange:refreshIndustrySceneSections,getLocations:()=>locationSuggestions(map.directory()),getRegionOrder:()=>regionDirectoryOrder(map.directory()),loadMapDirectory:()=>map.refresh(),formatAffiliation:display,lookupOwner:async name=>{await ensureIndustryOwnershipData();return resolveIndustryOwner(list.factions||[],list.industries||[],name);},loadAffiliations:async()=>{await ensureIndustryOwnershipData();return [...factionFamilyGroups(list.factions||[]).flatMap(g=>g.entries.map(f=>f.name)),...(list.industries||[]).map(i=>i.name)];}});
+  const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized,lookupFaction,openFaction,lookupIndustry,openIndustry,openProfile,backProfile,orderPanel,onChange:refreshIndustrySceneSections,getLocations:()=>locationSuggestions(map.directory()),getRegionOrder:()=>regionDirectoryOrder(map.directory()),loadMapDirectory:()=>map.refresh(),formatAffiliation:display,lookupOwner:async name=>{await ensureIndustryOwnershipData();return resolveIndustryOwner(list.factions||[],list.industries||[],name);},loadAffiliations:async()=>{await ensureIndustryOwnershipData();return [...factionFamilyGroups(list.factions||[]).flatMap(g=>g.entries.map(f=>f.name)),...(list.industries||[]).map(i=>i.name)];}});
   const map=initMapPlaces({api,canEdit,data:allData,openRecord:showEntry,richText,initMentionEditor,setMentionValue,getMentionValue,status});
 
   function characterGroupOrder(){
@@ -506,9 +506,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     return (list.industries||[]).find(e=>e.id===id);
   }
   function openIndustry(record){
-    // A gallery opened from its own industry should reveal that existing profile.
-    const top=activeProfiles().at(-1),current=top&&profileRecords.get(top);
-    if(current?.kind==="industries"&&current.record.id===record.id&&$("sceneViewer").open)$("sceneViewer").close();
     showEntry("industries",record);
   }
   function refreshMembers(){
@@ -830,17 +827,14 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   }
   function lookupCity(name){return map.directory().find(p=>!p.city&&p.name===String(name||"").trim());}
   function showEntry(kind,record){
-    const dialogs=profileDialogs(),open=activeProfiles();
-    const dialog=open.find(d=>dialogs.includes(d)&&profileRecords.get(d)?.kind===kind&&(kind==="map"?placeKey(profileRecords.get(d).record)===placeKey(record):profileRecords.get(d).record.id===record.id))||dialogs.find(d=>!d.open)||open.find(d=>dialogs.includes(d));
-    if(!dialog)return;
-    if(dialog.open&&profileComments.has(dialog)&&!mayClose(dialog.id))return;
-    if(dialog.open&&!orderBusy&&dialog.querySelector(".order-panel")&&!confirm("尚有未儲存的成員排序，確定離開？"))return;
+    const dialog=$("entryDetail"),id=kind==="map"?placeKey(record):record.id;
     openProfile(dialog,()=>{
-      profileRecords.set(dialog,{kind,record});
+      const latest=(kind==="map"?map.directory().find(item=>placeKey(item)===id):list[kind]?.find(item=>item.id===id))||record;
+      profileRecords.set(dialog,{kind,record:latest});
       dialog.querySelector(".dialog-header h2").textContent=titleFor(kind);
-      if(kind==="map"){retireCommentProfile(dialog);renderPlaceProfile(record,dialog.querySelector(".dialog-body"));}
-      else renderEntry(kind,record,dialog.querySelector(".dialog-body"),false);
-    });
+      if(kind==="map"){retireCommentProfile(dialog);renderPlaceProfile(latest,dialog.querySelector(".dialog-body"));}
+      else renderEntry(kind,latest,dialog.querySelector(".dialog-body"),false);
+    },{key:kind+":"+id,label:nameOf(kind,record)});
   }
   const industrySceneRecords=new WeakMap();
   async function openIndustrySceneEditor(record){

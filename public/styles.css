@@ -1041,3 +1041,11 @@ dialog.dialog{--archive-sticky-header:61px}
 
 /* Map content uses the common reading tabs and profile footer. */
 .map-place-content{min-width:0}
+
+/* One reading window, with a compact navigation trail when following links. */
+.profile-history-heading{flex:1;min-width:0}
+.profile-history-title{display:flex;align-items:center;gap:8px;min-width:0}
+.dialog-header .profile-history-back{font-size:29px;line-height:1;flex-shrink:0}
+.dialog-header .profile-history-back[hidden],.profile-history-path[hidden]{display:none}
+.profile-history-path{font-size:11px;color:var(--muted);line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+@media(max-width:580px){.profile-history-title{gap:5px}.profile-history-path{font-size:10px}}

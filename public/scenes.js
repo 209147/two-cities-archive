@@ -124,7 +124,7 @@ export async function readScenePhotoFiles(files,drafts,compressPhoto,errors=[],b
 export function sceneAffiliationOptions(names){
   return [...new Set([...names,"中立"])];
 }
-export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),getRegionOrder=()=>regionDirectoryOrder(MAP_SEEDS),loadMapDirectory=async()=>{},lookupFaction=async()=>undefined,openFaction=()=>{},lookupIndustry=async()=>undefined,openIndustry=()=>{},formatAffiliation=value=>value,lookupOwner,onChange=()=>{}}){
+export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),getRegionOrder=()=>regionDirectoryOrder(MAP_SEEDS),loadMapDirectory=async()=>{},lookupFaction=async()=>undefined,openFaction=()=>{},lookupIndustry=async()=>undefined,openIndustry=()=>{},openProfile=null,backProfile=()=>false,formatAffiliation=value=>value,lookupOwner,onChange=()=>{}}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
   let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,viewGroup=null,index=0,grouping="faction",orderDraft=null;
   let affiliationNames=["中立"],editingIndustryId=null,linkedAffiliation="",linkedLocation="";
@@ -316,6 +316,15 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     $("sceneDownload").href=p.downloadUrl;$("scenePrev").hidden=$("sceneNext").hidden=photos.length<2;
   }
   function openViewer(record,initialIndex=0,branchKey=null){
+    const render=saved=>{
+      const latest=(entries||[]).find(item=>item.id===record.id)||record;
+      const photoIndex=saved?.photoId?latest.photos?.findIndex(photo=>photo.id===saved.photoId):initialIndex;
+      renderViewer(latest,photoIndex>=0?photoIndex:0,saved?.branchKey??branchKey);
+    };
+    if(openProfile)return openProfile(viewer,render,{key:"scene:"+record.id,label:record.name,capture:()=>({branchKey:viewGroup?.key,photoId:viewGroup?.photos?.[index]?.id})});
+    render();archiveModalScroll.open(viewer);viewer.scrollTop=0;viewer.querySelector(".dialog-body").scrollTop=0;
+  }
+  function renderViewer(record,initialIndex=0,branchKey=null){
     viewRecord=record;index=0;pager.reset();$("sceneViewerEdit").hidden=!canEdit();
     renderSceneIndustryTitle($("sceneViewerTitle"),record,lookupIndustry,openIndustry);
     const intro=$("sceneViewerDescription");intro.textContent=sceneIntroduction(record);intro.hidden=!intro.textContent;
@@ -336,13 +345,13 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
       const tab=button(group.name+"（"+group.photos.length+"）","",()=>selectGroup(group));tab.dataset.branchKey=group.key;branchList.append(tab);
     }
     selectGroup(initial,Math.max(0,initial.photos.indexOf(target)));
-    archiveModalScroll.open(viewer);viewer.scrollTop=0;viewer.querySelector(".dialog-body").scrollTop=0;selectSceneThumbnail($("sceneThumbnails"),index);
+    selectSceneThumbnail($("sceneThumbnails"),index);
   }
   function step(delta){if(!viewer.open||!viewGroup?.photos?.length)return;index=wrapPhotoIndex(index,delta,viewGroup.photos.length);updateViewer();}
   viewer.addEventListener("close",()=>{if(!viewer.open){$("sceneThumbnails").replaceChildren();$("sceneThumbnails").hidden=true;viewRecord=null;viewGroup=null;}});
   $("sceneViewerEdit").addEventListener("click",()=>{
     if(!canEdit()||busy||!viewRecord)return;
-    const record=viewRecord,key=viewGroup?.key;viewer.close();openEditor(record,null,key);
+    const record=viewRecord,key=viewGroup?.key;if(!backProfile())viewer.close();openEditor(record,null,key);
   });
   $("scenePrev").addEventListener("click",()=>step(-1));$("sceneNext").addEventListener("click",()=>step(1));
   viewer.addEventListener("wheel",e=>{if(e.target.closest?.("#sceneViewerCaptionSlot"))return;if(e.target.closest?.("#sceneThumbnails")&&(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)))return;if(viewGroup?.photos?.length>1&&shouldPageScenePhoto(e,viewer.querySelector(".dialog-body")||viewer))pager.handle(e);},{passive:false});

@@ -1,25 +1,106 @@
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
-// Shared stack for profile dialogs. Editors and photo lightboxes are separate workflows.
-export function createProfileStack({limit=2,canClose=()=>true}={}){
-  let order=[];
+
+// Keep only one reading dialog open. Histories contain render callbacks and
+// small view-state snapshots, never hidden dialogs or cloned DOM trees.
+export function createProfileStack({limit=20,canClose=()=>true}={}){
+  let history=[],current=null,origin=null;
+  const headers=new WeakMap();
   function active(){
-    order=order.filter(dialog=>dialog.open);
-    return [...order];
+    if(current&&!current.dialog.open)clear();
+    return current?[current.dialog]:[];
   }
-  function open(dialog,render=()=>{}){
-    const stack=active();
-    if(stack.at(-1)===dialog){
-      render();dialog.scrollTop=0;return true;
+  function clear(){
+    history=[];current=null;origin=null;
+  }
+  function headerFor(dialog){
+    if(headers.has(dialog))return headers.get(dialog);
+    const doc=dialog.ownerDocument,header=dialog.querySelector(".dialog-header");
+    const title=header.querySelector("h2"),wrap=doc.createElement("div"),line=doc.createElement("div");
+    const backButton=doc.createElement("button"),path=doc.createElement("div");
+    wrap.className="profile-history-heading";line.className="profile-history-title";
+    backButton.type="button";backButton.className="icon-button profile-history-back";backButton.textContent="‹";
+    backButton.setAttribute("aria-label","返回上一份檔案");backButton.title="返回上一份檔案";
+    backButton.addEventListener("click",()=>back());
+    path.className="profile-history-path";path.setAttribute("aria-label","瀏覽路徑");
+    title.before(wrap);line.append(backButton,title);wrap.append(line,path);
+    const controls={backButton,path};headers.set(dialog,controls);
+    dialog.addEventListener("close",()=>{
+      if(current?.dialog===dialog&&!dialog.open){
+        const target=origin;clear();target?.focus?.({preventScroll:true});
+      }
+    });
+    return controls;
+  }
+  function drawHeader(entry){
+    const {backButton,path}=headerFor(entry.dialog);
+    backButton.hidden=path.hidden=history.length===0;
+    const labels=[...history,entry].map(item=>item.label);
+    path.textContent=(labels.length>3?"… › ":"")+labels.slice(-3).join(" › ");
+    path.title=path.textContent;
+  }
+  function snapshot(entry){
+    const {dialog}=entry,body=dialog.querySelector(".dialog-body");
+    const tab=dialog.querySelector('.archive-display-tablist [aria-selected="true"]');
+    return {scroll:dialog.scrollTop,bodyScroll:body?.scrollTop||0,
+      tab:tab?.textContent,custom:entry.capture?.()};
+  }
+  function restore(entry,saved){
+    if(!saved)return;
+    const {dialog}=entry,body=dialog.querySelector(".dialog-body");
+    if(saved.tab){
+      const tab=[...dialog.querySelectorAll(".archive-display-tablist [role=tab]")].find(button=>button.textContent===saved.tab);
+      if(tab?.getAttribute("aria-selected")!=="true")tab?.click();
     }
-    const others=stack.filter(item=>item!==dialog);
-    const retired=others.slice(0,Math.max(0,others.length-limit+1));
-    const closing=[...retired,...(dialog.open?[dialog]:[])];
-    if(closing.some(item=>!canClose(item)))return false;
-    for(const item of closing)item.close();
-    render();
-    archiveModalScroll.open(dialog);dialog.scrollTop=0;
-    order=[...others.filter(item=>item.open),dialog];
+    const apply=()=>{
+      if(current!==entry||!dialog.open)return;
+      dialog.scrollTop=saved.scroll;
+      if(body)body.scrollTop=saved.bodyScroll;
+    };
+    apply();
+    // Restore again after layout, unless the reader has already begun interacting.
+    let stopped=false;
+    const stop=()=>{stopped=true;};
+    for(const event of ["pointerdown","wheel","touchstart","keydown"])dialog.addEventListener(event,stop,{once:true,passive:true});
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!stopped)apply();for(const event of ["pointerdown","wheel","touchstart","keydown"])dialog.removeEventListener(event,stop);}));
+  }
+  function show(entry,saved=null){
+    const previous=current?.dialog;
+    current=entry;
+    if(previous&&previous!==entry.dialog&&previous.open)previous.close();
+    entry.render(saved?.custom);
+    drawHeader(entry);
+    if(!entry.dialog.open)archiveModalScroll.open(entry.dialog);
+    entry.dialog.scrollTop=0;
+    const body=entry.dialog.querySelector(".dialog-body");if(body)body.scrollTop=0;
+    restore(entry,saved);
+    const {backButton}=headerFor(entry.dialog);
+    if(!backButton.hidden)backButton.focus({preventScroll:true});
+    else entry.dialog.querySelector("[data-close]")?.focus({preventScroll:true});
+  }
+  function back(){
+    active();
+    if(!current||!history.length||!canClose(current.dialog))return false;
+    const entry=history.pop();
+    show(entry,entry.saved);
     return true;
   }
-  return {active,open};
+  function open(dialog,render=()=>{},options={}){
+    active();
+    const entry={dialog,render,key:options.key||dialog.id,label:options.label||dialog.querySelector("h2")?.textContent||"",capture:options.capture};
+    if(current?.key===entry.key)return true;
+    if(current&&!canClose(current.dialog))return false;
+    // A link back to the immediately preceding record is a real return.
+    if(history.at(-1)?.key===entry.key){const prior=history.pop();show(prior,prior.saved);return true;}
+    if(current){
+      history.push({...current,saved:snapshot(current)});
+      if(history.length>=limit)history.splice(0,history.length-limit+1);
+    }else origin=dialog.ownerDocument.activeElement;
+    show(entry);return true;
+  }
+  function close(dialog){
+    active();
+    if(current?.dialog!==dialog)return false;
+    const target=origin;clear();dialog.close();target?.focus?.({preventScroll:true});return true;
+  }
+  return {active,open,back,close};
 }
