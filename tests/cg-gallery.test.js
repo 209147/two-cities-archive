@@ -79,9 +79,19 @@ test("CG editor requires one of four named categories; legacy uncategorized CGs 
  assert.match(source,/const categories=\[\["all","全部"\],\.\.\.CG_CATEGORIES\]/);
  assert.deepEqual(ids(filterCGEntries(entries)),["a","b","c","d","e","f"]);
 });
-test("CG photos use natural image ratios, no letterbox color, and do not stretch to adjacent card heights",()=>{
+test("CG thumbnails use uniform square crops without letterbox color and retain the original photo viewer",()=>{
  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
- assert.match(css,/\.cg-card img\{[^}]*width:100%;height:auto;aspect-ratio:auto;object-fit:contain;background:transparent;flex:none/);
+ assert.match(css,/\.cg-card img\{[^}]*width:100%;height:auto;aspect-ratio:1\/1;object-fit:cover;object-position:center;background:transparent;flex:none/);
  assert.match(css,/\.cg-grid\{[^}]*align-items:start/);
  assert.match(css,/\.cg-card\{[^}]*background:transparent;align-self:start/);
+});
+
+test("CG and scene captions use the same serif family as titles while keeping their bold readable sizing",()=>{
+ const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+ for(const selector of [".cg-viewer-description",".scene-viewer-caption"]){
+   const rule=css.split(selector+"{")[1].split("}")[0];
+   assert.ok(rule.includes('font-family:"Noto Serif TC","PMingLiU",serif'));
+   assert.ok(rule.includes("font-size:18px;font-weight:700"));
+ }
+ assert.match(css,/\.cg-viewer-image img\{[^}]*object-fit:contain/);
 });

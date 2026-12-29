@@ -756,7 +756,7 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .scene-caption-label{display:block;padding:9px 9px 0;font-size:12px;color:var(--muted)}
 .scene-caption-input{display:block;width:100%;min-height:60px;resize:vertical;margin-top:5px;padding:7px 8px;font-size:13px;line-height:1.5}
 .scene-viewer-caption-slot{height:48px;margin:0 0 10px;overflow-y:auto;overscroll-behavior:contain}
-.scene-viewer-caption{margin:0;padding:8px 0;border:0;background:transparent;color:var(--text);text-align:center;font-size:18px;font-weight:700;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.scene-viewer-caption{font-family:"Noto Serif TC","PMingLiU",serif;margin:0;padding:8px 0;border:0;background:transparent;color:var(--text);text-align:center;font-size:18px;font-weight:700;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
 .scene-viewer-caption[hidden]{display:none}
 @media(max-width:580px){.scene-viewer-caption{font-size:16px}}
 @media(max-width:580px){.scene-thumbnails{flex-wrap:wrap}.scene-thumbnail{flex:0 1 calc((100% - 15px)/4)}.scene-caption-label{padding-inline:6px}}
@@ -1104,13 +1104,13 @@ dialog.dialog{--archive-sticky-header:61px}
 .cg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
 .cg-card{display:flex;flex-direction:column;min-width:0;width:100%;padding:0;border:1px solid var(--border);border-radius:6px;background:transparent;align-self:start;overflow:hidden;text-align:center;color:var(--text);cursor:pointer;transition:border-color .18s,box-shadow .18s,transform .18s}
 .cg-card:hover,.cg-card:focus-visible,.cg-card[aria-pressed=true]{border-color:var(--gold)}
-.cg-card img{display:block;width:100%;height:auto;aspect-ratio:auto;object-fit:contain;background:transparent;flex:none}
+.cg-card img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;object-position:center;background:transparent;flex:none}
 .cg-card-title{width:100%;background:var(--surface2);padding:11px 8px;font-family:"Noto Serif TC","PMingLiU",serif;font-size:17px;font-weight:650;overflow-wrap:anywhere}
 .cg-edit-preview{width:100%;max-height:320px;object-fit:contain;background:var(--field);border:1px solid var(--border);border-radius:5px;margin:8px 0 12px;display:block}
 .cg-viewer{width:min(1100px,calc(100% - 24px));background:#091016}
 .cg-viewer-image{display:grid;grid-template-columns:30px minmax(0,1fr) 30px;gap:6px;align-items:center}
 .cg-viewer-image img{width:100%;max-height:65vh;max-height:65dvh;object-fit:contain;display:block}
-.cg-viewer-description{white-space:pre-wrap;overflow-wrap:anywhere;text-align:center;margin:14px 0;font-size:18px;font-weight:700;line-height:1.65}
+.cg-viewer-description{font-family:"Noto Serif TC","PMingLiU",serif;white-space:pre-wrap;overflow-wrap:anywhere;text-align:center;margin:14px 0;font-size:18px;font-weight:700;line-height:1.65}
 @media(max-width:580px){.cg-viewer-description{font-size:16px}}
 .cg-viewer .scene-viewer-controls{margin-top:14px}
 .cg-edit-preview[hidden],.cg-viewer-description[hidden]{display:none}
@@ -1204,6 +1204,5 @@ dialog.dialog{--archive-sticky-header:61px}
 .cg-symbol-option{border:1px solid var(--border);border-radius:5px;background:var(--surface2);color:var(--gold2);font-size:16px;font-weight:500;line-height:1.3;min-height:33px;min-width:34px;padding:5px 8px;max-width:100%;overflow-wrap:anywhere;transition:border-color .18s,background .18s}
 .cg-symbol-option:hover,.cg-symbol-option:focus-visible{border-color:var(--gold);background:#2b3c46;color:#f0dfc0}
 .cg-symbol-status{color:var(--red);font-size:12px;margin:5px 0 0}.cg-symbol-status:empty{display:none}
-.cg-ellipsis{font-family:"Noto Sans Symbols 2","Segoe UI Symbol","Noto Serif TC","PMingLiU",system-ui,sans-serif;font-size:1em;line-height:inherit;color:inherit;letter-spacing:normal;overflow-wrap:anywhere}
 .cg-symbol-field input,.cg-symbol-field textarea{font-family:system-ui,-apple-system,"Microsoft JhengHei","PingFang TC","Noto Sans Symbols 2","Segoe UI Symbol",sans-serif}
 @media(max-width:580px){.cg-symbol-picker{max-height:220px}.cg-symbol-option{min-height:35px}}

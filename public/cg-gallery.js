@@ -1,5 +1,5 @@
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
-import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261230-cg-field-refine";
+import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261230-cg-square-serif-captions";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 
 const $=id=>document.getElementById(id);

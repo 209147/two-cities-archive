@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {CG_SYMBOL_GROUPS,cgTextParts,cgSymbolInsertion,cgEllipsisDisplay,renderCGSymbolText,attachCGSymbolPickers} from "../public/cg-symbols.js";
+import {CG_SYMBOL_GROUPS,cgTextParts,cgSymbolInsertion,renderCGSymbolText,attachCGSymbolPickers} from "../public/cg-symbols.js";
 
 test("every offered cute symbol is preserved verbatim, including multi-character decorations and emoji",()=>{
   for(const group of CG_SYMBOL_GROUPS)for(const symbol of group.symbols){
@@ -68,15 +68,14 @@ test("CG title and description expose accessible symbol buttons and decorate the
   assert.match(source,/renderCGSymbolText\(\$\("cgViewerDescription"\)/);
 });
 
-test("ASCII and Chinese ellipses render as midline dots without altering the saved text",()=>{
-  assert.equal(cgEllipsisDisplay("......"),"⋯⋯");
-  assert.equal(cgEllipsisDisplay("……"),"⋯⋯");
-  assert.equal(cgEllipsisDisplay("⋯⋯"),"⋯⋯");
-  const doc=mockDoc(),target=doc.createElement("span"),value="徐宴兮：爹地......已經穿好了。";
-  renderCGSymbolText(target,value);
-  assert.equal(target.children[1].className,"cg-ellipsis");
-  assert.equal(target.children[1].textContent,"⋯⋯");
-  assert.equal(cgTextParts(value).map(x=>x.text).join(""),value);
+test("ASCII and Chinese ellipses stay exactly as entered and inherit the surrounding font",()=>{
+  const doc=mockDoc(),target=doc.createElement("span");
+  for(const value of ["妳的禮物是……","徐宴兮：爹地......已經穿好了。","原本⋯⋯"]){
+    renderCGSymbolText(target,value);
+    assert.equal(target.children.length,1);
+    assert.equal(target.children[0].textContent,value);
+    assert.equal(target.children[0].className,undefined);
+  }
 });
 test("symbol buttons are positioned inside both input boxes, with space reserved for text",()=>{
  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
