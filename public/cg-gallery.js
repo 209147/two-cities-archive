@@ -157,7 +157,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   function renderViewer(){
     const entry=entries.find(e=>e.id===viewId);
     if(!entry){if(viewer.open)viewer.close();return;}
-    $("cgViewerTitle").textContent=entry.title||"CG大賞";$("cgViewerImage").src=entry.url;$("cgViewerImage").alt=entry.title||"CG照片";
+    $("cgViewerTitle").textContent=entry.title||"";$("cgViewerTitleSlot").hidden=!entry.title;$("cgViewerImage").src=entry.url;$("cgViewerImage").alt=entry.title||"CG照片";
     $("cgViewerDescription").textContent=entry.description||"";$("cgViewerDescription").hidden=!entry.description;
     $("cgDownload").href=entry.downloadUrl;$("cgViewerEdit").hidden=!canEdit();
     const i=viewList.indexOf(viewId);$("cgViewerCount").textContent=i>=0?(i+1)+" / "+viewList.length:"";

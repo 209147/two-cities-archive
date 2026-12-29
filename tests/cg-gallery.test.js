@@ -1,5 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {filterCGEntries,mergeCGOrder} from "../public/cg-gallery.js";
 const entries=[
   {id:"a",title:"相遇",description:"第一次",workId:"muse",category:"story"},
@@ -23,4 +24,15 @@ test("sorting one work or category only replaces its own slots in shared orderin
   assert.deepEqual(mergeCGOrder(entries,["a","c"],["c","a"]),["c","b","a","d","e","f"]);
   assert.deepEqual(mergeCGOrder(entries,["a","c","e"],["e","a","c"]),["e","b","a","d","c","f"]);
   assert.throws(()=>mergeCGOrder(entries,["a","c"],["c","b"]));
+});
+
+test("CG viewer keeps a fixed gallery header, with CG title in the body and bold description below the image",()=>{
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  const viewer=html.match(/<dialog id="cgViewer"[\s\S]*?<\/dialog>/)[0];
+  assert.match(viewer,/<h2 id="cgViewerHeading">CG大賞<\/h2>/);
+  assert.ok(viewer.indexOf('id="cgViewerTitle"')>viewer.indexOf('class="dialog-body"'));
+  assert.ok(viewer.indexOf('id="cgViewerTitle"')<viewer.indexOf('id="cgViewerImage"'));
+  assert.ok(viewer.indexOf('id="cgViewerDescription"')>viewer.indexOf('id="cgViewerImage"'));
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(css,/\.cg-viewer-description\{[^}]*font-size:18px;font-weight:700/);
 });
