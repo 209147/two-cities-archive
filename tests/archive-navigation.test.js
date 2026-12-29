@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {initialArchiveView,archiveWelcomeReloadUrl,initArchiveNavigation} from "../public/archive-navigation.js";
+import {initialArchiveView,archiveWelcomeReloadUrl,initArchiveNavigation,initAccountAction} from "../public/archive-navigation.js";
 test("root opens welcome, while explicit links and edit mode preserve direct access",()=>{
   const root="https://example.com/";
   assert.equal(initialArchiveView(root),null);
@@ -85,15 +85,50 @@ test("archive switcher icon follows the current archive without becoming a menu 
 });
 
 
-test("the mobile header keeps every archive icon and exposes account actions without wrapping",async()=>{
+test("the mobile header keeps every archive icon and a single account action without wrapping",async()=>{
   const {readFileSync}=await import("node:fs");
   const read=name=>readFileSync(new URL("../public/"+name,import.meta.url),"utf8");
   const css=read("styles.css"),app=read("app.js");
   assert.match(read("index.html"),/id="tabCG"[^>]*><span class="archive-tab-icon"/);
   assert.doesNotMatch(css,/\.archive-(?:tab-icon|current-icon)\s*\{[^}]*display:none/);
   assert.match(css,/#archiveShell \.nav\{[^}]*flex-wrap:nowrap/);
-  assert.match(css,/\.account-toggle\[aria-expanded=false\]\+\.account-actions\{display:none\}/);
-  assert.match(app,/toggle\.setAttribute\("aria-controls","accountActions"\)/);
-  assert.match(app,/closeAccountMenu\(true\)/);
-  assert.match(app,/actions\.append\(read,button\("登出"/);
+  assert.match(read("index.html"),/id="navActions"[^>]*><button [^>]*id="accountAction">管理<\/button><\/div>/);
+  assert.doesNotMatch(app+css,/account-toggle|account-actions|accountToggle|closeAccountMenu|nav-label-short/);
+  assert.match(app,/initAccountAction\(\$\("accountAction"\)/);
+  assert.match(app,/setAccountAuthorized\(state.authorized\)/);
+  assert.match(app,/await api\("\/api\/logout",\{method:"POST"\}\);\s*state.authorized=false;\s*if\(mode\(\)\)location.hash=""/);
+  assert.match(app,/else location.hash="#edit"/);
+  assert.match(app,/await syncMode\(true\)/);
+});
+
+function accountFixture(onLogout){
+  const calls=[];
+  const button={disabled:false,addEventListener(event,fn){assert.equal(event,"click");this.click=fn;}};
+  const setAuthorized=initAccountAction(button,{
+    onManage:()=>calls.push("管理"),
+    onLogout:async()=>{calls.push("登出");await onLogout();},
+    onError:error=>calls.push(error.message)
+  });
+  return {button,calls,setAuthorized};
+}
+
+test("one account button opens management for guests and logs out directly once for a signed-in editor",async()=>{
+  let resolve;
+  const {button,calls,setAuthorized}=accountFixture(()=>new Promise(done=>{resolve=done;}));
+  assert.equal(button.textContent,"管理");
+  await button.click();assert.deepEqual(calls,["管理"]);
+  setAuthorized(true);assert.equal(button.textContent,"登出");
+  const pending=button.click();
+  assert.equal(button.disabled,true);assert.equal(button.textContent,"登出");
+  await button.click();assert.deepEqual(calls,["管理","登出"]);
+  resolve();await pending;
+  assert.equal(button.disabled,false);assert.equal(button.textContent,"管理");
+  await button.click();assert.deepEqual(calls,["管理","登出","管理"]);
+});
+
+test("failed logout reports the error and preserves the signed-in action for retry",async()=>{
+  const {button,calls,setAuthorized}=accountFixture(async()=>{throw new Error("連線失敗");});
+  setAuthorized(true);await button.click();
+  assert.equal(button.textContent,"登出");assert.equal(button.disabled,false);
+  assert.deepEqual(calls,["登出","連線失敗"]);
 });

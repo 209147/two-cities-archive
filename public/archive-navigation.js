@@ -12,6 +12,27 @@ export function archiveWelcomeReloadUrl(href){
   return url;
 }
 
+// One action on all screen sizes. Keep the session state until logout succeeds.
+export function initAccountAction(button,{onManage,onLogout,onError}){
+  let authorized=false;
+  function setAuthorized(value){
+    authorized=!!value;
+    button.textContent=authorized?"登出":"管理";
+  }
+  button.addEventListener("click",async()=>{
+    if(button.disabled)return;
+    if(!authorized){onManage();return;}
+    button.disabled=true;
+    try{
+      await onLogout();
+      setAuthorized(false);
+    }catch(error){onError(error);}
+    finally{button.disabled=false;}
+  });
+  setAuthorized(false);
+  return setAuthorized;
+}
+
 export function initArchiveNavigation({activate},doc=document,win=window){
   const $=id=>doc.getElementById(id);
   const welcome=$("welcome"),shell=$("archiveShell"),menu=$("archiveMenu"),toggle=$("archiveMenuToggle");

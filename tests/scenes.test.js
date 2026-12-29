@@ -75,7 +75,7 @@ test("scene group headers toggle their own grid and scene affiliation links appe
   assert.match(markup,/id="sceneViewerEdit" hidden>編輯/);
   assert.doesNotMatch(markup,/id="sceneViewerBranches"[^>]*><h3>分店／分部/);
   assert.match(js,/\$\("sceneViewerEdit"\).hidden=!canEdit\(\)/);
-  assert.match(js,/const record=viewRecord,key=viewGroup\?\.key;viewer.close\(\);openEditor\(record,null,key\)/);
+  assert.match(js,/const record=viewRecord,key=viewGroup\?\.key;if\(!backProfile\(\)\)viewer.close\(\);openEditor\(record,null,key\)/);
   assert.match(js,/sceneViewerLocation"\).textContent=viewGroup\?\.key===COMMON_SCENE_BRANCH\?"各館通用":viewGroup\?\.location\|\|sceneLocation\(viewRecord.location\)/);
   assert.equal((js.match(/renderSceneAffiliation\(/g)||[]).length,2);
 });
@@ -224,11 +224,11 @@ test("scene intro prioritizes custom text and inherited industry type, and its l
   assert.match(html,/id="sceneViewerTitle"[^>]*><\/h3><p id="sceneViewerDescription"[^>]*><\/p><\/div><div class="scene-viewer-location scene-viewer-meta"/);
 });
 
-test("horizontal photo galleries keep muted gold scrollbars on a dark track",async()=>{
+test("horizontal photo galleries stay scrollable even with hidden scrollbar chrome",async()=>{
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(css,/#sceneThumbnails,\.lightbox-thumbnails\{scrollbar-width:thin;scrollbar-color:#988566 #14212a\}/);
-  assert.match(css,/#sceneThumbnails::-webkit-scrollbar-thumb,\.lightbox-thumbnails::-webkit-scrollbar-thumb\{background:#988566;border-radius:8px\}/);
+  assert.match(css,/\*\{scrollbar-width:none;/);
+  assert.match(css,/\.lightbox-thumbnails\{[^}]*flex-wrap:nowrap;overflow-x:auto/);
   assert.match(css,/#sceneThumbnails\{[^}]*overflow-x:auto/);
 });
 
@@ -252,9 +252,12 @@ test("scene upload assigns the captured tab for regular and compressed photos an
 test("scene draft sorting and removal operate only on the selected category",async()=>{
   const {readFileSync}=await import("node:fs");
   const code=readFileSync(new URL("../public/scenes.js",import.meta.url),"utf8");
-  assert.match(code,/visible=drafts.filter\(p=>p.branchKey===activeKey\)/);
+  assert.match(code,/const matches=p=>activeKey===null\|\|p.branchKey===activeKey/);
+  assert.match(code,/visible=drafts.filter\(matches\)/);
+  assert.match(code,/slots=drafts.flatMap\(\(p,i\)=>matches\(p\)\?\[i\]:\[\]\)/);
   assert.match(code,/slots.forEach\(\(slot,j\)=>drafts\[slot\]=visible\[j\]\)/);
   assert.match(code,/drafts.splice\(drafts.indexOf\(p\),1\)/);
+  assert.match(code,/key=record.branches.length\?branchEditor.activeKey\(\):null/);
   assert.match(code,/key=branchEditor.activeKey\(\)/);
   assert.doesNotMatch(code,/name:"未分類"/);
 });

@@ -51,6 +51,17 @@ test("editor login, session, create, list, image, update and delete",async()=>{
   assert.equal((await (await call(env,"/api/characters")).json()).characters.length,0);
   assert.equal((await call(env,entry.photos[1].url)).status,404);
 });
+test("logout expires the session cookie and returns the browser to guest access",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  assert.equal((await (await call(env,"/api/session","GET",undefined,cookie)).json()).authorized,true);
+  const logout=await call(env,"/api/logout","POST",undefined,cookie);
+  assert.equal(logout.status,200);assert.deepEqual(await logout.json(),{authorized:false});
+  const expired=logout.headers.get("set-cookie");assert.match(expired,/^[^=]+=[;].*Max-Age=0/);
+  const guest=expired.split(";")[0];
+  assert.equal((await (await call(env,"/api/session","GET",undefined,guest)).json()).authorized,false);
+  assert.equal((await call(env,"/api/characters","POST",{character:person,photos:[]},guest)).status,401);
+});
 test("CSRF, wrong password throttle, missing configuration, malformed data",async()=>{
   const env=makeEnv();
   assert.equal((await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD},undefined,"https://evil.example")).status,403);

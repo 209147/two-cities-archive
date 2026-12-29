@@ -19,7 +19,7 @@ import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-phot
 import {createProfileStack} from "./profile-stack.js?v=20261229-profile-history";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261230-adaptive-layout";
-import {initArchiveNavigation} from "./archive-navigation.js?v=20261230-cg-gallery";
+import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
 (() => {
@@ -73,51 +73,38 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     return data;
   }
   function mode(){return location.hash==="#edit";}
-  function closeAccountMenu(restoreFocus=false){
-    const toggle=$("accountToggle");
-    if(toggle?.getAttribute("aria-expanded")!=="true")return false;
-    toggle.setAttribute("aria-expanded","false");
-    if(restoreFocus)toggle.focus({preventScroll:true});
-    return true;
-  }
-  function nav(){
-    const n=$("navActions");n.replaceChildren();
-    if(mode()&&state.authorized){
-      const toggle=button("管理","button button-outline account-toggle",()=>{
-        if(!closeAccountMenu())toggle.setAttribute("aria-expanded","true");
-      });
-      toggle.id="accountToggle";
-      toggle.setAttribute("aria-expanded","false");
-      toggle.setAttribute("aria-controls","accountActions");
-      toggle.append(el("span","archive-menu-chevron"));
-      const actions=el("div","account-actions");actions.id="accountActions";
-      const read=button("唯讀圖鑑","button button-outline",()=>{closeAccountMenu();location.hash="";});
-      actions.append(read,button("登出","button button-outline",async()=>{
-        closeAccountMenu();
-        try{await api("/api/logout",{method:"POST"});state.authorized=false;location.hash="";await syncMode();}
-        catch(e){status(e.message,true);}
-      }));
-      n.append(toggle,actions);
-    }else{
-      const label=mode()?"返回唯讀":"資料管理";
-      const action=button("","button button-outline",()=>{location.hash=mode()?"":"#edit";});
-      action.setAttribute("aria-label",label);
-      action.append(el("span","nav-label",label),el("span","nav-label-short",mode()?"唯讀":"管理"));
-      n.append(action);
-    }
-  }
-  document.addEventListener("pointerdown",event=>{if(!$("navActions").contains(event.target))closeAccountMenu();});
-  $("navActions").addEventListener("focusout",event=>{if(!$("navActions").contains(event.relatedTarget))closeAccountMenu();});
-  async function syncMode(){
+  const setAccountAuthorized=initAccountAction($("accountAction"),{
+    onManage:()=>{
+      if(mode())$("password").focus();
+      else location.hash="#edit";
+    },
+    onLogout:async()=>{
+      await api("/api/logout",{method:"POST"});
+      state.authorized=false;
+      if(mode())location.hash="";
+      else await syncMode();
+    },
+    onError:error=>status(error.message,true)
+  });
+  let sessionRequest=0;
+  async function syncMode(checkSession=false){
+    const request=++sessionRequest;
     status();
-    if(mode()){
-      try{state.authorized=(await api("/api/session")).authorized;}
-      catch(e){state.authorized=false;status(e.message,true);}
+    if(mode()||checkSession){
+      try{
+        const result=await api("/api/session");
+        if(request!==sessionRequest)return;
+        state.authorized=result.authorized===true;
+      }catch(e){
+        if(request!==sessionRequest)return;
+        state.authorized=false;
+        if(mode())status(e.message,true);
+      }
     }
     $("gate").hidden=!(mode()&&!state.authorized);
     $("archive").hidden=mode()&&!state.authorized;
     $("adminbar").hidden=!(mode()&&state.authorized);
-    music.syncMode();nav();render();archivePages.render();
+    music.syncMode();setAccountAuthorized(state.authorized);render();archivePages.render();
   }
   function updateStats(){
     const values=[state.loading?"—":state.characters.length,archivePages.count("factions"),archivePages.count("industries")];
@@ -629,7 +616,6 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     characterTransition.run(()=>{characterGrouping=next;render();});
   });
   $("reset").addEventListener("click",()=>{$("search").value="";syncSearchIndicator();render();$("search").focus();});
-  $("initialNav")?.addEventListener("click",()=>{location.hash="#edit";});
   $("backToRead").addEventListener("click",()=>{location.hash="";});
   $("loginForm").addEventListener("submit",async e=>{
     e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;
@@ -702,7 +688,6 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       if(!archivePages.cancelOrder(dialog))requestClose(dialog);
       return true;
     },
-    ()=>closeAccountMenu(true),
     ()=>navigation.cancelMenu(),
     ()=>music.cancelPanel(),
     ()=>archivePages.cancelCategoryMenu(),
@@ -718,8 +703,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       $("search").value="";syncSearchIndicator();setSearchOpen(false);render();return true;
     }
   ]));
-  window.addEventListener("hashchange",syncMode);
-  (async()=>{try{await syncMode();await Promise.all([...["factions","industries","events"].map(kind=>archivePages.refresh(kind)),archivePages.refreshMap()]);await refresh();}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
+  window.addEventListener("hashchange",()=>syncMode());
+  (async()=>{try{await syncMode(true);await Promise.all([...["factions","industries","events"].map(kind=>archivePages.refresh(kind)),archivePages.refreshMap()]);await refresh();}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();
 
 

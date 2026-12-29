@@ -45,10 +45,14 @@ test("short forms remain unchanged",()=>{
   const form=fixture([]);mountEditorTextTabs(form,undefined).reset();assert.equal(form.childNodes.length,1);
 });
 
-test("all shared tabbed text editors use the enlarged height",async()=>{
+test("shared text editors and Markdown previews fit short screens while retaining their desktop height",async()=>{
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(css,/\.editor-text-panel textarea\{[^}]*height:400px;min-height:150px/);
+  for(const selector of [".editor-text-panel textarea",".editor-text-panel .markdown-editor"]){
+    const definition=css.slice(css.indexOf(selector+"{")+selector.length).split("}")[0];
+    assert.match(definition,/height:350px;min-height:150px/);
+  }
+  assert.match(css,/\.editor-text-panel \.markdown-editor,[^{]*\.editor-text-panel textarea,[^{]*\{\s*height:clamp\(150px,42dvh,350px\);min-height:140px/);
 });
 
 for(const [kind,definitions] of Object.entries({characters:CHARACTER_TEXT_TABS,...ARCHIVE_TEXT_TABS})){

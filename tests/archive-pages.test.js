@@ -288,7 +288,11 @@ test("archive detail edit controls appear directly before lengthy introductions 
   const {readFileSync}=await import("node:fs");
   const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
   const body=source.slice(source.indexOf("function renderEntry("),source.indexOf("function retireCommentProfile("));
-  for(const section of ["勢力介紹","詳細介紹","事件背景"])assert.ok(body.includes('appendEditActions();\n      section(root,"'+section+'"'));
+  for(const content of [
+    "mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.factions,record,richText)",
+    'section(root,"詳細介紹",record.intro)',
+    "mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.events,record,richText)"
+  ])assert.ok(body.includes('appendEditActions();\n      '+content),content);
   assert.equal((body.match(/appendEditActions\(\);/g)||[]).length,3);
   assert.match(body,/if\(canEdit\(\)\)\{const actions=node\("div","form-actions"\)/);
 });
@@ -406,21 +410,23 @@ test("emblem display waits for its normalized source and reuses that final image
   assert.equal(earlyViewer.src,crop);earlyViewer.fire("load");assert.equal(earlyViewer.style.visibility,"");
 });
 
-test("shared branch editors show classification tabs for photo editors even without branches",async()=>{
+test("shared branch editors show classification tabs only when branches exist and retain the stand-alone location",async()=>{
   const {readFileSync}=await import("node:fs");
   const code=readFileSync(new URL("../public/industry-branches.js",import.meta.url),"utf8");
   assert.match(code,/makeTab\(main,"本館"\)/);
   assert.match(code,/makeTab\(common,"通用背景"\)/);
   assert.doesNotMatch(code,/headingTitle/);
   assert.match(code,/mainInput.name="mainName"/);
+  assert.match(code,/const commonAvailable=\(\)=>includeCommon&&rows.length>0/);
+  assert.match(code,/if\(!hasBranches\)selected=0/);
   assert.match(code,/r.row.hidden=!active/);
   assert.match(code,/select\(rows.length\)/);
-  assert.match(code,/const hasBranches=rows.length>0,showTabs=hasBranches\|\|photoTabs/);
-  assert.match(code,/tabs.hidden=list.hidden=!showTabs/);
-  assert.match(code,/main.hidden=!showTabs\|\|selected!==0/);
-  assert.match(code,/showTabs&&locationWrap.parentNode!==main\)main.append\(locationWrap\)/);
-  assert.match(code,/!showTabs&&locationAnchor.nextSibling!==locationWrap\)locationAnchor.after\(locationWrap\)/);
-  assert.match(code,/section.hidden=inherited&&!showTabs/);
+  assert.match(code,/const hasBranches=rows.length>0,showTabs=hasBranches,showMain=showTabs/);
+  assert.match(code,/tabs.hidden=!showTabs;list.hidden=!showMain/);
+  assert.match(code,/main.hidden=!showMain\|\|selected!==0/);
+  assert.match(code,/showMain&&locationWrap.parentNode!==main\)main.append\(locationWrap\)/);
+  assert.match(code,/!showMain&&locationAnchor.nextSibling!==locationWrap\)locationAnchor.after\(locationWrap\)/);
+  assert.match(code,/section.hidden=inherited&&!showMain/);
   const {industryBranchSearch}=await import("../public/industry-branches.js");
   assert.match(industryBranchSearch({mainName:"南埠本館",branches:[]}),/南埠本館/);
 });

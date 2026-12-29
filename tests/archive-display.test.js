@@ -19,29 +19,31 @@ test("character alias is included in the shared form and search fields and shown
   assert.match(js,/const fields = \["name","role","alias","city"/);
   assert.match(js,/for\(const value of \[\.\.\.splitCharacterField\("alias",c\.alias\),c\.age\]\.filter\(hasArchiveValue\)\)title\.append/);
   const fields=html.match(/<form id="editForm"[^>]*>([^]*?)<label class="block-label">人物外貌/)?.[1];
-  assert.deepEqual([...fields.matchAll(/name="([^"]+)"/g)].map(m=>m[1]),["name","age","persona","family","role","alias","city","faction"]);
+  assert.deepEqual([...fields.matchAll(/name="([^"]+)"/g)].map(m=>m[1]),["name","age","family","persona","role","alias","city","faction"]);
   assert.match(js,/for\(const f of \["persona","city","family","faction"\]\)/);
 });
 
-test("character empty narrative sections use the same placeholder as other archives",async()=>{
+test("character narratives use the shared tabs and hide empty sections; standalone introductions retain their placeholder",async()=>{
   const {readFileSync}=await import("node:fs");
   const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
   const archive=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
-  assert.match(app,/richText\(c\[f\]\|\|"尚未設定"\)/);
+  assert.match(app,/mountDisplayTextTabs\(root,CHARACTER_TEXT_TABS,c,richText\)/);
+  const {CHARACTER_TEXT_TABS,mountDisplayTextTabs}=await import("../public/editor-tabs.js");
+  assert.equal(mountDisplayTextTabs({},CHARACTER_TEXT_TABS,{appearance:" ",bio:"",relations:null},()=>assert.fail("empty section rendered")),null);
   assert.match(archive,/richText\(value\|\|"尚未設定"\)/);
   assert.doesNotMatch(app,/這個人很懶/);
 });
 
-test("character editor groups basic and repeatable fields and puts both photo managers after text tabs before save",async()=>{
+test("character editor groups basic and repeatable fields and places save after text tabs and both photo managers before delete",async()=>{
   const {readFileSync}=await import("node:fs");
   const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   const form=html.match(/<form id="editForm"[^>]*>([^]*?)<\/form>/)[1];
   const group=id=>form.match(new RegExp('aria-labelledby="'+id+'">([^]*?)</section>'))[1];
-  for(const [id,names] of [["characterBasicsHeading",["name","age","persona","family"]],["characterIdentityHeading",["role","alias"]],["characterAffiliationHeading",["city","faction"]]]){
+  for(const [id,names] of [["characterBasicsHeading",["name","age","family","persona"]],["characterIdentityHeading",["role","alias"]],["characterAffiliationHeading",["city","faction"]]]){
     assert.deepEqual([...group(id).matchAll(/name="([^"]+)"/g)].map(m=>m[1]),names);
   }
-  const ordered=['name="relations"','id="photoList"','id="gifList"','id="saveCharacter"'].map(token=>form.indexOf(token));
+  const ordered=['name="relations"','id="saveCharacter"','id="photoList"','id="gifList"','id="deleteCharacter"'].map(token=>form.indexOf(token));
   assert.ok(ordered.every((n,i)=>n>=0&&(!i||n>ordered[i-1])));
   assert.match(css,/@media\(max-width:480px\)\{#editForm \.character-edit-multiple \.form-grid\{grid-template-columns:minmax\(0,1fr\)/);
 });

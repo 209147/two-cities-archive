@@ -1,35 +1,83 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createProfileStack} from "../public/profile-stack.js";
-function dialog(name){
-  return {name,open:false,scrollTop:0,showModal(){assert.equal(this.open,false);this.open=true;},close(){this.open=false;}};
+
+function fixture(){
+  const doc={createElement:()=>element()};
+  function element(){
+    const listeners={},attrs={};
+    return {
+      ownerDocument:doc,children:[],scrollTop:0,
+      append(...nodes){this.children.push(...nodes);},
+      before(node){this.wrapper=node;},
+      setAttribute(key,value){attrs[key]=value;},getAttribute:key=>attrs[key],
+      addEventListener(key,fn){listeners[key]=fn;},removeEventListener(key){delete listeners[key];},
+      emit(key){listeners[key]?.();},click(){this.emit("click");},
+      focus(){doc.activeElement=this;}
+    };
+  }
+  const origin=element();origin.focus();
+  function dialog(id){
+    const d=element(),header=element(),title=element(),body=element(),close=element();
+    header.querySelector=key=>key==="h2"?title:null;
+    Object.assign(d,{id,body,open:false,querySelector:key=>({".dialog-header":header,".dialog-body":body,"[data-close]":close,h2:title}[key]||null),
+      showModal(){assert.equal(this.open,false);this.open=true;},
+      close(){this.open=false;this.emit("close");}
+    });
+    d.backButton=()=>title.wrapper.children[0].children[0];
+    d.path=()=>title.wrapper.children[1].textContent;
+    return d;
+  }
+  return {doc,origin,dialog};
 }
-test("A -> B -> C keeps the last two profile windows, then closing C reveals B",()=>{
-  const a=dialog("character slot 1"),b=dialog("character slot 2");
-  const stack=createProfileStack();
-  stack.open(a,()=>a.profile="A");a.scrollTop=400;
-  stack.open(b,()=>b.profile="B");b.scrollTop=200;
-  assert.deepEqual(stack.active().map(d=>d.profile),["A","B"]);
-  assert.equal(a.scrollTop,400);
-  stack.open(a,()=>a.profile="C");
-  assert.deepEqual(stack.active().map(d=>d.profile),["B","C"]);
-  assert.equal(b.scrollTop,200);
-  a.close();
-  assert.deepEqual(stack.active().map(d=>d.profile),["B"]);
-  b.close();assert.deepEqual(stack.active(),[]);
+
+test("A → B → C uses a single profile window, and Back restores both scroll positions and the prior content",t=>{
+  globalThis.requestAnimationFrame=fn=>fn();
+  t.after(()=>{delete globalThis.requestAnimationFrame;});
+  const {dialog,doc,origin}=fixture(),d=dialog("character"),stack=createProfileStack();
+  const open=key=>stack.open(d,()=>d.profile=key,{key,label:key});
+  open("A");d.scrollTop=400;d.body.scrollTop=160;
+  assert.equal(d.backButton().hidden,true);
+  open("B");d.scrollTop=200;d.body.scrollTop=90;
+  open("C");
+  assert.deepEqual(stack.active(),[d]);
+  assert.equal(d.profile,"C");assert.equal(d.path(),"A › B › C");
+  assert.equal(d.scrollTop,0);assert.equal(doc.activeElement,d.backButton());
+  d.backButton().click();
+  assert.equal(d.profile,"B");assert.equal(d.scrollTop,200);assert.equal(d.body.scrollTop,90);
+  assert.equal(stack.back(),true);
+  assert.equal(d.profile,"A");assert.equal(d.scrollTop,400);assert.equal(d.body.scrollTop,160);
+  assert.equal(stack.back(),false);assert.equal(d.backButton().hidden,true);
+  assert.equal(stack.close(d),true);assert.deepEqual(stack.active(),[]);
+  assert.equal(doc.activeElement,origin);
 });
-test("faction and character windows share the same limit and can be reopened in reverse",()=>{
-  const a=dialog("A"),b=dialog("B"),f=dialog("Faction");
+
+test("character and faction profiles share navigation and returning to the previous record restores its view state",t=>{
+  globalThis.requestAnimationFrame=fn=>fn();
+  t.after(()=>{delete globalThis.requestAnimationFrame;});
+  const {dialog,origin,doc}=fixture(),person=dialog("character"),faction=dialog("faction");
   const stack=createProfileStack();
-  stack.open(a);stack.open(f);assert.deepEqual(stack.active(),[a,f]);
-  stack.open(b);assert.equal(a.open,false);assert.deepEqual(stack.active(),[f,b]);
-  stack.open(f);assert.deepEqual(stack.active(),[b,f]);
-  f.close();assert.deepEqual(stack.active(),[b]);
+  let photo=0;
+  const openPerson=()=>stack.open(person,saved=>{photo=saved??0;},{key:"person",label:"人物",capture:()=>photo});
+  openPerson();photo=3;
+  stack.open(faction,()=>{}, {key:"faction",label:"勢力"});
+  assert.equal(person.open,false);assert.deepEqual(stack.active(),[faction]);
+  openPerson();
+  assert.equal(faction.open,false);assert.equal(person.open,true);assert.equal(photo,3);
+  assert.equal(stack.back(),false);
+  stack.open(faction,()=>{}, {key:"faction",label:"勢力"});
+  faction.close();assert.deepEqual(stack.active(),[]);assert.equal(doc.activeElement,origin);
+  assert.equal(stack.back(),false);
 });
-test("protected in-flight window is not retired until closing is permitted",()=>{
-  const a=dialog("A"),b=dialog("B"),c=dialog("C");let blocked=true;
-  const stack=createProfileStack({canClose:d=>d!==a||!blocked});
+
+test("a protected in-flight profile cannot be replaced or left via Back until closing is permitted",t=>{
+  globalThis.requestAnimationFrame=fn=>fn();
+  t.after(()=>{delete globalThis.requestAnimationFrame;});
+  const {dialog}=fixture(),a=dialog("A"),b=dialog("B"),c=dialog("C");let blocked=true;
+  const stack=createProfileStack({canClose:d=>d!==b||!blocked});
   stack.open(a);stack.open(b);
-  assert.equal(stack.open(c),false);assert.deepEqual(stack.active(),[a,b]);
-  blocked=false;assert.equal(stack.open(c),true);assert.deepEqual(stack.active(),[b,c]);
+  assert.equal(stack.open(c),false);assert.equal(stack.back(),false);assert.deepEqual(stack.active(),[b]);
+  blocked=false;assert.equal(stack.open(c),true);assert.deepEqual(stack.active(),[c]);
+  assert.equal(stack.back(),true);assert.deepEqual(stack.active(),[b]);
+  assert.equal(stack.back(),true);assert.deepEqual(stack.active(),[a]);
 });

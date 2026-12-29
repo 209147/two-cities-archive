@@ -124,7 +124,7 @@ test("editable dropdowns share the same placeholder and new faction names use pl
   assert.match(picker,/field.placeholder=SUGGESTION_PLACEHOLDER/);
   assert.match(picker,/queryInput.placeholder=SUGGESTION_PLACEHOLDER/);
   assert.doesNotMatch(archive,/kind==="factions"&&key==="name"/);
-  assert.match(archive,/if\(kind==="industries"&&key==="owner"\)\{\s*attachSuggestedInput/);
+  assert.match(archive,/if\(kind==="industries"&&key==="owner"\)\{\s*const ownerPicker=attachSuggestedInput\(field,\(\)=>industryOwnerOptions\(/);
 });
 
 test("multi-picker restores scroll position and keeps the chosen option anchored when results expand",async()=>{

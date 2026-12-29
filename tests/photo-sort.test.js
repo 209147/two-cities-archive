@@ -68,6 +68,7 @@ test("photo sorting is installed for character portraits, GIFs, scene and indust
   assert.match(scene,/node\("label","scene-caption-label","圖片說明"\)/);
   assert.doesNotMatch(scene,/圖片說明（選填）/);
   assert.match(css,/\.photo-sort-handle\{[^}]*touch-action:none/);
-  assert.match(css,/\*\{scrollbar-width:thin;scrollbar-color:#988566 #14212a\}/);
+  assert.match(css,/\*\{scrollbar-width:none;-ms-overflow-style:none\}/);
+  assert.match(css,/\*::-webkit-scrollbar\{display:none;width:0;height:0\}/);
   assert.doesNotMatch(css,/scrollbar-color:(?:auto|#465965|#62717a)/);
 });

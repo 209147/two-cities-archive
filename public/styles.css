@@ -1222,8 +1222,6 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 html{scroll-padding-top:calc(var(--nav-height) + 12px)}
 #archiveShell{--archive-sticky-header:var(--nav-height)}
 #archiveShell .nav{height:auto;min-height:calc(var(--nav-height) - 1px)}
-.account-actions{display:flex;align-items:center;gap:8px}
-.account-toggle,.nav-label-short{display:none}
 @media(max-width:580px){
   #archiveShell .nav{
     --nav-gap:clamp(4px,1.5vw,8px);
@@ -1238,27 +1236,12 @@ html{scroll-padding-top:calc(var(--nav-height) + 12px)}
   .archive-navigation>.button{flex:1 1 auto}
   .archive-menu-toggle{grid-template-columns:19px max-content 9px}
   .archive-events-button .archive-tab-icon{width:19px;height:19px;flex:none}
-  .account-toggle{display:inline-flex}
-  .account-toggle[aria-expanded=true] .archive-menu-chevron{transform:rotate(225deg);margin-bottom:-3px}
-  .account-actions{
-    position:absolute;z-index:11;top:calc(100% + 7px);right:0;
-    width:min(168px,calc(100vw - 26px));padding:7px;
-    background:#1b2b35;border:1px solid #62717a;border-radius:8px;
-    box-shadow:0 16px 36px #050b10b8;flex-direction:column;gap:6px
-  }
-  .account-toggle[aria-expanded=false]+.account-actions{display:none}
-  .account-actions .button{width:100%;min-height:42px;font-size:14px}
-}
-@media(max-width:430px){
-  .nav-label{display:none}
-  .nav-label-short{display:inline}
   .nav-actions>.button{padding-inline:8px}
 }
 @media(max-width:374px){
   #archiveShell .nav{width:calc(100% - 16px);--nav-gap:3px;--nav-padding:3px}
   .archive-navigation>.button{gap:3px}
   .nav-actions>.button{padding-inline:5px}
-  .account-toggle .archive-menu-chevron{display:none}
   .archive-menu-toggle .archive-menu-chevron{width:6px;height:6px}
 }
 #archiveShell .archive-menu{max-height:calc(100dvh - var(--nav-height) - 16px)}
