@@ -18,7 +18,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261229-profile-history";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261230-cg-image-refresh";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261230-adaptive-layout";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261230-cg-gallery";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -73,18 +73,41 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     return data;
   }
   function mode(){return location.hash==="#edit";}
+  function closeAccountMenu(restoreFocus=false){
+    const toggle=$("accountToggle");
+    if(toggle?.getAttribute("aria-expanded")!=="true")return false;
+    toggle.setAttribute("aria-expanded","false");
+    if(restoreFocus)toggle.focus({preventScroll:true});
+    return true;
+  }
   function nav(){
     const n=$("navActions");n.replaceChildren();
     if(mode()&&state.authorized){
-      const read=button("唯讀圖鑑","button button-outline",()=>{location.hash="";});
-      n.append(read,button("登出","button button-outline",async()=>{
+      const toggle=button("管理","button button-outline account-toggle",()=>{
+        if(!closeAccountMenu())toggle.setAttribute("aria-expanded","true");
+      });
+      toggle.id="accountToggle";
+      toggle.setAttribute("aria-expanded","false");
+      toggle.setAttribute("aria-controls","accountActions");
+      toggle.append(el("span","archive-menu-chevron"));
+      const actions=el("div","account-actions");actions.id="accountActions";
+      const read=button("唯讀圖鑑","button button-outline",()=>{closeAccountMenu();location.hash="";});
+      actions.append(read,button("登出","button button-outline",async()=>{
+        closeAccountMenu();
         try{await api("/api/logout",{method:"POST"});state.authorized=false;location.hash="";await syncMode();}
         catch(e){status(e.message,true);}
       }));
+      n.append(toggle,actions);
     }else{
-      n.append(button(mode()?"返回唯讀":"資料管理","button button-outline",()=>{location.hash=mode()?"":"#edit";}));
+      const label=mode()?"返回唯讀":"資料管理";
+      const action=button("","button button-outline",()=>{location.hash=mode()?"":"#edit";});
+      action.setAttribute("aria-label",label);
+      action.append(el("span","nav-label",label),el("span","nav-label-short",mode()?"唯讀":"管理"));
+      n.append(action);
     }
   }
+  document.addEventListener("pointerdown",event=>{if(!$("navActions").contains(event.target))closeAccountMenu();});
+  $("navActions").addEventListener("focusout",event=>{if(!$("navActions").contains(event.relatedTarget))closeAccountMenu();});
   async function syncMode(){
     status();
     if(mode()){
@@ -679,6 +702,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       if(!archivePages.cancelOrder(dialog))requestClose(dialog);
       return true;
     },
+    ()=>closeAccountMenu(true),
     ()=>navigation.cancelMenu(),
     ()=>music.cancelPanel(),
     ()=>archivePages.cancelCategoryMenu(),

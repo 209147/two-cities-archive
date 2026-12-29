@@ -40,8 +40,11 @@ export function applyCGFrame(img,record){
 // Wheel over the image pages even when a long description makes the dialog
 // scrollable; elsewhere, vertical scrolling can still reveal that description.
 export function shouldPageCGPhoto(event,viewer){
-  return !!event.target?.closest?.(".cg-viewer-image")||
-    Math.abs(event.deltaX)>Math.abs(event.deltaY)||viewer.scrollHeight<=viewer.clientHeight+2;
+  if(event.target?.closest?.(".cg-viewer-image")||Math.abs(event.deltaX)>Math.abs(event.deltaY))return true;
+  const description=event.target?.closest?.(".cg-viewer-description");
+  if(description&&description.scrollHeight>description.clientHeight+2)return false;
+  const body=viewer.querySelector?.(".dialog-body")||viewer;
+  return body.scrollHeight<=body.clientHeight+2;
 }
 async function readCGPhoto(file,compressPhoto){
   if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("僅支援 JPG、PNG、WebP。");
@@ -191,14 +194,14 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     const entry=entries.find(e=>e.id===viewId);
     if(!entry){if(viewer.open)viewer.close();return;}
     renderCGSymbolText($("cgViewerTitle"),entry.title||"");$("cgViewerTitleSlot").hidden=!entry.title;$("cgViewerImage").src=entry.url;$("cgViewerImage").alt=entry.title||"CG照片";
-    renderCGSymbolText($("cgViewerDescription"),entry.description||"");$("cgViewerDescription").hidden=!entry.description;
+    $("cgViewerDescription").scrollTop=0;renderCGSymbolText($("cgViewerDescription"),entry.description||"");$("cgViewerDescription").hidden=!entry.description;
     $("cgDownload").href=entry.downloadUrl;$("cgViewerEdit").hidden=!canEdit();
     const i=viewList.indexOf(viewId);$("cgViewerCount").textContent=i>=0?(i+1)+" / "+viewList.length:"";
     $("cgPrev").disabled=$("cgNext").disabled=viewList.length<2;
   }
   const pager=createWheelPager(step);
   function openViewer(id){
-    pager.reset();viewId=id;viewList=filtered().map(e=>e.id);renderViewer();if(!viewer.open)openEditorAtTop(viewer);
+    pager.reset();viewId=id;viewList=filtered().map(e=>e.id);renderViewer();if(!viewer.open){openEditorAtTop(viewer);viewer.querySelector(".dialog-body").scrollTop=0;}
   }
   function step(n){const items=viewList.filter(id=>entries.some(e=>e.id===id));if(items.length<2)return;viewList=items;viewId=items[(items.indexOf(viewId)+n+items.length)%items.length];renderViewer();}
   $("cgPrev").addEventListener("click",()=>step(-1));$("cgNext").addEventListener("click",()=>step(1));

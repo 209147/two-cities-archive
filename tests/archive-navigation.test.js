@@ -84,3 +84,16 @@ test("archive switcher icon follows the current archive without becoming a menu 
   for(const kind of ["map","characters","factions","industries","scenes","world"])assert.ok(css.includes("[data-archive-icon="+kind+"]"),kind);
 });
 
+
+test("the mobile header keeps every archive icon and exposes account actions without wrapping",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const read=name=>readFileSync(new URL("../public/"+name,import.meta.url),"utf8");
+  const css=read("styles.css"),app=read("app.js");
+  assert.match(read("index.html"),/id="tabCG"[^>]*><span class="archive-tab-icon"/);
+  assert.doesNotMatch(css,/\.archive-(?:tab-icon|current-icon)\s*\{[^}]*display:none/);
+  assert.match(css,/#archiveShell \.nav\{[^}]*flex-wrap:nowrap/);
+  assert.match(css,/\.account-toggle\[aria-expanded=false\]\+\.account-actions\{display:none\}/);
+  assert.match(app,/toggle\.setAttribute\("aria-controls","accountActions"\)/);
+  assert.match(app,/closeAccountMenu\(true\)/);
+  assert.match(app,/actions\.append\(read,button\("登出"/);
+});

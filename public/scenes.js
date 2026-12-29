@@ -78,7 +78,10 @@ export async function renderSceneIndustryTitle(container,scene,lookupIndustry,op
 export function sceneIntroduction(scene){return String(scene.description||"").trim()||String(scene.industryType||"").trim();}
 export function shouldPageScenePhoto(event,viewer){
   const vertical=Math.abs(event.deltaY)>=Math.abs(event.deltaX);
-  return !vertical||viewer.scrollHeight<=viewer.clientHeight+2;
+  if(!vertical)return true;
+  const description=event.target?.closest?.(".scene-viewer-description");
+  if(description&&description.scrollHeight>description.clientHeight+2)return false;
+  return viewer.scrollHeight<=viewer.clientHeight+2;
 }
 export function renderScenePhotoDrafts(list,count,drafts,busy,renderDrafts,canSort=()=>!busy,branchOptions=[],activeKey=MAIN_SCENE_BRANCH){
     list.replaceChildren();
@@ -327,7 +330,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   function renderViewer(record,initialIndex=0,branchKey=null){
     viewRecord=record;index=0;pager.reset();$("sceneViewerEdit").hidden=!canEdit();
     renderSceneIndustryTitle($("sceneViewerTitle"),record,lookupIndustry,openIndustry);
-    const intro=$("sceneViewerDescription");intro.textContent=sceneIntroduction(record);intro.hidden=!intro.textContent;
+    const intro=$("sceneViewerDescription");intro.scrollTop=0;intro.textContent=sceneIntroduction(record);intro.hidden=!intro.textContent;
     const affiliation=String(record.affiliation||"").trim();$("sceneViewerAffiliation").hidden=!affiliation;
     renderSceneAffiliation($("sceneViewerAffiliationValue"),affiliation,lookupFaction,openFaction,lookupOwner,openIndustry);
     const groups=sceneDisplayGroups(record),branchList=$("sceneViewerBranchList");

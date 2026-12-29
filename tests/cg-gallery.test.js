@@ -132,7 +132,10 @@ test("CG wheel paging works over photos and preserves vertical reading outside i
  assert.equal(shouldPageCGPhoto({target:target(true),deltaX:0,deltaY:80},overflow),true);
  assert.equal(shouldPageCGPhoto({target:target(false),deltaX:0,deltaY:80},overflow),false);
  assert.equal(shouldPageCGPhoto({target:target(false),deltaX:0,deltaY:80},fitting),true);
- assert.equal(shouldPageCGPhoto({target:target(false),deltaX:80,deltaY:5},overflow),true);
+  assert.equal(shouldPageCGPhoto({target:target(false),deltaX:80,deltaY:5},overflow),true);
+  const text={target:{closest:selector=>selector===".cg-viewer-description"?overflow:null},deltaX:0,deltaY:80};
+  assert.equal(shouldPageCGPhoto(text,fitting),false);
+  assert.equal(shouldPageCGPhoto({target:target(false),deltaX:0,deltaY:50},{...fitting,querySelector:()=>overflow}),false);
  const js=readFileSync(new URL("../public/cg-gallery.js",import.meta.url),"utf8");
  assert.match(js,/const pager=createWheelPager\(step\)/);
  assert.match(js,/function openViewer\(id\)\{\s*pager.reset\(\)/);

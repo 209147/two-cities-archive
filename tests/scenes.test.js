@@ -86,6 +86,9 @@ test("scene photo paging yields to vertical reading when the viewer overflows",a
   assert.equal(shouldPageScenePhoto({deltaX:0,deltaY:50},fitting),true);
   assert.equal(shouldPageScenePhoto({deltaX:0,deltaY:50},overflow),false);
   assert.equal(shouldPageScenePhoto({deltaX:80,deltaY:5},overflow),true);
+  const text={target:{closest:selector=>selector===".scene-viewer-description"?overflow:null},deltaX:0,deltaY:50};
+  assert.equal(shouldPageScenePhoto(text,fitting),false);
+  assert.equal(shouldPageScenePhoto({...text,deltaX:90},fitting),true);
 });
 
 test("scene affiliation and region ranks are independent with stable new-record fallback",()=>{
@@ -141,8 +144,8 @@ test("scene viewer reserves fixed side arrow columns and scrolls sixteen thumbna
   assert.match(markup,/<div class="scene-viewer-image"><button[^>]*id="scenePrev"[^>]*>‹<\/button><img id="sceneViewerImage"[^>]*><button[^>]*id="sceneNext"[^>]*>›<\/button><\/div>/);
   assert.match(css,/\.scene-viewer-image\{[^}]*grid-template-columns:30px minmax\(0,1fr\) 30px;[^}]*flex:0 0 auto;min-height:0/);
   assert.match(css,/\.scene-viewer-image img\{grid-column:2;grid-row:1;[^}]*height:100%;[^}]*object-fit:contain/);
-  assert.match(css,/\.scene-viewer\{[^}]*max-height:90dvh;overflow:hidden/);
-  assert.match(css,/\.scene-viewer-caption-slot\{height:48px;[^}]*overflow-y:auto/);
+  assert.match(css,/\.scene-viewer\{[^}]*max-height:min\(96dvh,100dvh - 20px\);overflow:hidden/);
+  assert.match(css,/\.scene-viewer-caption-slot\{height:clamp\(34px,5.5dvh,48px\);[^}]*overflow-y:auto/);
   assert.match(css,/#sceneThumbnails\{[^}]*flex-wrap:nowrap;overflow-x:auto/);
   const children=Array.from({length:16},(_,i)=>({setAttribute(){},getBoundingClientRect(){return {left:i*100,right:i*100+80};}}));
   const strip={children,clientWidth:300,scrollLeft:0,getBoundingClientRect(){return {left:0,right:300};}};
@@ -165,7 +168,7 @@ test("scene and character viewers use the same dark surface with no inset scene 
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.match(css,/\.lightbox,\.scene-viewer\{background:#091016\}/);
-  assert.match(css,/\.scene-viewer>\.dialog-body\{[^}]*background:inherit;padding:18px 20px;container-type:inline-size/);
+  assert.match(css,/\.scene-viewer,\.cg-viewer\)>\.dialog-body\{[^}]*background:inherit;[^}]*container-type:inline-size/);
   assert.match(css,/\.scene-viewer-image\{[^}]*background:transparent;border-radius:0/);
   assert.match(css,/\.scene-viewer-caption\{[^}]*background:transparent/);
   assert.match(css,/#sceneThumbnails\{[^}]*border-top:1px solid var\(--border\)/);
@@ -174,10 +177,10 @@ test("scene and character viewers use the same dark surface with no inset scene 
 test("scene heading and metadata align left while the plain photo caption is centered",async()=>{
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(css,/\.scene-viewer-heading\{text-align:left;padding:0 0 12px/);
-  assert.match(css,/\.scene-viewer\{[^}]*height:fit-content;[^}]*max-height:90dvh/);
-  assert.match(css,/\.scene-viewer>\.dialog-body\{[^}]*flex:0 1 auto/);
-  assert.match(css,/\.scene-viewer-image\{margin:16px 0/);
+  assert.match(css,/\.scene-viewer-heading\{text-align:left;padding:0 0 clamp\(/);
+  assert.match(css,/\.scene-viewer\{[^}]*height:fit-content;[^}]*max-height:min\(96dvh/);
+  assert.match(css,/\.scene-viewer,\.cg-viewer\)>\.dialog-body\{[^}]*flex:0 1 auto;min-height:0;overflow-y:auto/);
+  assert.match(css,/\.scene-viewer-image\{[^}]*margin:clamp\(7px,1.4dvh,16px\) 0/);
   assert.match(css,/\.scene-viewer-meta\{[^}]*justify-content:flex-start;[^}]*text-align:left/);
   assert.match(css,/\.scene-viewer-meta-item\{[^}]*justify-content:flex-start/);
   assert.match(css,/\.scene-viewer-caption\{[^}]*border:0;background:transparent;[^}]*text-align:center/);
@@ -203,8 +206,9 @@ test("scene file heading links to its stable industry association and ignores st
   const scene=html.split('<dialog id="sceneViewer"')[1].split("</dialog>")[0];
   assert.match(scene,/<h2>場景檔案<\/h2>/);
   assert.match(scene,/<h3 class="entry-name" id="sceneViewerTitle">/);
-  assert.match(css,/\.scene-viewer-image\{[^}]*height:min\(calc\(\(100cqw - 76px\) \* \.6125\)/);
-  assert.match(css,/\.scene-viewer>\.dialog-body>\.scene-viewer-image\{flex-shrink:1;min-height:120px/);
+  assert.match(css,/\.scene-viewer-image\{[^}]*--stage-height:min\(78dvh,calc\(\(100cqw - var\(--viewer-rails\)\) \* \.6125\)\)/);
+  assert.doesNotMatch(css,/90dvh - (?:350|390)px/);
+  assert.match(css,/\.scene-viewer-image,\.cg-viewer-image\)\{\s*flex-shrink:1;min-height:min\(48dvh,var\(--stage-height\)\)/);
 });
 
 test("scene intro prioritizes custom text and inherited industry type, and its link underline remains steady",async()=>{
