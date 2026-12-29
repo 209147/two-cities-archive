@@ -57,7 +57,7 @@ test("new industry and its staged scene photos publish together, without a prior
   const stage=await (await req("/api/scenes/photos/stage","POST",{mime:"image/webp",data:btoa("RIFFxxxxWEBPxxxxxxx")})).json();
   assert.equal((await scenes(req)).length,0);
   assert.equal((await (await req("/api/industries")).json()).entries.length,0);
-  const input={...newIndustry("新產業"),sceneDraft:{scene:{location:"臨港市・月灣",affiliation:"盛方會",branches:[]},photos:[{stageId:stage.stageId,caption:"門口"}]}};
+  const input={...newIndustry("新產業"),owner:"盛方會",sceneDraft:{scene:{location:"京川市",affiliation:"舊隸屬",branches:[]},photos:[{stageId:stage.stageId,caption:"門口"}]}};
   const invalid=await req("/api/industries","POST",{...input,sceneDraft:{...input.sceneDraft,photos:[{stageId:crypto.randomUUID()}]}});
   assert.equal(invalid.status,400);
   assert.equal((await (await req("/api/industries")).json()).entries.length,0);
@@ -65,18 +65,18 @@ test("new industry and its staged scene photos publish together, without a prior
   const industryId=await create(req,"/api/industries",input);
   const [scene]=await scenes(req);
   assert.equal(scene.industryId,industryId);assert.equal(scene.name,"新產業");
-  assert.equal(scene.affiliation,"盛方會");assert.equal(scene.photos[0].caption,"門口");
+  assert.equal(scene.affiliation,"盛方會");assert.equal(scene.location,"臨港市・月灣");assert.equal(scene.photos[0].caption,"門口");
   assert.equal((await req(scene.photos[0].url)).status,200);
   assert.equal((await (await req("/api/industries")).json()).entries.length,1);
 });
-test("saving a new industry with photos appends to its unique existing scene without overwriting photos or metadata",async()=>{
+test("saving a new industry with photos appends to its unique existing scene and inherits industry metadata",async()=>{
   const req=await setup();
   const stage=async()=> (await (await req("/api/scenes/photos/stage","POST",{mime:"image/webp",data:btoa("RIFFxxxxWEBPxxxxxxx")})).json()).stageId;
   const sceneId=await create(req,"/api/scenes",{scene:{...newScene("既有場景"),affiliation:"原隸屬"},photos:[{stageId:await stage(),caption:"原圖"}]});
   const old=(await scenes(req))[0].photos[0];
-  const industryId=await create(req,"/api/industries",{...newIndustry("既有場景"),sceneDraft:{scene:{location:"京川市",affiliation:"新隸屬"},photos:[{stageId:await stage(),caption:"新圖"}]}});
+  const industryId=await create(req,"/api/industries",{...newIndustry("既有場景"),location:"京川市・中城區",owner:"新隸屬",sceneDraft:{scene:{location:"京川市",affiliation:"新隸屬"},photos:[{stageId:await stage(),caption:"新圖"}]}});
   const entries=await scenes(req);assert.equal(entries.length,1);
-  const [scene]=entries;assert.equal(scene.id,sceneId);assert.equal(scene.industryId,industryId);assert.equal(scene.location,"臨港市・月灣");assert.equal(scene.affiliation,"原隸屬");
+  const [scene]=entries;assert.equal(scene.id,sceneId);assert.equal(scene.industryId,industryId);assert.equal(scene.location,"京川市・中城區");assert.equal(scene.affiliation,"新隸屬");
   assert.deepEqual(scene.photos.map(p=>p.caption),["原圖","新圖"]);assert.equal(scene.photos[0].id,old.id);
 });
 test("new industry editor stages photos inline and includes them in the single save request",()=>{
@@ -117,4 +117,15 @@ test("existing industry editor omits photos, and the detail view places the phot
   assert.ok(detail.indexOf('host.append(gallery)')<detail.indexOf('node("div","industry-scene-actions")'));
   assert.match(detail,/actions\.append\(btn\(scene\?"編輯場景照片":"＋ 添加場景照片"/);
   assert.doesNotMatch(detail,/heading\.append\(btn\(scene\?/);
+});
+
+test("linked scene locations and region order follow industry edits; independent scenes keep their locations",async()=>{
+ const req=await setup();
+ const industryId=await create(req,"/api/industries",{name:"已連結產業",location:"臨港市・月灣"});
+ const linkedId=await create(req,"/api/scenes",{scene:{name:"已連結產業",location:"京川市・中城區",industryId},photos:[]});
+ const independentId=await create(req,"/api/scenes",{scene:{name:"獨立場景",location:"京川市・雲麓"},photos:[]});
+ assert.equal((await scenes(req)).find(s=>s.id===linkedId).location,"臨港市・月灣");
+ assert.equal((await req("/api/industries","POST",{id:industryId,name:"已連結產業",location:"青陵市・辭寧"})).status,200);
+ const entries=await scenes(req);assert.equal(entries.find(s=>s.id===linkedId).location,"青陵市・辭寧");assert.equal(entries.find(s=>s.id===independentId).location,"京川市・雲麓");
+ const res=await req("/api/scenes/order","POST",{dimension:"region",groups:[{name:"青陵市・辭寧",ids:[linkedId]},{name:"京川市・雲麓",ids:[independentId]}]});assert.equal(res.status,200,await res.clone().text());
 });

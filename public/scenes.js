@@ -5,7 +5,7 @@ export {sceneLocation};
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-branch-label";
 import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261228-picker-scroll";
+import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261229-map-profile-tabs";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js";
@@ -127,7 +127,7 @@ export function sceneAffiliationOptions(names){
 export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),getRegionOrder=()=>regionDirectoryOrder(MAP_SEEDS),loadMapDirectory=async()=>{},lookupFaction=async()=>undefined,openFaction=()=>{},lookupIndustry=async()=>undefined,openIndustry=()=>{},formatAffiliation=value=>value,lookupOwner,onChange=()=>{}}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
   let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,viewGroup=null,index=0,grouping="faction",orderDraft=null;
-  let affiliationNames=["中立"],editingIndustryId=null,linkedAffiliation="";
+  let affiliationNames=["中立"],editingIndustryId=null,linkedAffiliation="",linkedLocation="";
   const groupsFor=(records,dimension)=>groupScenes(records,dimension,dimension==="faction"?affiliationNames:getRegionOrder());
   const sceneLocations=()=>[...getLocations(),...(entries||[]).flatMap(e=>[e.location,...industryBranches(e).map(b=>b.location)]).filter(Boolean).map(sceneLocation)];
   const locationPicker=attachSuggestedInput(form.elements.location,sceneLocations,{label:"所在地"});
@@ -246,7 +246,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     sceneDraft?.close();sceneDraft=null;
     editing=record;editingIndustryId=industry?.id||record?.industryId||null;drafts=(record?.photos||[]).map(p=>({...p}));form.reset();
     const source=record||industry;
-    form.elements.name.value=source?.name||"";form.elements.location.value=source?.location||"";linkedAffiliation=editingIndustryId?String(industry?.affiliation??record?.affiliation??"").trim():"";form.elements.affiliation.value=editingIndustryId?linkedAffiliation:source?.affiliation||"";form.elements.affiliation.readOnly=Boolean(editingIndustryId);form.elements.affiliation.placeholder=editingIndustryId?"由連結產業自動帶入":"例如：世鼎會（選填）";form.elements.affiliation.title=editingIndustryId?"請至產業圖鑑修改所屬集團／勢力":"";for(const button of form.elements.affiliation.closest(".suggestion-input")?.querySelectorAll("button")||[])button.hidden=Boolean(editingIndustryId);form.elements.description.value=record?.description||"";form.elements.description.placeholder="選填；留空時自動帶入連結產業的類型";branchEditor.write(industryBranches(industry||source));branchEditor.setMainName(industry?.mainName??source?.mainName??"");branchEditor.setInherited(Boolean(editingIndustryId));
+    form.elements.name.value=source?.name||"";linkedLocation=editingIndustryId?String(industry?.location??record?.location??"").trim():"";form.elements.location.value=editingIndustryId?linkedLocation:source?.location||"";form.elements.location.readOnly=Boolean(editingIndustryId);form.elements.location.placeholder=editingIndustryId?"由連結產業自動帶入":"自行輸入或選擇既有項目";form.elements.location.title=editingIndustryId?"請至產業圖鑑修改所在地":"";for(const button of form.elements.location.closest(".suggestion-input")?.querySelectorAll("button")||[])button.hidden=Boolean(editingIndustryId);linkedAffiliation=editingIndustryId?String(industry?.affiliation??record?.affiliation??"").trim():"";form.elements.affiliation.value=editingIndustryId?linkedAffiliation:source?.affiliation||"";form.elements.affiliation.readOnly=Boolean(editingIndustryId);form.elements.affiliation.placeholder=editingIndustryId?"由連結產業自動帶入":"例如：世鼎會（選填）";form.elements.affiliation.title=editingIndustryId?"請至產業圖鑑修改所屬集團／勢力":"";for(const button of form.elements.affiliation.closest(".suggestion-input")?.querySelectorAll("button")||[])button.hidden=Boolean(editingIndustryId);form.elements.description.value=record?.description||"";form.elements.description.placeholder="選填；留空時自動帶入連結產業的類型";branchEditor.write(industryBranches(industry||source));branchEditor.setMainName(industry?.mainName??source?.mainName??"");branchEditor.setInherited(Boolean(editingIndustryId));
     $("sceneBranches").hidden=false;
     if(editingIndustryId)for(const p of drafts)if(p.branchKey===undefined)p.branchKey=inferScenePhotoBranch({...source,branches:industryBranches(industry||source)},p);
     $("sceneEditorTitle").textContent=record?"編輯場景":"新增場景";$("deleteScene").hidden=!record;formStatus("");
@@ -257,7 +257,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     sceneDraft=bindTextDraft({form,key:draftKey("scenes",record?.id||(industry?"industry-"+industry.id:null)),
       read:()=>({name:form.elements.name.value,location:form.elements.location.value,affiliation:form.elements.affiliation.value,description:form.elements.description.value,mainName:branchEditor.mainName(),branches:JSON.stringify(branchEditor.read()),photoCaptions:readCaptions()}),
       write:values=>{
-        form.elements.name.value=values.name;form.elements.location.value=values.location;form.elements.affiliation.value=editingIndustryId?linkedAffiliation:values.affiliation||"";form.elements.description.value=values.description||"";
+        form.elements.name.value=values.name;form.elements.location.value=editingIndustryId?linkedLocation:values.location;form.elements.affiliation.value=editingIndustryId?linkedAffiliation:values.affiliation||"";form.elements.description.value=values.description||"";
         if(!editingIndustryId){branchEditor.setMainName(values.mainName??source?.mainName??"");try{branchEditor.write(JSON.parse(values.branches||"[]"));}catch{}}
         try{const captions=JSON.parse(values.photoCaptions||"{}");for(const p of drafts)if(p.id&&typeof captions[p.id]==="string")p.caption=captions[p.id].slice(0,SCENE_CAPTION_LIMIT);else if(p.id&&captions[p.id]?.caption!==undefined){p.caption=captions[p.id].caption.slice(0,SCENE_CAPTION_LIMIT);p.branchKey=captions[p.id].branchKey;}}catch{}
         renderDrafts();
@@ -275,7 +275,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     e.preventDefault();if(busy||!canEdit())return;
     const scene={name:form.elements.name.value.trim(),location:sceneLocation(form.elements.location.value),affiliation:editingIndustryId?linkedAffiliation:form.elements.affiliation.value.trim(),description:form.elements.description.value.trim(),...(!editingIndustryId?{mainName:branchEditor.mainName().trim()}:{}),branches:branchEditor.read().map(b=>({key:b.key,name:b.name.trim(),location:b.location.trim()?sceneLocation(b.location):""}))};
     if(scene.branches.some(b=>!b.name||!b.location)){formStatus("請填寫分部名稱與所在地。");return;}
-    if(!scene.name||!form.elements.location.value.trim()){formStatus("請填寫場景名稱與所在地。");return;}
+    if(!scene.name||(!editingIndustryId&&!form.elements.location.value.trim())){formStatus("請填寫場景名稱與所在地。");return;}
     if(drafts.length>SCENE_PHOTO_LIMIT){formStatus("每個場景最多 "+SCENE_PHOTO_LIMIT+" 張照片，請先移除多餘照片。");return;}
     if(editing)scene.id=editing.id;
     if(editingIndustryId)scene.industryId=editingIndustryId;

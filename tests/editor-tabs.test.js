@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mountEditorTextTabs,mountDisplayTextTabs,CHARACTER_TEXT_TABS,ARCHIVE_TEXT_TABS} from "../public/editor-tabs.js";
+import {mapTextTabs,mountEditorTextTabs,mountDisplayTextTabs,CHARACTER_TEXT_TABS,ARCHIVE_TEXT_TABS} from "../public/editor-tabs.js";
 
 class Element {
   constructor(tagName,doc){this.tagName=tagName;this.ownerDocument=doc;this.childNodes=[];this.attrs={};this.listeners={};this.hidden=false;this.rows=3;this.nodeType=1;}
@@ -77,4 +77,12 @@ test("switching a pinned read tab returns to the beginning of its new content",(
   const [first,second]=section.childNodes[0].childNodes;
   second.listeners.click();assert.equal(scrolls,0);
   top=-300;first.listeners.click();assert.equal(scrolls,1);assert.equal(section.childNodes[1].hidden,false);
+});
+
+test("map city and district details use the same read tab layout and hide empty tabs",()=>{
+ for(const place of [{city:""},{city:"臨港市"}]){
+ const definitions=mapTextTabs(place),root=fixture([]),doc=root.ownerDocument,render=value=>{const el=doc.createElement("div");el.textContent=value;return el;};
+ const section=mountDisplayTextTabs(root,definitions,{intro:"介紹",details:"地標"},render);assert.deepEqual(section.childNodes[0].childNodes.map(b=>b.textContent),[place.city?"區域介紹":"城市介紹","地理環境／重要地標"]);section.childNodes[0].childNodes[1].listeners.click();assert.equal(section.childNodes[2].hidden,false);section.remove();
+ const only=mountDisplayTextTabs(root,definitions,{intro:"介紹",details:""},render);assert.equal(only.childNodes[0].tagName,"h3");assert.equal(only.childNodes[0].textContent,definitions[0][1]);
+ }
 });

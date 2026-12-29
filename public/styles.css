@@ -1038,3 +1038,6 @@ dialog.dialog{--archive-sticky-header:61px}
 .industry-location-grid>.industry-site-name{min-width:0;color:#d0d9dd;overflow-wrap:anywhere}
 .industry-location-grid>.rich-text{min-width:0}
 @media(max-width:580px){.industry-location-grid{column-gap:10px}}
+
+/* Map content uses the common reading tabs and profile footer. */
+.map-place-content{min-width:0}

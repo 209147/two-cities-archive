@@ -405,7 +405,7 @@ async function saveEntry(req,env,kind){
     return json({id},201);
   }
   if(kind==="industries"&&body.id&&(Object.hasOwn(data,"branches")||Object.hasOwn(data,"mainName"))){
-    const old=await env.DB.prepare("SELECT s.id,s.name,s.location,COALESCE(json_extract(i.data,'$.branches'),b.branches,'[]') AS branches,COALESCE(json_extract(i.data,'$.mainName'),m.main_name,'') AS mainName FROM scenes s JOIN industry_scene_links l ON l.scene_id=s.id JOIN industry_entries i ON i.id=l.industry_id LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN scene_main_names m ON m.scene_id=s.id WHERE i.id=?").bind(id).first();
+    const old=await env.DB.prepare("SELECT s.id,s.name,CASE WHEN i.id IS NOT NULL THEN COALESCE(json_extract(i.data,'$.location'),'') ELSE s.location END AS location,COALESCE(json_extract(i.data,'$.branches'),b.branches,'[]') AS branches,COALESCE(json_extract(i.data,'$.mainName'),m.main_name,'') AS mainName FROM scenes s JOIN industry_scene_links l ON l.scene_id=s.id JOIN industry_entries i ON i.id=l.industry_id LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN scene_main_names m ON m.scene_id=s.id WHERE i.id=?").bind(id).first();
     if(old){
       old.branches=JSON.parse(old.branches);
       const existing=(await env.DB.prepare("SELECT p.id,COALESCE(c.caption,'') AS caption FROM scene_photos p LEFT JOIN scene_photo_captions c ON c.photo_id=p.id LEFT JOIN scene_photo_branches k ON k.photo_id=p.id WHERE p.scene_id=? AND k.photo_id IS NULL").bind(old.id).all()).results;
@@ -642,7 +642,7 @@ async function linkMatchingIndustryScenes(env){
 }
 async function listScenes(env){
   await ensureScenes(env);await linkMatchingIndustryScenes(env);
-  const entries=(await env.DB.prepare("SELECT s.id,s.name,s.location,s.created_at,CASE WHEN i.id IS NOT NULL THEN COALESCE(json_extract(i.data,'$.owner'),'') ELSE COALESCE(a.affiliation,'') END AS affiliation,COALESCE(json_extract(i.data,'$.branches'),b.branches,'[]') AS branches,COALESCE(json_extract(i.data,'$.mainName'),m.main_name,'') AS mainName,COALESCE(d.description,'') AS description,l.industry_id AS industryId,COALESCE(json_extract(i.data,'$.type'),'') AS industryType FROM scenes s LEFT JOIN scene_affiliations a ON a.scene_id=s.id LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN scene_descriptions d ON d.scene_id=s.id LEFT JOIN scene_main_names m ON m.scene_id=s.id LEFT JOIN industry_scene_links l ON l.scene_id=s.id LEFT JOIN industry_entries i ON i.id=l.industry_id ORDER BY s.created_at,s.id").all()).results;
+  const entries=(await env.DB.prepare("SELECT s.id,s.name,CASE WHEN i.id IS NOT NULL THEN COALESCE(json_extract(i.data,'$.location'),'') ELSE s.location END AS location,s.created_at,CASE WHEN i.id IS NOT NULL THEN COALESCE(json_extract(i.data,'$.owner'),'') ELSE COALESCE(a.affiliation,'') END AS affiliation,COALESCE(json_extract(i.data,'$.branches'),b.branches,'[]') AS branches,COALESCE(json_extract(i.data,'$.mainName'),m.main_name,'') AS mainName,COALESCE(d.description,'') AS description,l.industry_id AS industryId,COALESCE(json_extract(i.data,'$.type'),'') AS industryType FROM scenes s LEFT JOIN scene_affiliations a ON a.scene_id=s.id LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN scene_descriptions d ON d.scene_id=s.id LEFT JOIN scene_main_names m ON m.scene_id=s.id LEFT JOIN industry_scene_links l ON l.scene_id=s.id LEFT JOIN industry_entries i ON i.id=l.industry_id ORDER BY s.created_at,s.id").all()).results;
   const photos=(await env.DB.prepare("SELECT p.id,p.scene_id,p.mime,COALESCE(c.caption,'') AS caption,k.branch_key AS branchKey FROM scene_photos p LEFT JOIN scene_photo_captions c ON c.photo_id=p.id LEFT JOIN scene_photo_branches k ON k.photo_id=p.id ORDER BY p.position,p.id").all()).results;
   const orders=(await env.DB.prepare("SELECT dimension,ids FROM scene_directory_order").all()).results;
   const ranks=orders.filter(row=>row.dimension!=="region-groups").map(row=>[row.dimension,new Map(JSON.parse(row.ids).map((id,i)=>[id,i]))]);
@@ -655,7 +655,7 @@ async function saveSceneOrder(req,env){
   await ensureScenes(env);
   const body=await parseJson(req),ids=body?.ids,dimension=body?.dimension;
   if(dimension==="region"&&Array.isArray(body.groups)){
-    const rows=(await env.DB.prepare("SELECT s.id,s.location,COALESCE(json_extract(i.data,'$.branches'),b.branches,'[]') AS branches FROM scenes s LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN industry_scene_links l ON l.scene_id=s.id LEFT JOIN industry_entries i ON i.id=l.industry_id").all()).results;
+    const rows=(await env.DB.prepare("SELECT s.id,CASE WHEN i.id IS NOT NULL THEN COALESCE(json_extract(i.data,'$.location'),'') ELSE s.location END AS location,COALESCE(json_extract(i.data,'$.branches'),b.branches,'[]') AS branches FROM scenes s LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN industry_scene_links l ON l.scene_id=s.id LEFT JOIN industry_entries i ON i.id=l.industry_id").all()).results;
     const expected=new Map();
     for(const row of rows)for(const name of sceneRegionNames({...row,branches:JSON.parse(row.branches)})){if(!expected.has(name))expected.set(name,new Set());expected.get(name).add(row.id);}
     const seen=new Set();
