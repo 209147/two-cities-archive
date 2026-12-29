@@ -321,7 +321,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
       const photoIndex=saved?.photoId?latest.photos?.findIndex(photo=>photo.id===saved.photoId):initialIndex;
       renderViewer(latest,photoIndex>=0?photoIndex:0,saved?.branchKey??branchKey);
     };
-    if(openProfile)return openProfile(viewer,render,{key:"scene:"+record.id,label:record.name,capture:()=>({branchKey:viewGroup?.key,photoId:viewGroup?.photos?.[index]?.id})});
+    if(openProfile)return openProfile(viewer,render,{key:"scene:"+record.id,label:record.name+"（場景）",capture:()=>({branchKey:viewGroup?.key,photoId:viewGroup?.photos?.[index]?.id})});
     render();archiveModalScroll.open(viewer);viewer.scrollTop=0;viewer.querySelector(".dialog-body").scrollTop=0;
   }
   function renderViewer(record,initialIndex=0,branchKey=null){
