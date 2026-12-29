@@ -1071,3 +1071,12 @@ dialog.dialog{--archive-sticky-header:61px}
 .detail-affiliation-list{display:grid;gap:3px;align-content:start;justify-items:start;min-width:0;overflow-wrap:anywhere}
 .detail-affiliation-list>*{max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:left}
 .card-meta-multiple{white-space:pre-line}
+
+
+/* Group single-value and repeatable character fields without stretching earlier rows. */
+#editForm .character-edit-section{min-width:0}
+#editForm .character-edit-section+.character-edit-section{margin-top:19px;padding-top:15px;border-top:1px solid var(--border)}
+#editForm .character-edit-heading{margin:0 0 12px;color:var(--gold2);font-size:14px;font-weight:650;letter-spacing:.04em}
+#editForm .character-edit-section .form-grid{align-items:start}
+#editForm .character-edit-multiple .form-grid{align-content:start}
+@media(max-width:480px){#editForm .character-edit-multiple .form-grid{grid-template-columns:minmax(0,1fr)}}

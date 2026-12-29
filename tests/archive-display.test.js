@@ -18,8 +18,8 @@ test("character alias is included in the shared form and search fields and shown
   const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
   assert.match(js,/const fields = \["name","role","alias","city"/);
   assert.match(js,/for\(const value of \[\.\.\.splitCharacterField\("alias",c\.alias\),c\.age\]\.filter\(hasArchiveValue\)\)title\.append/);
-  const fields=html.match(/<form id="editForm"[^>]*>\s*<div class="form-grid">([^]*?)<div class="block-label">/)?.[1];
-  assert.deepEqual([...fields.matchAll(/name="([^"]+)"/g)].map(m=>m[1]),["name","role","alias","persona","age","city","family","faction"]);
+  const fields=html.match(/<form id="editForm"[^>]*>([^]*?)<label class="block-label">人物外貌/)?.[1];
+  assert.deepEqual([...fields.matchAll(/name="([^"]+)"/g)].map(m=>m[1]),["name","age","persona","family","role","alias","city","faction"]);
   assert.match(js,/for\(const f of \["persona","city","family","faction"\]\)/);
 });
 
@@ -30,4 +30,18 @@ test("character empty narrative sections use the same placeholder as other archi
   assert.match(app,/richText\(c\[f\]\|\|"尚未設定"\)/);
   assert.match(archive,/richText\(value\|\|"尚未設定"\)/);
   assert.doesNotMatch(app,/這個人很懶/);
+});
+
+test("character editor groups basic and repeatable fields and puts both photo managers after text tabs before save",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  const form=html.match(/<form id="editForm"[^>]*>([^]*?)<\/form>/)[1];
+  const group=id=>form.match(new RegExp('aria-labelledby="'+id+'">([^]*?)</section>'))[1];
+  for(const [id,names] of [["characterBasicsHeading",["name","age","persona","family"]],["characterIdentityHeading",["role","alias"]],["characterAffiliationHeading",["city","faction"]]]){
+    assert.deepEqual([...group(id).matchAll(/name="([^"]+)"/g)].map(m=>m[1]),names);
+  }
+  const ordered=['name="relations"','id="photoList"','id="gifList"','id="saveCharacter"'].map(token=>form.indexOf(token));
+  assert.ok(ordered.every((n,i)=>n>=0&&(!i||n>ordered[i-1])));
+  assert.match(css,/@media\(max-width:480px\)\{#editForm \.character-edit-multiple \.form-grid\{grid-template-columns:minmax\(0,1fr\)/);
 });
