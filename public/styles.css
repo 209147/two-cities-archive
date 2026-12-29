@@ -898,7 +898,8 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .editor-text-tablist button[aria-selected=true]{background:#263943;border-color:#82765e;color:var(--gold2);font-weight:650}
 .editor-text-panel{margin-top:10px}
 .editor-text-panel .block-label{margin:0}
-.editor-text-panel textarea{display:block;margin:0;height:400px;min-height:150px}
+.editor-text-panel textarea{display:block;margin:0;height:350px;min-height:150px}
+#entryForm textarea[name="intro"]{height:350px;min-height:150px}
 @media(max-width:580px){.editor-text-tablist{gap:3px}.editor-text-tablist button{font-size:12px;min-height:38px;padding-inline:2px}.editor-text-panel textarea{min-height:140px}}
 
 /* Industry and scene galleries use the same source photos. */

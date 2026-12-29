@@ -10,6 +10,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261227-cross-archive";
+import {resolveIndustryOwner,industrySceneAffiliation,industryOwnerOptions} from "./industry-ownership.js?v=20261229-industry-ownership";
 
 const PAGE_NAMES={characters:"人物圖鑑",factions:"勢力圖鑑",industries:"產業圖鑑",scenes:"場景圖鑑",events:"事件紀錄",map:"地圖圖鑑"};
 const ITEM_NAMES={factions:"勢力",industries:"產業",scenes:"場景",events:"事件"};
@@ -221,20 +222,8 @@ export function findNamedEntry(entries,name,key="name"){
   const matches=value?entries.filter(e=>e[key]?.trim()===value):[];
   return matches.length===1?matches[0]:undefined;
 }
-// Resolve exact names first; only documented alternate organization names are aliases.
-const INDUSTRY_FACTION_ALIASES=new Map([["盛方集團","盛方會"]]);
-export function resolveIndustryFaction(entries,owner){
-  const value=String(owner||"").trim();
-  if(!value)return undefined;
-  const exact=entries.filter(entry=>entry.name?.trim()===value);
-  if(exact.length)return exact.length===1?exact[0]:undefined;
-  const alias=INDUSTRY_FACTION_ALIASES.get(value);
-  return alias?findNamedEntry(entries,alias):undefined;
-}
-// 中立 is a built-in affiliation, not a faction record that needs an ID.
-export function industrySceneAffiliation(entries,owner){
-  return String(owner||"").trim()==="中立"?"中立":resolveIndustryFaction(entries,owner)?.name||"";
-}
+// Keep these exports compatible with existing consumers and tests.
+export {resolveIndustryFaction,industrySceneAffiliation} from "./industry-ownership.js?v=20261229-industry-ownership";
 export function autoLeaderMentions(value,characters){
   return String(value||"").split(/([、，,；;\r\n])/).map(part=>{
     const person=findNamedEntry(characters,part);
@@ -810,18 +799,21 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     for(const [label,value,renderValue] of items){if(!showArchiveField(value,canEdit()))continue;const box=node("div","entry-meta-item");box.append(node("small","",label),renderValue?renderValue(value):richText(value||"未設定"));grid.append(box);}
     grid.hidden=!grid.childElementCount;root.append(grid);return grid;
   }
-  function industryOwnerValue(value){
+  function ensureIndustryOwnershipData(){
+    return Promise.all(["factions","industries"].map(kind=>list[kind]!==null?Promise.resolve():pending[kind]||refresh(kind)));
+  }
+  function industryOwnerValue(value,source){
     const content=richText(value||"未設定");
     const resolve=()=>{
-      const record=resolveIndustryFaction(list.factions||[],value);
-      if(!record)return;
-      const link=btn(String(value).trim(),"character-mention",()=>openFaction(record));
-      link.setAttribute("aria-label","查看勢力 "+record.name);
+      const target=resolveIndustryOwner(list.factions||[],list.industries||[],value,display,source?.id);
+      if(!target)return;
+      const {kind,record}=target;
+      const link=btn(display(value).trim(),"character-mention",()=>kind==="industries"?openIndustry(record):openFaction(record));
+      link.setAttribute("aria-label","查看"+ITEM_NAMES[kind]+" "+record.name);
       content.replaceChildren(link);
     };
-    if(list.factions)resolve();
-    else if(pending.factions)pending.factions.then(resolve);
-    else refresh("factions").then(resolve);
+    if(list.factions!==null&&list.industries!==null)resolve();
+    else ensureIndustryOwnershipData().then(resolve);
     return content;
   }
   function renderPlaceProfile(record,container){
@@ -851,8 +843,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     });
   }
   const industrySceneRecords=new WeakMap();
-  function openIndustrySceneEditor(record){
-    const affiliation=industrySceneAffiliation(list.factions||[],display(record.owner));
+  async function openIndustrySceneEditor(record){
+    await ensureIndustryOwnershipData();
+    const affiliation=industrySceneAffiliation(list.factions||[],record.owner,list.industries||[],display);
     return scenes.openIndustryEditor({...record,location:display(record.location),affiliation,branches:industryBranches(record).map(b=>({...b,location:display(b.location)}))});
   }
   function drawIndustrySceneSection(host){
@@ -947,7 +940,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       section(root,"勢力介紹",record.intro);section(root,"勢力經歷",record.history);
       section(root,"勢力架構",record.structure);section(root,"勢力據點",record.outposts);
     }else if(kind==="industries"){
-      meta(root,[["所屬集團／勢力",record.owner,industryOwnerValue],["所在地",record.location]]);
+      meta(root,[["所屬集團／勢力",record.owner,value=>industryOwnerValue(value,record)],["所在地",record.location]]);
       const branches=industryBranches(record);
       if(branches.length){
         const section=node("section","section-block"),list=node("div","industry-branch-display");
@@ -1137,7 +1130,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(key==="time")field.placeholder="例如：2026-12-26 23:30 或劇情時間";
       wrapper.append(field);(type==="textarea"?root:basic).append(wrapper);
       if(kind==="industries"&&key==="owner"){
-        attachSuggestedInput(field,()=>[...characters().flatMap(c=>[c.faction,c.family]),...(list.factions||[]).map(f=>f.name),...(list.industries||[]).map(i=>i.owner),"中立"],{label});
+        const ownerPicker=attachSuggestedInput(field,()=>industryOwnerOptions(list.factions||[],list.industries||[],record,characters().flatMap(c=>[c.faction,c.family]),display),{label});
+        ensureIndustryOwnershipData().then(()=>{if(field.isConnected)ownerPicker.refresh();});
       }else if(kind==="factions"&&key==="type"){
         attachSuggestedInput(field,()=>orderArchiveEntries("factions",list.factions||[]).map(f=>f.type),{label});
       }else if(kind==="factions"&&key==="base"){
@@ -1197,7 +1191,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
           const ref=await api("/api/scenes/photos/stage",{method:"POST",body:{mime:p.mime,data:p.data}});
           photos.push({...ref,caption:(p.caption||"").trim()});
         }
-        const affiliation=industrySceneAffiliation(list.factions||[],display(body.owner));
+        await ensureIndustryOwnershipData();
+        const affiliation=industrySceneAffiliation(list.factions||[],body.owner,list.industries||[],display);
         body.sceneDraft={scene:{location:sceneLocation(display(body.location)),affiliation,branches:body.branches.map(b=>({name:b.name,location:sceneLocation(display(b.location))}))},photos};
         formStatus("正在儲存產業與場景照片…");
       }
