@@ -59,8 +59,10 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   function showWorks(){selectedWork=null;selectedCategory="all";clearSearch();render();}
   function card(entry,reorder=false){
     const card=button("","cg-card",reorder?null:()=>openViewer(entry.id));
-    const img=el("img");img.src=entry.url;img.alt=entry.title||"CG";img.loading="lazy";img.draggable=false;card.append(img);
-    if(entry.title){const title=el("span","cg-card-title");renderCGSymbolText(title,entry.title);card.append(title);}
+    const visual=el("span","cg-card-photo");
+    const img=el("img");img.src=entry.url;img.alt=entry.title||"CG";img.loading="lazy";img.draggable=false;visual.append(img);
+    if(entry.title){const title=el("span","cg-card-title");renderCGSymbolText(title,entry.title);visual.append(title);}
+    card.append(visual);
     if(selectedWork===null&&!reorder)card.append(el("span","cg-card-meta",[workTitle(entry.workId,works),categoryTitle(entry.category)].filter(Boolean).join(" · ")));
     card.setAttribute("aria-label","查看 "+(entry.title||"CG"));return card;
   }

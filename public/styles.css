@@ -1104,8 +1104,9 @@ dialog.dialog{--archive-sticky-header:61px}
 .cg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
 .cg-card{display:flex;flex-direction:column;min-width:0;width:100%;padding:0;border:1px solid var(--border);border-radius:6px;background:transparent;align-self:start;overflow:hidden;text-align:center;color:var(--text);cursor:pointer;transition:border-color .18s,box-shadow .18s,transform .18s}
 .cg-card:hover,.cg-card:focus-visible,.cg-card[aria-pressed=true]{border-color:var(--gold)}
-.cg-card img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;object-position:center;background:transparent;flex:none}
-.cg-card-title{width:100%;background:var(--surface2);padding:11px 8px;font-family:"Noto Serif TC","PMingLiU",serif;font-size:17px;font-weight:650;overflow-wrap:anywhere}
+.cg-card img{display:block;width:100%;height:auto;aspect-ratio:160/98;object-fit:cover;object-position:center;background:transparent;flex:none}
+.cg-card-photo{display:block;position:relative;width:100%;min-width:0;overflow:hidden}
+.cg-card-title{position:absolute;inset:auto 0 0;z-index:1;width:100%;max-height:100%;overflow:auto;background:rgba(15,25,33,.58);-webkit-backdrop-filter:blur(10px) saturate(115%);backdrop-filter:blur(10px) saturate(115%);border-top:1px solid rgba(255,255,255,.12);padding:9px 8px;color:#f6f2eb;text-shadow:0 1px 4px #0009;font-family:"Noto Serif TC","PMingLiU",serif;font-size:17px;font-weight:650;overflow-wrap:anywhere}
 .cg-edit-preview{width:100%;max-height:320px;object-fit:contain;background:var(--field);border:1px solid var(--border);border-radius:5px;margin:8px 0 12px;display:block}
 .cg-viewer{width:min(1100px,calc(100% - 24px));background:#091016}
 .cg-viewer-image{display:grid;grid-template-columns:30px minmax(0,1fr) 30px;gap:6px;align-items:center}

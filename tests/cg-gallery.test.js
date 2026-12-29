@@ -79,9 +79,9 @@ test("CG editor requires one of four named categories; legacy uncategorized CGs 
  assert.match(source,/const categories=\[\["all","全部"\],\.\.\.CG_CATEGORIES\]/);
  assert.deepEqual(ids(filterCGEntries(entries)),["a","b","c","d","e","f"]);
 });
-test("CG thumbnails use uniform square crops without letterbox color and retain the original photo viewer",()=>{
+test("CG thumbnails use uniform 1600×980 crops without letterbox color and retain the original photo viewer",()=>{
  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
- assert.match(css,/\.cg-card img\{[^}]*width:100%;height:auto;aspect-ratio:1\/1;object-fit:cover;object-position:center;background:transparent;flex:none/);
+ assert.match(css,/\.cg-card img\{[^}]*width:100%;height:auto;aspect-ratio:160\/98;object-fit:cover;object-position:center;background:transparent;flex:none/);
  assert.match(css,/\.cg-grid\{[^}]*align-items:start/);
  assert.match(css,/\.cg-card\{[^}]*background:transparent;align-self:start/);
 });
@@ -94,4 +94,15 @@ test("CG and scene captions use the same serif family as titles while keeping th
    assert.ok(rule.includes("font-size:18px;font-weight:700"));
  }
  assert.match(css,/\.cg-viewer-image img\{[^}]*object-fit:contain/);
+});
+
+
+test("Only titled CGs get a frosted glass overlay inside the photo, while search metadata stays below",()=>{
+ const source=readFileSync(new URL("../public/cg-gallery.js",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+ assert.ok(source.includes('const visual=el("span","cg-card-photo");'));
+ assert.ok(source.includes('if(entry.title){const title=el("span","cg-card-title");renderCGSymbolText(title,entry.title);visual.append(title);}'));
+ assert.ok(source.includes('card.append(visual);'));
+ assert.match(css,/\.cg-card-photo\{[^}]*position:relative/);
+ assert.match(css,/\.cg-card-title\{[^}]*position:absolute;inset:auto 0 0;[^}]*background:rgba\(15,25,33,\.58\);[^}]*backdrop-filter:blur\(10px\)/);
 });
