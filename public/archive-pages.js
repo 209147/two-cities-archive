@@ -1,10 +1,10 @@
-import {scenePhotoGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,UNASSIGNED_SCENE_BRANCH} from "./scene-branches.js?v=20261229-common-scenes";
+import {scenePhotoGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH,inferScenePhotoBranch} from "./scene-branches.js?v=20261229-tab-upload";
 import {mountEditorTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261228-editor-text-tabs";
 import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-common-scenes";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-tab-upload";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-common-scenes";
+import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-tab-upload";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261229-no-map-reset";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
@@ -884,12 +884,17 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       input.type="file";input.accept="image/jpeg,image/png,image/webp";input.multiple=true;input.hidden=true;input.id="newIndustrySceneInput";
       upload.htmlFor=input.id;upload.append(node("span","upload-plus","＋"),node("span","","選擇照片"));
       host.append(heading,node("div","photo-help","拖曳照片右上角調整順序；支援 JPG、PNG、WebP，儲存時同步至場景圖鑑。"),list,upload,input);
-      const draw=()=>renderScenePhotoDrafts(list,count,drafts,busy,draw,()=>!busy,sceneBranchOptions({name:entryForm.elements.name?.value,location:display(entryForm.elements.location?.value||""),mainName:branchEditor?.mainName()||"",branches:branchEditor?.read()||[]}));
+      const draw=()=>{
+        const record={name:entryForm.elements.name?.value,location:display(entryForm.elements.location?.value||""),mainName:branchEditor?.mainName()||"",branches:branchEditor?.read()||[]},options=sceneBranchOptions(record,true),key=branchEditor?.activeKey()||MAIN_SCENE_BRANCH;
+        for(const photo of drafts)photo.branchKey=inferScenePhotoBranch(record,photo,options);
+        upload.lastElementChild.textContent="選擇照片｜"+(options.find(b=>b.key===key)?.name||"本館");
+        renderScenePhotoDrafts(list,count,drafts,busy,draw,()=>!busy,options,key);
+      };
       input.addEventListener("change",async()=>{
-        const files=[...input.files];input.value="";if(!files.length||busy)return;
+        const files=[...input.files],key=branchEditor?.activeKey()||MAIN_SCENE_BRANCH;input.value="";if(!files.length||busy)return;
         busy=true;$("saveEntry").disabled=true;input.disabled=true;draw();formStatus("正在處理照片…");
         const errors=[];
-        try{await readScenePhotoFiles(files,drafts,compressPhoto,errors);formStatus(errors.join(" / "),!!errors.length);}
+        try{await readScenePhotoFiles(files,drafts,compressPhoto,errors,key);formStatus(errors.join(" / "),!!errors.length);}
         finally{busy=false;$("saveEntry").disabled=false;input.disabled=false;draw();}
       });
       const syncDraftBranches=e=>{if(!host.isConnected){entryForm.removeEventListener("input",syncDraftBranches);entryForm.removeEventListener("change",syncDraftBranches);return;}if(e.target===entryForm||e.target.matches?.("[name=branchName],[name=branchLocation],[name=location],[name=name],[name=mainName]"))draw();};
@@ -1105,7 +1110,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(kind==="industries"){fields.mainName=branchEditor?.mainName()||"";fields.branches=JSON.stringify(branchEditor?.read()||[]);}
     return fields;
   }
-  function signature(){return JSON.stringify([editorValues(editingKind),editingKind==="factions"&&emblemChange!==undefined,editingKind==="industries"?industryPhotoDrafts.map(p=>[p.data,p.caption||""]):null]);}
+  function signature(){return JSON.stringify([editorValues(editingKind),editingKind==="factions"&&emblemChange!==undefined,editingKind==="industries"?industryPhotoDrafts.map(p=>[p.data,p.caption||"",p.branchKey]):null]);}
   let entryDraft=null;
   function openEditor(kind,record=null){
     if(!canEdit()||busy)return;
@@ -1159,7 +1164,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(kind==="industries"){
       const branchHost=node("div");
       basic.after(branchHost);
-      branchEditor=createIndustryBranchEditor({container:branchHost,form:entryForm,branches:industryBranches(record),mainName:record?.mainName||"",locations:()=>locationSuggestions(map.directory())});
+      branchEditor=createIndustryBranchEditor({container:branchHost,form:entryForm,branches:industryBranches(record),mainName:record?.mainName||"",locations:()=>locationSuggestions(map.directory()),photoTabs:!record?.id});
       appendIndustrySceneSection(root,record);
     }
     mountEditorTextTabs(entryForm,ARCHIVE_TEXT_TABS[kind]);
@@ -1197,7 +1202,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         for(const p of industryPhotoDrafts){
           formStatus("正在準備場景照片（"+(photos.length+1)+"/"+industryPhotoDrafts.length+"）…");
           const ref=await api("/api/scenes/photos/stage",{method:"POST",body:{mime:p.mime,data:p.data}});
-          photos.push({...ref,caption:(p.caption||"").trim(),branchKey:p.branchKey||(body.branches.length?UNASSIGNED_SCENE_BRANCH:MAIN_SCENE_BRANCH)});
+          photos.push({...ref,caption:(p.caption||"").trim(),branchKey:p.branchKey||MAIN_SCENE_BRANCH});
         }
         await ensureIndustryOwnershipData();
         const affiliation=display(body.owner).trim();

@@ -69,14 +69,14 @@ test("scene group headers toggle their own grid and scene affiliation links appe
   const card=js.split("function sceneCard(")[1].split("async function refresh(")[0];
   assert.match(card,/info.append\(node\("h3","",record.name\)\)/);
   assert.doesNotMatch(card,/record\.(location|affiliation)|scene-branch-label|scene-actions/);
-  assert.match(card,/if\(!reorder&&canEdit\(\)\)info.append\(button\("編輯","button button-outline scene-card-edit",\(\)=>openEditor\(record\)\)\)/);
+  assert.match(card,/if\(!reorder&&canEdit\(\)\)info.append\(button\("編輯","button button-outline scene-card-edit",\(\)=>openEditor\(record,null,regionalGroup\?\.key\)\)\)/);
   assert.match(css,/\.scene-card \.scene-info\{[^}]*display:flex;align-items:center;justify-content:space-between/);
   const markup=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
   assert.match(markup,/id="sceneViewerEdit" hidden>編輯/);
   assert.doesNotMatch(markup,/id="sceneViewerBranches"[^>]*><h3>分店／分部/);
   assert.match(js,/\$\("sceneViewerEdit"\).hidden=!canEdit\(\)/);
-  assert.match(js,/const record=viewRecord;viewer.close\(\);openEditor\(record\)/);
-  assert.match(js,/sceneViewerLocation"\).textContent=viewGroup\?\.key===COMMON_SCENE_BRANCH\?"各館通用":viewGroup\?\.key===UNASSIGNED_SCENE_BRANCH\?"未分類":viewGroup\?\.location\|\|sceneLocation\(viewRecord.location\)/);
+  assert.match(js,/const record=viewRecord,key=viewGroup\?\.key;viewer.close\(\);openEditor\(record,null,key\)/);
+  assert.match(js,/sceneViewerLocation"\).textContent=viewGroup\?\.key===COMMON_SCENE_BRANCH\?"各館通用":viewGroup\?\.location\|\|sceneLocation\(viewRecord.location\)/);
   assert.equal((js.match(/renderSceneAffiliation\(/g)||[]).length,2);
 });
 
@@ -228,3 +228,29 @@ test("horizontal photo galleries keep muted gold scrollbars on a dark track",asy
   assert.match(css,/#sceneThumbnails\{[^}]*overflow-x:auto/);
 });
 
+
+test("scene upload assigns the captured tab for regular and compressed photos and shares the total limit",async()=>{
+  const {readScenePhotoFiles}=await import("../public/scenes.js");
+  const old=globalThis.FileReader;
+  globalThis.FileReader=class {readAsDataURL(){this.result="data:image/png;base64,one";this.onload();}};
+  try{
+    const drafts=[{branchKey:"main",data:"existing"}],errors=[];
+    await readScenePhotoFiles([{type:"image/png",size:12},{type:"image/jpeg",size:2000000}],drafts,async()=>({mime:"image/webp",data:"compressed",branchKey:"wrong"}),errors,"bay");
+    await readScenePhotoFiles([{type:"image/png",size:12}],drafts,async()=>{},errors,"common");
+    assert.deepEqual(drafts.map(p=>p.branchKey),["main","bay","bay","common"]);
+    assert.deepEqual(errors,[]);
+    await readScenePhotoFiles(Array(20).fill({type:"image/png",size:12}),drafts,async()=>{},errors,"capital");
+    assert.equal(drafts.length,16);
+    assert.match(errors[0],/最多 16 張/);
+  }finally{if(old===undefined)delete globalThis.FileReader;else globalThis.FileReader=old;}
+});
+
+test("scene draft sorting and removal operate only on the selected category",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const code=readFileSync(new URL("../public/scenes.js",import.meta.url),"utf8");
+  assert.match(code,/visible=drafts.filter\(p=>p.branchKey===activeKey\)/);
+  assert.match(code,/slots.forEach\(\(slot,j\)=>drafts\[slot\]=visible\[j\]\)/);
+  assert.match(code,/drafts.splice\(drafts.indexOf\(p\),1\)/);
+  assert.match(code,/key=branchEditor.activeKey\(\)/);
+  assert.doesNotMatch(code,/name:"未分類"/);
+});

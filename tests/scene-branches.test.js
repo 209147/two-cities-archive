@@ -54,12 +54,12 @@ test("scene regional order saves each branch region independently and rejects st
 });
 
 
-import {sceneBranchKey,scenePhotoGroups,MAIN_SCENE_BRANCH,UNASSIGNED_SCENE_BRANCH,COMMON_SCENE_BRANCH,sceneBranchOptions,inferScenePhotoBranch} from "../public/scene-branches.js";
+import {sceneBranchKey,scenePhotoGroups,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH,sceneBranchOptions,inferScenePhotoBranch} from "../public/scene-branches.js";
 test("existing branch captions are grouped without modifying photos; unknown captions stay visible",()=>{
   const record={name:"測試會所",location:"京川市・雲麓",branches:[{name:"測試會所・臨港館",location:"臨港市・月灣"}],photos:[
     {id:"a",caption:"京川館．大門"},{id:"b",caption:"臨港館．會所內"},{id:"c",caption:"不明地點"}]};
   const groups=scenePhotoGroups(record);
-  assert.deepEqual(groups.map(g=>[g.name,g.photos.map(p=>p.id)]),[["京川館",["a"]],["臨港館",["b"]],["未分類",["c"]],["通用背景",[]]]);
+  assert.deepEqual(groups.map(g=>[g.name,g.photos.map(p=>p.id)]),[["京川館",["a"]],["臨港館",["b"]],["通用背景",["c"]]]);
   assert.equal(record.photos[0].branchKey,undefined);
 });
 test("scene photos retain branch assignment across rename, reorder, legacy save and branch removal",async()=>{
@@ -79,11 +79,11 @@ test("scene photos retain branch assignment across rename, reorder, legacy save 
   let record=await read();assert.deepEqual(record.branches,[renamed]);
   assert.equal(record.photos.find(p=>p.id===a).branchKey,MAIN_SCENE_BRANCH);
   assert.equal(record.photos.find(p=>p.id===b).branchKey,branchKey);
-  assert.deepEqual(scenePhotoGroups(record).map(g=>[g.name,g.photos.map(p=>p.id)]),[["京川館",[a]],["月灣館",[b]],["未分類",[c]],["通用背景",[]]]);
+  assert.deepEqual(scenePhotoGroups(record).map(g=>[g.name,g.photos.map(p=>p.id)]),[["京川館",[a]],["月灣館",[b]],["通用背景",[c]]]);
   assert.equal((await call(env,"/api/scenes","POST",{scene,photos:[{id:c,branchKey:branchKey},{id:b},{id:a}]},cookie)).status,200);
   record=await read();assert.equal(record.photos[0].branchKey,branchKey);assert.equal(record.photos[1].branchKey,branchKey);
   assert.equal((await call(env,"/api/industries","POST",{...industry,id:i.id,branches:[]},cookie)).status,200);
-  record=await read();assert.equal(record.photos.length,3);assert.deepEqual(scenePhotoGroups(record).find(g=>g.key===UNASSIGNED_SCENE_BRANCH).photos.map(p=>p.id),[c,b]);
+  record=await read();assert.equal(record.photos.length,3);assert.deepEqual(scenePhotoGroups(record).find(g=>g.key===COMMON_SCENE_BRANCH).photos.map(p=>p.id),[c,b]);
 });
 
 test("main hall names persist independently of branches and appear in the main photo group",async()=>{
@@ -119,8 +119,8 @@ test("common background is always last, independent of branch counts and legacy 
   assert.deepEqual(scenePhotoGroups(main).map(g=>[g.key,g.photos.map(p=>p.id)]),[[MAIN_SCENE_BRANCH,["old"]],[COMMON_SCENE_BRANCH,["common"]]]);
   assert.equal(sceneBranchOptions(main).at(-1).name,"通用背景");
   const multi={...main,branches:[{name:"京川館",location:"京川市"}]};
-  assert.equal(inferScenePhotoBranch(multi,{caption:"室內"}),UNASSIGNED_SCENE_BRANCH);
-  assert.deepEqual(scenePhotoGroups(multi).at(-1).photos.map(p=>p.id),["common"]);
+  assert.equal(inferScenePhotoBranch(multi,{caption:"室內"}),COMMON_SCENE_BRANCH);
+  assert.deepEqual(scenePhotoGroups(multi).at(-1).photos.map(p=>p.id),["old","common"]);
 });
 test("common photo assignment persists after saving and branch removal",async()=>{
   const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
@@ -132,4 +132,12 @@ test("common photo assignment persists after saving and branch removal",async()=
   let record=await read();assert.equal(record.photos[0].branchKey,COMMON_SCENE_BRANCH);
   assert.equal((await call(env,"/api/scenes","POST",{scene:{...scene,branches:[]},photos:[{id:record.photos[0].id}]},cookie)).status,200);
   record=await read();assert.equal(scenePhotoGroups(record).at(-1).photos[0].id,stage.stageId);
+});
+
+test("legacy unassigned and removed branches remain visible in common; incomplete draft branches keep their identity",()=>{
+  const record={name:"酒行",location:"臨港市",branches:[{key:"draft-branch",name:"",location:""}]};
+  assert.equal(inferScenePhotoBranch(record,{branchKey:"unassigned"}),COMMON_SCENE_BRANCH);
+  assert.equal(inferScenePhotoBranch(record,{branchKey:"removed"}),COMMON_SCENE_BRANCH);
+  assert.equal(inferScenePhotoBranch(record,{branchKey:"draft-branch"},sceneBranchOptions(record,true)),"draft-branch");
+  assert.equal(scenePhotoGroups({...record,photos:[{branchKey:"unassigned"}]}).at(-1).photos.length,1);
 });

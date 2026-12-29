@@ -83,7 +83,7 @@ test("new industry editor stages photos inline and includes them in the single s
   const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
   assert.doesNotMatch(source,/儲存並添加場景照片|addIndustryScene/);
   assert.match(source,/input\.id="newIndustrySceneInput"/);
-  assert.match(source,/readScenePhotoFiles\(files,drafts,compressPhoto,errors\)/);
+  assert.match(source,/readScenePhotoFiles\(files,drafts,compressPhoto,errors,key\)/);
   assert.match(source,/body\.sceneDraft=\{scene:/);
 });
 test("neutral industry affiliation is inherited without requiring a faction record and appears in the scene picker",async()=>{

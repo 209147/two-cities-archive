@@ -63,7 +63,7 @@ test("photo sorting is installed for character portraits, GIFs, scene and indust
   const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8"),scene=readFileSync(new URL("../public/scenes.js",import.meta.url),"utf8"),industry=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8"),css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.match(app,/attachPhotoSort\(\{list,tile,preview:crop,index:i,records:state.photos/);
   assert.match(app,/attachPhotoSort\(\{list,tile,preview:img,index:i,records:state.gifs/);
-  assert.match(scene,/attachPhotoSort\(\{list,tile:item,preview:img,index:i,records:drafts/);
+  assert.match(scene,/attachPhotoSort\(\{list,tile:item,preview:img,index:i,records:visible/);
   assert.match(industry,/renderScenePhotoDrafts\(list,count,drafts,busy,draw/);
   assert.match(scene,/node\("label","scene-caption-label","圖片說明"\)/);
   assert.doesNotMatch(scene,/圖片說明（選填）/);

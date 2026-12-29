@@ -1,4 +1,4 @@
-import {inferScenePhotoBranch,UNASSIGNED_SCENE_BRANCH} from "../public/scene-branches.js";
+import {inferScenePhotoBranch} from "../public/scene-branches.js";
 import {sceneRegionNames,SCENE_PHOTO_LIMIT} from "../public/scene-regions.js";
 import {handleMusicApi} from "./music.js";
 import {sceneKey,removeMediaObjects} from "./media.js";
@@ -409,7 +409,7 @@ async function saveEntry(req,env,kind){
     if(old){
       old.branches=JSON.parse(old.branches);
       const existing=(await env.DB.prepare("SELECT p.id,COALESCE(c.caption,'') AS caption FROM scene_photos p LEFT JOIN scene_photo_captions c ON c.photo_id=p.id LEFT JOIN scene_photo_branches k ON k.photo_id=p.id WHERE p.scene_id=? AND k.photo_id IS NULL").bind(old.id).all()).results;
-      const assignments=old.branches.length?existing.map(p=>({...p,branchKey:inferScenePhotoBranch(old,p)})).filter(p=>p.branchKey!==UNASSIGNED_SCENE_BRANCH):[];
+      const assignments=old.branches.length?existing.map(p=>({...p,branchKey:inferScenePhotoBranch(old,p)})):[];
       await env.DB.batch([...assignments.map(p=>env.DB.prepare("INSERT OR IGNORE INTO scene_photo_branches(photo_id,branch_key) VALUES(?,?)").bind(p.id,p.branchKey)),entryStatement]);
       return json({id},200);
     }
