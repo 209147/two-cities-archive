@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#101a21">
 <title>雙城之下｜世界圖鑑</title>
-<link rel="stylesheet" href="./styles.css?v=20261229-profile-history">
-<script type="module" src="./app.js?v=20261230-photo-compat"></script>
+<link rel="stylesheet" href="./styles.css?v=20261230-character-multi">
+<script type="module" src="./app.js?v=20261230-character-multi"></script>
 </head>
 <body spellcheck="false">
 <main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
@@ -111,8 +111,8 @@
 <dialog id="editDialog" class="dialog"><header class="dialog-header"><h2 id="editTitle">新增人物</h2><button class="icon-button" data-close="editDialog" aria-label="關閉">×</button></header>
 <form id="editForm" class="dialog-body">
 <div class="form-grid">
-<label>姓名 <span class="required">*</span><input spellcheck="false" name="name" required maxlength="120" placeholder="人物姓名"></label><label>身分／職位<input spellcheck="false" name="role" maxlength="160" placeholder="例如：家族繼承人"></label>
-<label>別名<input spellcheck="false" name="alias" maxlength="160" placeholder="暱稱或代號、常用稱呼"></label><label>人素<textarea spellcheck="false" name="persona" rows="1" maxlength="8000" placeholder="輸入人素名稱"></textarea></label>
+<label>姓名 <span class="required">*</span><input spellcheck="false" name="name" required maxlength="120" placeholder="人物姓名"></label><div class="character-multi-field" role="group" aria-label="身分／職位"><input type="hidden" hidden name="role"><div class="character-multi-heading"><span>身分／職位</span><button type="button" class="button button-outline character-multi-add" aria-label="新增身分／職位" title="新增身分／職位">＋</button></div><div class="character-multi-rows"></div></div>
+<div class="character-multi-field" role="group" aria-label="別名"><input type="hidden" hidden name="alias"><div class="character-multi-heading"><span>別名</span><button type="button" class="button button-outline character-multi-add" aria-label="新增別名" title="新增別名">＋</button></div><div class="character-multi-rows"></div></div><label>人素<textarea spellcheck="false" name="persona" rows="1" maxlength="8000" placeholder="輸入人素名稱"></textarea></label>
 <label>年齡<input spellcheck="false" name="age" maxlength="40" placeholder="年齡"></label><label>城市<input spellcheck="false" name="city" maxlength="100" placeholder="所屬城市"></label>
 <label>家族<input spellcheck="false" name="family" maxlength="120" placeholder="所屬家族"></label><label>勢力<input spellcheck="false" name="faction" maxlength="120" placeholder="所屬勢力"></label>
 </div>

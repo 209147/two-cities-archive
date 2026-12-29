@@ -1049,3 +1049,15 @@ dialog.dialog{--archive-sticky-header:61px}
 .dialog-header .profile-history-back[hidden],.profile-history-path[hidden]{display:none}
 .profile-history-path{font-size:11px;color:var(--muted);line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
 @media(max-width:580px){.profile-history-title{gap:5px}.profile-history-path{font-size:10px}}
+
+
+/* Repeatable character fields keep the existing two-column basic editor. */
+.character-multi-field{min-width:0}
+.character-multi-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;color:#a8b7c0;font-size:12px;font-weight:650;letter-spacing:.02em;min-height:18.6px}
+.character-multi-add.button{width:24px;min-height:22px;height:22px;padding:0;font-size:17px;line-height:1}
+.character-multi-rows{display:grid;gap:6px;margin-top:6px}
+.character-multi-row{display:flex;gap:5px;align-items:center;min-width:0}
+.character-multi-row input{min-width:0;flex:1;font-weight:500;font-size:14px}
+.character-multi-remove.button{flex:none;width:28px;min-height:44px;padding:0;font-size:18px;color:var(--muted)}
+.character-multi-remove.button:hover{color:var(--red)}
+.detail-role{overflow-wrap:anywhere}

@@ -1,3 +1,4 @@
+import {mountCharacterMultiField,splitCharacterField,formatCharacterField} from "./character-multi-fields.js?v=20261230-character-multi";
 import {prepareCharacterPhoto} from "./character-photo.js?v=20261230-photo-compat";
 import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-mention-style";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
@@ -144,7 +145,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     }
     const info=el("div","card-info");
     const editable=mode()&&state.authorized,affiliation=[c.city,c.family,c.faction].filter(hasArchiveValue).join(" · ");
-    if(!persona&&showArchiveField(c.role,editable))info.append(el("div","card-role",c.role||"身分未設定"));
+    if(!persona&&showArchiveField(c.role,editable))info.append(el("div","card-role",formatCharacterField("role",c.role)||"身分未設定"));
     info.append(el("h3","card-name",c.name));
     if(persona&&hasArchiveValue(c.persona))info.append(el("div","card-meta",decodeMentions(c.persona,mentionTargets()).text));
     if(!persona&&showArchiveField(affiliation,editable))info.append(el("div","card-meta",affiliation||"所屬未設定"));
@@ -284,7 +285,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       if(url){const img=el("img");img.src=url;img.alt="";if(emblem)avatar.classList.add("mention-emblem");img.addEventListener("error",()=>{img.remove();avatar.classList.remove("mention-emblem");avatar.textContent=c.name.slice(0,1);},{once:true});avatar.append(img);}
       else avatar.textContent=c.name.slice(0,1);
       b.append(avatar,el("span","mention-name",c.name));
-      b.append(el("span","mention-role",mentionLabel(c.kind)+(c.role?" · "+c.role:"")));
+      b.append(el("span","mention-role",mentionLabel(c.kind)+(c.role?" · "+formatCharacterField("role",c.role):"")));
       b.addEventListener("pointerdown",e=>e.preventDefault());
       editor.menu.append(b);
     });
@@ -337,9 +338,9 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     }else top.append(portrait(c));
     const editable=mode()&&state.authorized;
     const title=el("h3","detail-name",c.name);
-    for(const value of [c.alias,c.age].filter(hasArchiveValue))title.append(el("span","detail-name-extra"," ⸝ "+value));
+    for(const value of [...splitCharacterField("alias",c.alias),c.age].filter(hasArchiveValue))title.append(el("span","detail-name-extra"," ⸝ "+value));
     info.append(title);
-    if(showArchiveField(c.role,editable))info.append(el("p","detail-role",c.role||"身分未設定"));
+    if(showArchiveField(c.role,editable))info.append(el("p","detail-role",formatCharacterField("role",c.role)||"身分未設定"));
     const meta=el("div","detail-meta");
     for(const f of ["persona","city","family","faction"]){
       if(!showArchiveField(c[f],editable))continue;
@@ -601,6 +602,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     try{await api("/api/login",{method:"POST",body:{password:$("password").value}});$("password").value="";await syncMode();await refresh();}
     catch(e){status(e.message,true);}finally{b.disabled=false;}
   });
+  for(const f of ["role","alias"])mountCharacterMultiField($("editForm").elements[f],f);
   for(const f of ["persona","appearance","personality","bio","relations"])initMentionEditor($("editForm").elements[f]);
   characterTextTabs=mountEditorTextTabs($("editForm"),CHARACTER_TEXT_TABS);
   $("newCharacter").addEventListener("click",()=>openEditor());
