@@ -52,3 +52,36 @@ test("scene regional order saves each branch region independently and rejects st
   assert.deepEqual(records.find(r=>r.id===b).regionOrders,{"京川市・中城區":1,"臨港市・月灣":0});
   assert.equal((await save([{name:"京川市・中城區",ids:[a]},{name:"臨港市・月灣",ids:[a,b]}])).status,409);
 });
+
+
+import {sceneBranchKey,scenePhotoGroups,MAIN_SCENE_BRANCH,UNASSIGNED_SCENE_BRANCH} from "../public/scene-branches.js";
+test("existing branch captions are grouped without modifying photos; unknown captions stay visible",()=>{
+  const record={name:"測試會所",location:"京川市・雲麓",branches:[{name:"測試會所・臨港館",location:"臨港市・月灣"}],photos:[
+    {id:"a",caption:"京川館．大門"},{id:"b",caption:"臨港館．會所內"},{id:"c",caption:"不明地點"}]};
+  const groups=scenePhotoGroups(record);
+  assert.deepEqual(groups.map(g=>[g.name,g.photos.map(p=>p.id)]),[["京川館",["a"]],["臨港館",["b"]],["未分類",["c"]]]);
+  assert.equal(record.photos[0].branchKey,undefined);
+});
+test("scene photos retain branch assignment across rename, reorder, legacy save and branch removal",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const branch={name:"測試會所・臨港館",location:"臨港市・月灣"};
+  const industry={name:"測試會所",location:"京川市・雲麓",owner:"測試勢力",branches:[branch]};
+  const i=await (await call(env,"/api/industries","POST",industry,cookie)).json();
+  const stage=async()=> (await (await call(env,"/api/scenes/photos/stage","POST",{mime:"image/webp",data:btoa("RIFFxxxxWEBPxxxxxxx")},cookie)).json()).stageId;
+  const [a,b,c]=await Promise.all([stage(),stage(),stage()]);
+  const scene={name:industry.name,location:industry.location,industryId:i.id,branches:[branch]};
+  const created=await call(env,"/api/scenes","POST",{scene,photos:[{stageId:a,caption:"京川館．大門"},{stageId:b,caption:"臨港館．內部"},{stageId:c,caption:"未標示"}]},cookie);
+  assert.equal(created.status,201);scene.id=(await created.json()).id;
+  const read=async()=> (await (await call(env,"/api/scenes")).json()).entries[0];
+  const branchKey=sceneBranchKey(branch);
+  const renamed={key:branchKey,name:"測試會所・月灣館",location:"臨港市・海晏"};
+  assert.equal((await call(env,"/api/industries","POST",{...industry,id:i.id,branches:[renamed]},cookie)).status,200);
+  let record=await read();assert.deepEqual(record.branches,[renamed]);
+  assert.equal(record.photos.find(p=>p.id===a).branchKey,MAIN_SCENE_BRANCH);
+  assert.equal(record.photos.find(p=>p.id===b).branchKey,branchKey);
+  assert.deepEqual(scenePhotoGroups(record).map(g=>[g.name,g.photos.map(p=>p.id)]),[["京川館",[a]],["月灣館",[b]],["未分類",[c]]]);
+  assert.equal((await call(env,"/api/scenes","POST",{scene,photos:[{id:c,branchKey:branchKey},{id:b},{id:a}]},cookie)).status,200);
+  record=await read();assert.equal(record.photos[0].branchKey,branchKey);assert.equal(record.photos[1].branchKey,branchKey);
+  assert.equal((await call(env,"/api/industries","POST",{...industry,id:i.id,branches:[]},cookie)).status,200);
+  record=await read();assert.equal(record.photos.length,3);assert.deepEqual(scenePhotoGroups(record).find(g=>g.key===UNASSIGNED_SCENE_BRANCH).photos.map(p=>p.id),[c,b]);
+});

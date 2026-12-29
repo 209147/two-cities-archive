@@ -1,4 +1,4 @@
-import {industryBranches} from "./industry-branches.js?v=20261228-picker-scroll";
+import {industryBranches} from "./industry-branches.js?v=20261229-scene-branch-tabs";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {waitForMapArtwork} from "./map-image-ready.js?v=20261227-map-label-load";

@@ -75,7 +75,7 @@ test("scene group headers toggle their own grid and scene affiliation links appe
   assert.match(markup,/id="sceneViewerEdit" hidden>編輯/);
   assert.match(js,/\$\("sceneViewerEdit"\).hidden=!canEdit\(\)/);
   assert.match(js,/const record=viewRecord;viewer.close\(\);openEditor\(record\)/);
-  assert.match(js,/sceneViewerLocation"\).textContent=sceneLocation\(viewRecord.location\)/);
+  assert.match(js,/sceneViewerLocation"\).textContent=viewGroup\?\.key===UNASSIGNED_SCENE_BRANCH\?"未分類":viewGroup\?\.location\|\|sceneLocation\(viewRecord.location\)/);
   assert.equal((js.match(/renderSceneAffiliation\(/g)||[]).length,2);
 });
 
@@ -226,3 +226,4 @@ test("horizontal photo galleries keep muted gold scrollbars on a dark track",asy
   assert.match(css,/#sceneThumbnails::-webkit-scrollbar-thumb,\.lightbox-thumbnails::-webkit-scrollbar-thumb\{background:#988566;border-radius:8px\}/);
   assert.match(css,/#sceneThumbnails\{[^}]*overflow-x:auto/);
 });
+

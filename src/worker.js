@@ -1,3 +1,4 @@
+import {inferScenePhotoBranch,UNASSIGNED_SCENE_BRANCH} from "../public/scene-branches.js";
 import {sceneRegionNames,SCENE_PHOTO_LIMIT} from "../public/scene-regions.js";
 import {handleMusicApi} from "./music.js";
 import {sceneKey,removeMediaObjects} from "./media.js";
@@ -331,7 +332,7 @@ function archiveEntry(kind,body){
         if(!branch||typeof branch!=="object"||Array.isArray(branch))fail(400,"分店／分部格式不正確。");
         const name=archiveText(branch.name,120),location=archiveText(branch.location,400);
         if(!name||!location)fail(400,"分店／分部名稱與所在地不得空白。");
-        return {name,location};
+        return {name,location,...(branch.key!==undefined?{key:validBranchKey(branch.key)}:{})};
       });
     }
   }
@@ -401,6 +402,16 @@ async function saveEntry(req,env,kind){
     const prepared=await prepareSceneWrite(env,{scene,photos},id);
     await env.DB.batch([entryStatement,...prepared.stmts]);
     return json({id},201);
+  }
+  if(kind==="industries"&&body.id&&Object.hasOwn(data,"branches")){
+    const old=await env.DB.prepare("SELECT s.id,s.name,s.location,COALESCE(json_extract(i.data,'$.branches'),b.branches,'[]') AS branches FROM scenes s JOIN industry_scene_links l ON l.scene_id=s.id JOIN industry_entries i ON i.id=l.industry_id LEFT JOIN scene_branches b ON b.scene_id=s.id WHERE i.id=?").bind(id).first();
+    if(old){
+      old.branches=JSON.parse(old.branches);
+      const existing=(await env.DB.prepare("SELECT p.id,COALESCE(c.caption,'') AS caption FROM scene_photos p LEFT JOIN scene_photo_captions c ON c.photo_id=p.id LEFT JOIN scene_photo_branches k ON k.photo_id=p.id WHERE p.scene_id=? AND k.photo_id IS NULL").bind(old.id).all()).results;
+      const assignments=old.branches.length?existing.map(p=>({...p,branchKey:inferScenePhotoBranch(old,p)})).filter(p=>p.branchKey!==UNASSIGNED_SCENE_BRANCH):[];
+      await env.DB.batch([...assignments.map(p=>env.DB.prepare("INSERT OR IGNORE INTO scene_photo_branches(photo_id,branch_key) VALUES(?,?)").bind(p.id,p.branchKey)),entryStatement]);
+      return json({id},200);
+    }
   }
   await entryStatement.run();
   return json({id},body.id?200:201);
@@ -599,6 +610,7 @@ async function getMapArtImage(env,id){
 }
 
 const scenesReady=new WeakSet();
+function validBranchKey(key){if(typeof key!=="string"||!key||key.length>1100||/[\x00-\x1f]/.test(key))fail(400,"分店識別碼不正確。");return key;}
 async function ensureScenes(env){
   if(scenesReady.has(env.DB))return;
   await ensureArchive(env);
@@ -606,6 +618,7 @@ async function ensureScenes(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scenes (id TEXT PRIMARY KEY,name TEXT NOT NULL,location TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_photos (id TEXT PRIMARY KEY,scene_id TEXT NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,position INTEGER NOT NULL,mime TEXT NOT NULL,payload TEXT NOT NULL)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS scene_photos_scene ON scene_photos(scene_id,position)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_photo_branches (photo_id TEXT PRIMARY KEY REFERENCES scene_photos(id) ON DELETE CASCADE, branch_key TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_photo_captions (photo_id TEXT PRIMARY KEY REFERENCES scene_photos(id) ON DELETE CASCADE, caption TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_directory_order (dimension TEXT PRIMARY KEY, ids TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_affiliations (scene_id TEXT PRIMARY KEY REFERENCES scenes(id) ON DELETE CASCADE, affiliation TEXT NOT NULL)"),
@@ -627,20 +640,20 @@ async function linkMatchingIndustryScenes(env){
 }
 async function listScenes(env){
   await ensureScenes(env);await linkMatchingIndustryScenes(env);
-  const entries=(await env.DB.prepare("SELECT s.id,s.name,s.location,s.created_at,CASE WHEN i.id IS NOT NULL THEN COALESCE(json_extract(i.data,'$.owner'),'') ELSE COALESCE(a.affiliation,'') END AS affiliation,COALESCE(b.branches,'[]') AS branches,COALESCE(d.description,'') AS description,l.industry_id AS industryId,COALESCE(json_extract(i.data,'$.type'),'') AS industryType FROM scenes s LEFT JOIN scene_affiliations a ON a.scene_id=s.id LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN scene_descriptions d ON d.scene_id=s.id LEFT JOIN industry_scene_links l ON l.scene_id=s.id LEFT JOIN industry_entries i ON i.id=l.industry_id ORDER BY s.created_at,s.id").all()).results;
-  const photos=(await env.DB.prepare("SELECT p.id,p.scene_id,p.mime,COALESCE(c.caption,'') AS caption FROM scene_photos p LEFT JOIN scene_photo_captions c ON c.photo_id=p.id ORDER BY p.position,p.id").all()).results;
+  const entries=(await env.DB.prepare("SELECT s.id,s.name,s.location,s.created_at,CASE WHEN i.id IS NOT NULL THEN COALESCE(json_extract(i.data,'$.owner'),'') ELSE COALESCE(a.affiliation,'') END AS affiliation,COALESCE(json_extract(i.data,'$.branches'),b.branches,'[]') AS branches,COALESCE(d.description,'') AS description,l.industry_id AS industryId,COALESCE(json_extract(i.data,'$.type'),'') AS industryType FROM scenes s LEFT JOIN scene_affiliations a ON a.scene_id=s.id LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN scene_descriptions d ON d.scene_id=s.id LEFT JOIN industry_scene_links l ON l.scene_id=s.id LEFT JOIN industry_entries i ON i.id=l.industry_id ORDER BY s.created_at,s.id").all()).results;
+  const photos=(await env.DB.prepare("SELECT p.id,p.scene_id,p.mime,COALESCE(c.caption,'') AS caption,k.branch_key AS branchKey FROM scene_photos p LEFT JOIN scene_photo_captions c ON c.photo_id=p.id LEFT JOIN scene_photo_branches k ON k.photo_id=p.id ORDER BY p.position,p.id").all()).results;
   const orders=(await env.DB.prepare("SELECT dimension,ids FROM scene_directory_order").all()).results;
   const ranks=orders.filter(row=>row.dimension!=="region-groups").map(row=>[row.dimension,new Map(JSON.parse(row.ids).map((id,i)=>[id,i]))]);
   const regionRanks=JSON.parse(orders.find(row=>row.dimension==="region-groups")?.ids||"[]").map(({name,ids})=>[name,new Map(ids.map((id,i)=>[id,i]))]);
   const byScene=new Map(entries.map(e=>[e.id,Object.assign(e,{branches:JSON.parse(e.branches),photos:[],regionOrders:Object.fromEntries(regionRanks.filter(([,map])=>map.has(e.id)).map(([name,map])=>[name,map.get(e.id)])),groupOrders:Object.fromEntries(ranks.filter(([,map])=>map.has(e.id)).map(([dimension,map])=>[dimension,map.get(e.id)]))})]));
-  for(const p of photos)byScene.get(p.scene_id)?.photos.push({id:p.id,mime:p.mime,caption:p.caption,url:"/api/scene-photos/"+p.id,downloadUrl:"/api/scene-photos/"+p.id+"/download"});
+  for(const p of photos)byScene.get(p.scene_id)?.photos.push({id:p.id,mime:p.mime,caption:p.caption,...(p.branchKey!==null?{branchKey:p.branchKey}:{}),url:"/api/scene-photos/"+p.id,downloadUrl:"/api/scene-photos/"+p.id+"/download"});
   return json({entries});
 }
 async function saveSceneOrder(req,env){
   await ensureScenes(env);
   const body=await parseJson(req),ids=body?.ids,dimension=body?.dimension;
   if(dimension==="region"&&Array.isArray(body.groups)){
-    const rows=(await env.DB.prepare("SELECT s.id,s.location,COALESCE(b.branches,'[]') AS branches FROM scenes s LEFT JOIN scene_branches b ON b.scene_id=s.id").all()).results;
+    const rows=(await env.DB.prepare("SELECT s.id,s.location,COALESCE(json_extract(i.data,'$.branches'),b.branches,'[]') AS branches FROM scenes s LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN industry_scene_links l ON l.scene_id=s.id LEFT JOIN industry_entries i ON i.id=l.industry_id").all()).results;
     const expected=new Map();
     for(const row of rows)for(const name of sceneRegionNames({...row,branches:JSON.parse(row.branches)})){if(!expected.has(name))expected.set(name,new Set());expected.get(name).add(row.id);}
     const seen=new Set();
@@ -697,7 +710,7 @@ async function prepareSceneWrite(env,body,newIndustryId=null){
     if(!Array.isArray(scene.branches)||scene.branches.length>30)fail(400,"每個場景最多 30 筆分店／分部。");
     branches=scene.branches.map(b=>{
       if(!b||typeof b.name!=="string"||typeof b.location!=="string"||!b.name.trim()||!b.location.trim()||b.name.length>120||b.location.length>400||/[\x00-\x1f]/.test(b.name+b.location))fail(400,"請填寫正確的分店／分部名稱與所在地。");
-      return {name:b.name.trim(),location:b.location.trim()};
+      return {name:b.name.trim(),location:b.location.trim(),...(b.key!==undefined?{key:validBranchKey(b.key)}:{})};
     });
   }
   if(!Array.isArray(body.photos)||body.photos.length>SCENE_PHOTO_LIMIT)fail(400,"每個場景最多 "+SCENE_PHOTO_LIMIT+" 張照片。");
@@ -710,7 +723,7 @@ async function prepareSceneWrite(env,body,newIndustryId=null){
       if(typeof p.caption!=="string"||p.caption.length>500||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(p.caption))fail(400,"照片說明最多 500 字，請確認文字格式。");
       caption=p.caption.trim();
     }
-    return {id,staged:!!p.stageId,caption};
+    return {id,staged:!!p.stageId,caption,branchKey:Object.hasOwn(p,"branchKey")?validBranchKey(p.branchKey):undefined};
   });
   if(new Set(refs.map(p=>p.id)).size!==refs.length)fail(400,"照片不可重複。");
   await ensureScenes(env);
@@ -747,6 +760,7 @@ async function prepareSceneWrite(env,body,newIndustryId=null){
   refs.forEach((p,i)=>{
     if(p.staged)stmts.push(db.prepare("INSERT INTO scene_photos(id,scene_id,position,mime,payload) SELECT id,?,?,mime,payload FROM staged_scene_photos WHERE id=?").bind(id,i,p.id),db.prepare("DELETE FROM staged_scene_photos WHERE id=?").bind(p.id));
     else stmts.push(db.prepare("UPDATE scene_photos SET position=? WHERE id=? AND scene_id=?").bind(i,p.id,id));
+    if(p.branchKey!==undefined)stmts.push(db.prepare("INSERT INTO scene_photo_branches(photo_id,branch_key) VALUES(?,?) ON CONFLICT(photo_id) DO UPDATE SET branch_key=excluded.branch_key").bind(p.id,p.branchKey));
     // Older clients that omit caption leave the existing description intact.
     if(p.caption!==undefined){
       if(p.caption)stmts.push(db.prepare("INSERT INTO scene_photo_captions(photo_id,caption) VALUES(?,?) ON CONFLICT(photo_id) DO UPDATE SET caption=excluded.caption").bind(p.id,p.caption));
@@ -860,6 +874,7 @@ export default {
   }
 };
 export {cleanFields,validatePhoto,validSession,sessionCookie,hmac,equals,checkMutation};
+
 
 
 
