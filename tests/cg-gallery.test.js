@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {filterCGEntries,mergeCGOrder,CG_CATEGORIES,normalizeCGFrame,dragCGFrame,applyCGFrame} from "../public/cg-gallery.js";
+import {filterCGEntries,mergeCGOrder,CG_CATEGORIES,normalizeCGFrame,dragCGFrame,applyCGFrame,shouldPageCGPhoto} from "../public/cg-gallery.js";
 const entries=[
   {id:"a",title:"相遇",description:"第一次",workId:"muse",category:"story"},
   {id:"b",title:"合照",description:"",workId:"series",category:"interaction"},
@@ -124,4 +124,17 @@ test("CG thumbnail framing uses bounded focus and zoom, and never changes the vi
  for(const id of ["cgFramePreview","cgFrameX","cgFrameY","cgFrameZoom","cgFrameReset"])assert.ok(html.includes('id="'+id+'"'));
  assert.match(css,/\.cg-frame-preview\{[^}]*aspect-ratio:160\/98/);
  assert.match(css,/\.cg-card-title\{[^}]*padding:4px 8px;line-height:1\.3/);
+});
+
+test("CG wheel paging works over photos and preserves vertical reading outside images in overflow dialogs",()=>{
+ const target=inside=>({closest:selector=>inside&&selector===".cg-viewer-image"});
+ const fitting={scrollHeight:600,clientHeight:600},overflow={scrollHeight:1000,clientHeight:600};
+ assert.equal(shouldPageCGPhoto({target:target(true),deltaX:0,deltaY:80},overflow),true);
+ assert.equal(shouldPageCGPhoto({target:target(false),deltaX:0,deltaY:80},overflow),false);
+ assert.equal(shouldPageCGPhoto({target:target(false),deltaX:0,deltaY:80},fitting),true);
+ assert.equal(shouldPageCGPhoto({target:target(false),deltaX:80,deltaY:5},overflow),true);
+ const js=readFileSync(new URL("../public/cg-gallery.js",import.meta.url),"utf8");
+ assert.match(js,/const pager=createWheelPager\(step\)/);
+ assert.match(js,/function openViewer\(id\)\{\s*pager.reset\(\)/);
+ assert.match(js,/viewer.addEventListener\("wheel",e=>\{if\(viewer.open&&!editor.open&&viewList.length>1&&shouldPageCGPhoto\(e,viewer\)\)pager.handle\(e\);\},\{passive:false\}\)/);
 });
