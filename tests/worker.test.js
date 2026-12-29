@@ -1039,3 +1039,25 @@ test("CG framing persists independently of original image bytes and legacy recor
  assert.equal((await call(env,"/api/cg/"+a,"DELETE",undefined,cookie)).status,200);
  assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM cg_framing WHERE entry_id=?").get(a).n,0);
 });
+
+test("CG image replacement immediately returns a new versioned entry and preserves the original download route",async()=>{
+ const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+ const original=photo,replacement={mime:"image/webp",data:btoa("RIFFyyyyWEBPzzzzzzz")};
+ const first=await call(env,"/api/cg","POST",{title:"替換前",workId:"muse",category:"story",image:original},cookie);
+ assert.equal(first.status,201);const before=await first.json();
+ assert.match(before.entry.url,/\?v=/);assert.equal(before.entry.id,before.id);
+ assert.deepEqual(Buffer.from(await (await call(env,before.entry.url)).arrayBuffer()),Buffer.from(original.data,"base64"));
+ const edit=await call(env,"/api/cg","POST",{id:before.id,title:"替換後",image:replacement,frameX:60,frameY:25,frameZoom:120},cookie);
+ assert.equal(edit.status,200);const after=await edit.json();
+ assert.equal(after.id,before.id);assert.notEqual(after.entry.url,before.entry.url);assert.notEqual(after.entry.downloadUrl,before.entry.downloadUrl);
+ assert.equal(after.entry.title,"替換後");assert.equal(after.entry.workId,"muse");assert.equal(after.entry.frameY,25);
+ const listed=(await (await call(env,"/api/cg")).json()).entries.find(e=>e.id===before.id);
+ assert.deepEqual(listed,after.entry);
+ for(const url of [after.entry.url,after.entry.downloadUrl]){
+   const imageResponse=await call(env,url);
+   assert.equal(imageResponse.status,200);
+   assert.match(imageResponse.headers.get("cache-control"),/no-store/);
+   assert.deepEqual(Buffer.from(await imageResponse.arrayBuffer()),Buffer.from(replacement.data,"base64"));
+ }
+ assert.deepEqual(Buffer.from(await (await call(env,"/api/cg/"+before.id+"/image")).arrayBuffer()),Buffer.from(replacement.data,"base64"));
+});

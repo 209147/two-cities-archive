@@ -138,3 +138,14 @@ test("CG wheel paging works over photos and preserves vertical reading outside i
  assert.match(js,/function openViewer\(id\)\{\s*pager.reset\(\)/);
  assert.match(js,/viewer.addEventListener\("wheel",e=>\{if\(viewer.open&&!editor.open&&viewList.length>1&&shouldPageCGPhoto\(e,viewer\)\)pager.handle\(e\);\},\{passive:false\}\)/);
 });
+
+test("CG editor uses the newly saved entry to rerender the grid and viewer before the follow-up list fetch",()=>{
+ const js=readFileSync(new URL("../public/cg-gallery.js",import.meta.url),"utf8");
+ const start=js.indexOf('const result=await api("/api/cg",{method:"POST",body:data})');
+ const end=js.indexOf('status(error?',start),saved=js.slice(start,end);
+ assert.ok(saved.includes("entries=entries.some(e=>e.id===saved.id)?entries.map(e=>e.id===saved.id?saved:e):[...entries,saved]"));
+ assert.ok(saved.indexOf("render();")<saved.indexOf("await refresh();"));
+ assert.ok(saved.includes("if(viewer.open){viewList=filtered().map(e=>e.id);"));
+ assert.ok(js.includes('img.src=entry.url'));
+ assert.ok(js.includes('$("cgViewerImage").src=entry.url'));
+});

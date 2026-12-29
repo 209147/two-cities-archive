@@ -838,13 +838,18 @@ async function ensureCG(env){
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS cg_framing (entry_id TEXT PRIMARY KEY REFERENCES cg_entries(id) ON DELETE CASCADE,x REAL NOT NULL DEFAULT 50 CHECK(x >= 0 AND x <= 100),y REAL NOT NULL DEFAULT 50 CHECK(y >= 0 AND y <= 100),zoom REAL NOT NULL DEFAULT 100 CHECK(zoom >= 100 AND zoom <= 300))").run();
   cgReady.add(env.DB);
 }
+const CG_ENTRY_SELECT="SELECT e.id,e.title,e.description,e.mime,e.updated_at,COALESCE(c.work_id,'') AS workId,COALESCE(c.category,'') AS category,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY,COALESCE(f.zoom,100) AS frameZoom FROM cg_entries e LEFT JOIN cg_classifications c ON c.entry_id=e.id LEFT JOIN cg_framing f ON f.entry_id=e.id";
+function cgEntryResponse({updated_at,...row}){
+  const path="/api/cg/"+row.id+"/image",version="?v="+encodeURIComponent(updated_at);
+  return {...row,workId:validCGWork(row.workId)?row.workId:"",url:path+version,downloadUrl:path+"/download"+version};
+}
 async function listCG(env){
   await ensureCG(env);
-  const {results}=await env.DB.prepare("SELECT e.id,e.title,e.description,e.mime,COALESCE(c.work_id,'') AS workId,COALESCE(c.category,'') AS category,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY,COALESCE(f.zoom,100) AS frameZoom FROM cg_entries e LEFT JOIN cg_classifications c ON c.entry_id=e.id LEFT JOIN cg_framing f ON f.entry_id=e.id ORDER BY e.position,e.created_at,e.id").all();
+  const {results}=await env.DB.prepare(CG_ENTRY_SELECT+" ORDER BY e.position,e.created_at,e.id").all();
   const covers=await env.DB.prepare("SELECT work_id,updated_at FROM cg_work_covers").all();
   const coverMap=new Map((covers.results||[]).map(row=>[row.work_id,row.updated_at]));
   const works=CG_WORKS.map(work=>({...work,coverUrl:coverMap.has(work.id)?"/api/cg/works/"+work.id+"/cover?v="+encodeURIComponent(coverMap.get(work.id)):null}));
-  return json({works,entries:(results||[]).map(row=>({...row,workId:validCGWork(row.workId)?row.workId:"",url:"/api/cg/"+row.id+"/image",downloadUrl:"/api/cg/"+row.id+"/image/download"}))});
+  return json({works,entries:(results||[]).map(cgEntryResponse)});
 }
 async function getCGWorkCover(env,id){
   await ensureCG(env);
@@ -881,7 +886,7 @@ async function saveCG(req,env){
   if(!body||typeof body!=="object"||Array.isArray(body))fail(400,"CG資料格式不正確。");
   const title=archiveText(body.title,120),description=archiveText(body.description,4000),existing=body.id;
   if(existing&&(typeof existing!=="string"||!UUID.test(existing)))fail(400,"CG識別碼不正確。");
-  const previous=existing?await env.DB.prepare("SELECT e.id,COALESCE(c.work_id,'') AS workId,COALESCE(c.category,'') AS category FROM cg_entries e LEFT JOIN cg_classifications c ON c.entry_id=e.id WHERE e.id=?").bind(existing).first():null;
+  const previous=existing?await env.DB.prepare("SELECT e.id,e.updated_at,COALESCE(c.work_id,'') AS workId,COALESCE(c.category,'') AS category FROM cg_entries e LEFT JOIN cg_classifications c ON c.entry_id=e.id WHERE e.id=?").bind(existing).first():null;
   if(existing&&!previous)fail(404,"CG不存在。");
   const workId=Object.hasOwn(body,"workId")?body.workId:(validCGWork(previous?.workId)?previous.workId:"");
   const category=Object.hasOwn(body,"category")?body.category:previous?.category||"";
@@ -896,7 +901,7 @@ async function saveCG(req,env){
   const requestedFrame=cleanFrame(body);
   if(requestedFrame&&[requestedFrame.x,requestedFrame.y,requestedFrame.zoom].some(v=>v===undefined))fail(400,"CG取景資料不完整。");
   const frame=requestedFrame||(image?{x:50,y:50,zoom:100}:null);
-  const id=existing||crypto.randomUUID(),now=new Date().toISOString();
+  const id=existing||crypto.randomUUID(),now=new Date(Math.max(Date.now(),(Date.parse(previous?.updated_at)||0)+1)).toISOString();
   const entryStatement=existing
     ?image?env.DB.prepare("UPDATE cg_entries SET title=?,description=?,mime=?,payload=?,updated_at=? WHERE id=?").bind(title,description,image.mime,image.data,now,id)
       :env.DB.prepare("UPDATE cg_entries SET title=?,description=?,updated_at=? WHERE id=?").bind(title,description,now,id)
@@ -904,7 +909,8 @@ async function saveCG(req,env){
   const statements=[entryStatement,env.DB.prepare("INSERT INTO cg_classifications(entry_id,work_id,category) VALUES(?,?,?) ON CONFLICT(entry_id) DO UPDATE SET work_id=excluded.work_id,category=excluded.category").bind(id,workId,category)];
   if(frame)statements.push(env.DB.prepare("INSERT INTO cg_framing(entry_id,x,y,zoom) VALUES(?,?,?,?) ON CONFLICT(entry_id) DO UPDATE SET x=excluded.x,y=excluded.y,zoom=excluded.zoom").bind(id,frame.x,frame.y,frame.zoom));
   await env.DB.batch(statements);
-  return json({id},existing?200:201);
+  const saved=await env.DB.prepare(CG_ENTRY_SELECT+" WHERE e.id=?").bind(id).first();
+  return json({id,entry:cgEntryResponse(saved)},existing?200:201);
 }
 async function saveCGOrder(req,env){
   await ensureCG(env);

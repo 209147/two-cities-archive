@@ -274,9 +274,25 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     setBusy(true);showMessage("正在儲存CG…");const data={...values(),...frame,...(editing?{id:editing.id}:{}),...(image?{image}:{})};
     try{
       const result=await api("/api/cg",{method:"POST",body:data});
-      draft?.complete();draft=null;baseline=JSON.stringify(values());image=null;editor.close();await refresh();
-      if(!data.id&&!error){selectedWork=data.workId;selectedCategory="all";clearSearch();render();}
-      if(viewer.open){viewList=filtered().map(e=>e.id);if(viewList.includes(result.id)){viewId=result.id;renderViewer();}else viewer.close();}
+      // Finish any earlier list request before applying the canonical saved
+      // entry, so a stale response cannot restore the old image.
+      if(pending)await pending;
+      // Display the new image URL directly without a second list request.
+      if(result.entry){
+        const saved={...result.entry,workId:normalizeWorkId(result.entry.workId,works)};
+        entries=entries.some(e=>e.id===saved.id)?entries.map(e=>e.id===saved.id?saved:e):[...entries,saved];
+        loaded=true;error="";
+      }
+      draft?.complete();draft=null;baseline=JSON.stringify(values());image=null;editor.close();
+      if(!data.id){selectedWork=data.workId;selectedCategory="all";clearSearch();}
+      if(result.entry){
+        if(viewer.open){viewList=filtered().map(e=>e.id);if(viewList.includes(result.id))viewId=result.id;else viewer.close();}
+        render();
+      }else{
+        // Compatibility with older API deployments during a rolling update.
+        await refresh();
+        if(viewer.open){viewList=filtered().map(e=>e.id);if(viewList.includes(result.id)){viewId=result.id;renderViewer();}else viewer.close();}
+      }
       status(error?"CG已儲存，但名錄重新載入失敗。":"CG已儲存。",!!error);
     }catch(e){showMessage(e.message,true);if(e.status===401){editor.close();onUnauthorized();}}
     finally{setBusy(false);}
