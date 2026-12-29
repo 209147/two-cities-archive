@@ -68,6 +68,7 @@ export function createProfileStack({limit=20,canClose=()=>true}={}){
     current=entry;
     if(previous&&previous!==entry.dialog&&previous.open)previous.close();
     entry.render(saved?.custom);
+    if(!entry.label)entry.label=entry.dialog.querySelector(".dialog-body h3")?.textContent||entry.dialog.querySelector("h2")?.textContent||"";
     drawHeader(entry);
     if(!entry.dialog.open)archiveModalScroll.open(entry.dialog);
     entry.dialog.scrollTop=0;
@@ -86,7 +87,7 @@ export function createProfileStack({limit=20,canClose=()=>true}={}){
   }
   function open(dialog,render=()=>{},options={}){
     active();
-    const entry={dialog,render,key:options.key||dialog.id,label:options.label||dialog.querySelector("h2")?.textContent||"",capture:options.capture};
+    const entry={dialog,render,key:options.key||Symbol(dialog.id),label:options.label||"",capture:options.capture};
     if(current?.key===entry.key)return true;
     if(current&&!canClose(current.dialog))return false;
     // A link back to the immediately preceding record is a real return.
