@@ -73,9 +73,10 @@ test("scene group headers toggle their own grid and scene affiliation links appe
   assert.match(css,/\.scene-card \.scene-info\{[^}]*display:flex;align-items:center;justify-content:space-between/);
   const markup=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
   assert.match(markup,/id="sceneViewerEdit" hidden>編輯/);
+  assert.doesNotMatch(markup,/id="sceneViewerBranches"[^>]*><h3>分店／分部/);
   assert.match(js,/\$\("sceneViewerEdit"\).hidden=!canEdit\(\)/);
   assert.match(js,/const record=viewRecord;viewer.close\(\);openEditor\(record\)/);
-  assert.match(js,/sceneViewerLocation"\).textContent=viewGroup\?\.key===UNASSIGNED_SCENE_BRANCH\?"未分類":viewGroup\?\.location\|\|sceneLocation\(viewRecord.location\)/);
+  assert.match(js,/sceneViewerLocation"\).textContent=viewGroup\?\.key===COMMON_SCENE_BRANCH\?"各館通用":viewGroup\?\.key===UNASSIGNED_SCENE_BRANCH\?"未分類":viewGroup\?\.location\|\|sceneLocation\(viewRecord.location\)/);
   assert.equal((js.match(/renderSceneAffiliation\(/g)||[]).length,2);
 });
 

@@ -1,10 +1,10 @@
-import {scenePhotoGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,UNASSIGNED_SCENE_BRANCH} from "./scene-branches.js?v=20261229-optional-main-branch";
+import {scenePhotoGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,UNASSIGNED_SCENE_BRANCH} from "./scene-branches.js?v=20261229-common-scenes";
 import {mountEditorTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261228-editor-text-tabs";
 import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-optional-main-branch";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-common-scenes";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-optional-main-branch";
+import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-common-scenes";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261229-no-map-reset";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
@@ -860,6 +860,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(photos.length){
       const groups=scenePhotoGroups(scene);
       for(const group of groups){
+        if(!group.photos.length)continue;
         if(groups.length>1)host.append(node("p","scene-gallery-branch-label",group.name+"（"+group.photos.length+" 張）"));
         const gallery=node("div","industry-scene-gallery");
         for(const photo of group.photos){

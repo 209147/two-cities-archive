@@ -1,8 +1,8 @@
-import {scenePhotoGroups,sceneBranchOptions,inferScenePhotoBranch,MAIN_SCENE_BRANCH,UNASSIGNED_SCENE_BRANCH} from "./scene-branches.js?v=20261229-optional-main-branch";
+import {scenePhotoGroups,sceneBranchOptions,inferScenePhotoBranch,MAIN_SCENE_BRANCH,UNASSIGNED_SCENE_BRANCH,COMMON_SCENE_BRANCH} from "./scene-branches.js?v=20261229-common-scenes";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {sceneLocation,sceneRegionNames,SCENE_PHOTO_LIMIT} from "./scene-regions.js?v=20261229-scene-sixteen";
 export {sceneLocation};
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-optional-main-branch";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-common-scenes";
 import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261228-picker-scroll";
@@ -91,12 +91,12 @@ export function renderScenePhotoDrafts(list,count,drafts,busy,renderDrafts,canSo
       caption.setAttribute("aria-label","第 "+(i+1)+" 張圖片說明");caption.addEventListener("input",()=>{p.caption=caption.value;});
       captionLabel.append(caption);actions.append(remove);item.append(img,captionLabel);
       if(branchOptions.length>1||p.branchKey&&p.branchKey!==MAIN_SCENE_BRANCH){
-        const label=node("label","scene-caption-label","所屬分店／分部"),select=node("select","scene-branch-select");
-        const opts=[...branchOptions,{key:UNASSIGNED_SCENE_BRANCH,name:"未分類"}];
+        const label=node("label","scene-caption-label","場景分類"),select=node("select","scene-branch-select");
+        const opts=[...branchOptions.filter(b=>b.key!==COMMON_SCENE_BRANCH),{key:UNASSIGNED_SCENE_BRANCH,name:"未分類"},...branchOptions.filter(b=>b.key===COMMON_SCENE_BRANCH)];
         for(const branch of opts){const option=node("option","",branch.name);option.value=branch.key;select.append(option);}
-        select.value=opts.some(b=>b.key===p.branchKey)?p.branchKey:UNASSIGNED_SCENE_BRANCH;
+        select.value=opts.some(b=>b.key===p.branchKey)?p.branchKey:p.branchKey===undefined&&branchOptions.length===2?MAIN_SCENE_BRANCH:UNASSIGNED_SCENE_BRANCH;
         if(p.branchKey===undefined)p.branchKey=select.value;
-        select.disabled=busy;select.setAttribute("aria-label","第 "+(i+1)+" 張照片所屬分店");
+        select.disabled=busy;select.setAttribute("aria-label","第 "+(i+1)+" 張照片場景分類");
         select.addEventListener("change",()=>{p.branchKey=select.value;select.dispatchEvent(new Event("input",{bubbles:true}));});
         label.append(select);item.append(label);
       }
@@ -217,7 +217,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
         if(!reorder)installCardCarousel(card,preview,photos,{prepareImage(){}});
       }
     }else preview.append(node("span","scene-placeholder","尚無場景照片"));
-    const info=node("div","scene-info");info.append(node("h3","",record.name));if(regionalGroup&&groups.length>1)info.querySelector("h3").append(node("small","scene-card-branch",regionalGroup.name));
+    const info=node("div","scene-info");info.append(node("h3","",record.name));if(regionalGroup&&(record.branches?.length||record.mainName))info.querySelector("h3").append(node("small","scene-card-branch",regionalGroup.name));
     if(!reorder&&canEdit())info.append(button("編輯","button button-outline scene-card-edit",()=>openEditor(record)));
     card.append(preview,info);
     return card;
@@ -296,7 +296,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   function updateViewer(){
     const photos=viewGroup?.photos||[],p=photos[index];
     const captionSlot=$("sceneViewerCaptionSlot");if(captionSlot){captionSlot.hidden=!photos.some(photo=>String(photo.caption||"").trim());captionSlot.scrollTop=0;}
-    $("sceneViewerLocation").textContent=viewGroup?.key===UNASSIGNED_SCENE_BRANCH?"未分類":viewGroup?.location||sceneLocation(viewRecord.location);
+    $("sceneViewerLocation").textContent=viewGroup?.key===COMMON_SCENE_BRANCH?"各館通用":viewGroup?.key===UNASSIGNED_SCENE_BRANCH?"未分類":viewGroup?.location||sceneLocation(viewRecord.location);
     const image=$("sceneViewerImage"),empty=$("sceneViewerEmpty");image.parentElement.hidden=!p;empty.hidden=!!p;
     $("sceneViewerCount").parentElement.hidden=true;
     $("sceneDownload").hidden=!p;
@@ -322,7 +322,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     const target=record.photos?.[initialIndex];
     const initial=groups.find(g=>g.key===branchKey)||groups.find(g=>g.photos.includes(target))||groups[0];
     branchList.className="archive-group-switch scene-branch-tabs";
-    branchList.setAttribute("role","group");branchList.setAttribute("aria-label","選擇分店／分部");
+    branchList.setAttribute("role","group");branchList.setAttribute("aria-label","選擇場景分類");
     function selectGroup(group,photoIndex=0){
       viewGroup=group;index=wrapPhotoIndex(photoIndex,0,group.photos.length);pager.reset();
       for(const tab of branchList.children)tab.setAttribute("aria-pressed",String(tab.dataset.branchKey===group.key));
