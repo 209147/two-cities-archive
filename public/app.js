@@ -1,3 +1,4 @@
+import {prepareCharacterPhoto} from "./character-photo.js?v=20261230-photo-compat";
 import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-mention-style";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {mountEditorTextTabs,mountDisplayTextTabs,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20261229-map-sections";
@@ -523,7 +524,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     if(state.uploading||state.saving)return;
     const room=MAX_PHOTOS-state.photos.length;if(!room){formStatus("已達照片上限。",true);return;}
     state.uploading=true;$("saveCharacter").disabled=true;formStatus("正在處理照片…");const errors=[];
-    for(const file of [...files].slice(0,room)){try{state.photos.push(await compress(file));renderPhotos();}catch(e){errors.push(file.name+"："+e.message);}}
+    for(const file of [...files].slice(0,room)){try{state.photos.push(await prepareCharacterPhoto(file));renderPhotos();}catch(e){errors.push(file.name+"："+e.message);}}
     if(files.length>room)errors.push("已達 12 張照片上限，部分照片未加入。");
     state.uploading=false;$("saveCharacter").disabled=false;renderPhotos();formStatus(errors.length?errors.join("\n"):"照片已準備完成，請儲存人物。",errors.length>0);
   }

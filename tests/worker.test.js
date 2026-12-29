@@ -873,3 +873,30 @@ test("renaming a custom city moves its districts and preserves the edited introd
   assert.equal(after.places.find(p=>p.city===name&&p.name==="北區").intro,"區域內容");
   assert.ok(!after.places.some(p=>p.name===oldName||p.city===oldName));
 });
+
+test("character JPG and PNG originals survive staging, save, framing and retrieval; invalid images stay rejected",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  const originals=[
+    {mime:"image/jpeg",data:btoa("\xff\xd8\xff"+"x".repeat(22))},
+    {mime:"image/png",data:btoa("\x89PNG\r\n\x1a\n"+"x".repeat(20))},
+    photo
+  ];
+  const refs=[];
+  for(const original of originals){
+    const response=await call(env,"/api/photos/stage","POST",original,cookie);
+    assert.equal(response.status,201);
+    refs.push({...await response.json(),frameX:30,frameY:40,frameZoom:120});
+  }
+  const bad=[{...originals[0],mime:"image/png"},{...photo,mime:"image/svg+xml"},{mime:"image/png",data:btoa("\x89PNG\r\n\x1a\n"+"x".repeat(1_100_000))}];
+  for(const invalid of bad)assert.equal((await call(env,"/api/photos/stage","POST",invalid,cookie)).status,400);
+  assert.equal((await call(env,"/api/characters","POST",{character:person,photos:refs},cookie)).status,201);
+  const entry=(await (await call(env,"/api/characters")).json()).characters[0];
+  assert.deepEqual(entry.photos.map(p=>p.mime),originals.map(p=>p.mime));
+  for(let i=0;i<originals.length;i++){
+    const response=await call(env,entry.photos[i].url);
+    assert.equal(response.headers.get("content-type"),originals[i].mime);
+    assert.equal(Buffer.from(await response.arrayBuffer()).toString("base64"),originals[i].data);
+    assert.equal(entry.photos[i].frameZoom,120);
+  }
+});
