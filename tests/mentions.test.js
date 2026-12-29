@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {decodeMentions,encodeMentions,findMentions,suggestionQuery,updateRefs} from '../public/mentions.js';
+import {decodeMentions,encodeMentions,findMentions,suggestionQuery,updateRefs,findPlainLeaderMentions,leaderSuggestionQuery} from '../public/mentions.js';
 const a={id:'11111111-1111-4111-8111-111111111111',name:'徐晏兮'};
 const b={id:'22222222-2222-4222-8222-222222222222',name:'徐晏'};
 test('direct names link to the exact longest matching name; headings and unknown names stay text',()=>{
@@ -55,4 +55,20 @@ test('four archive types preserve typed IDs, disambiguate identical names, and s
   assert.deepEqual(decoded.refs.map(r=>r.kind),['faction','industry','event']);
   assert.equal(encodeMentions(decoded.text,[a,{...faction,name:'新勢力'},industry,event],decoded.refs).includes('(faction:'),true);
   assert.equal(decodeMentions(encodeMentions('#徐晏兮',[a]),[a,faction]).refs[0].kind,undefined);
+});
+
+test("plain leader names resolve only exact unique character matches and keep offsets",()=>{
+  const input="徐晏兮、 徐晏，未知";
+  assert.deepEqual(findPlainLeaderMentions(input,[a,b]),[
+    {start:0,end:3,id:a.id,name:a.name},{start:5,end:7,id:b.id,name:b.name}
+  ]);
+  assert.equal(findPlainLeaderMentions("徐晏兮",[a,{...b,name:a.name}]).length,0);
+  assert.equal(findPlainLeaderMentions("徐晏兮的好友、#徐晏兮",[a,b]).length,0);
+  assert.equal(findPlainLeaderMentions("徐晏兮",[{...a,kind:"faction"}]).length,0);
+});
+test("leader suggestions accept plain names and replace the current delimited name",()=>{
+  assert.deepEqual(leaderSuggestionQuery("徐晏",2),{start:0,end:2,query:"徐晏",plain:true});
+  assert.deepEqual(leaderSuggestionQuery("徐晏兮、 傅敬年",6),{start:5,end:8,query:"傅",plain:true});
+  assert.equal(leaderSuggestionQuery("#徐晏",3),null);
+  assert.equal(leaderSuggestionQuery("徐晏兮、 ",5),null);
 });

@@ -63,3 +63,25 @@ export function suggestionQuery(text,caret){
   if(/[\s#，。！？、；：,.!?;:()（）「」【】]/u.test(query))return null;
   return {start,end:caret,query};
 }
+
+// Leader fields are names rather than prose: only complete, uniquely matched
+// delimited names are auto-linked, never partial substrings or duplicate names.
+const leaderSeparator=/[、，,；;\r\n]/;
+export function findPlainLeaderMentions(text,characters){
+  const out=[];let offset=0;
+  for(const part of String(text||"").split(/([、，,；;\r\n])/)){
+    const name=part.trim(),matches=name&&!leaderSeparator.test(part)?characters.filter(c=>kindOf(c)==="character"&&c.name?.trim()===name):[];
+    if(matches.length===1&&validId(matches[0].id)){
+      const start=offset+part.match(/^\s*/)[0].length;out.push({start,end:start+name.length,id:matches[0].id,name:matches[0].name});
+    }
+    offset+=part.length;
+  }
+  return out;
+}
+export function leaderSuggestionQuery(text,caret){
+  const value=String(text||""),position=Math.max(0,Math.min(value.length,caret)),before=value.slice(0,position),after=value.slice(position);
+  const segmentStart=before.search(/[^、，,；;\r\n]*$/),rest=after.search(leaderSeparator),segmentEnd=rest<0?value.length:position+rest;
+  const segment=value.slice(segmentStart,segmentEnd),start=segmentStart+segment.match(/^\s*/)[0].length,end=segmentEnd-segment.match(/\s*$/)[0].length;
+  const query=value.slice(start,position).trim();if(!query||query.includes("#")||position<start)return null;
+  return {start,end:Math.max(position,end),query,plain:true};
+}

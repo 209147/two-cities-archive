@@ -10,7 +10,7 @@ import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusi
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {compareNames} from "./format.js";
-import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261227-cross-archive";
+import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261229-leader-name-auto";
 import {resolveIndustryOwner,industryOwnerOptions} from "./industry-ownership.js?v=20261229-industry-ownership";
 
 const PAGE_NAMES={characters:"人物圖鑑",factions:"勢力圖鑑",industries:"產業圖鑑",scenes:"場景圖鑑",events:"事件紀錄",map:"地圖圖鑑"};
@@ -1139,7 +1139,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       field.name=key;field.required=Boolean(required);field.spellcheck=false;
       if(type==="textarea"){field.rows=key==="leader"?1:key==="location"?2:4;field.maxLength=max;}
       else{field.type=type;if(type!=="datetime-local")field.maxLength=max;}
-      if(key==="leader")field.placeholder="輸入人物姓名（可用、分隔），或輸入 # 搜尋人物";
       if(key==="people")field.placeholder="點選右側箭頭加入人物，或自行輸入";
       if(key==="relatedEvents")field.placeholder="點選右側箭頭加入事件，或每行輸入一個事件名稱";
       if(key==="time")field.placeholder="例如：2026-12-26 23:30 或劇情時間";

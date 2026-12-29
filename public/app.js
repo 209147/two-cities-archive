@@ -15,10 +15,10 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261229-faction-layout-sticky-tabs";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261229-leader-name-auto";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
-import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
+import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
 (() => {
   "use strict";
   installArchiveContextMenu();
@@ -269,10 +269,11 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   function showMentionMenu(editor){
     const field=editor.field,control=editor.control,selection=editor.markdown?.selection()||{start:field.selectionStart,end:field.selectionEnd};
     if(document.activeElement!==control||editor.composing||selection.start!==selection.end){closeMentionMenu(editor);return;}
-    const q=suggestionQuery(field.value,selection.start);
-    if(!q||editor.refs.some(r=>q.start===r.start&&q.end===r.end)){closeMentionMenu(editor);return;}
+    const leader=field.name==="leader",targets=leader?state.characters:mentionTargets();
+    const q=suggestionQuery(field.value,selection.start)||(leader?leaderSuggestionQuery(field.value,selection.start):null);
+    if(!q||editor.refs.some(r=>q.start===r.start&&q.end===r.end)||q.plain&&findPlainLeaderMentions(field.value,targets).some(r=>r.start===q.start&&r.end===q.end)){closeMentionMenu(editor);return;}
     const query=q.query.toLocaleLowerCase();
-    const options=mentionTargets().filter(c=>c.name?.toLocaleLowerCase().includes(query)).sort((a,b)=>Number(!a.name.toLocaleLowerCase().startsWith(query))-Number(!b.name.toLocaleLowerCase().startsWith(query))||compareNames(a.name,b.name)).slice(0,12);
+    const options=targets.filter(c=>c.name?.toLocaleLowerCase().includes(query)).sort((a,b)=>Number(!a.name.toLocaleLowerCase().startsWith(query))-Number(!b.name.toLocaleLowerCase().startsWith(query))||compareNames(a.name,b.name)).slice(0,12);
     if(!options.length){closeMentionMenu(editor);return;}
     editor.query=q;editor.options=options;editor.active=0;editor.menu.replaceChildren();
     options.forEach((c,i)=>{
@@ -293,7 +294,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     if(!field||mentionEditors.has(field))return;
     const menu=el("div","mention-menu");menu.id="mentions-"+field.name+"-"+(++mentionMenuId);menu.hidden=true;menu.setAttribute("role","listbox");menu.setAttribute("aria-label","搜尋人物、勢力、產業、事件");
     let markdown=null;
-    if(field.tagName==="TEXTAREA"&&!field.closest(".suggestion-input"))try{markdown=createMarkdownEditor(field,{getMentions:raw=>{if(!raw.includes("#"))return [];const current=mentionEditors.get(field),refs=current?updateRefs(current.text,raw,current.refs):[];return findMentions(raw,mentionTargets(),refs);}});}catch(err){field.hidden=false;if(field.nextElementSibling?.classList.contains("markdown-editor"))field.nextElementSibling.remove();console.warn("Markdown editor fallback",err);}
+    if(field.tagName==="TEXTAREA"&&!field.closest(".suggestion-input"))try{markdown=createMarkdownEditor(field,{getMentions:raw=>{const leader=field.name==="leader";if(!leader&&!raw.includes("#"))return [];const current=mentionEditors.get(field),refs=current?updateRefs(current.text,raw,current.refs):[],targets=leader?state.characters:mentionTargets();const linked=findMentions(raw,targets,refs);if(!leader)return linked;return [...linked,...findPlainLeaderMentions(raw,targets).filter(r=>!linked.some(x=>x.start<r.end&&r.start<x.end))].sort((x,y)=>x.start-y.start);}});}catch(err){field.hidden=false;if(field.nextElementSibling?.classList.contains("markdown-editor"))field.nextElementSibling.remove();console.warn("Markdown editor fallback",err);}
     const control=markdown?.view||field;
     const anchor=field.closest(".suggestion-input")||control;anchor.parentElement.classList.add("mention-anchor");anchor.after(menu);control.setAttribute("aria-controls",menu.id);control.setAttribute("aria-expanded","false");control.setAttribute("aria-autocomplete","list");
     const editor={field,control,markdown,menu,text:field.value,refs:[],options:[],active:-1,composing:false};mentionEditors.set(field,editor);
