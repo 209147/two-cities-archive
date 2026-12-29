@@ -1,4 +1,4 @@
-import {sceneBranchKey,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH} from "./scene-branches.js?v=20261229-tab-upload";
+import {sceneBranchKey,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH} from "./scene-branches.js?v=20261229-scene-no-empty-tabs";
 import {attachSuggestedInput} from "./suggestion-input.js?v=20261228-picker-scroll";
 // Branches remain part of one industry record rather than separately counted entries.
 export const MAX_INDUSTRY_BRANCHES=30;
@@ -24,7 +24,8 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
   section.append(heading,tabs,hint,list);container.append(section);list.append(main);
   const rows=[];let selected=0,sequence=0,inherited=false,invalidInCycle=false;
   const changed=()=>form.dispatchEvent(new Event("input",{bubbles:true}));
-  const allTabs=()=>[mainTab,...rows.map(r=>r.tab),...(includeCommon?[commonTab]:[])];
+  const commonAvailable=()=>includeCommon&&rows.length>0;
+  const allTabs=()=>[mainTab,...rows.map(r=>r.tab),...(commonAvailable()?[commonTab]:[])];
   function makeTab(panel,label){
     const tab=make("button","",label),base=id+"-"+(++sequence);
     tab.type="button";tab.id=base+"-tab";panel.id=base+"-panel";tab.setAttribute("role","tab");tab.setAttribute("aria-controls",panel.id);panel.setAttribute("role","tabpanel");panel.setAttribute("aria-labelledby",tab.id);
@@ -34,10 +35,11 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
   }
   const mainTab=makeTab(main,"本館"),common=make("div","industry-common-panel"),commonTab=includeCommon?makeTab(common,"通用背景"):null;
   if(includeCommon)list.append(common);
-  const activeKey=()=>selected===0?MAIN_SCENE_BRANCH:includeCommon&&selected===rows.length+1?COMMON_SCENE_BRANCH:rows[selected-1]?.row.dataset.branchKey||MAIN_SCENE_BRANCH;
+  const activeKey=()=>selected===0?MAIN_SCENE_BRANCH:commonAvailable()&&selected===rows.length+1?COMMON_SCENE_BRANCH:rows[selected-1]?.row.dataset.branchKey||MAIN_SCENE_BRANCH;
   function sync(){
-    const hasBranches=rows.length>0,showTabs=hasBranches||includeCommon,showMain=showTabs;
+    const hasBranches=rows.length>0,showTabs=hasBranches,showMain=showTabs;
     // A single industry location is the implicit main hall. Reveal its naming field only when branches exist.
+    if(!hasBranches)selected=0;
     section.hidden=inherited&&!showMain;tabs.hidden=!showTabs;list.hidden=!showMain;heading.hidden=inherited;
     const options=sceneBranchOptions({name:form.elements.name?.value,location:mainLocationField?.value,mainName:mainInput.value,branches:read()},true);
     mainTab.textContent=includeCommon||mainInput.value.trim()?options[0].name:"本館";mainTab.title=mainTab.textContent;
@@ -55,7 +57,7 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
       r.name.readOnly=r.location.readOnly=inherited;r.remove.hidden=inherited;r.remove.disabled=inherited;
       for(const button of r.location.closest(".suggestion-input")?.querySelectorAll("button")||[])button.hidden=inherited;
     });
-    if(includeCommon){const active=activeKey()===COMMON_SCENE_BRANCH;common.hidden=!active;commonTab.tabIndex=active?0:-1;commonTab.setAttribute("aria-selected",String(active));if(tabs.lastElementChild!==commonTab)tabs.append(commonTab);}
+    if(includeCommon){const active=commonAvailable()&&activeKey()===COMMON_SCENE_BRANCH;common.hidden=!active;commonTab.hidden=!commonAvailable();commonTab.tabIndex=active?0:-1;commonTab.setAttribute("aria-selected",String(active));if(tabs.lastElementChild!==commonTab)tabs.append(commonTab);}
   }
   function select(index,focusTab=false){
     const count=allTabs().length;selected=(index+count)%count;sync();
@@ -86,7 +88,7 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
   function read(){return rows.map(r=>({key:r.row.dataset.branchKey,name:r.name.value,location:r.location.value}));}
   function setMainName(value){mainInput.value=value||"";sync();}
   mainInput.addEventListener("input",sync);
-  function selectKey(key){const index=key===MAIN_SCENE_BRANCH?0:key===COMMON_SCENE_BRANCH&&includeCommon?rows.length+1:rows.findIndex(r=>r.row.dataset.branchKey===key)+1;select(index);}
+  function selectKey(key){const index=key===MAIN_SCENE_BRANCH?0:key===COMMON_SCENE_BRANCH&&commonAvailable()?rows.length+1:rows.findIndex(r=>r.row.dataset.branchKey===key)+1;select(index);}
   function setInherited(value){inherited=!!value;sync();}
   // Required fields in inactive tabs must become visible if browser validation targets them.
   section.addEventListener("invalid",e=>{if(invalidInCycle)return;invalidInCycle=true;queueMicrotask(()=>invalidInCycle=false);const i=e.target.closest('[role="tabpanel"]');if(i===main)select(0);else{const index=rows.findIndex(r=>r.row===i);if(index>=0)select(index+1);}},true);

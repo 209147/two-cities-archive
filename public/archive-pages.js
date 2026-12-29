@@ -1,10 +1,10 @@
-import {scenePhotoGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH,inferScenePhotoBranch} from "./scene-branches.js?v=20261229-tab-upload";
+import {sceneDisplayGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH,inferScenePhotoBranch} from "./scene-branches.js?v=20261229-scene-no-empty-tabs";
 import {mountEditorTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261228-editor-text-tabs";
 import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-implicit-main-branch";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-scene-no-empty-tabs";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-implicit-main-branch";
+import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-scene-no-empty-tabs";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261229-no-map-reset";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
@@ -858,7 +858,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(editable)heading.append(btn(scene?"編輯場景照片":"＋ 添加場景照片","button button-outline",()=>openIndustrySceneEditor(record)));
     host.append(heading);
     if(photos.length){
-      const groups=scenePhotoGroups(scene);
+      const groups=sceneDisplayGroups(scene);
       for(const group of groups){
         if(!group.photos.length)continue;
         if(groups.length>1)host.append(node("p","scene-gallery-branch-label",group.name+"（"+group.photos.length+" 張）"));
@@ -888,7 +888,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         const record={name:entryForm.elements.name?.value,location:display(entryForm.elements.location?.value||""),mainName:branchEditor?.mainName()||"",branches:branchEditor?.read()||[]},options=sceneBranchOptions(record,true).filter(b=>b.key!==COMMON_SCENE_BRANCH),key=branchEditor?.activeKey()||MAIN_SCENE_BRANCH;
         // If a draft branch was removed, keep its photos visible under the main hall.
         for(const photo of drafts)if(!options.some(b=>b.key===photo.branchKey))photo.branchKey=MAIN_SCENE_BRANCH;
-        upload.lastElementChild.textContent="選擇照片｜"+(options.find(b=>b.key===key)?.name||"本館");
+        upload.lastElementChild.textContent=record.branches.length?"選擇照片｜"+(options.find(b=>b.key===key)?.name||"本館"):"選擇照片";
         renderScenePhotoDrafts(list,count,drafts,busy,draw,()=>!busy,options,key);
       };
       input.addEventListener("change",async()=>{

@@ -23,3 +23,11 @@ export function scenePhotoGroups(record){
   for(const photo of photos)(groups.find(b=>b.key===inferScenePhotoBranch(record,photo,options))||groups.at(-1)).photos.push(photo);
   return groups;
 }
+
+// For presentation only: a single-location scene has one gallery even if legacy photos
+// carry a common/removed-branch key. Keep all original photo objects and assignments.
+export function sceneDisplayGroups(record){
+  if((record.branches||[]).some(b=>b?.name?.trim()&&b?.location?.trim()))return scenePhotoGroups(record);
+  const [main]=sceneBranchOptions(record);
+  return [{...main,photos:record.photos||[]}];
+}
