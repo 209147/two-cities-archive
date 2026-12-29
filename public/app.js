@@ -145,11 +145,12 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       installCardCarousel(b,picture,photos,{prepareImage:applyFrame,excludeGif:true});
     }
     const info=el("div","card-info");
-    const editable=mode()&&state.authorized,affiliation=[characterAffiliations(c.city).join(" ｜ "),c.family,characterAffiliations(c.faction).join(" ｜ ")].filter(hasArchiveValue).join(" · ");
+    const editable=mode()&&state.authorized,cities=characterAffiliations(c.city),factions=characterAffiliations(c.faction),multiple=cities.length>1||factions.length>1;
+    const affiliation=[...cities,c.family,...factions].filter(hasArchiveValue).join(multiple?"\n":" · ");
     if(!persona&&showArchiveField(c.role,editable))info.append(el("div","card-role",formatCharacterField("role",c.role)||"身分未設定"));
     info.append(el("h3","card-name",c.name));
     if(persona&&hasArchiveValue(c.persona))info.append(el("div","card-meta",decodeMentions(c.persona,mentionTargets()).text));
-    if(!persona&&showArchiveField(affiliation,editable))info.append(el("div","card-meta",affiliation||"所屬未設定"));
+    if(!persona&&showArchiveField(affiliation,editable))info.append(el("div","card-meta"+(multiple?" card-meta-multiple":""),affiliation||"所屬未設定"));
     b.append(info);
     if(!reorder)b.addEventListener("click",()=>persona?openLightbox(personaPhotos,0):showDetail(c));return b;
   }
@@ -345,20 +346,21 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     const meta=el("div","detail-meta");
     for(const f of ["persona","city","family","faction"]){
       if(!showArchiveField(c[f],editable))continue;
-      const d=el("div","detail-field detail-"+f),value=f==="persona"?richText(c[f]||"未設定"):el("span","",f==="city"?characterAffiliations(c.city).join(" ｜ ")||"未設定":c[f]||"未設定");
+      const d=el("div","detail-field detail-"+f),isList=f==="city"||f==="faction";
+      const value=f==="persona"?richText(c[f]||"未設定"):el("span",isList?"detail-affiliation-list":"",isList?"":c[f]||"未設定");
       d.append(el("small","",labels[f]),value);meta.append(d);
-      if((f==="faction"||f==="family")&&c[f]){
-        const names=f==="faction"?characterAffiliations(c[f]):[c[f]];
+      if(isList||f==="family"&&c[f]){
+        const names=isList?characterAffiliations(c[f]):[c[f]];
         value.replaceChildren();
-        names.forEach((name,index)=>{
-          if(index)value.append(document.createTextNode(" ｜ "));
+        for(const name of names.length?names:["未設定"]){
           const item=el("span","",name);value.append(item);
+          if(f==="city"||!names.length)continue;
           archivePages.lookupFaction(name).then(record=>{
             if(!record||!item.isConnected)return;
             const link=button(name,"character-mention",()=>archivePages.openFaction(record));
             link.setAttribute("aria-label","查看勢力 "+record.name);item.replaceWith(link);
           });
-        });
+        }
       }
     }
     if(meta.childElementCount)info.append(meta);

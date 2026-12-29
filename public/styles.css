@@ -1063,3 +1063,11 @@ dialog.dialog{--archive-sticky-header:61px}
 .detail-role{overflow-wrap:anywhere}
 
 .character-multi-row>.suggestion-control{flex:1;min-width:0;margin-top:0}
+
+
+/* Basic character fields start at the top even when the opposite column wraps. */
+.detail-meta{align-items:start}
+.detail-meta>.detail-field{align-self:start;align-content:start}
+.detail-affiliation-list{display:grid;gap:3px;align-content:start;justify-items:start;min-width:0;overflow-wrap:anywhere}
+.detail-affiliation-list>*{max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:left}
+.card-meta-multiple{white-space:pre-line}

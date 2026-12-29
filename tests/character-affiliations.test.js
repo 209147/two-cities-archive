@@ -39,3 +39,16 @@ test("shared group sorting keeps a unique rank list and reorders only occupied g
  const sorted=moveGroupedOrderItem(items,0,2,p=>characterAffiliations(p.city).includes("京川市"));
  assert.deepEqual(sorted.map(p=>p.id),["q","r","p"]);
 });
+
+test("multi-city and multi-faction labels are stacked, and metadata columns align at the top",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8"),css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+ assert.match(app,/isList=f==="city"\|\|f==="faction"/);
+ assert.match(app,/for\(const name of names.length\?names:\["未設定"\]\)/);
+ assert.match(app,/if\(f==="city"\|\|!names.length\)continue/);
+ assert.match(app,/item.replaceWith\(link\)/);
+ assert.doesNotMatch(app,/join\(" ｜ "\)|createTextNode\(" ｜ "\)/);
+ assert.match(css,/\.detail-affiliation-list\{display:grid;[^}]*align-content:start/);
+ assert.match(css,/\.detail-meta\{align-items:start\}/);
+ assert.match(css,/\.detail-meta>\.detail-field\{align-self:start;align-content:start\}/);
+});
