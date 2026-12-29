@@ -405,3 +405,15 @@ test("emblem display waits for its normalized source and reuses that final image
   setEmblemArtwork(earlyViewer,"/api/faction-emblems/uncached",{preferredSource:crop,normalize:()=>{throw Error("preferred source should not be re-trimmed");}});
   assert.equal(earlyViewer.src,crop);earlyViewer.fire("load");assert.equal(earlyViewer.style.visibility,"");
 });
+
+test("shared branch editors keep one permanent main hall and only one visible branch panel",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const code=readFileSync(new URL("../public/industry-branches.js",import.meta.url),"utf8");
+  assert.match(code,/makeTab\(main,"本館"\)/);
+  assert.match(code,/mainInput.name="mainName"/);
+  assert.match(code,/r.row.hidden=!active/);
+  assert.match(code,/select\(rows.length\)/);
+  assert.match(code,/locationWrap\)main.append\(locationWrap\)/);
+  const {industryBranchSearch}=await import("../public/industry-branches.js");
+  assert.match(industryBranchSearch({mainName:"南埠本館",branches:[]}),/南埠本館/);
+});

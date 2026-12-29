@@ -85,3 +85,31 @@ test("scene photos retain branch assignment across rename, reorder, legacy save 
   assert.equal((await call(env,"/api/industries","POST",{...industry,id:i.id,branches:[]},cookie)).status,200);
   record=await read();assert.equal(record.photos.length,3);assert.deepEqual(scenePhotoGroups(record).find(g=>g.key===UNASSIGNED_SCENE_BRANCH).photos.map(p=>p.id),[c,b]);
 });
+
+test("main hall names persist independently of branches and appear in the main photo group",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const scene={name:"獨立場景",location:"京川市",mainName:"中城本館",branches:[{name:"月灣館",location:"臨港市・月灣"}]};
+  const save=scene=>call(env,"/api/scenes","POST",{scene,photos:[]},cookie);
+  const created=await save(scene);assert.equal(created.status,201);const {id}=await created.json();
+  const read=async()=> (await (await call(env,"/api/scenes")).json()).entries.find(r=>r.id===id);
+  assert.equal((await read()).mainName,"中城本館");
+  assert.equal(scenePhotoGroups(await read())[0].name,"中城本館");
+  assert.equal((await save({id,name:scene.name,location:scene.location})).status,200);
+  assert.equal((await read()).mainName,"中城本館");
+  assert.equal((await save({...scene,id,mainName:""})).status,200);
+  assert.equal((await read()).mainName,"");
+});
+test("linked scene inherits the industry's main hall name, preserving its main branch key",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const industry={name:"名稱同步測試",location:"臨港市・南埠",mainName:"南埠旗艦館",branches:[{name:"月灣館",location:"臨港市・月灣"}]};
+  const created=await call(env,"/api/industries","POST",industry,cookie);assert.equal(created.status,201);const {id}=await created.json();
+  const linked=await call(env,"/api/scenes","POST",{scene:{name:industry.name,location:industry.location,industryId:id},photos:[]},cookie);assert.equal(linked.status,201);
+  const read=async()=> (await (await call(env,"/api/scenes")).json()).entries[0];
+  assert.equal((await read()).mainName,industry.mainName);
+  assert.equal(scenePhotoGroups(await read())[0].key,MAIN_SCENE_BRANCH);
+  assert.equal((await call(env,"/api/industries","POST",{...industry,id,mainName:"南埠本館"},cookie)).status,200);
+  assert.equal(scenePhotoGroups(await read())[0].name,"南埠本館");
+  const {mainName,...legacy}=industry;
+  assert.equal((await call(env,"/api/industries","POST",{...legacy,id},cookie)).status,200);
+  assert.equal((await read()).mainName,"南埠本館");
+});

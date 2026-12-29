@@ -6,7 +6,7 @@ export function sceneBranchOptions(record){
   const branches=(record.branches||[]).filter(b=>b?.name?.trim()&&b?.location?.trim());
   const city=sceneLocation(record.location).split("・")[0].replace(/市$/,"");
   const suffix=branches.map(b=>shortName(record,b)).map(n=>n.match(/(館|旗艦店|分店|店|分部)$/)?.[1]).find(s=>s==="館");
-  return [{key:MAIN_SCENE_BRANCH,name:suffix?city+"館":"主要據點",location:sceneLocation(record.location)},...branches.map(b=>({key:sceneBranchKey(b),name:shortName(record,b),location:sceneLocation(b.location)}))];
+  return [{key:MAIN_SCENE_BRANCH,name:String(record.mainName||"").trim()?shortName(record,{name:record.mainName}):suffix?city+"館":"主要據點",location:sceneLocation(record.location)},...branches.map(b=>({key:sceneBranchKey(b),name:shortName(record,b),location:sceneLocation(b.location)}))];
 }
 const normalize=s=>String(s||"").normalize("NFKC").replace(/[\s・．·。:：—－-]/g,"").toLocaleLowerCase();
 export function inferScenePhotoBranch(record,photo){

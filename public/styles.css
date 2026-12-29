@@ -985,3 +985,10 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .scene-gallery-branch-label{color:var(--gold2);font-size:13px;margin:12px 0 6px}
 .scene-info .record-meta{margin:3px 0 0}
 .scene-card-branch{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:4px}
+
+/* Main location and branch forms share one compact, accessible tab strip. */
+.industry-branch-tablist{margin-top:12px;overflow-x:auto;scrollbar-width:thin}
+.industry-branch-tablist button{flex:0 0 auto;min-width:90px;max-width:200px;padding-inline:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.industry-main-row{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+.industry-branch-row[hidden],.industry-branch-inherited[hidden]{display:none!important}
+@media(max-width:580px){.industry-main-row{grid-template-columns:minmax(0,1fr)}}
