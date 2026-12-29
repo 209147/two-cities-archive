@@ -9,7 +9,7 @@ export function industryBranchSearch(record){
   return [record?.mainName||"",...industryBranches(record).map(b=>b.name+" "+b.location)].join(" ");
 }
 let branchEditorSequence=0;
-export function createIndustryBranchEditor({container,form,branches=[],locations=[],mainName="",mainLocationField=form.elements.location,photoTabs=false}){
+export function createIndustryBranchEditor({container,form,branches=[],locations=[],mainName="",mainLocationField=form.elements.location,photoTabs=false,includeCommon=photoTabs}){
   const doc=container.ownerDocument,id="branch-editor-"+(++branchEditorSequence);
   const make=(tag,cls,text)=>{const e=doc.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
   const section=make("section","industry-branch-editor"),heading=make("div","industry-branch-heading"),tabs=make("div","editor-text-tablist industry-branch-tablist"),list=make("div","industry-branch-rows"),add=make("button","button button-outline","＋ 新增分店／分部");
@@ -24,7 +24,7 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
   section.append(heading,tabs,hint,list);container.append(section);list.append(main);
   const rows=[];let selected=0,sequence=0,inherited=false,invalidInCycle=false;
   const changed=()=>form.dispatchEvent(new Event("input",{bubbles:true}));
-  const allTabs=()=>[mainTab,...rows.map(r=>r.tab),...(photoTabs?[commonTab]:[])];
+  const allTabs=()=>[mainTab,...rows.map(r=>r.tab),...(includeCommon?[commonTab]:[])];
   function makeTab(panel,label){
     const tab=make("button","",label),base=id+"-"+(++sequence);
     tab.type="button";tab.id=base+"-tab";panel.id=base+"-panel";tab.setAttribute("role","tab");tab.setAttribute("aria-controls",panel.id);panel.setAttribute("role","tabpanel");panel.setAttribute("aria-labelledby",tab.id);
@@ -32,9 +32,9 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
     tab.addEventListener("keydown",e=>{const all=allTabs(),i=all.indexOf(tab),next=e.key==="ArrowRight"?i+1:e.key==="ArrowLeft"?i-1:e.key==="Home"?0:e.key==="End"?all.length-1:null;if(next===null||e.isComposing)return;e.preventDefault();select(next,true);});
     tabs.append(tab);return tab;
   }
-  const mainTab=makeTab(main,"本館"),common=make("div","industry-common-panel"),commonTab=photoTabs?makeTab(common,"通用背景"):null;
-  if(photoTabs)list.append(common);
-  const activeKey=()=>selected===0?MAIN_SCENE_BRANCH:photoTabs&&selected===rows.length+1?COMMON_SCENE_BRANCH:rows[selected-1]?.row.dataset.branchKey||MAIN_SCENE_BRANCH;
+  const mainTab=makeTab(main,"本館"),common=make("div","industry-common-panel"),commonTab=includeCommon?makeTab(common,"通用背景"):null;
+  if(includeCommon)list.append(common);
+  const activeKey=()=>selected===0?MAIN_SCENE_BRANCH:includeCommon&&selected===rows.length+1?COMMON_SCENE_BRANCH:rows[selected-1]?.row.dataset.branchKey||MAIN_SCENE_BRANCH;
   function sync(){
     const hasBranches=rows.length>0,showTabs=hasBranches||photoTabs;
     section.hidden=inherited&&!showTabs;tabs.hidden=list.hidden=!showTabs;heading.hidden=inherited;
@@ -52,7 +52,7 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
       r.name.readOnly=r.location.readOnly=inherited;r.remove.hidden=inherited;r.remove.disabled=inherited;
       for(const button of r.location.closest(".suggestion-input")?.querySelectorAll("button")||[])button.hidden=inherited;
     });
-    if(photoTabs){const active=activeKey()===COMMON_SCENE_BRANCH;common.hidden=!active;commonTab.tabIndex=active?0:-1;commonTab.setAttribute("aria-selected",String(active));if(tabs.lastElementChild!==commonTab)tabs.append(commonTab);}
+    if(includeCommon){const active=activeKey()===COMMON_SCENE_BRANCH;common.hidden=!active;commonTab.tabIndex=active?0:-1;commonTab.setAttribute("aria-selected",String(active));if(tabs.lastElementChild!==commonTab)tabs.append(commonTab);}
   }
   function select(index,focusTab=false){
     const count=allTabs().length;selected=(index+count)%count;sync();
@@ -83,7 +83,7 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
   function read(){return rows.map(r=>({key:r.row.dataset.branchKey,name:r.name.value,location:r.location.value}));}
   function setMainName(value){mainInput.value=value||"";sync();}
   mainInput.addEventListener("input",sync);
-  function selectKey(key){const index=key===MAIN_SCENE_BRANCH?0:key===COMMON_SCENE_BRANCH&&photoTabs?rows.length+1:rows.findIndex(r=>r.row.dataset.branchKey===key)+1;select(index);}
+  function selectKey(key){const index=key===MAIN_SCENE_BRANCH?0:key===COMMON_SCENE_BRANCH&&includeCommon?rows.length+1:rows.findIndex(r=>r.row.dataset.branchKey===key)+1;select(index);}
   function setInherited(value){inherited=!!value;sync();}
   // Required fields in inactive tabs must become visible if browser validation targets them.
   section.addEventListener("invalid",e=>{if(invalidInCycle)return;invalidInCycle=true;queueMicrotask(()=>invalidInCycle=false);const i=e.target.closest('[role="tabpanel"]');if(i===main)select(0);else{const index=rows.findIndex(r=>r.row===i);if(index>=0)select(index+1);}},true);

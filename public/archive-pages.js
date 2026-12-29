@@ -2,7 +2,7 @@ import {scenePhotoGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANC
 import {mountEditorTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261228-editor-text-tabs";
 import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-tab-upload";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-industry-actions";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-tab-upload";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
@@ -885,8 +885,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       upload.htmlFor=input.id;upload.append(node("span","upload-plus","＋"),node("span","","選擇照片"));
       host.append(heading,node("div","photo-help","拖曳照片右上角調整順序；支援 JPG、PNG、WebP，儲存時同步至場景圖鑑。"),list,upload,input);
       const draw=()=>{
-        const record={name:entryForm.elements.name?.value,location:display(entryForm.elements.location?.value||""),mainName:branchEditor?.mainName()||"",branches:branchEditor?.read()||[]},options=sceneBranchOptions(record,true),key=branchEditor?.activeKey()||MAIN_SCENE_BRANCH;
-        for(const photo of drafts)photo.branchKey=inferScenePhotoBranch(record,photo,options);
+        const record={name:entryForm.elements.name?.value,location:display(entryForm.elements.location?.value||""),mainName:branchEditor?.mainName()||"",branches:branchEditor?.read()||[]},options=sceneBranchOptions(record,true).filter(b=>b.key!==COMMON_SCENE_BRANCH),key=branchEditor?.activeKey()||MAIN_SCENE_BRANCH;
+        // If a draft branch was removed, keep its photos visible under the main hall.
+        for(const photo of drafts)if(!options.some(b=>b.key===photo.branchKey))photo.branchKey=MAIN_SCENE_BRANCH;
         upload.lastElementChild.textContent="選擇照片｜"+(options.find(b=>b.key===key)?.name||"本館");
         renderScenePhotoDrafts(list,count,drafts,busy,draw,()=>!busy,options,key);
       };
@@ -1118,7 +1119,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(entryDialog.open)return;
     entryDraft?.close();entryDraft=null;
     editing=record;editingKind=kind;busy=false;formStatus();
-    const root=$("entryFields");root.replaceChildren();branchEditor=null;emblemChange=undefined;industryPhotoDrafts=[];
+    const root=$("entryFields"),save=$("saveEntry"),deleteButton=$("deleteEntry"),entryStatus=$("entryStatus"),bottomActions=deleteButton.parentElement;
+    // Restore the shared controls before clearing a previous industry editor.
+    bottomActions.prepend(save);bottomActions.after(entryStatus);bottomActions.style.justifyContent="";bottomActions.hidden=false;
+    root.replaceChildren();branchEditor=null;emblemChange=undefined;industryPhotoDrafts=[];
     $("entryEditorTitle").textContent=(record?"編輯":"新增")+ITEM_NAMES[kind];
     $("saveEntry").textContent="儲存"+ITEM_NAMES[kind];$("deleteEntry").textContent="刪除"+ITEM_NAMES[kind];$("deleteEntry").hidden=!record;
     const basic=node("div","form-grid");root.append(basic);
@@ -1164,7 +1168,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(kind==="industries"){
       const branchHost=node("div");
       basic.after(branchHost);
-      branchEditor=createIndustryBranchEditor({container:branchHost,form:entryForm,branches:industryBranches(record),mainName:record?.mainName||"",locations:()=>locationSuggestions(map.directory()),photoTabs:!record?.id});
+      branchEditor=createIndustryBranchEditor({container:branchHost,form:entryForm,branches:industryBranches(record),mainName:record?.mainName||"",locations:()=>locationSuggestions(map.directory()),photoTabs:true,includeCommon:false});
+      const saveActions=node("div","form-actions");saveActions.append(save);root.append(saveActions,entryStatus);
+      bottomActions.style.justifyContent="flex-end";bottomActions.hidden=!record;
       appendIndustrySceneSection(root,record);
     }
     mountEditorTextTabs(entryForm,ARCHIVE_TEXT_TABS[kind]);
