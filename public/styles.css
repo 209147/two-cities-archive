@@ -708,7 +708,8 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .faction-card-shell>.faction-card.with-faction-emblem{min-height:136px}
 .faction-card-emblem-trigger,.faction-detail-emblem-trigger{display:grid;place-items:center;padding:0;border:0;background:none;color:inherit;cursor:zoom-in;border-radius:5px}
 .faction-card-emblem-trigger{grid-area:1/1;justify-self:end;align-self:center;z-index:1;width:96px;aspect-ratio:1;margin-right:20px}
-.faction-card-shell>.faction-card:hover{transform:none}
+/* The shell owns the lift, including when the separate emblem button is hovered. */
+.faction-card-shell>.faction-card:not(:disabled):hover{transform:none}
 .faction-card-emblem-trigger:hover img,.faction-detail-emblem-trigger:hover img{filter:brightness(1.15)}
 .faction-card-emblem-trigger:focus-visible,.faction-detail-emblem-trigger:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 @media(hover:hover){.faction-card-shell:hover{transform:translateY(-3px)}.faction-card-shell:hover>.faction-card{border-color:#aa9475;background:var(--surface2);box-shadow:0 10px 24px #0005}}
