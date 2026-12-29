@@ -22,16 +22,9 @@ textarea[name="persona"]{height:40px;min-height:40px;line-height:1.4;padding:9px
 /* Both photo uploads use the same compact, horizontal button layout. */
 .upload-area,.gif-upload{min-height:58px;display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;align-items:center;gap:8px;padding:14px 12px}.upload-area .upload-plus,.gif-upload .upload-plus{font-size:20px}
 
-/* Unified archive scrollbars: muted gold thumb on a deep blue-black track. */
-*{scrollbar-width:thin;scrollbar-color:#988566 #14212a}
-@supports selector(::-webkit-scrollbar){
- ::-webkit-scrollbar{width:6px;height:6px}
- ::-webkit-scrollbar-track{background:#14212a;border-radius:8px}
- ::-webkit-scrollbar-thumb{background:#988566;border-radius:8px}
- ::-webkit-scrollbar-thumb:hover,::-webkit-scrollbar-thumb:active{background:#c4ad86}
- ::-webkit-scrollbar-corner{background:#14212a}
- ::-webkit-scrollbar-button{display:none;width:0;height:0}
-}
+/* Hide scrollbar chrome site-wide without disabling scrolling. */
+*{scrollbar-width:none;-ms-overflow-style:none}
+*::-webkit-scrollbar{display:none;width:0;height:0}
 
 /* Center the original heraldic artwork in the header and login emblem. */
 .lock-symbol{display:grid;place-items:center;padding:4px;border:0}.lock-symbol img{display:block;width:100%;height:100%;object-fit:contain}
@@ -245,7 +238,7 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 .inline-event-main{min-width:0}
 .inline-event .event-comments{display:flex;flex-direction:column;min-width:0;min-height:0;align-self:start;margin:0;padding:0 0 0 20px;border-top:0;border-left:1px solid var(--border);max-height:min(600px,calc(100vh - 64px));max-height:min(600px,calc(100dvh - 64px));overflow-y:auto;overscroll-behavior:contain}
 .inline-event .event-comments h3{margin-top:0;flex:none}
-.inline-event .comment-list{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;align-content:start;grid-auto-rows:max-content;scrollbar-width:thin;scrollbar-color:#988566 #14212a}
+.inline-event .comment-list{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;align-content:start;grid-auto-rows:max-content;}
 .inline-event .comment-form{flex:none}
 .inline-event .comment-form textarea{min-height:90px;max-height:120px;resize:vertical}
 @media(max-width:760px){.inline-event,.inline-event.has-comments{grid-template-columns:1fr;gap:18px}.inline-event .event-comments{border-left:0;border-top:1px solid var(--border);padding:16px 0 0}.inline-entry{padding:16px}}
@@ -399,7 +392,6 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
 @media(max-width:580px){.welcome-page{padding:36px 24px}.welcome-links button{min-height:56px;font-size:18px}.welcome-rule{margin:20px auto 28px}.archive-menu-toggle{font-size:12px;min-height:36px;padding:7px 11px}#archiveShell .nav{padding-top:10px;min-height:48px}}
 @media(prefers-reduced-motion:reduce){.welcome-page,.archive-menu{animation:none}.welcome-links button{transition:none}}
 
-html{scrollbar-gutter:stable}
 
 /* Keep the world overview on the welcome page and the archive itself compact. */
 .welcome-intro{font-size:12px;line-height:1.7;margin:12px 0 0}
@@ -439,7 +431,6 @@ html{scroll-padding-top:74px}
 @media(max-width:580px){.industry-order-groups{padding:8px;gap:8px}}
 
 /* Modal scrolling never chains into the page or a lower profile window. */
-html{scrollbar-gutter:stable}
 html:has(dialog[open]){overflow:hidden;overscroll-behavior:none}
 dialog.dialog{overscroll-behavior:contain}
 
@@ -481,7 +472,7 @@ body :is(textarea:not([readonly]):not([disabled]),input:not([readonly]):not([dis
 .scene-viewer{width:min(1050px,calc(100% - 24px));height:fit-content;min-height:0;max-height:90vh;max-height:90dvh;overflow:hidden}
 .scene-viewer[open]{display:flex;flex-direction:column}
 .scene-viewer>.dialog-header{flex-shrink:0}
-.scene-viewer>.dialog-body{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-gutter:stable;background:inherit;padding:18px 20px;container-type:inline-size}
+.scene-viewer>.dialog-body{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;overflow-y:auto;background:inherit;padding:18px 20px;container-type:inline-size}
 .scene-viewer>.dialog-body>*{flex-shrink:0}
 .scene-viewer>.dialog-body>.scene-viewer-image{flex-shrink:1;min-height:120px}
 .scene-viewer-image{margin:16px 0;display:grid;grid-template-columns:30px minmax(0,1fr) 30px;grid-template-rows:minmax(0,1fr);align-items:center;gap:8px;flex:0 0 auto;min-height:0;height:min(56vw,580px,max(120px,calc(90vh - 390px)));height:min(calc((100cqw - 76px) * .6125),max(120px,calc(90dvh - 390px)));background:transparent;border-radius:0;overflow:hidden}
@@ -758,7 +749,7 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 /* Photo-specific descriptions stay with their thumbnails and follow the viewed image. */
 .scene-caption-label{display:block;padding:9px 9px 0;font-size:12px;color:var(--muted)}
 .scene-caption-input{display:block;width:100%;min-height:60px;resize:vertical;margin-top:5px;padding:7px 8px;font-size:13px;line-height:1.5}
-.scene-viewer-caption-slot{height:48px;margin:0 0 10px;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.scene-viewer-caption-slot{height:48px;margin:0 0 10px;overflow-y:auto;overscroll-behavior:contain}
 .scene-viewer-caption{margin:0;padding:8px 0;border:0;background:transparent;color:var(--text);text-align:center;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
 .scene-viewer-caption[hidden]{display:none}
 @media(max-width:580px){.scene-thumbnails{flex-wrap:wrap}.scene-thumbnail{flex:0 1 calc((100% - 15px)/4)}.scene-caption-label{padding-inline:6px}}
@@ -817,7 +808,7 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .persona-portrait .photo-number{pointer-events:none}
 /* Reuse scene thumbnail styling; a scrollable single row fits up to 14 photos. */
 .lightbox:has(.lightbox-thumbnails:not([hidden])) .lightbox-body{height:min(76vh,calc(94vh - 158px));height:min(76dvh,calc(94dvh - 158px))}
-.lightbox-thumbnails{margin:0;padding:8px 12px 10px;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;background:#091016;border-top:1px solid var(--border);scrollbar-width:thin}
+.lightbox-thumbnails{margin:0;padding:8px 12px 10px;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;background:#091016;border-top:1px solid var(--border);}
 .lightbox-thumbnails .lightbox-thumbnail{flex:0 0 64px;max-width:none;aspect-ratio:1}
 .lightbox-thumbnails .lightbox-thumbnail:first-child{margin-left:auto}
 .lightbox-thumbnails .lightbox-thumbnail:last-child{margin-right:auto}
@@ -914,16 +905,9 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 @media(hover:hover){.industry-scene-thumb:hover{border-color:var(--gold);transform:translateY(-2px)}}
 @media(max-width:580px){.industry-scene-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.industry-scene-heading .button{font-size:12px;padding-inline:8px}}
 
-/* Gallery scrollbar colors must be explicit: thin native bars otherwise ignore WebKit rules. */
-#sceneThumbnails,.lightbox-thumbnails{scrollbar-width:thin;scrollbar-color:#988566 #14212a}
-#sceneThumbnails::-webkit-scrollbar,.lightbox-thumbnails::-webkit-scrollbar{height:6px}
-#sceneThumbnails::-webkit-scrollbar-track,.lightbox-thumbnails::-webkit-scrollbar-track{background:#14212a;border-radius:8px}
-#sceneThumbnails::-webkit-scrollbar-thumb,.lightbox-thumbnails::-webkit-scrollbar-thumb{background:#988566;border-radius:8px}
-#sceneThumbnails::-webkit-scrollbar-thumb:hover,.lightbox-thumbnails::-webkit-scrollbar-thumb:hover{background:#c4ad86}
-#sceneThumbnails::-webkit-scrollbar-button,.lightbox-thumbnails::-webkit-scrollbar-button{display:none;width:0;height:0}
 
 /* Keep up to sixteen scene thumbnails legible in a horizontally scrollable row. */
-#sceneThumbnails{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding:8px 3px 3px;border-top:1px solid var(--border)}
+#sceneThumbnails{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;padding:8px 3px 3px;border-top:1px solid var(--border)}
 #sceneThumbnails .scene-thumbnail{flex:0 0 116px;max-width:none}
 #sceneThumbnails .scene-thumbnail:first-child{margin-left:auto}
 #sceneThumbnails .scene-thumbnail:last-child{margin-right:auto}
@@ -947,7 +931,7 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 @media(pointer:coarse){.photo-sort-handle{width:38px;height:38px}}
 
 /* Region tabs share the archive editor's visual style; only the active form is visible. */
-.city-region-tablist{margin-top:12px;overflow-x:auto;scrollbar-width:thin}
+.city-region-tablist{margin-top:12px;overflow-x:auto;}
 .city-region-tablist button{flex:0 0 auto;min-width:88px;max-width:180px;padding-inline:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .city-region-row[hidden]{display:none!important}
 /* All district labels now live in the UI, not the master image. */
@@ -981,7 +965,7 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .map-editor-overview .map-editor-marker{font-size:clamp(6px,1.06cqw,14px);line-height:1.15;padding:2px 5px;border-radius:3px}
 @media(max-width:700px){.map-editor-overview .map-editor-marker{font-size:clamp(5px,1.4cqw,9px);line-height:1;padding:.12cqw .35cqw;border-width:.5px;border-radius:1.5px;box-shadow:0 1px 2px #0008}}
 /* Scene branches share one gallery record; switching tabs filters only photos. */
-.scene-branch-tabs{display:flex;flex-direction:row;flex-wrap:nowrap;gap:7px;margin:8px 0 12px;width:max-content;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.scene-branch-tabs{display:flex;flex-direction:row;flex-wrap:nowrap;gap:7px;margin:8px 0 12px;width:max-content;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
 .scene-branch-tabs button{flex:0 0 auto;width:auto;min-width:96px;padding-inline:12px;white-space:nowrap}
 .scene-branch-select{display:block;width:100%;font-size:12px;padding:5px;margin-top:4px;min-width:0}
 .scene-gallery-branch-label{color:var(--gold2);font-size:13px;margin:12px 0 6px}
@@ -989,7 +973,7 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .scene-card-branch{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:4px}
 
 /* Main location and branch forms share one compact, accessible tab strip. */
-.industry-branch-tablist{margin-top:12px;overflow-x:auto;scrollbar-width:thin}
+.industry-branch-tablist{margin-top:12px;overflow-x:auto;}
 .industry-branch-tablist button{flex:0 0 auto;min-width:90px;max-width:200px;padding-inline:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .industry-main-row{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
 .industry-branch-row[hidden],.industry-branch-inherited[hidden]{display:none!important}
@@ -1021,7 +1005,7 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 
 /* Read-only profile content follows the same tab treatment as its editor. */
 .archive-display-text-tabs{min-width:0}
-.archive-display-tablist{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+.archive-display-tablist{flex-wrap:nowrap;overflow-x:auto;}
 .archive-display-tablist button{flex:1 0 0;min-width:78px;white-space:nowrap;overflow-wrap:normal}
 .archive-display-text-panel{margin-top:14px;min-width:0}
 .archive-display-text-panel[hidden]{display:none!important}
