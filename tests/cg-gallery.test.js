@@ -55,3 +55,11 @@ test("CG work picker requires one of the three works and does not offer an uncla
  assert.match(source,/placeholder\.disabled=true;placeholder\.hidden=true/);
  assert.match(source,/if\(!normalizeWorkId\(form\.elements\.workId\.value,works\)\)/);
 });
+
+test("CG card selection has a single border and scene photo captions match CG captions",()=>{
+ const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+ assert.match(css,/\.cg-work-tile\.is-expanded\{border-color:var\(--gold\)\}/);
+ assert.match(css,/\.cg-work-tile:focus-within\{border-color:var\(--gold\)\}/);
+ assert.match(css,/\.scene-viewer-caption\{[^}]*text-align:center;font-size:18px;font-weight:700;line-height:1\.65/);
+ assert.match(css,/\.scene-viewer-caption\{font-size:16px\}/);
+});

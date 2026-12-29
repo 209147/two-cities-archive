@@ -756,8 +756,9 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .scene-caption-label{display:block;padding:9px 9px 0;font-size:12px;color:var(--muted)}
 .scene-caption-input{display:block;width:100%;min-height:60px;resize:vertical;margin-top:5px;padding:7px 8px;font-size:13px;line-height:1.5}
 .scene-viewer-caption-slot{height:48px;margin:0 0 10px;overflow-y:auto;overscroll-behavior:contain}
-.scene-viewer-caption{margin:0;padding:8px 0;border:0;background:transparent;color:var(--text);text-align:center;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.scene-viewer-caption{margin:0;padding:8px 0;border:0;background:transparent;color:var(--text);text-align:center;font-size:18px;font-weight:700;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
 .scene-viewer-caption[hidden]{display:none}
+@media(max-width:580px){.scene-viewer-caption{font-size:16px}}
 @media(max-width:580px){.scene-thumbnails{flex-wrap:wrap}.scene-thumbnail{flex:0 1 calc((100% - 15px)/4)}.scene-caption-label{padding-inline:6px}}
 
 /* Scene affiliation links share the archive reference palette. */
@@ -1102,7 +1103,7 @@ dialog.dialog{--archive-sticky-header:61px}
 [data-tab=cg] .archive-tab-symbol::after{width:8px;height:8px;top:1px;left:2.5px;background:currentColor;clip-path:polygon(50% 0,62% 37%,100% 50%,62% 62%,50% 100%,37% 62%,0 50%,37% 37%)}
 .cg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .cg-card{display:flex;flex-direction:column;min-width:0;width:100%;padding:0;border:1px solid var(--border);border-radius:6px;background:var(--surface2);overflow:hidden;text-align:center;color:var(--text);cursor:pointer;transition:border-color .18s,box-shadow .18s,transform .18s}
-.cg-card:hover,.cg-card:focus-visible,.cg-card[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.cg-card:hover,.cg-card:focus-visible,.cg-card[aria-pressed=true]{border-color:var(--gold)}
 .cg-card img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;background:#0c171f}
 .cg-card-title{padding:11px 8px;font-family:"Noto Serif TC","PMingLiU",serif;font-size:17px;font-weight:650;overflow-wrap:anywhere}
 .cg-edit-preview{width:100%;max-height:320px;object-fit:contain;background:var(--field);border:1px solid var(--border);border-radius:5px;margin:8px 0 12px;display:block}
@@ -1124,7 +1125,7 @@ dialog.dialog{--archive-sticky-header:61px}
 .cg-works-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .cg-work-tile{position:relative;min-width:0;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--surface2);transition:transform .18s,border-color .18s,box-shadow .18s}
 .cg-work-card{display:flex;flex-direction:column;width:100%;min-width:0;padding:0;border:0;border-radius:0;overflow:hidden;background:transparent;color:var(--text);text-align:left;cursor:pointer}
-.cg-work-tile:focus-within{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.cg-work-tile:focus-within{border-color:var(--gold)}
 .cg-work-card:focus-visible{outline-offset:-3px}
 .cg-work-cover{width:100%;aspect-ratio:160/98;overflow:hidden;background:var(--field)}
 .cg-work-cover img{display:block;width:100%;height:100%;object-fit:cover}
@@ -1161,7 +1162,7 @@ dialog.dialog{--archive-sticky-header:61px}
 /* Works stay visible; the selected album opens beneath the cover row in the same page. */
 .cg-works-grid>.cg-work-tile{grid-row:1}
 .cg-work-expanded{grid-column:1/-1;grid-row:2;min-width:0;border:1px solid var(--border);border-radius:6px;padding:16px;background:var(--surface);animation:cg-expand-in .22s ease both}
-.cg-work-tile.is-expanded{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.cg-work-tile.is-expanded{border-color:var(--gold)}
 .cg-work-label::after{content:"";width:7px;height:7px;flex:none;border-right:1px solid var(--gold2);border-bottom:1px solid var(--gold2);transform:rotate(45deg);transition:transform .2s ease;margin:0 3px 4px auto}
 .cg-work-card[aria-expanded=true] .cg-work-label::after{transform:rotate(225deg);margin-bottom:-3px}
 .cg-work-label .cg-work-count{margin-left:0}
