@@ -2,7 +2,7 @@ import {scenePhotoGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANC
 import {mountEditorTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261228-editor-text-tabs";
 import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-industry-actions";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-industry-main-only";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-tab-upload";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";

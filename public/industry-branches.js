@@ -36,16 +36,18 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
   if(includeCommon)list.append(common);
   const activeKey=()=>selected===0?MAIN_SCENE_BRANCH:includeCommon&&selected===rows.length+1?COMMON_SCENE_BRANCH:rows[selected-1]?.row.dataset.branchKey||MAIN_SCENE_BRANCH;
   function sync(){
-    const hasBranches=rows.length>0,showTabs=hasBranches||photoTabs;
-    section.hidden=inherited&&!showTabs;tabs.hidden=list.hidden=!showTabs;heading.hidden=inherited;
+    const hasBranches=rows.length>0,showTabs=hasBranches||includeCommon,showMain=hasBranches||photoTabs||includeCommon;
+    section.hidden=inherited&&!showMain;tabs.hidden=!showTabs;list.hidden=!showMain;heading.hidden=inherited;
     const options=sceneBranchOptions({name:form.elements.name?.value,location:mainLocationField?.value,mainName:mainInput.value,branches:read()},true);
     mainTab.textContent=photoTabs?options[0].name:mainInput.value.trim()?options[0].name:"本館";mainTab.title=mainTab.textContent;
     if(locationWrap){
-      if(showTabs&&locationWrap.parentNode!==main)main.append(locationWrap);
-      else if(!showTabs&&locationAnchor.nextSibling!==locationWrap)locationAnchor.after(locationWrap);
+      if(showMain&&locationWrap.parentNode!==main)main.append(locationWrap);
+      else if(!showMain&&locationAnchor.nextSibling!==locationWrap)locationAnchor.after(locationWrap);
     }
-    add.disabled=inherited||rows.length>=MAX_INDUSTRY_BRANCHES;add.hidden=inherited;hint.hidden=!inherited||!showTabs||activeKey()===COMMON_SCENE_BRANCH;mainInput.readOnly=inherited;
-    main.hidden=!showTabs||selected!==0;mainTab.tabIndex=selected===0?0:-1;mainTab.setAttribute("aria-selected",String(selected===0));
+    add.disabled=inherited||rows.length>=MAX_INDUSTRY_BRANCHES;add.hidden=inherited;hint.hidden=!inherited||!showMain||activeKey()===COMMON_SCENE_BRANCH;mainInput.readOnly=inherited;
+    main.hidden=!showMain||selected!==0;
+    if(showTabs){main.setAttribute("role","tabpanel");main.setAttribute("aria-labelledby",mainTab.id);}else{main.removeAttribute("role");main.removeAttribute("aria-labelledby");}
+    mainTab.tabIndex=selected===0?0:-1;mainTab.setAttribute("aria-selected",String(selected===0));
     rows.forEach((r,i)=>{
       const active=selected===i+1,label=options[i+1].name;
       r.row.hidden=!active;r.tab.textContent=label;r.tab.title=label;r.tab.tabIndex=active?0:-1;r.tab.setAttribute("aria-selected",String(active));
