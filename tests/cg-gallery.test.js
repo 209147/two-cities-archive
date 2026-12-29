@@ -16,7 +16,7 @@ test("CG filtering uses work, category and search together and keeps legacy entr
   assert.deepEqual(ids(filterCGEntries(entries,{work:"muse",category:"story"})),["a","c"]);
   assert.deepEqual(ids(filterCGEntries(entries,{work:"muse",category:"story",query:"街頭"})),["c"]);
   assert.deepEqual(ids(filterCGEntries(entries,{query:"以吻封罪"})),["f"]);
-  assert.deepEqual(ids(filterCGEntries(entries,{work:""})),["d"]);
+  assert.deepEqual(ids(filterCGEntries(entries,{work:""})),["b","d"]);
   assert.deepEqual(ids(filterCGEntries(entries,{work:"kiss",category:""})),["f"]);
 });
 test("sorting one work or category only replaces its own slots in shared ordering",()=>{

@@ -968,7 +968,7 @@ test("CG work categories preserve old entries, allow reassignment and persist co
   env.DB.db.prepare("INSERT INTO cg_entries VALUES(?,?,?,?,?,?,?,?)").run(legacyId,"舊CG","原說明",photo.mime,photo.data,0,"2026-12-29","2026-12-29");
   const read=async()=>await (await call(env,"/api/cg")).json();
   const before=await read();
-  assert.deepEqual(before.works.map(x=>x.title),["暮色經年","以吻封罪","禁愛無期","系列聯動"]);
+  assert.deepEqual(before.works.map(x=>x.title),["暮色經年","以吻封罪","禁愛無期"]);
   assert.equal(before.entries[0].workId,"");assert.equal(before.entries[0].category,"");
   assert.equal((await call(env,before.entries[0].url)).status,200);
   assert.equal((await call(env,"/api/cg","POST",{id:legacyId,title:"舊CG",description:"原說明",workId:"kiss",category:"story"},cookie)).status,200);
@@ -978,9 +978,14 @@ test("CG work categories preserve old entries, allow reassignment and persist co
   assert.equal((await read()).entries[0].workId,"kiss");assert.equal((await read()).entries[0].category,"story");
   assert.equal((await call(env,"/api/cg","POST",{id:legacyId,title:"CG",workId:"invalid"},cookie)).status,400);
   assert.equal((await call(env,"/api/cg","POST",{id:legacyId,title:"CG",category:"invalid"},cookie)).status,400);
-  const response=await call(env,"/api/cg","POST",{title:"聯動",workId:"series",category:"interaction",image:photo},cookie);
+  assert.equal((await call(env,"/api/cg","POST",{title:"聯動",workId:"series",category:"interaction",image:photo},cookie)).status,400);
+  const response=await call(env,"/api/cg","POST",{title:"舊聯動CG",workId:"forbidden",category:"interaction",image:photo},cookie);
   assert.equal(response.status,201);const second=(await response.json()).id;
-  assert.deepEqual((await read()).entries.map(e=>[e.id,e.workId,e.category]),[[legacyId,"kiss","story"],[second,"series","interaction"]]);
+  env.DB.db.prepare("UPDATE cg_classifications SET work_id='series' WHERE entry_id=?").run(second);
+  assert.deepEqual((await read()).entries.map(e=>[e.id,e.workId,e.category]),[[legacyId,"kiss","story"],[second,"","interaction"]]);
+  assert.equal((await call(env,"/api/cg/"+second+"/image")).status,200);
+  assert.equal((await call(env,"/api/cg","POST",{id:second,title:"保留舊CG",workId:"forbidden",category:"interaction"},cookie)).status,200);
+  assert.equal((await read()).entries[1].workId,"forbidden");
   assert.equal((await call(env,"/api/cg/works","POST",{id:"kiss",image:photo})).status,401);
   assert.equal((await call(env,"/api/cg/works","POST",{id:"invalid",image:photo},cookie)).status,400);
   assert.equal((await call(env,"/api/cg/works","POST",{id:"kiss",image:photo},cookie)).status,200);

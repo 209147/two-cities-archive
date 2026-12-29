@@ -14,7 +14,8 @@ import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261229-leader-name-auto";
 import {resolveIndustryOwner,industryOwnerOptions} from "./industry-ownership.js?v=20261229-industry-ownership";
 
-import {initCGGallery} from "./cg-gallery.js?v=20261230-cg-works";
+import {initCGGallery} from "./cg-gallery.js?v=20261230-cg-inline";
+import {createOrderDragScroll} from "./order-drag-scroll.js?v=20261230-order-scroll";
 
 const PAGE_NAMES={cg:"CG大賞",characters:"人物圖鑑",factions:"勢力圖鑑",industries:"產業圖鑑",scenes:"場景圖鑑",events:"事件紀錄",map:"地圖圖鑑"};
 const ITEM_NAMES={cg:"CG",factions:"勢力",industries:"產業",scenes:"場景",events:"事件"};
@@ -549,15 +550,23 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     message.setAttribute("role","status");
     const save=btn("儲存順序","button button-gold",async()=>{
       if(saving||orderBusy||!canEdit())return;
-      saving=orderBusy=true;save.disabled=cancel.disabled=true;draw();message.classList.remove("error");message.textContent="正在儲存…";
+      clearDrag();saving=orderBusy=true;save.disabled=cancel.disabled=true;draw();message.classList.remove("error");message.textContent="正在儲存…";
       try{await onSave(draft.map(item=>item.id));}
       catch(e){message.textContent=e.message;message.classList.add("error");if(e.status===401)onUnauthorized();}
       finally{saving=orderBusy=false;save.disabled=cancel.disabled=false;if(panel.isConnected)draw();}
     });
-    const cancel=btn("取消","button button-outline",()=>{if(!saving)onCancel();});
-    orderCancel.set(panel,()=>{if(!saving)onCancel();});
+    const cancel=btn("取消","button button-outline",()=>{if(!saving){clearDrag();onCancel();}});
+    orderCancel.set(panel,()=>{if(!saving){clearDrag();onCancel();}});
     const label=item=>kind==="events"?item.title:item.name;
-    const clearDrag=()=>{dragId=null;dragGroup=null;rows.querySelectorAll(".is-dragging,.is-drop-target").forEach(c=>c.classList.remove("is-dragging","is-drop-target"));};
+    const dragScroll=createOrderDragScroll(panel,{onScroll:(x,y)=>{
+      if(!dragId||saving)return;
+      const target=panel.ownerDocument.elementFromPoint(x,y)?.closest(".order-card");
+      const item=target&&rows.contains(target)?draft.find(e=>String(e.id)===target.dataset.orderId):null;
+      const index=Number(target?.dataset.orderGroup);
+      rows.querySelectorAll(".is-drop-target").forEach(c=>c.classList.remove("is-drop-target"));
+      if(item&&item.id!==dragId&&canMoveTo(dragId,item,index,dragGroup))target.classList.add("is-drop-target");
+    }});
+    const clearDrag=()=>{dragScroll.stop();dragId=null;dragGroup=null;rows.querySelectorAll(".is-dragging,.is-drop-target").forEach(c=>c.classList.remove("is-dragging","is-drop-target"));};
     function move(from,to,index){
       if(saving)return;
       const classifier=sharedGroups?item=>belongs(item,index)?index:-1:groupOf;
@@ -579,7 +588,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
           dragId=item.id;dragGroup=index;selectedId=null;selectedGroup=null;
           rows.querySelectorAll("[aria-pressed=true]").forEach(c=>c.setAttribute("aria-pressed","false"));
           e.dataTransfer.setData("text/plain",item.id);e.dataTransfer.effectAllowed="move";
-          card.classList.add("is-dragging");
+          card.classList.add("is-dragging");dragScroll.start();
         });
         card.addEventListener("dragend",clearDrag);
         card.addEventListener("dragover",e=>{

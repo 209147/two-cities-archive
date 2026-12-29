@@ -827,7 +827,7 @@ async function deleteScene(env,id){
 
 
 const cgReady=new WeakSet();
-const CG_WORKS=[{id:"muse",title:"暮色經年"},{id:"kiss",title:"以吻封罪"},{id:"forbidden",title:"禁愛無期"},{id:"series",title:"系列聯動"}];
+const CG_WORKS=[{id:"muse",title:"暮色經年"},{id:"kiss",title:"以吻封罪"},{id:"forbidden",title:"禁愛無期"}];
 const CG_CATEGORIES=new Set(["","story","character","interaction","special"]);
 const validCGWork=id=>CG_WORKS.some(work=>work.id===id);
 async function ensureCG(env){
@@ -843,7 +843,7 @@ async function listCG(env){
   const covers=await env.DB.prepare("SELECT work_id,updated_at FROM cg_work_covers").all();
   const coverMap=new Map((covers.results||[]).map(row=>[row.work_id,row.updated_at]));
   const works=CG_WORKS.map(work=>({...work,coverUrl:coverMap.has(work.id)?"/api/cg/works/"+work.id+"/cover?v="+encodeURIComponent(coverMap.get(work.id)):null}));
-  return json({works,entries:(results||[]).map(row=>({...row,url:"/api/cg/"+row.id+"/image",downloadUrl:"/api/cg/"+row.id+"/image/download"}))});
+  return json({works,entries:(results||[]).map(row=>({...row,workId:validCGWork(row.workId)?row.workId:"",url:"/api/cg/"+row.id+"/image",downloadUrl:"/api/cg/"+row.id+"/image/download"}))});
 }
 async function getCGWorkCover(env,id){
   await ensureCG(env);
@@ -882,7 +882,7 @@ async function saveCG(req,env){
   if(existing&&(typeof existing!=="string"||!UUID.test(existing)))fail(400,"CG識別碼不正確。");
   const previous=existing?await env.DB.prepare("SELECT e.id,COALESCE(c.work_id,'') AS workId,COALESCE(c.category,'') AS category FROM cg_entries e LEFT JOIN cg_classifications c ON c.entry_id=e.id WHERE e.id=?").bind(existing).first():null;
   if(existing&&!previous)fail(404,"CG不存在。");
-  const workId=Object.hasOwn(body,"workId")?body.workId:previous?.workId||"";
+  const workId=Object.hasOwn(body,"workId")?body.workId:(validCGWork(previous?.workId)?previous.workId:"");
   const category=Object.hasOwn(body,"category")?body.category:previous?.category||"";
   if(workId!==""&&!validCGWork(workId))fail(400,"作品分類不正確。");
   if(!CG_CATEGORIES.has(category))fail(400,"CG類別不正確。");
