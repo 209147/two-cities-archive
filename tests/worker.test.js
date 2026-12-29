@@ -754,17 +754,17 @@ test("character aliases are optional, editable, searchable by clients, preserved
   assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS count FROM character_aliases").get().count,0);
 });
 
-test("twelve regular pictures plus two persona GIFs are accepted, without raising the regular photo limit",async()=>{
+test("sixteen regular pictures plus two persona GIFs are accepted, and seventeen regular pictures are rejected",async()=>{
   const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
   const cookie=login.headers.get("set-cookie").split(";")[0],gif={mime:"image/gif",data:btoa("GIF89a000000000000")};
   const stage=async payload=>(await (await call(env,"/api/photos/stage","POST",payload,cookie)).json());
-  const regular=[];for(let i=0;i<13;i++)regular.push(await stage(photo));
+  const regular=[];for(let i=0;i<17;i++)regular.push(await stage(photo));
   const gifs=[await stage(gif),await stage(gif)];
-  const saved=await call(env,"/api/characters","POST",{character:person,photos:[...gifs,...regular.slice(0,12)]},cookie);
+  const saved=await call(env,"/api/characters","POST",{character:person,photos:[...gifs,...regular.slice(0,16)]},cookie);
   assert.equal(saved.status,201);const {id}=await saved.json();
   const entry=(await (await call(env,"/api/characters")).json()).characters[0];
-  assert.equal(entry.photos.length,14);assert.deepEqual(entry.photos.slice(-2).map(p=>p.mime),["image/gif","image/gif"]);
-  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id},photos:[...entry.photos.slice(0,12).map(p=>({id:p.id})),regular[12],{id:entry.photos[12].id}]},cookie)).status,400);
+  assert.equal(entry.photos.length,18);assert.deepEqual(entry.photos.slice(-2).map(p=>p.mime),["image/gif","image/gif"]);
+  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id},photos:[...entry.photos.slice(0,16).map(p=>({id:p.id})),regular[16],{id:entry.photos[16].id}]},cookie)).status,400);
 });
 
 test("faction city-specific directory order is independent of category order and other cities",async()=>{
@@ -915,4 +915,21 @@ test("multi-faction character can be ordered in both member lists without losing
   assert.equal((await call(env,"/api/characters/order","POST",{dimension:"city",ids:[id]},cookie)).status,200);
   const saved=(await (await call(env,"/api/characters")).json()).characters[0];
   assert.equal(saved.city,"京川市｜臨港市");assert.equal(saved.faction,"墨宸會｜黑色秩序");
+});
+
+test("city order persists for the public, is editor-only, and follows city rename and deletion",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const read=async()=>(await (await call(env,"/api/map-places")).json()).cityOrder;
+  const save=(names,auth=cookie)=>call(env,"/api/map-cities/order","POST",{names},auth);
+  assert.deepEqual(await read(),[]);
+  assert.equal((await call(env,"/api/map-cities","POST",{name:"測試市",regions:[]},cookie)).status,201);
+  const names=["測試市","青陵市","京川市","臨港市"];
+  assert.equal((await save(names,null)).status,401);
+  assert.equal((await save([...names,"海外"])).status,409);
+  assert.equal((await save([...names,"測試市"])).status,400);
+  assert.equal((await save(names)).status,200);assert.deepEqual(await read(),names);
+  assert.equal((await call(env,"/api/map-cities","PUT",{oldName:"測試市",name:"新市"},cookie)).status,200);
+  assert.deepEqual(await read(),["新市","青陵市","京川市","臨港市"]);
+  assert.equal((await call(env,"/api/map-cities","DELETE",{name:"新市"},cookie)).status,200);
+  assert.deepEqual(await read(),["青陵市","京川市","臨港市"]);
 });

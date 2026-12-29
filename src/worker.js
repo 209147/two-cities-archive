@@ -4,7 +4,7 @@ import {sceneRegionNames,SCENE_PHOTO_LIMIT} from "../public/scene-regions.js";
 import {handleMusicApi} from "./music.js";
 import {sceneKey,removeMediaObjects} from "./media.js";
 const encoder = new TextEncoder();
-const LIMIT = 12;
+const LIMIT = 16;
 const GIF_LIMIT = 2;
 const MAX_GIF_BYTES = 102_400;
 const MAX_GIF_B64 = Math.ceil(MAX_GIF_BYTES/3)*4;
@@ -198,7 +198,7 @@ async function saveCharacter(req,env){
   const body=await parseJson(req);
   const data=cleanFields(body?.character);
   const photos=body?.photos;
-  if(!Array.isArray(photos)||photos.length>LIMIT+GIF_LIMIT)fail(400,"每位人物最多 12 張一般照片與 2 張 GIF。");
+  if(!Array.isArray(photos)||photos.length>LIMIT+GIF_LIMIT)fail(400,"每位人物最多 16 張一般照片與 2 張 GIF。");
   const parsed=photos.map(p=>{
     if(!p||typeof p!=="object")fail(400,"圖片資料格式不正確。");
     const frame=cleanFrame(p);
@@ -226,7 +226,7 @@ async function saveCharacter(req,env){
     for(const p of available.results||[])mimeById.set(p.id,p.mime);
   }
   const gifCount=parsed.filter(p=>mimeById.get(p.id)==="image/gif").length;
-  if(gifCount>GIF_LIMIT||parsed.length-gifCount>LIMIT)fail(400,"每位人物最多 12 張一般照片與 2 張 GIF。");
+  if(gifCount>GIF_LIMIT||parsed.length-gifCount>LIMIT)fail(400,"每位人物最多 16 張一般照片與 2 張 GIF。");
   parsed.sort((a,b)=>Number(mimeById.get(a.id)==="image/gif")-Number(mimeById.get(b.id)==="image/gif"));
   await ensureFraming(env);
   await ensureTraits(env);
@@ -305,6 +305,7 @@ async function ensureArchive(env){
     updated_at TEXT NOT NULL, PRIMARY KEY(city,name)
   )`).run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS map_city_hidden (name TEXT PRIMARY KEY)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS map_city_order (id INTEGER PRIMARY KEY CHECK(id=1), names TEXT NOT NULL)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS industry_region_orders (id INTEGER PRIMARY KEY CHECK(id=1), baseline TEXT NOT NULL, groups TEXT NOT NULL DEFAULT '[]')").run();
   await env.DB.prepare("INSERT OR IGNORE INTO industry_region_orders(id,baseline) SELECT 1,json_group_array(id) FROM (SELECT id FROM industry_entries WHERE json_type(data,'$.directoryOrder')='integer' ORDER BY json_extract(data,'$.directoryOrder'),id)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS faction_region_orders (id INTEGER PRIMARY KEY CHECK(id=1), baseline TEXT NOT NULL, groups TEXT NOT NULL DEFAULT '[]')").run();
@@ -474,7 +475,8 @@ async function listMapPlaces(env){
   await ensureArchive(env);
   const rows=(await env.DB.prepare("SELECT city,name,data FROM map_places ORDER BY city,name").all()).results||[];
   const hidden=(await env.DB.prepare("SELECT name FROM map_city_hidden ORDER BY name").all()).results||[];
-  return json({places:rows.map(row=>({...JSON.parse(row.data),city:row.city,name:row.name,saved:true})),hiddenCities:hidden.map(row=>row.name)});
+  const order=await env.DB.prepare("SELECT names FROM map_city_order WHERE id=1").first();
+  return json({places:rows.map(row=>({...JSON.parse(row.data),city:row.city,name:row.name,saved:true})),hiddenCities:hidden.map(row=>row.name),cityOrder:order?JSON.parse(order.names):[]});
 }
 async function writeMapPlace(req,env,remove=false){
   await ensureArchive(env);
@@ -517,6 +519,22 @@ async function mapCityExists(env,city){
   if(await env.DB.prepare("SELECT name FROM map_city_hidden WHERE name=?").bind(city).first())return false;
   return BUILTIN_MAP_CITIES.includes(city)||!!(await env.DB.prepare("SELECT 1 FROM map_places WHERE (city='' AND name=?) OR city=? LIMIT 1").bind(city,city).first()||((await env.DB.prepare("SELECT DISTINCT city FROM characters").all()).results||[]).some(r=>characterAffiliations(r.city).includes(city)));
 }
+async function saveMapCityOrder(req,env){
+  await ensureArchive(env);
+  const input=await parseJson(req);
+  if(!Array.isArray(input?.names)||input.names.some(name=>typeof name!=="string"||!name||name!==name.trim()||/[\r\n]/.test(name))||new Set(input.names).size!==input.names.length)fail(400,"城市排序格式不正確。");
+  const [places,hidden,people]=await Promise.all([
+    env.DB.prepare("SELECT city,name FROM map_places").all(),
+    env.DB.prepare("SELECT name FROM map_city_hidden").all(),
+    env.DB.prepare("SELECT DISTINCT city FROM characters").all()
+  ]);
+  const names=new Set([...BUILTIN_MAP_CITIES,...(places.results||[]).map(row=>row.city||row.name),...(people.results||[]).flatMap(row=>characterAffiliations(row.city))]);
+  names.delete("海外");names.delete(OVERVIEW_MAP_KEY);names.delete("");
+  for(const row of hidden.results||[])names.delete(row.name);
+  if(input.names.length!==names.size||input.names.some(name=>!names.has(name)))fail(409,"城市清單已變更，請重新整理再調整順序。");
+  await env.DB.prepare("INSERT INTO map_city_order(id,names) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET names=excluded.names").bind(JSON.stringify(input.names)).run();
+  return json({ok:true});
+}
 async function changeMapCity(req,env,remove){
   await ensureArchive(env);await ensureMapArt(env);
   const input=await parseJson(req);
@@ -527,7 +545,7 @@ async function changeMapCity(req,env,remove){
   const db=env.DB;
   if(remove){
     // A tombstone also prevents a built-in or character-derived city from reappearing.
-    await db.batch([db.prepare("DELETE FROM map_places WHERE (city='' AND name=?) OR city=?").bind(name,name),db.prepare("DELETE FROM map_art WHERE city=?").bind(name),db.prepare("INSERT OR IGNORE INTO map_city_hidden(name) VALUES(?)").bind(name)]);
+    await db.batch([db.prepare("DELETE FROM map_places WHERE (city='' AND name=?) OR city=?").bind(name,name),db.prepare("DELETE FROM map_art WHERE city=?").bind(name),db.prepare("INSERT OR IGNORE INTO map_city_hidden(name) VALUES(?)").bind(name),db.prepare("UPDATE map_city_order SET names=(SELECT json_group_array(value) FROM json_each(names) WHERE value<>?) WHERE id=1").bind(name)]);
   }else{
     if(name===oldName||BUILTIN_MAP_CITIES.includes(oldName)||BUILTIN_MAP_CITIES.includes(name))fail(400,"內建地圖城市名稱不可變更。");
     if(await mapCityExists(env,name))fail(409,"已有相同城市。");
@@ -538,7 +556,8 @@ async function changeMapCity(req,env,remove){
       db.prepare("INSERT INTO map_places(city,name,data,updated_at) VALUES('',?,?,?)").bind(name,JSON.stringify(data),now),
       db.prepare("UPDATE map_art SET city=? WHERE city=?").bind(name,oldName),
       db.prepare("INSERT OR IGNORE INTO map_city_hidden(name) VALUES(?)").bind(oldName),
-      db.prepare("DELETE FROM map_city_hidden WHERE name=?").bind(name)
+      db.prepare("DELETE FROM map_city_hidden WHERE name=?").bind(name),
+      db.prepare("UPDATE map_city_order SET names=(SELECT json_group_array(CASE WHEN value=? THEN ? ELSE value END) FROM json_each(names)) WHERE id=1").bind(oldName,name)
     ]);
   }
   return json({ok:true});
@@ -838,6 +857,7 @@ async function api(req,env,path){
   if(path.startsWith("/api/scenes/")&&method==="DELETE")return deleteScene(env,path.slice(12));
   if(path==="/api/map-art"&&["POST","DELETE"].includes(method))return writeMapArt(req,env,method==="DELETE");
   if(path==="/api/map-places"&&["POST","DELETE"].includes(method))return writeMapPlace(req,env,method==="DELETE");
+  if(path==="/api/map-cities/order"&&method==="POST")return saveMapCityOrder(req,env);
   if(path==="/api/map-cities"&&method==="POST")return createMapCity(req,env);
   if(path==="/api/map-cities"&&["PUT","DELETE"].includes(method))return changeMapCity(req,env,method==="DELETE");
   if(commentPath&&!commentPath[2]&&method==="GET")return listComments(env,commentPath[1]);

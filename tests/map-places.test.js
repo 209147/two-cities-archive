@@ -181,3 +181,10 @@ test("map city and district introductions remain stacked with a shared profile f
  assert.match(profile,/section\(container,record\.city\?"區域介紹":"城市介紹",record\.intro\);\s*section\(container,"地理環境／重要地標",record\.details\);/);
  assert.match(profile,/archive-profile-footer/);
 });
+
+test("saved city order takes priority and new cities append; hidden cities stay excluded",async()=>{
+  const {mapCityOptions,regionDirectoryOrder}=await import("../public/map-places.js");
+  const places=mapDirectory([{name:"檳州市",city:""},{name:"新市",city:""},{name:"海外",city:""}],[],["臨港市"],["檳州市","青陵市","臨港市","京川市"]);
+  assert.deepEqual(mapCityOptions(places).map(p=>p.name),["檳州市","青陵市","京川市","新市"]);
+  assert.deepEqual(regionDirectoryOrder(places).filter(name=>!name.includes("・")),["檳州市","青陵市","京川市","新市","海外"]);
+});

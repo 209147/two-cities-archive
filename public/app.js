@@ -18,7 +18,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261229-profile-history";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261230-character-affiliations";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261230-city-order";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -26,7 +26,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   "use strict";
   installArchiveContextMenu();
   const $ = id => document.getElementById(id);
-  const MAX_PHOTOS = 12;
+  const MAX_PHOTOS = 16;
   const characterTransition=createGroupTransition($("characters"));
   let characterGrouping="all",lastCharacterQuery="";
   const collapsedCharacterGroups=new Set(),searchCollapsedCharacterGroups=new Set();
@@ -537,7 +537,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     const room=MAX_PHOTOS-state.photos.length;if(!room){formStatus("已達照片上限。",true);return;}
     state.uploading=true;$("saveCharacter").disabled=true;formStatus("正在處理照片…");const errors=[];
     for(const file of [...files].slice(0,room)){try{state.photos.push(await prepareCharacterPhoto(file));renderPhotos();}catch(e){errors.push(file.name+"："+e.message);}}
-    if(files.length>room)errors.push("已達 12 張照片上限，部分照片未加入。");
+    if(files.length>room)errors.push("已達 16 張照片上限，部分照片未加入。");
     state.uploading=false;$("saveCharacter").disabled=false;renderPhotos();formStatus(errors.length?errors.join("\n"):"照片已準備完成，請儲存人物。",errors.length>0);
   }
   async function save(e){

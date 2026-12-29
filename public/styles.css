@@ -1080,3 +1080,11 @@ dialog.dialog{--archive-sticky-header:61px}
 #editForm .character-edit-section .form-grid{align-items:start}
 #editForm .character-edit-multiple .form-grid{align-content:start}
 @media(max-width:480px){#editForm .character-edit-multiple .form-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* City order cards and the character editor's destructive action. */
+#editForm .character-delete-actions{justify-content:flex-end}
+#editForm .character-delete-actions #deleteCharacter{margin-left:auto;flex:0 0 auto}
+.map-city-order-card{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);text-align:center;overflow:hidden}
+.map-city-order-card:hover,.map-city-order-card[aria-pressed=true]{border-color:var(--gold)}
+.map-city-order-preview{width:100%;aspect-ratio:16/10;object-fit:contain;background:var(--field);border-radius:4px;display:grid;place-items:center;color:var(--muted);font-size:12px}
+.map-city-order-card .faction-name{margin:0!important;overflow-wrap:anywhere}

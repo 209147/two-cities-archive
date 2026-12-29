@@ -91,7 +91,7 @@ const CITY_ORDER=["京川市","臨港市","青陵市"];
 const HIDDEN_CITY="海外";
 export function mapCityOptions(places){
   const rank=name=>{const i=CITY_ORDER.indexOf(name);return i<0?Infinity:i;};
-  return places.filter(p=>!p.city&&p.name!==HIDDEN_CITY).sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name,"zh-Hant"));
+  return places.filter(p=>!p.city&&p.name!==HIDDEN_CITY).sort((a,b)=>(a.cityOrder??Infinity)-(b.cityOrder??Infinity)||rank(a.name)-rank(b.name)||a.name.localeCompare(b.name,"zh-Hant"));
 }
 // Keep geographic archive sections in the same canonical city/district order.
 export function orderedRegionPlaces(places){
@@ -132,7 +132,7 @@ export function cityCreationPayload(name,rows,intro="",details=""){
   }
   return {name:city,regions,intro:String(intro||""),details:String(details||"")};
 }
-export function mapDirectory(saved=[],characters=[],hiddenCities=[]){
+export function mapDirectory(saved=[],characters=[],hiddenCities=[],cityOrder=[]){
   const hidden=new Set(hiddenCities);
   const all=new Map(MAP_SEEDS.map(p=>[placeKey(p),{...p,seed:true}]));
   for(const person of characters)for(const name of characterAffiliations(person.city)){
@@ -148,7 +148,8 @@ export function mapDirectory(saved=[],characters=[],hiddenCities=[]){
     all.set(key,merged);
     if(record.city&&!all.has(placeKey({name:record.city})))all.set(placeKey({name:record.city}),{name:record.city,city:"",discovered:true});
   }
-  return [...all.values()].filter(p=>!hidden.has(p.city||p.name));
+  const ranks=new Map(cityOrder.map((name,index)=>[name,index]));
+  return [...all.values()].filter(p=>!hidden.has(p.city||p.name)).map(p=>!p.city&&ranks.has(p.name)?{...p,cityOrder:ranks.get(p.name)}:p);
 }
 function locationMatches(text,place,directory){
   const city=place.city||place.name;
@@ -193,10 +194,10 @@ export function appendMapBusinessRelations(root,place,directory,data,openRecord)
   }
   if(grid.childElementCount)root.append(grid);
 }
-export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionEditor,setMentionValue,getMentionValue,status}){
+export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionEditor,setMentionValue,getMentionValue,status,orderPanel}){
   const panel=document.getElementById("mapPanel"),placeDialog=document.getElementById("mapPlaceEditor"),placeBody=document.getElementById("mapPlaceEditorBody");
-  let saved=[],hiddenCities=[],loaded=false,pending=null,error="",city="",selected=null,editing=null,busy=false,signature="",mapZoom=defaultMapZoom();
-  const directory=()=>mapDirectory(saved,data().characters,hiddenCities);
+  let saved=[],hiddenCities=[],cityOrder=[],cityOrderDraft=null,loaded=false,pending=null,error="",city="",selected=null,editing=null,busy=false,signature="",mapZoom=defaultMapZoom();
+  const directory=()=>mapDirectory(saved,data().characters,hiddenCities,cityOrder);
   const searchPanel=el("div","search-panel"),searchRow=el("div","search-row"),searchBox=el("div","search"),search=el("input"),searchResults=el("div","map-search-results");
   const searchToggle=button("","button search-toggle",()=>setMapSearchOpen(searchPanel.hidden));
   searchToggle.setAttribute("aria-label","搜尋地圖");searchToggle.setAttribute("aria-controls","mapSearchPanel");
@@ -231,11 +232,11 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
   function mayLeave(){
     if(busy)return false;
     if(editing&&editing.signature()!==signature&&!confirm("尚有未正式儲存的地點修改，確定離開並保留文字草稿？"))return false;
-    resetEdit();return true;
+    resetEdit();cityOrderDraft=null;return true;
   }
   async function refresh(){
     if(pending)return pending;
-    pending=(async()=>{try{const [places,art]=await Promise.allSettled([api("/api/map-places"),api("/api/map-art")]);if(places.status==="fulfilled"){saved=places.value.places||[];hiddenCities=places.value.hiddenCities||[];loaded=true;error="";}else error=places.reason.message;if(art.status==="fulfilled"){artRecords=new Map((art.value.maps||[]).map(m=>[m.city,m]));artLoaded=true;artError="";}else artError=art.reason.message;}finally{pending=null;if(!panel.hidden)render();}})();
+    pending=(async()=>{try{const [places,art]=await Promise.allSettled([api("/api/map-places"),api("/api/map-art")]);if(places.status==="fulfilled"){saved=places.value.places||[];hiddenCities=places.value.hiddenCities||[];cityOrder=places.value.cityOrder||[];loaded=true;error="";}else error=places.reason.message;if(art.status==="fulfilled"){artRecords=new Map((art.value.maps||[]).map(m=>[m.city,m]));artLoaded=true;artError="";}else artError=art.reason.message;}finally{pending=null;if(!panel.hidden)render();}})();
     return pending;
   }
   function selectCity(name){
@@ -351,7 +352,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       busy=true;submit.disabled=remove.disabled=true;message.textContent="正在刪除…";
       try{
         await api("/api/map-cities",{method:"DELETE",body:{name:place.name}});
-        saved=saved.filter(r=>r.city!==place.name&&(r.city||r.name!==place.name));hiddenCities=[...new Set([...hiddenCities,place.name])];artRecords.delete(place.name);
+        saved=saved.filter(r=>r.city!==place.name&&(r.city||r.name!==place.name));hiddenCities=[...new Set([...hiddenCities,place.name])];artRecords.delete(place.name);cityOrder=cityOrder.filter(n=>n!==place.name);
         city="";selected=null;mapZoom=defaultMapZoom();editing?.draft?.complete();resetEdit();render();status("城市已刪除。");
       }catch(err){message.textContent=err.message;message.classList.add("error");}finally{busy=false;submit.disabled=remove.disabled=false;}
     });
@@ -366,7 +367,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       try{
         if(renamed){
           await api("/api/map-cities",{method:"PUT",body:{...body,oldName:place.name}});
-          hiddenCities=[...new Set([...hiddenCities.filter(n=>n!==body.name),place.name])];
+          hiddenCities=[...new Set([...hiddenCities.filter(n=>n!==body.name),place.name])];cityOrder=cityOrder.map(n=>n===place.name?body.name:n);
           saved=saved.filter(r=>r.city||r.name!==place.name).map(r=>r.city===place.name?{...r,city:body.name}:r);
           const art=artRecords.get(place.name);if(art){artRecords.delete(place.name);artRecords.set(body.name,{...art,city:body.name});}
         }else await api("/api/map-places",{method:"POST",body});
@@ -440,13 +441,34 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     // The frame is attached below; initialize after layout, including preserved zoom.
     requestAnimationFrame(()=>{if(frame.isConnected)installMapZoom(frame,scene,{initial:mapZoom,onChange:view=>{mapZoom=view;}});});
   }
+  function closeCityOrder(){cityOrderDraft=null;render();}
+  function openCityOrder(){
+    if(!canEdit()||!loaded||pending||cityOrderDraft||!mayLeave())return;
+    const items=mapCityOptions(directory()).map(place=>({...place,id:place.name}));
+    if(items.length<2)return;
+    search.value="";setMapSearchOpen(false,false);
+    cityOrderDraft=orderPanel("調整城市順序",items,async names=>{
+      await api("/api/map-cities/order",{method:"POST",body:{names}});
+      cityOrder=names;closeCityOrder();status("城市順序已儲存。");
+    },closeCityOrder,{kind:"map",renderItem:place=>{
+      const card=el("button","map-city-order-card"),art=artwork(place.name);card.type="button";
+      if(art?.src){const image=el("img","map-city-order-preview");image.src=art.src;image.alt=place.name+"地圖";image.loading="lazy";image.draggable=false;card.append(image);}
+      else card.append(el("div","map-city-order-preview","尚未配置地圖"));
+      card.append(el("h3","faction-name",place.name));return card;
+    }});
+    render();
+  }
   function render(){
     if(panel.hidden)return;
     if(!canEdit()&&editing)resetEdit();
+    if(cityOrderDraft){
+      if(canEdit()){if(!panel.contains(cityOrderDraft))panel.replaceChildren(cityOrderDraft);return;}
+      cityOrderDraft=null;
+    }
     const places=directory(),current=places.find(p=>!p.city&&p.name===city),place=places.find(p=>placeKey(p)===selected);
     const currentArt=current?artwork(current.name):null;
     panel.replaceChildren();
-    const header=el("div","section-heading"),title=el("div","heading-title"),titleLine=el("div","title-line");titleLine.append(el("h2","",city||"雙城地圖"),searchToggle,searchPanel);title.append(titleLine);header.append(title);panel.append(header,searchResults);updateMapSearch();
+    const header=el("div","section-heading"),title=el("div","heading-title"),titleLine=el("div","title-line");titleLine.append(el("h2","",city||"雙城地圖"),searchToggle,searchPanel);title.append(titleLine);header.append(title);if(canEdit()&&loaded&&mapCityOptions(places).length>1)header.append(button("調整城市順序","button button-outline directory-order-button",openCityOrder));panel.append(header,searchResults);updateMapSearch();
     const nav=el("nav","map-nav");nav.setAttribute("aria-label","地圖城市");
     const cityTabs=el("div","archive-group-switch map-city-grouping");cityTabs.setAttribute("role","group");cityTabs.setAttribute("aria-label","選擇城市");
     for(const p of [{name:"全地圖",value:""},...mapCityOptions(places).map(p=>({name:p.name,value:p.name}))]){
