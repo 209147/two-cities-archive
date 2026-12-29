@@ -14,7 +14,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261229-industry-ownership";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261229-scene-owner-sync";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";
@@ -677,5 +677,6 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
   window.addEventListener("hashchange",syncMode);
   (async()=>{try{await syncMode();await Promise.all([...["factions","industries","events"].map(kind=>archivePages.refresh(kind)),archivePages.refreshMap()]);await refresh();}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();
+
 
 

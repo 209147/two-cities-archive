@@ -627,7 +627,7 @@ async function linkMatchingIndustryScenes(env){
 }
 async function listScenes(env){
   await ensureScenes(env);await linkMatchingIndustryScenes(env);
-  const entries=(await env.DB.prepare("SELECT s.id,s.name,s.location,s.created_at,COALESCE(a.affiliation,'') AS affiliation,COALESCE(b.branches,'[]') AS branches,COALESCE(d.description,'') AS description,l.industry_id AS industryId,COALESCE(json_extract(i.data,'$.type'),'') AS industryType FROM scenes s LEFT JOIN scene_affiliations a ON a.scene_id=s.id LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN scene_descriptions d ON d.scene_id=s.id LEFT JOIN industry_scene_links l ON l.scene_id=s.id LEFT JOIN industry_entries i ON i.id=l.industry_id ORDER BY s.created_at,s.id").all()).results;
+  const entries=(await env.DB.prepare("SELECT s.id,s.name,s.location,s.created_at,CASE WHEN i.id IS NOT NULL THEN COALESCE(json_extract(i.data,'$.owner'),'') ELSE COALESCE(a.affiliation,'') END AS affiliation,COALESCE(b.branches,'[]') AS branches,COALESCE(d.description,'') AS description,l.industry_id AS industryId,COALESCE(json_extract(i.data,'$.type'),'') AS industryType FROM scenes s LEFT JOIN scene_affiliations a ON a.scene_id=s.id LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN scene_descriptions d ON d.scene_id=s.id LEFT JOIN industry_scene_links l ON l.scene_id=s.id LEFT JOIN industry_entries i ON i.id=l.industry_id ORDER BY s.created_at,s.id").all()).results;
   const photos=(await env.DB.prepare("SELECT p.id,p.scene_id,p.mime,COALESCE(c.caption,'') AS caption FROM scene_photos p LEFT JOIN scene_photo_captions c ON c.photo_id=p.id ORDER BY p.position,p.id").all()).results;
   const orders=(await env.DB.prepare("SELECT dimension,ids FROM scene_directory_order").all()).results;
   const ranks=orders.filter(row=>row.dimension!=="region-groups").map(row=>[row.dimension,new Map(JSON.parse(row.ids).map((id,i)=>[id,i]))]);
@@ -860,6 +860,7 @@ export default {
   }
 };
 export {cleanFields,validatePhoto,validSession,sessionCookie,hmac,equals,checkMutation};
+
 
 
 

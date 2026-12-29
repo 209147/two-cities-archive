@@ -47,18 +47,18 @@ export function selectSceneThumbnail(container,index){
 }
 // Resolve a scene affiliation without guessing: unknown names remain ordinary text.
 const affiliationRenders=new WeakMap();
-export async function renderSceneAffiliation(container,value,lookupFaction,openFaction){
+export async function renderSceneAffiliation(container,value,lookupFaction,openFaction,lookupOwner,openIndustry){
   const name=String(value||"").trim(),token={};
   affiliationRenders.set(container,token);container.textContent=name;
   if(!name)return;
-  let record;
-  try{record=await lookupFaction(name);}catch{return;}
+  let record,kind="factions";
+  try{if(lookupOwner){const target=await lookupOwner(name);record=target?.record;kind=target?.kind;}else record=await lookupFaction(name);}catch{return;}
   // Ignore a delayed result if another scene has since replaced this label.
   if(!record||affiliationRenders.get(container)!==token)return;
   const link=container.ownerDocument.createElement("button");
   link.type="button";link.className="character-mention scene-affiliation-link";link.textContent=name;
-  link.setAttribute("aria-label","查看勢力 "+record.name);link.setAttribute("aria-haspopup","dialog");
-  link.addEventListener("click",()=>openFaction(record));
+  link.setAttribute("aria-label","查看"+(kind==="industries"?"產業":"勢力")+" "+record.name);link.setAttribute("aria-haspopup","dialog");
+  link.addEventListener("click",()=>kind==="industries"?openIndustry(record):openFaction(record));
   container.replaceChildren(link);
 }
 // Industry links use the stable association, never a potentially ambiguous scene name.
@@ -109,10 +109,10 @@ export async function readScenePhotoFiles(files,drafts,compressPhoto,errors=[]){
 export function sceneAffiliationOptions(names){
   return [...new Set([...names,"中立"])];
 }
-export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),getRegionOrder=()=>regionDirectoryOrder(MAP_SEEDS),loadMapDirectory=async()=>{},lookupFaction=async()=>undefined,openFaction=()=>{},lookupIndustry=async()=>undefined,openIndustry=()=>{},onChange=()=>{}}){
+export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),getRegionOrder=()=>regionDirectoryOrder(MAP_SEEDS),loadMapDirectory=async()=>{},lookupFaction=async()=>undefined,openFaction=()=>{},lookupIndustry=async()=>undefined,openIndustry=()=>{},formatAffiliation=value=>value,lookupOwner,onChange=()=>{}}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
   let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,index=0,grouping="faction",orderDraft=null;
-  let affiliationNames=["中立"],editingIndustryId=null;
+  let affiliationNames=["中立"],editingIndustryId=null,linkedAffiliation="";
   const groupsFor=(records,dimension)=>groupScenes(records,dimension,dimension==="faction"?affiliationNames:getRegionOrder());
   const sceneLocations=()=>[...getLocations(),...(entries||[]).flatMap(e=>[e.location,...industryBranches(e).map(b=>b.location)]).filter(Boolean).map(sceneLocation)];
   const locationPicker=attachSuggestedInput(form.elements.location,sceneLocations,{label:"所在地"});
@@ -211,7 +211,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   }
   async function refresh(){
     if(pending)return pending;
-    error="";pending=(async()=>{try{const [data]=await Promise.all([api("/api/scenes"),loadAffiliations().then(names=>{affiliationNames=sceneAffiliationOptions(names);affiliationPicker.refresh();}).catch(()=>{}),loadMapDirectory().catch(()=>{})]);entries=Array.isArray(data.entries)?data.entries:[];}catch(e){error=e.message;}finally{pending=null;render();onChange();}})();
+    error="";pending=(async()=>{try{const [data]=await Promise.all([api("/api/scenes"),loadAffiliations().then(names=>{affiliationNames=sceneAffiliationOptions(names);affiliationPicker.refresh();}).catch(()=>{}),loadMapDirectory().catch(()=>{})]);entries=Array.isArray(data.entries)?data.entries.map(e=>e.industryId?{...e,affiliation:String(formatAffiliation(e.affiliation)||"").trim()}:e):[];}catch(e){error=e.message;}finally{pending=null;render();onChange();}})();
     render();return pending;
   }
   function renderDrafts(){renderScenePhotoDrafts($("sceneDrafts"),$("scenePhotoCount"),drafts,busy,renderDrafts,()=>!busy);}
@@ -222,7 +222,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     sceneDraft?.close();sceneDraft=null;
     editing=record;editingIndustryId=industry?.id||record?.industryId||null;drafts=(record?.photos||[]).map(p=>({...p}));form.reset();
     const source=record||industry;
-    form.elements.name.value=source?.name||"";form.elements.location.value=source?.location||"";form.elements.affiliation.value=source?.affiliation||industry?.affiliation||"";form.elements.description.value=record?.description||"";form.elements.description.placeholder="選填；留空時自動帶入連結產業的類型";branchEditor.write(industryBranches(source));
+    form.elements.name.value=source?.name||"";form.elements.location.value=source?.location||"";linkedAffiliation=editingIndustryId?String(industry?.affiliation??record?.affiliation??"").trim():"";form.elements.affiliation.value=editingIndustryId?linkedAffiliation:source?.affiliation||"";form.elements.affiliation.readOnly=Boolean(editingIndustryId);form.elements.affiliation.placeholder=editingIndustryId?"由連結產業自動帶入":"例如：世鼎會（選填）";form.elements.affiliation.title=editingIndustryId?"請至產業圖鑑修改所屬集團／勢力":"";for(const button of form.elements.affiliation.closest(".suggestion-input")?.querySelectorAll("button")||[])button.hidden=Boolean(editingIndustryId);form.elements.description.value=record?.description||"";form.elements.description.placeholder="選填；留空時自動帶入連結產業的類型";branchEditor.write(industryBranches(source));
     $("sceneEditorTitle").textContent=record?"編輯場景":"新增場景";$("deleteScene").hidden=!record;formStatus("");
     locationPicker.close();affiliationPicker.close();
     loadAffiliations().then(names=>{affiliationNames=sceneAffiliationOptions(names);affiliationPicker.refresh();}).catch(()=>{});
@@ -231,7 +231,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     sceneDraft=bindTextDraft({form,key:draftKey("scenes",record?.id||(industry?"industry-"+industry.id:null)),
       read:()=>({name:form.elements.name.value,location:form.elements.location.value,affiliation:form.elements.affiliation.value,description:form.elements.description.value,branches:JSON.stringify(branchEditor.read()),photoCaptions:readCaptions()}),
       write:values=>{
-        form.elements.name.value=values.name;form.elements.location.value=values.location;form.elements.affiliation.value=values.affiliation||"";form.elements.description.value=values.description||"";
+        form.elements.name.value=values.name;form.elements.location.value=values.location;form.elements.affiliation.value=editingIndustryId?linkedAffiliation:values.affiliation||"";form.elements.description.value=values.description||"";
         try{branchEditor.write(JSON.parse(values.branches||"[]"));}catch{}
         try{const captions=JSON.parse(values.photoCaptions||"{}");for(const p of drafts)if(p.id&&typeof captions[p.id]==="string")p.caption=captions[p.id].slice(0,SCENE_CAPTION_LIMIT);}catch{}
         renderDrafts();
@@ -247,7 +247,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   });
   form.addEventListener("submit",async e=>{
     e.preventDefault();if(busy||!canEdit())return;
-    const scene={name:form.elements.name.value.trim(),location:sceneLocation(form.elements.location.value),affiliation:form.elements.affiliation.value.trim(),description:form.elements.description.value.trim(),branches:branchEditor.read().map(b=>({name:b.name.trim(),location:b.location.trim()?sceneLocation(b.location):""}))};
+    const scene={name:form.elements.name.value.trim(),location:sceneLocation(form.elements.location.value),affiliation:editingIndustryId?linkedAffiliation:form.elements.affiliation.value.trim(),description:form.elements.description.value.trim(),branches:branchEditor.read().map(b=>({name:b.name.trim(),location:b.location.trim()?sceneLocation(b.location):""}))};
     if(scene.branches.some(b=>!b.name||!b.location)){formStatus("請填寫分店／分部名稱與所在地。");return;}
     if(!scene.name||!form.elements.location.value.trim()){formStatus("請填寫場景名稱與所在地。");return;}
     if(drafts.length>SCENE_PHOTO_LIMIT){formStatus("每個場景最多 "+SCENE_PHOTO_LIMIT+" 張照片，請先移除多餘照片。");return;}
@@ -294,7 +294,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     renderSceneIndustryTitle($("sceneViewerTitle"),record,lookupIndustry,openIndustry);
     const intro=$("sceneViewerDescription");intro.textContent=sceneIntroduction(record);intro.hidden=!intro.textContent;
     const affiliation=String(record.affiliation||"").trim();$("sceneViewerAffiliation").hidden=!affiliation;
-    renderSceneAffiliation($("sceneViewerAffiliationValue"),affiliation,lookupFaction,openFaction);
+    renderSceneAffiliation($("sceneViewerAffiliationValue"),affiliation,lookupFaction,openFaction,lookupOwner,openIndustry);
     const branches=industryBranches(record),branchList=$("sceneViewerBranchList");branchList.replaceChildren();$("sceneViewerBranches").hidden=!branches.length;
     for(const branch of branches){const row=node("div","industry-branch-display-row");row.append(node("strong","",branch.name),node("span","",sceneLocation(branch.location)));branchList.append(row);}
     mountSceneThumbnails($("sceneThumbnails"),record.photos||[],i=>{index=i;updateViewer();});updateViewer();archiveModalScroll.open(viewer);viewer.scrollTop=0;viewer.querySelector(".dialog-body").scrollTop=0;selectSceneThumbnail($("sceneThumbnails"),index);}
@@ -317,3 +317,4 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   }
   return {render,refresh,load,forIndustry,openIndustryEditor,openEditor,openViewer,mayClose,cancelAction,closeOrder};
 }
+
