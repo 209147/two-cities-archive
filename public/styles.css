@@ -305,15 +305,19 @@ input::selection,textarea::selection{background:transparent;color:#9aa7ae}
   .mobile-inline-collapse{display:inline-flex;align-self:start;min-height:32px;padding:4px 10px;font-size:12px;margin-top:2px}
 }
 
-.back-to-top{position:fixed;z-index:8;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--gold);border-radius:50%;background:#192832;color:var(--gold2);box-shadow:0 5px 16px #0005;opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,6px);transition:opacity .22s ease,transform .22s ease,visibility 0s linear .22s}
-.back-to-top.is-visible{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0);transition-delay:0s}
+/* Page-edge navigation: a single arrow stays centered; two share the center. */
+.page-scroll-controls{position:fixed;z-index:8;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:8px;transform:translateX(-50%);pointer-events:none}
+.back-to-top{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:1px solid var(--gold);border-radius:50%;background:#192832;color:var(--gold2);box-shadow:0 5px 16px #0005;pointer-events:auto;animation:scroll-control-in .18s ease both}
+.back-to-top[hidden]{display:none!important}
+@keyframes scroll-control-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 .top-chevron{position:relative;display:block;width:16px;height:20px}
 .top-chevron::before,.top-chevron::after{content:"";position:absolute;left:50%;width:10px;height:10px;border-top:1.8px solid currentColor;border-left:1.8px solid currentColor;border-top-left-radius:2px;transform:translateX(-50%) rotate(45deg)}
 .top-chevron::before{top:4px}
 .top-chevron::after{top:10px;opacity:.65}
+.back-to-bottom .top-chevron{transform:rotate(180deg)}
 .back-to-top:hover{background:#2b3c46;color:#f0dfc0}
-@media(max-width:580px){.back-to-top{bottom:calc(12px + env(safe-area-inset-bottom))}}
-@media(prefers-reduced-motion:reduce){.back-to-top{transition:none;transform:translateX(-50%)}}
+@media(max-width:580px){.page-scroll-controls{bottom:calc(12px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){.back-to-top{animation:none}}
 
 
 .card-carousel{touch-action:pan-y pinch-zoom}

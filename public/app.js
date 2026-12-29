@@ -13,7 +13,7 @@ import {handleArchiveEscape} from "./archive-escape.js?v=20261227-escape-layout"
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {hasArchiveValue,showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {installCardCarousel} from "./card-carousel.js?v=20261228-carousel-2000";
-import {initBackToTop} from "./back-to-top.js?v=20261227-compact-top";
+import {initScrollButtons} from "./back-to-top.js?v=20261230-scroll-edges";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261229-profile-history";
@@ -670,7 +670,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   attachSuggestedInput($("editForm").elements.family,()=>archivePages.characterSuggestions("family"),{label:labels.family});
   for(const field of ["city","faction"])mountCharacterMultiField($("editForm").elements[field],field,{configureInput:input=>attachSuggestedInput(input,()=>archivePages.characterSuggestions(field),{label:labels[field]})});
   const music=initMusicPlayer({api,canEdit:()=>mode()&&state.authorized,onUnauthorized:async()=>{state.authorized=false;await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
-  initBackToTop($("backToTop"));
+  initScrollButtons($("backToTop"),$("backToBottom"));
   const navigation=initArchiveNavigation({activate:archivePages.activate});
   document.addEventListener("keydown",event=>handleArchiveEscape(event,[
     ()=>{

@@ -1,27 +1,42 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {shouldShowBackToTop,initBackToTop} from "../public/back-to-top.js";
+import {readFileSync} from "node:fs";
+import {scrollButtonVisibility,initScrollButtons} from "../public/back-to-top.js";
 
-test("return to top visibility requires a scrollable page and a meaningful scroll distance",()=>{
-  assert.equal(shouldShowBackToTop(0,2000,700),false);
-  assert.equal(shouldShowBackToTop(80,2000,700),false);
-  assert.equal(shouldShowBackToTop(240,2000,700),true);
-  assert.equal(shouldShowBackToTop(50,800,700),true);
-  assert.equal(shouldShowBackToTop(80,700,700),false);
+test("scroll arrows appear down at the top, both in the middle, and up at the bottom",()=>{
+  assert.deepEqual(scrollButtonVisibility(0,2000,700),{up:false,down:true});
+  assert.deepEqual(scrollButtonVisibility(20,2000,700),{up:true,down:true});
+  assert.deepEqual(scrollButtonVisibility(650,2000,700),{up:true,down:true});
+  assert.deepEqual(scrollButtonVisibility(1300,2000,700),{up:true,down:false});
+  assert.deepEqual(scrollButtonVisibility(1299.5,2000,700),{up:true,down:false});
+  assert.deepEqual(scrollButtonVisibility(0,700,700),{up:false,down:false});
+  assert.deepEqual(scrollButtonVisibility(0,701,700),{up:false,down:false});
+  assert.deepEqual(scrollButtonVisibility(-5,2000,700),{up:false,down:true});
+  assert.deepEqual(scrollButtonVisibility(1400,2000,700),{up:true,down:false});
 });
-test("button tracks scroll, content resize, and reduced-motion preference",()=>{
+test("both buttons update after scrolling, resizing, and changing the content; use live page edges",()=>{
   const handlers={},clicks=[];
   let observed;
-  const body={},page={scrollHeight:2000};
-  const doc={body,scrollingElement:page};
-  let visible=false;const attrs={};
-  const button={classList:{toggle(name,value){assert.equal(name,"is-visible");visible=value;}},setAttribute(name,value){attrs[name]=value;},addEventListener(type,fn){handlers[type]=fn;}};
+  const body={},page={scrollHeight:2000},doc={body,scrollingElement:page};
+  const makeButton=()=>({attrs:{},hidden:true,tabIndex:-1,handlers:{},setAttribute(name,value){this.attrs[name]=value;},addEventListener(type,fn){this.handlers[type]=fn;}});
+  const up=makeButton(),down=makeButton();
   const win={scrollY:0,innerHeight:700,matchMedia:()=>({matches:false}),scrollTo:options=>clicks.push(options),addEventListener(type,fn){handlers[type]=fn;},ResizeObserver:class{constructor(fn){handlers.content=fn;}observe(target){observed=target;}}};
-  initBackToTop(button,win,doc);
-  assert.equal(observed,body);assert.equal(visible,false);assert.equal(button.tabIndex,-1);assert.equal(attrs["aria-hidden"],"true");
-  win.scrollY=500;handlers.scroll();assert.equal(visible,true);assert.equal(button.tabIndex,0);assert.equal(attrs["aria-hidden"],"false");
-  handlers.click();assert.deepEqual(clicks,[{top:0,behavior:"smooth"}]);
-  win.matchMedia=()=>({matches:true});handlers.click();assert.equal(clicks[1].behavior,"instant");
-  win.scrollY=0;handlers.scroll();assert.equal(visible,false);assert.equal(button.tabIndex,-1);assert.equal(attrs["aria-hidden"],"true");
-  win.scrollY=100;page.scrollHeight=500;handlers.content();assert.equal(visible,false);assert.equal(button.tabIndex,-1);assert.equal(attrs["aria-hidden"],"true");
+  const visibility=()=>[up,down].map(b=>[b.hidden,b.tabIndex,b.attrs["aria-hidden"]]);
+  initScrollButtons(up,down,win,doc);
+  assert.equal(observed,body);
+  assert.deepEqual(visibility(),[[true,-1,"true"],[false,0,"false"]]);
+  down.handlers.click();assert.deepEqual(clicks,[{top:1300,behavior:"smooth"}]);
+  win.scrollY=500;handlers.scroll();assert.deepEqual(visibility(),[[false,0,"false"],[false,0,"false"]]);
+  up.handlers.click();assert.deepEqual(clicks[1],{top:0,behavior:"smooth"});
+  win.scrollY=1300;handlers.scroll();assert.deepEqual(visibility(),[[false,0,"false"],[true,-1,"true"]]);
+  page.scrollHeight=2600;handlers.content();assert.deepEqual(visibility(),[[false,0,"false"],[false,0,"false"]]);
+  win.matchMedia=()=>({matches:true});down.handlers.click();assert.deepEqual(clicks[2],{top:1900,behavior:"instant"});
+  win.scrollY=0;win.innerHeight=2600;handlers.resize();assert.deepEqual(visibility(),[[true,-1,"true"],[true,-1,"true"]]);
+});
+test("scroll controls use accessible names without visible or hover explanation text",()=>{
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  for(const id of ["backToTop","backToBottom"]){
+    const match=html.match(new RegExp('<button id="'+id+'"[^>]*>'));
+    assert.ok(match);assert.match(match[0],/aria-label=/);assert.doesNotMatch(match[0],/\btitle=/);
+  }
 });
