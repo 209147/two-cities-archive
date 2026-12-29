@@ -63,3 +63,9 @@ test("CG card selection has a single border and scene photo captions match CG ca
  assert.match(css,/\.scene-viewer-caption\{[^}]*text-align:center;font-size:18px;font-weight:700;line-height:1\.65/);
  assert.match(css,/\.scene-viewer-caption\{font-size:16px\}/);
 });
+
+test("small CG counts stay beside titles with optical vertical centering",()=>{
+ const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+ assert.match(css,/\.cg-work-label\{[^}]*align-items:center/);
+ assert.match(css,/\.cg-work-label \.cg-work-count\{margin-left:0;align-self:center;position:relative;top:2px\}/);
+});
