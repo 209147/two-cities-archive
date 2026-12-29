@@ -12,7 +12,7 @@ let branchEditorSequence=0;
 export function createIndustryBranchEditor({container,form,branches=[],locations=[],mainName="",mainLocationField=form.elements.location,photoTabs=false,includeCommon=photoTabs}){
   const doc=container.ownerDocument,id="branch-editor-"+(++branchEditorSequence);
   const make=(tag,cls,text)=>{const e=doc.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
-  const section=make("section","industry-branch-editor"),heading=make("div","industry-branch-heading"),tabs=make("div","editor-text-tablist industry-branch-tablist"),list=make("div","industry-branch-rows"),add=make("button","button button-outline","＋ 新增分店／分部");
+  const section=make("section","industry-branch-editor"),heading=make("div","industry-branch-heading"),tabs=make("div","editor-text-tablist industry-branch-tablist"),list=make("div","industry-branch-rows"),add=make("button","button button-outline","＋ 新增分部");
   const main=make("div","industry-branch-row industry-main-row"),mainLabel=make("label","","本館名稱"),mainInput=make("input"),hint=make("p","record-meta industry-branch-inherited","館名及分店資料由連結產業帶入");
   mainInput.type="text";mainInput.name="mainName";mainInput.maxLength=120;mainInput.placeholder="例如：南埠本館（選填）";mainInput.value=mainName||"";mainLabel.append(mainInput);main.append(mainLabel);
   const locationWrap=mainLocationField?.closest(".suggested-field")||mainLocationField?.closest("label");
@@ -36,19 +36,11 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
   if(includeCommon)list.append(common);
   const activeKey=()=>selected===0?MAIN_SCENE_BRANCH:includeCommon&&selected===rows.length+1?COMMON_SCENE_BRANCH:rows[selected-1]?.row.dataset.branchKey||MAIN_SCENE_BRANCH;
   function sync(){
-    const hasBranches=rows.length>0,showTabs=hasBranches||includeCommon,showMain=hasBranches||photoTabs||includeCommon;
-    // Industry records without branches use ordinary, unboxed fields above the add button.
-    const plainMain=photoTabs&&!includeCommon&&!hasBranches;
-    section.hidden=inherited&&!showMain;tabs.hidden=!showTabs;list.hidden=!showMain||plainMain;heading.hidden=inherited;
-    if(plainMain){
-      if(main.parentNode!==container)container.prepend(main);
-      main.className="form-grid";main.style.marginTop="15px";
-    }else{
-      if(main.parentNode!==list)list.prepend(main);
-      main.className="industry-branch-row industry-main-row";main.style.marginTop="";
-    }
+    const hasBranches=rows.length>0,showTabs=hasBranches||includeCommon,showMain=showTabs;
+    // A single industry location is the implicit main hall. Reveal its naming field only when branches exist.
+    section.hidden=inherited&&!showMain;tabs.hidden=!showTabs;list.hidden=!showMain;heading.hidden=inherited;
     const options=sceneBranchOptions({name:form.elements.name?.value,location:mainLocationField?.value,mainName:mainInput.value,branches:read()},true);
-    mainTab.textContent=photoTabs?options[0].name:mainInput.value.trim()?options[0].name:"本館";mainTab.title=mainTab.textContent;
+    mainTab.textContent=includeCommon||mainInput.value.trim()?options[0].name:"本館";mainTab.title=mainTab.textContent;
     if(locationWrap){
       if(showMain&&locationWrap.parentNode!==main)main.append(locationWrap);
       else if(!showMain&&locationAnchor.nextSibling!==locationWrap)locationAnchor.after(locationWrap);
@@ -73,14 +65,14 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
   }
   function append(branch={},focus=false){
     if(rows.length>=MAX_INDUSTRY_BRANCHES)return;
-    const row=make("div","industry-branch-row"),nameLabel=make("label","","分店／分部名稱"),name=make("input"),locationLabel=make("label","","所在地"),location=make("input"),remove=make("button","button button-outline","移除");
+    const row=make("div","industry-branch-row"),nameLabel=make("label","","分部名稱"),name=make("input"),locationLabel=make("label","","所在地"),location=make("input"),remove=make("button","button button-outline","移除");
     name.type=location.type="text";name.name="branchName";location.name="branchLocation";name.maxLength=120;location.maxLength=400;name.required=location.required=true;
     name.placeholder="例如：辭寧館";location.placeholder="例如：青陵市・辭寧";
     row.dataset.branchKey=branch.name?sceneBranchKey(branch):crypto.randomUUID();
     name.value=branch.name||"";location.value=branch.location||"";remove.type="button";
-    const tab=makeTab(row,name.value||"分店／分部 "+(rows.length+1));
+    const tab=makeTab(row,name.value||"分部 "+(rows.length+1));
     nameLabel.append(name);locationLabel.append(location);row.append(nameLabel,locationLabel,remove);list.append(row);
-    attachSuggestedInput(location,()=>typeof locations==="function"?locations():locations,{label:"分店所在地"});
+    attachSuggestedInput(location,()=>typeof locations==="function"?locations():locations,{label:"分部所在地"});
     rows.push({row,tab,name,location,remove});
     name.addEventListener("input",sync);
     remove.addEventListener("click",()=>{if(inherited)return;const i=rows.findIndex(r=>r.row===row);if(i<0)return;rows.splice(i,1);row.remove();tab.remove();selected=Math.min(i+1,rows.length);sync();changed();});

@@ -2,9 +2,9 @@ import {scenePhotoGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANC
 import {mountEditorTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261228-editor-text-tabs";
 import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-plain-industry-main";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-implicit-main-branch";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-tab-upload";
+import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-implicit-main-branch";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261229-no-map-reset";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
@@ -954,11 +954,11 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       section(root,"勢力介紹",record.intro);section(root,"勢力經歷",record.history);
       section(root,"勢力架構",record.structure);section(root,"勢力據點",record.outposts);
     }else if(kind==="industries"){
-      meta(root,[["所屬集團／勢力",record.owner,value=>industryOwnerValue(value,record)],["所在地",record.location],...(record.mainName?[["本館名稱",record.mainName]]:[])]);
+      meta(root,[["所屬集團／勢力",record.owner,value=>industryOwnerValue(value,record)],["所在地",record.location],...(record.mainName&&industryBranches(record).length?[["本館名稱",record.mainName]]:[])]);
       const branches=industryBranches(record);
       if(branches.length){
         const section=node("section","section-block"),list=node("div","industry-branch-display");
-        section.append(node("h3","","分店／分部"),list);
+        section.append(node("h3","","分部"),list);
         for(const branch of branches){const row=node("div","industry-branch-display-row");row.append(node("strong","",branch.name),richText(branch.location));list.append(row);}
         root.append(section);
       }

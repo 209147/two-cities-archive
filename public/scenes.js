@@ -2,7 +2,7 @@ import {scenePhotoGroups,sceneBranchOptions,inferScenePhotoBranch,MAIN_SCENE_BRA
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {sceneLocation,sceneRegionNames,SCENE_PHOTO_LIMIT} from "./scene-regions.js?v=20261229-scene-sixteen";
 export {sceneLocation};
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-tab-upload";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-implicit-main-branch";
 import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261228-picker-scroll";
@@ -273,7 +273,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   form.addEventListener("submit",async e=>{
     e.preventDefault();if(busy||!canEdit())return;
     const scene={name:form.elements.name.value.trim(),location:sceneLocation(form.elements.location.value),affiliation:editingIndustryId?linkedAffiliation:form.elements.affiliation.value.trim(),description:form.elements.description.value.trim(),...(!editingIndustryId?{mainName:branchEditor.mainName().trim()}:{}),branches:branchEditor.read().map(b=>({key:b.key,name:b.name.trim(),location:b.location.trim()?sceneLocation(b.location):""}))};
-    if(scene.branches.some(b=>!b.name||!b.location)){formStatus("請填寫分店／分部名稱與所在地。");return;}
+    if(scene.branches.some(b=>!b.name||!b.location)){formStatus("請填寫分部名稱與所在地。");return;}
     if(!scene.name||!form.elements.location.value.trim()){formStatus("請填寫場景名稱與所在地。");return;}
     if(drafts.length>SCENE_PHOTO_LIMIT){formStatus("每個場景最多 "+SCENE_PHOTO_LIMIT+" 張照片，請先移除多餘照片。");return;}
     if(editing)scene.id=editing.id;
