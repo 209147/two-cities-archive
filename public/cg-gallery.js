@@ -1,6 +1,7 @@
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261230-cg-square-serif-captions";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
+import {coverGeometry,zoomValue} from "./format.js";
 
 const $=id=>document.getElementById(id);
 const el=(tag,cls="",text)=>{const node=document.createElement(tag);node.className=cls;if(text!==undefined)node.textContent=text;return node;};
@@ -22,6 +23,19 @@ export function mergeCGOrder(entries,scopeIds,orderedIds){
   if(scope.size!==orderedIds.length||new Set(orderedIds).size!==scope.size||orderedIds.some(id=>!scope.has(id)))throw Error("CG排序資料不正確。");
   let index=0;return entries.map(entry=>scope.has(entry.id)?orderedIds[index++]:entry.id);
 }
+const frameCoordinate=v=>typeof v==="number"&&Number.isFinite(v)?Math.min(100,Math.max(0,v)):50;
+export function normalizeCGFrame(frame={}){
+  return {frameX:frameCoordinate(frame?.frameX),frameY:frameCoordinate(frame?.frameY),frameZoom:zoomValue(frame?.frameZoom)};
+}
+export function dragCGFrame(frame,geometry,dx,dy){
+  const initial=normalizeCGFrame(frame);
+  return normalizeCGFrame({...initial,frameX:geometry.overX>1?initial.frameX-dx*100/geometry.overX:initial.frameX,frameY:geometry.overY>1?initial.frameY-dy*100/geometry.overY:initial.frameY});
+}
+export function applyCGFrame(img,record){
+  const {frameX,frameY,frameZoom}=normalizeCGFrame(record);
+  const position=frameX+"% "+frameY+"%";
+  img.style.objectPosition=position;img.style.transformOrigin=position;img.style.transform="scale("+(frameZoom/100)+")";
+}
 async function readCGPhoto(file,compressPhoto){
   if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("僅支援 JPG、PNG、WebP。");
   if(file.size>30_000_000)throw Error("原圖請小於 30 MB。");
@@ -35,6 +49,9 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   const root=$("cgPanel"),editor=$("cgEditor"),viewer=$("cgViewer"),form=$("cgForm"),input=$("cgInput"),preview=$("cgPreview"),save=$("cgSave"),remove=$("cgDelete");
   const workEditor=$("cgWorkEditor"),workForm=$("cgWorkForm"),workInput=$("cgWorkInput"),workPreview=$("cgWorkPreview"),workSave=$("cgWorkSave"),workRemove=$("cgWorkRemove");
   const symbolPickers=attachCGSymbolPickers(form);
+  const frameEditor=$("cgFrameEditor"),framePreview=$("cgFramePreview"),frameTitle=$("cgFrameTitle");
+  const frameControls=[["cgFrameX","frameX"],["cgFrameY","frameY"],["cgFrameZoom","frameZoom"]];
+  let frame=normalizeCGFrame(),frameBaseline=JSON.stringify(frame),frameDrag=null;
   let entries=[],works=DEFAULT_WORKS,loaded=false,pending=null,error="",order=null,editing=null,image=null,busy=false,draft=null,baseline="",viewId=null,viewList=[];
   let selectedWork=null,selectedCategory="all",editingWork=null,workImage=null,workBusy=false;
   const search=el("input");search.type="search";search.placeholder="搜尋CG名稱或圖片說明";search.setAttribute("aria-label",search.placeholder);
@@ -60,7 +77,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   function card(entry,reorder=false){
     const card=button("","cg-card",reorder?null:()=>openViewer(entry.id));
     const visual=el("span","cg-card-photo");
-    const img=el("img");img.src=entry.url;img.alt=entry.title||"CG";img.loading="lazy";img.draggable=false;visual.append(img);
+    const img=el("img");img.src=entry.url;img.alt=entry.title||"CG";img.loading="lazy";img.draggable=false;applyCGFrame(img,entry);visual.append(img);
     if(entry.title){const title=el("span","cg-card-title");renderCGSymbolText(title,entry.title);visual.append(title);}
     card.append(visual);
     if(selectedWork===null&&!reorder)card.append(el("span","cg-card-meta",[workTitle(entry.workId,works),categoryTitle(entry.category)].filter(Boolean).join(" · ")));
@@ -181,16 +198,49 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   $("cgViewerEdit").addEventListener("click",()=>openEditor(entries.find(e=>e.id===viewId)));
   function populateSelect(select,choices){select.replaceChildren();for(const [id,label] of choices){const option=el("option","",label);option.value=id;select.append(option);}}
   const values=()=>({title:form.elements.title.value,description:form.elements.description.value,workId:form.elements.workId.value,category:form.elements.category.value});
-  const write=v=>{form.elements.title.value=v.title||"";form.elements.description.value=v.description||"";form.elements.workId.value=normalizeWorkId(v.workId,works);form.elements.category.value=normalizeCategory(v.category);};
+  const write=v=>{form.elements.title.value=v.title||"";form.elements.description.value=v.description||"";form.elements.workId.value=normalizeWorkId(v.workId,works);form.elements.category.value=normalizeCategory(v.category);updateFrameTitle();};
+  function updateFrameTitle(){
+    const title=form.elements.title.value;
+    frameTitle.hidden=!title;renderCGSymbolText(frameTitle,title);
+  }
+  function updateFrame(){
+    applyCGFrame(preview,frame);
+    for(const [id,key] of frameControls)$(id).value=frame[key];
+    $("cgFrameZoomReadout").textContent=Math.round(frame.frameZoom)+"%";
+    $("cgFrameZoomOut").disabled=busy||frame.frameZoom<=100;
+    $("cgFrameZoomIn").disabled=busy||frame.frameZoom>=300;
+    $("cgFrameReset").disabled=busy;
+    updateFrameTitle();
+  }
+  function resetFrame(){frame=normalizeCGFrame();updateFrame();}
+  function adjustFrameZoom(delta){if(!busy&&!frameEditor.hidden){frame=normalizeCGFrame({...frame,frameZoom:frame.frameZoom+delta});updateFrame();}}
+  for(const [id,key] of frameControls)$(id).addEventListener("input",()=>{if(!busy&&!frameEditor.hidden){frame=normalizeCGFrame({...frame,[key]:Number($(id).value)});updateFrame();}});
+  $("cgFrameZoomOut").addEventListener("click",()=>adjustFrameZoom(-10));
+  $("cgFrameZoomIn").addEventListener("click",()=>adjustFrameZoom(10));
+  $("cgFrameReset").addEventListener("click",()=>{if(!busy)resetFrame();});
+  form.elements.title.addEventListener("input",updateFrameTitle);
+  framePreview.addEventListener("pointerdown",e=>{
+    if(busy||!preview.naturalWidth||e.button!==0||!e.isPrimary)return;
+    frameDrag={id:e.pointerId,x:e.clientX,y:e.clientY,frame:{...frame},geometry:coverGeometry(preview.clientWidth,preview.clientHeight,preview.naturalWidth,preview.naturalHeight,frame.frameZoom)};
+    framePreview.setPointerCapture(e.pointerId);framePreview.classList.add("dragging");e.preventDefault();
+  });
+  framePreview.addEventListener("pointermove",e=>{
+    if(busy||frameDrag?.id!==e.pointerId)return;
+    frame=dragCGFrame(frameDrag.frame,frameDrag.geometry,e.clientX-frameDrag.x,e.clientY-frameDrag.y);updateFrame();
+  });
+  for(const type of ["pointerup","pointercancel","lostpointercapture"])framePreview.addEventListener(type,e=>{
+    if(frameDrag?.id===e.pointerId){frameDrag=null;framePreview.classList.remove("dragging");}
+  });
+  framePreview.addEventListener("wheel",e=>{if(!busy&&!frameEditor.hidden){e.preventDefault();adjustFrameZoom(e.deltaY<0?5:-5);}}, {passive:false});
   function updatePreview(){
     const source=image?"data:"+image.mime+";base64,"+image.data:editing?.url;
-    preview.hidden=!source;if(source)preview.src=source;else preview.removeAttribute("src");
+    frameEditor.hidden=!source;if(source)preview.src=source;else preview.removeAttribute("src");updateFrame();
     $("cgUploadLabel").textContent=source?"更換照片":"選擇照片";
   }
-  function setBusy(value){busy=value;symbolPickers.setDisabled(value);save.disabled=value;remove.disabled=value;input.disabled=value;for(const key of ["title","description","workId","category"])form.elements[key].disabled=value;}
+  function setBusy(value){busy=value;symbolPickers.setDisabled(value);save.disabled=value;remove.disabled=value;input.disabled=value;for(const key of ["title","description","workId","category"])form.elements[key].disabled=value;for(const [id] of frameControls)$(id).disabled=value;updateFrame();}
   function openEditor(entry=null){
     if(!canEdit()||busy||editor.open)return;
-    symbolPickers.close();draft?.close();editing=entry;image=null;
+    symbolPickers.close();draft?.close();editing=entry;image=null;frame=normalizeCGFrame(entry);frameBaseline=JSON.stringify(frame);frameDrag=null;
     populateSelect(form.elements.workId,[["","選擇作品"],...works.map(w=>[w.id,w.title])]);
     const placeholder=form.elements.workId.options[0];placeholder.disabled=true;placeholder.hidden=true;
     populateSelect(form.elements.category,[["","選擇類別"],...CG_CATEGORIES]);
@@ -199,12 +249,12 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     $("cgEditorTitle").textContent=entry?"編輯CG":"新增CG";remove.hidden=!entry;showMessage();updatePreview();
     draft=bindTextDraft({form,key:draftKey("cg",entry?.id||null),read:values,write});openEditorAtTop(editor);
   }
-  function mayClose(){return !busy&&(!image&&JSON.stringify(values())===baseline||confirm("尚有未正式儲存的CG修改，確定離開？文字草稿會保留。"));}
-  editor.addEventListener("close",()=>{if(!editor.open){symbolPickers.close();draft?.close();draft=null;editing=null;image=null;input.value="";updatePreview();}});
+  function mayClose(){return !busy&&(!image&&JSON.stringify(values())===baseline&&JSON.stringify(frame)===frameBaseline||confirm("尚有未正式儲存的CG修改，確定離開？文字草稿會保留。"));}
+  editor.addEventListener("close",()=>{if(!editor.open){symbolPickers.close();draft?.close();draft=null;editing=null;image=null;frame=normalizeCGFrame();frameDrag=null;framePreview.classList.remove("dragging");input.value="";updatePreview();}});
   input.addEventListener("change",async()=>{
     const file=input.files?.[0];input.value="";if(!file||busy||!canEdit())return;
     setBusy(true);showMessage("正在處理照片…");
-    try{image=await readCGPhoto(file,compressPhoto);updatePreview();showMessage();}
+    try{image=await readCGPhoto(file,compressPhoto);resetFrame();updatePreview();showMessage();}
     catch(e){showMessage(e.message,true);}finally{setBusy(false);}
   });
   form.addEventListener("submit",async e=>{
@@ -212,7 +262,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     if(!normalizeWorkId(form.elements.workId.value,works)){showMessage("請選擇所屬作品。",true);return;}
     if(!normalizeCategory(form.elements.category.value)){showMessage("請選擇CG類別。",true);return;}
     if(!editing&&!image){showMessage("請選擇CG照片。",true);return;}
-    setBusy(true);showMessage("正在儲存CG…");const data={...values(),...(editing?{id:editing.id}:{}),...(image?{image}:{})};
+    setBusy(true);showMessage("正在儲存CG…");const data={...values(),...frame,...(editing?{id:editing.id}:{}),...(image?{image}:{})};
     try{
       const result=await api("/api/cg",{method:"POST",body:data});
       draft?.complete();draft=null;baseline=JSON.stringify(values());image=null;editor.close();await refresh();

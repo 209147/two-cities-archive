@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {filterCGEntries,mergeCGOrder,CG_CATEGORIES} from "../public/cg-gallery.js";
+import {filterCGEntries,mergeCGOrder,CG_CATEGORIES,normalizeCGFrame,dragCGFrame,applyCGFrame} from "../public/cg-gallery.js";
 const entries=[
   {id:"a",title:"相遇",description:"第一次",workId:"muse",category:"story"},
   {id:"b",title:"合照",description:"",workId:"series",category:"interaction"},
@@ -105,4 +105,23 @@ test("Only titled CGs get a frosted glass overlay inside the photo, while search
  assert.ok(source.includes('card.append(visual);'));
  assert.match(css,/\.cg-card-photo\{[^}]*position:relative/);
  assert.match(css,/\.cg-card-title\{[^}]*position:absolute;inset:auto 0 0;[^}]*background:rgba\(15,25,33,\.58\);[^}]*backdrop-filter:blur\(10px\)/);
+});
+
+test("CG thumbnail framing uses bounded focus and zoom, and never changes the viewer image",()=>{
+ assert.deepEqual(normalizeCGFrame(),{frameX:50,frameY:50,frameZoom:100});
+ assert.deepEqual(normalizeCGFrame({frameX:-8,frameY:124,frameZoom:500}),{frameX:0,frameY:100,frameZoom:300});
+ assert.deepEqual(dragCGFrame({frameX:50,frameY:50,frameZoom:150},{overX:160,overY:80},40,-16),{frameX:25,frameY:70,frameZoom:150});
+ assert.deepEqual(dragCGFrame({frameX:50,frameY:50,frameZoom:100},{overX:0,overY:50},100,100),{frameX:50,frameY:0,frameZoom:100});
+ const img={style:{}};applyCGFrame(img,{frameX:20,frameY:0,frameZoom:125});
+ assert.deepEqual(img.style,{objectPosition:"20% 0%",transformOrigin:"20% 0%",transform:"scale(1.25)"});
+ const js=readFileSync(new URL("../public/cg-gallery.js",import.meta.url),"utf8");
+ const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+ assert.ok(js.includes("applyCGFrame(img,entry)"));
+ assert.ok(js.includes("const data={...values(),...frame,"));
+ assert.ok(js.includes("JSON.stringify(frame)===frameBaseline"));
+ assert.ok(!js.slice(js.indexOf("function renderViewer()"),js.indexOf("function openViewer(")).includes("applyCGFrame"));
+ for(const id of ["cgFramePreview","cgFrameX","cgFrameY","cgFrameZoom","cgFrameReset"])assert.ok(html.includes('id="'+id+'"'));
+ assert.match(css,/\.cg-frame-preview\{[^}]*aspect-ratio:160\/98/);
+ assert.match(css,/\.cg-card-title\{[^}]*padding:4px 8px;line-height:1\.3/);
 });

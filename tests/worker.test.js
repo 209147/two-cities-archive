@@ -1010,3 +1010,32 @@ test("CG title and description preserve cute Unicode symbols through saving and 
   assert.equal(read.title,title);assert.equal(read.description,description);
   assert.equal((await call(env,"/api/cg/"+id+"/image")).status,200);
 });
+
+test("CG framing persists independently of original image bytes and legacy records, with validation and access control",async()=>{
+ const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+ const create=async(title)=>{const r=await call(env,"/api/cg","POST",{title,workId:"kiss",category:"story",image:photo},cookie);assert.equal(r.status,201);return (await r.json()).id;};
+ const a=await create("相遇"),b=await create("舊照片");
+ const get=async(id)=>(await (await call(env,"/api/cg")).json()).entries.find(x=>x.id===id);
+ const frame=({frameX,frameY,frameZoom})=>({frameX,frameY,frameZoom});
+ const defaults={frameX:50,frameY:50,frameZoom:100},changed={frameX:0,frameY:82.5,frameZoom:145};
+ // A pre-existing row with no crop metadata displays the centered default.
+ env.DB.db.prepare("DELETE FROM cg_framing WHERE entry_id=?").run(b);
+ assert.deepEqual(frame(await get(b)),defaults);
+ const update={id:a,title:"相遇",...changed};
+ assert.equal((await call(env,"/api/cg","POST",update)).status,401);
+ assert.equal((await call(env,"/api/cg","POST",update,cookie)).status,200);
+ assert.deepEqual(frame(await get(a)),changed);
+ assert.deepEqual(frame(await get(b)),defaults);
+ assert.equal((await call(env,"/api/cg","POST",{id:a,title:"相遇",frameX:101,frameY:40,frameZoom:145},cookie)).status,400);
+ assert.equal((await call(env,"/api/cg","POST",{id:a,title:"相遇",frameX:20},cookie)).status,400);
+ assert.equal((await call(env,"/api/cg","POST",{id:a,title:"相遇",frameX:20,frameY:40,frameZoom:301},cookie)).status,400);
+ assert.deepEqual(frame(await get(a)),changed);
+ assert.equal((await call(env,"/api/cg","POST",{id:a,title:"改標題"},cookie)).status,200);
+ assert.deepEqual(frame(await get(a)),changed);
+ const original=Buffer.from(photo.data,"base64");
+ for(const path of [(await get(a)).url,(await get(a)).downloadUrl])assert.deepEqual(Buffer.from(await (await call(env,path)).arrayBuffer()),original);
+ assert.equal((await call(env,"/api/cg","POST",{id:a,title:"改標題",...defaults},cookie)).status,200);
+ assert.deepEqual(frame(await get(a)),defaults);
+ assert.equal((await call(env,"/api/cg/"+a,"DELETE",undefined,cookie)).status,200);
+ assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM cg_framing WHERE entry_id=?").get(a).n,0);
+});

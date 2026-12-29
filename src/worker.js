@@ -835,11 +835,12 @@ async function ensureCG(env){
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS cg_entries (id TEXT PRIMARY KEY,title TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',mime TEXT NOT NULL,payload TEXT NOT NULL,position INTEGER NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS cg_classifications (entry_id TEXT PRIMARY KEY REFERENCES cg_entries(id) ON DELETE CASCADE,work_id TEXT NOT NULL DEFAULT '',category TEXT NOT NULL DEFAULT '')").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS cg_work_covers (work_id TEXT PRIMARY KEY,mime TEXT NOT NULL,payload TEXT NOT NULL,updated_at TEXT NOT NULL)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS cg_framing (entry_id TEXT PRIMARY KEY REFERENCES cg_entries(id) ON DELETE CASCADE,x REAL NOT NULL DEFAULT 50 CHECK(x >= 0 AND x <= 100),y REAL NOT NULL DEFAULT 50 CHECK(y >= 0 AND y <= 100),zoom REAL NOT NULL DEFAULT 100 CHECK(zoom >= 100 AND zoom <= 300))").run();
   cgReady.add(env.DB);
 }
 async function listCG(env){
   await ensureCG(env);
-  const {results}=await env.DB.prepare("SELECT e.id,e.title,e.description,e.mime,COALESCE(c.work_id,'') AS workId,COALESCE(c.category,'') AS category FROM cg_entries e LEFT JOIN cg_classifications c ON c.entry_id=e.id ORDER BY e.position,e.created_at,e.id").all();
+  const {results}=await env.DB.prepare("SELECT e.id,e.title,e.description,e.mime,COALESCE(c.work_id,'') AS workId,COALESCE(c.category,'') AS category,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY,COALESCE(f.zoom,100) AS frameZoom FROM cg_entries e LEFT JOIN cg_classifications c ON c.entry_id=e.id LEFT JOIN cg_framing f ON f.entry_id=e.id ORDER BY e.position,e.created_at,e.id").all();
   const covers=await env.DB.prepare("SELECT work_id,updated_at FROM cg_work_covers").all();
   const coverMap=new Map((covers.results||[]).map(row=>[row.work_id,row.updated_at]));
   const works=CG_WORKS.map(work=>({...work,coverUrl:coverMap.has(work.id)?"/api/cg/works/"+work.id+"/cover?v="+encodeURIComponent(coverMap.get(work.id)):null}));
@@ -892,12 +893,17 @@ async function saveCG(req,env){
     if(!image.data||!["image/jpeg","image/png","image/webp"].includes(image.mime))fail(400,"CG照片必須為 JPG、PNG 或 WebP。");
   }
   if(!existing&&!image)fail(400,"請選擇CG照片。");
+  const requestedFrame=cleanFrame(body);
+  if(requestedFrame&&[requestedFrame.x,requestedFrame.y,requestedFrame.zoom].some(v=>v===undefined))fail(400,"CG取景資料不完整。");
+  const frame=requestedFrame||(image?{x:50,y:50,zoom:100}:null);
   const id=existing||crypto.randomUUID(),now=new Date().toISOString();
   const entryStatement=existing
     ?image?env.DB.prepare("UPDATE cg_entries SET title=?,description=?,mime=?,payload=?,updated_at=? WHERE id=?").bind(title,description,image.mime,image.data,now,id)
       :env.DB.prepare("UPDATE cg_entries SET title=?,description=?,updated_at=? WHERE id=?").bind(title,description,now,id)
     :env.DB.prepare("INSERT INTO cg_entries(id,title,description,mime,payload,position,created_at,updated_at) VALUES(?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM cg_entries),?,?)").bind(id,title,description,image.mime,image.data,now,now);
-  await env.DB.batch([entryStatement,env.DB.prepare("INSERT INTO cg_classifications(entry_id,work_id,category) VALUES(?,?,?) ON CONFLICT(entry_id) DO UPDATE SET work_id=excluded.work_id,category=excluded.category").bind(id,workId,category)]);
+  const statements=[entryStatement,env.DB.prepare("INSERT INTO cg_classifications(entry_id,work_id,category) VALUES(?,?,?) ON CONFLICT(entry_id) DO UPDATE SET work_id=excluded.work_id,category=excluded.category").bind(id,workId,category)];
+  if(frame)statements.push(env.DB.prepare("INSERT INTO cg_framing(entry_id,x,y,zoom) VALUES(?,?,?,?) ON CONFLICT(entry_id) DO UPDATE SET x=excluded.x,y=excluded.y,zoom=excluded.zoom").bind(id,frame.x,frame.y,frame.zoom));
+  await env.DB.batch(statements);
   return json({id},existing?200:201);
 }
 async function saveCGOrder(req,env){
