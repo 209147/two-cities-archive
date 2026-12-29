@@ -825,6 +825,62 @@ async function deleteScene(env,id){
   return json({ok:true});
 }
 
+
+const cgReady=new WeakSet();
+async function ensureCG(env){
+  if(cgReady.has(env.DB))return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS cg_entries (id TEXT PRIMARY KEY,title TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',mime TEXT NOT NULL,payload TEXT NOT NULL,position INTEGER NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)").run();
+  cgReady.add(env.DB);
+}
+async function listCG(env){
+  await ensureCG(env);
+  const {results}=await env.DB.prepare("SELECT id,title,description,mime FROM cg_entries ORDER BY position,created_at,id").all();
+  return json({entries:(results||[]).map(row=>({...row,url:"/api/cg/"+row.id+"/image",downloadUrl:"/api/cg/"+row.id+"/image/download"}))});
+}
+async function getCGImage(env,id,download){
+  await ensureCG(env);
+  const row=await env.DB.prepare("SELECT title,mime,payload FROM cg_entries WHERE id=?").bind(id).first();
+  if(!row)fail(404,"CG不存在。");
+  const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp"})[row.mime],name=(row.title||"CG")+"."+ext;
+  return new Response(Uint8Array.from(atob(row.payload),char=>char.charCodeAt(0)),{headers:secureHeaders({"Content-Type":row.mime,"Content-Disposition":download?"attachment; filename*=UTF-8''"+encodeURIComponent(name).replace(/'/g,"%27"):"inline"})});
+}
+async function saveCG(req,env){
+  await ensureCG(env);
+  const body=await parseJson(req);
+  if(!body||typeof body!=="object"||Array.isArray(body))fail(400,"CG資料格式不正確。");
+  const title=archiveText(body.title,120),description=archiveText(body.description,4000),existing=body.id;
+  if(existing&&(typeof existing!=="string"||!UUID.test(existing)))fail(400,"CG識別碼不正確。");
+  if(existing&&!await env.DB.prepare("SELECT id FROM cg_entries WHERE id=?").bind(existing).first())fail(404,"CG不存在。");
+  let image=null;
+  if(body.image){
+    image=validatePhoto(body.image,{allowOriginal:true});
+    if(!image.data||!["image/jpeg","image/png","image/webp"].includes(image.mime))fail(400,"CG照片必須為 JPG、PNG 或 WebP。");
+  }
+  if(!existing&&!image)fail(400,"請選擇CG照片。");
+  const id=existing||crypto.randomUUID(),now=new Date().toISOString();
+  if(existing){
+    if(image)await env.DB.prepare("UPDATE cg_entries SET title=?,description=?,mime=?,payload=?,updated_at=? WHERE id=?").bind(title,description,image.mime,image.data,now,id).run();
+    else await env.DB.prepare("UPDATE cg_entries SET title=?,description=?,updated_at=? WHERE id=?").bind(title,description,now,id).run();
+  }else await env.DB.prepare("INSERT INTO cg_entries(id,title,description,mime,payload,position,created_at,updated_at) VALUES(?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM cg_entries),?,?)").bind(id,title,description,image.mime,image.data,now,now).run();
+  return json({id},existing?200:201);
+}
+async function saveCGOrder(req,env){
+  await ensureCG(env);
+  const {ids}=await parseJson(req)||{};
+  if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>typeof id!=="string"||!UUID.test(id)))fail(400,"排序資料不正確。");
+  const {results}=await env.DB.prepare("SELECT id FROM cg_entries").all();
+  const existing=new Set((results||[]).map(row=>row.id));
+  if(ids.length!==existing.size||ids.some(id=>!existing.has(id)))fail(409,"CG清單已更新，請重新載入後排序。");
+  await env.DB.prepare("UPDATE cg_entries SET position=(SELECT CAST(key AS INTEGER) FROM json_each(?) WHERE value=cg_entries.id)").bind(JSON.stringify(ids)).run();
+  return json({ok:true});
+}
+async function deleteCG(env,id){
+  await ensureCG(env);
+  if(!await env.DB.prepare("SELECT id FROM cg_entries WHERE id=?").bind(id).first())fail(404,"CG不存在。");
+  await env.DB.prepare("DELETE FROM cg_entries WHERE id=?").bind(id).run();
+  return json({ok:true});
+}
+
 async function api(req,env,path){
   const method=req.method;
   if(!["GET","HEAD"].includes(method))checkMutation(req);
@@ -833,6 +889,9 @@ async function api(req,env,path){
   const commentPath=path.match(/^\/api\/events\/([0-9a-fA-F-]{36})\/comments(?:\/([0-9a-fA-F-]{36}))?$/);
   if(entryPath&&!entryPath[2]&&method==="GET")return json({entries:await listEntries(env,entryPath[1])});
   if(path==="/api/scenes"&&method==="GET")return listScenes(env);
+  if(path==="/api/cg"&&method==="GET")return listCG(env);
+  const cgImage=path.match(/^\/api\/cg\/([0-9a-fA-F-]{36})\/image(\/download)?$/);
+  if(cgImage&&method==="GET"&&UUID.test(cgImage[1]))return getCGImage(env,cgImage[1],!!cgImage[2]);
   const scenePhoto=path.match(/^\/api\/scene-photos\/([0-9a-fA-F-]{36})(\/download)?$/);
   if(scenePhoto&&method==="GET")return getScenePhoto(env,scenePhoto[1],!!scenePhoto[2]);
   if(path==="/api/map-art"&&method==="GET")return listMapArt(env);
@@ -852,6 +911,9 @@ async function api(req,env,path){
   if(path==="/api/logout"&&method==="POST")return json({authorized:false},200,{"Set-Cookie":sessionCookie(req,"",0)});
   if(!await validSession(req,env))fail(401,"請先輸入編輯密碼。");
   if(path==="/api/scenes/photos/stage"&&method==="POST")return stageScenePhoto(req,env);
+  if(path==="/api/cg/order"&&method==="POST")return saveCGOrder(req,env);
+  if(path==="/api/cg"&&method==="POST")return saveCG(req,env);
+  if(method==="DELETE"&&path.startsWith("/api/cg/")&&UUID.test(path.slice(8)))return deleteCG(env,path.slice(8));
   if(path==="/api/scenes/order"&&method==="POST")return saveSceneOrder(req,env);
   if(path==="/api/scenes"&&method==="POST")return saveScene(req,env);
   if(path.startsWith("/api/scenes/")&&method==="DELETE")return deleteScene(env,path.slice(12));
@@ -905,6 +967,7 @@ export default {
   }
 };
 export {cleanFields,validatePhoto,validSession,sessionCookie,hmac,equals,checkMutation};
+
 
 
 

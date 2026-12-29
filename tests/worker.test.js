@@ -933,3 +933,29 @@ test("city order persists for the public, is editor-only, and follows city renam
   assert.equal((await call(env,"/api/map-cities","DELETE",{name:"新市"},cookie)).status,200);
   assert.deepEqual(await read(),["青陵市","京川市","臨港市"]);
 });
+
+test("CG gallery is independent, editor-authorized, supports image downloads and persistent sorting",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const read=async()=>(await (await call(env,"/api/cg")).json()).entries;
+  assert.deepEqual(await read(),[]);
+  assert.equal((await call(env,"/api/cg","POST",{title:"CG",image:photo})).status,401);
+  assert.equal((await call(env,"/api/cg","POST",{title:"CG"},cookie)).status,400);
+  const create=async title=>{const r=await call(env,"/api/cg","POST",{title,image:photo},cookie);assert.equal(r.status,201);return (await r.json()).id;};
+  const a=await create("CG一"),b=await create("");
+  assert.deepEqual((await read()).map(e=>e.id),[a,b]);
+  assert.ok(!(await read())[0].payload);
+  assert.deepEqual((await (await call(env,"/api/scenes")).json()).entries,[]);
+  assert.equal((await call(env,"/api/cg/"+a+"/image")).headers.get("content-type"),"image/webp");
+  assert.match((await call(env,"/api/cg/"+a+"/image/download")).headers.get("content-disposition"),/^attachment/);
+  assert.equal((await call(env,"/api/cg","POST",{id:a,title:"改名",description:"說明"},cookie)).status,200);
+  assert.equal((await read())[0].title,"改名");
+  assert.equal((await call(env,"/api/cg/order","POST",{ids:[b,a]})).status,401);
+  assert.equal((await call(env,"/api/cg/order","POST",{ids:[a]},cookie)).status,409);
+  assert.equal((await call(env,"/api/cg/order","POST",{ids:[b,a]},cookie)).status,200);
+  assert.deepEqual((await read()).map(e=>e.id),[b,a]);
+  assert.equal((await call(env,"/api/cg/"+a,"DELETE")).status,401);
+  assert.equal((await call(env,"/api/cg/"+a,"DELETE",undefined,cookie)).status,200);
+  assert.equal((await call(env,"/api/cg/"+a+"/image")).status,404);
+  assert.deepEqual((await read()).map(e=>e.id),[b]);
+});
+

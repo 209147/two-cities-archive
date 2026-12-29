@@ -1,4 +1,4 @@
-const KINDS=["map","characters","factions","industries","scenes","events"];
+const KINDS=["map","characters","factions","industries","scenes","events","cg"];
 export function initialArchiveView(url,navigationType){
   if(navigationType==="reload")return null;
   const parsed=new URL(url);
@@ -15,8 +15,8 @@ export function archiveWelcomeReloadUrl(href){
 export function initArchiveNavigation({activate},doc=document,win=window){
   const $=id=>doc.getElementById(id);
   const welcome=$("welcome"),shell=$("archiveShell"),menu=$("archiveMenu"),toggle=$("archiveMenuToggle");
-  const tabs=[...$("archiveTabs").querySelectorAll("[data-tab]")],events=$("tabEvents");
-  const focusSelection=kind=>(kind==="events"?events:toggle).focus({preventScroll:true});
+  const tabs=[...$("archiveTabs").querySelectorAll("[data-tab]")],events=$("tabEvents"),cg=$("tabCG");
+  const focusSelection=kind=>(kind==="events"?events:kind==="cg"?(cg||toggle):toggle).focus({preventScroll:true});
   const navigationType=win.performance?.getEntriesByType?.("navigation")?.[0]?.type;
   let current=initialArchiveView(win.location.href,navigationType),busy=false;
   if(navigationType==="reload"){
@@ -57,6 +57,7 @@ export function initArchiveNavigation({activate},doc=document,win=window){
   toggle.addEventListener("click",()=>menu.hidden?openMenu():closeMenu(true));
   welcome.querySelectorAll("[data-enter]").forEach(button=>button.addEventListener("click",()=>select(button.dataset.enter)));
   events.addEventListener("click",()=>select("events"));
+  cg?.addEventListener("click",()=>select("cg"));
   tabs.forEach((tab,i)=>{
     // All menu choices remain directly accessible by keyboard.
     tab.addEventListener("click",()=>select(tab.dataset.tab));
@@ -70,3 +71,4 @@ export function initArchiveNavigation({activate},doc=document,win=window){
   doc.addEventListener("pointerdown",e=>{if(!menu.hidden&&!$("archiveNavigation").contains(e.target))closeMenu();});
   return {cancelMenu:()=>{if(menu.hidden)return false;closeMenu(true);return true;}};
 }
+

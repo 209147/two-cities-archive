@@ -1088,3 +1088,26 @@ dialog.dialog{--archive-sticky-header:61px}
 .map-city-order-card:hover,.map-city-order-card[aria-pressed=true]{border-color:var(--gold)}
 .map-city-order-preview{width:100%;aspect-ratio:16/10;object-fit:contain;background:var(--field);border-radius:4px;display:grid;place-items:center;color:var(--muted);font-size:12px}
 .map-city-order-card .faction-name{margin:0!important;overflow-wrap:anywhere}
+
+/* CG大賞: independent, image-first collection. */
+.archive-cg-button{white-space:nowrap}
+[data-tab=cg] .archive-tab-symbol{width:19px;height:16px;border:1.5px solid currentColor;border-radius:2px}
+[data-tab=cg] .archive-tab-symbol::before{width:4px;height:4px;top:2px;right:3px;border:1px solid currentColor;border-radius:50%}
+[data-tab=cg] .archive-tab-symbol::after{left:1px;right:1px;bottom:1px;height:9px;background:currentColor;clip-path:polygon(0 100%,38% 15%,58% 60%,75% 35%,100% 100%)}
+.cg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.cg-card{display:flex;flex-direction:column;min-width:0;width:100%;padding:0;border:1px solid var(--border);border-radius:6px;background:var(--surface2);overflow:hidden;text-align:center;color:var(--text);cursor:pointer;transition:border-color .18s,box-shadow .18s}
+.cg-card:hover,.cg-card:focus-visible,.cg-card[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.cg-card img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;background:#0c171f}
+.cg-card-title{padding:11px 8px;font-family:"Noto Serif TC","PMingLiU",serif;font-size:17px;font-weight:650;overflow-wrap:anywhere}
+.cg-edit-preview{width:100%;max-height:320px;object-fit:contain;background:var(--field);border:1px solid var(--border);border-radius:5px;margin:8px 0 12px;display:block}
+.cg-viewer{width:min(1100px,calc(100% - 24px));background:#091016}
+.cg-viewer-image{display:grid;grid-template-columns:30px minmax(0,1fr) 30px;gap:6px;align-items:center}
+.cg-viewer-image img{width:100%;max-height:65vh;max-height:65dvh;object-fit:contain;display:block}
+.cg-viewer-description{white-space:pre-wrap;overflow-wrap:anywhere;text-align:center;margin:15px 0}
+.cg-viewer .scene-viewer-controls{margin-top:14px}
+.cg-edit-preview[hidden],.cg-viewer-description[hidden]{display:none}
+@media(max-width:700px){.cg-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cg-card-title{font-size:15px}.cg-viewer-image{grid-template-columns:24px minmax(0,1fr) 24px;gap:3px}}
+@media(max-width:430px){.archive-navigation .archive-cg-button .archive-tab-icon{display:none}.archive-navigation .archive-cg-button{padding-inline:8px}}
+
+.cg-grid>.empty{grid-column:1/-1;border:1px solid var(--border);border-radius:6px}
+
