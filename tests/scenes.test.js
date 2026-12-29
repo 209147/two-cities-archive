@@ -127,9 +127,12 @@ test("scene viewer edit sits beside download, including when no photo is availab
   const js=readFileSync(new URL("../public/scenes.js",import.meta.url),"utf8");
   const scene=html.split('<dialog id="sceneViewer"')[1].split("</dialog>")[0];
   assert.doesNotMatch(scene.split("</header>")[0],/sceneViewerEdit/);
-  assert.match(scene,/<div class="scene-viewer-actions"><button[^>]*id="sceneViewerEdit" hidden>編輯<\/button><a id="sceneDownload"/);
+  assert.match(scene,/<div class="scene-viewer-actions"><button[^>]*id="sceneViewerEdit" hidden>編輯<\/button><button type="button" id="sceneDownload"/);
   assert.match(css,/\.scene-viewer-actions\{margin-left:auto\}/);
   assert.match(js,/\$\("sceneDownload"\).hidden=!p;/);
+  assert.match(js,/downloadPhoto\(viewGroup\?\.photos\?\.\[index\]\?\.downloadUrl\)/);
+  assert.match(js,/captionSlot.hidden=!description;captionSlot.scrollTop=0/);
+  assert.doesNotMatch(js,/\$\("sceneDownload"\).href/);
   assert.match(js,/const controls=\$\("sceneViewerControls"\);if\(controls\)controls.hidden=!p&&!canEdit\(\)/);
 });
 
@@ -145,7 +148,7 @@ test("scene viewer reserves fixed side arrow columns and scrolls sixteen thumbna
   assert.match(css,/\.scene-viewer-image\{[^}]*grid-template-columns:30px minmax\(0,1fr\) 30px;[^}]*flex:0 0 auto;min-height:0/);
   assert.match(css,/\.scene-viewer-image img\{grid-column:2;grid-row:1;[^}]*height:100%;[^}]*object-fit:contain/);
   assert.match(css,/\.scene-viewer\{[^}]*max-height:min\(96dvh,100dvh - 20px\);overflow:hidden/);
-  assert.match(css,/\.scene-viewer-caption-slot\{height:clamp\(34px,5.5dvh,48px\);[^}]*overflow-y:auto/);
+  assert.match(css,/\.scene-viewer-caption-slot\{max-height:clamp\(40px,14dvh,150px\);margin:var\(--caption-gap\) 0 0;[^}]*overflow-y:auto/);
   assert.match(css,/#sceneThumbnails\{[^}]*flex-wrap:nowrap;overflow-x:auto/);
   const children=Array.from({length:16},(_,i)=>({setAttribute(){},getBoundingClientRect(){return {left:i*100,right:i*100+80};}}));
   const strip={children,clientWidth:300,scrollLeft:0,getBoundingClientRect(){return {left:0,right:300};}};
@@ -206,7 +209,7 @@ test("scene file heading links to its stable industry association and ignores st
   const scene=html.split('<dialog id="sceneViewer"')[1].split("</dialog>")[0];
   assert.match(scene,/<h2>場景檔案<\/h2>/);
   assert.match(scene,/<h3 class="entry-name" id="sceneViewerTitle">/);
-  assert.match(css,/\.scene-viewer-image\{[^}]*--stage-height:min\(78dvh,calc\(\(100cqw - var\(--viewer-rails\)\) \* \.6125\)\)/);
+  assert.match(css,/\.scene-viewer-image\{[^}]*--stage-height:min\(78dvh,calc\(\(100cqw - var\(--viewer-rails\)\) \* var\(--photo-height-ratio,\.6125\)\)\)/);
   assert.doesNotMatch(css,/90dvh - (?:350|390)px/);
   assert.match(css,/\.scene-viewer-image,\.cg-viewer-image\)\{\s*flex-shrink:1;min-height:min\(48dvh,var\(--stage-height\)\)/);
 });

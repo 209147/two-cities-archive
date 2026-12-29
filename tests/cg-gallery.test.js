@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {filterCGEntries,mergeCGOrder,CG_CATEGORIES,normalizeCGFrame,dragCGFrame,applyCGFrame,shouldPageCGPhoto} from "../public/cg-gallery.js";
+import {filterCGEntries,mergeCGOrder,CG_CATEGORIES,normalizeCGFrame,dragCGFrame,applyCGFrame,shouldPageCGPhoto,revealCGWork} from "../public/cg-gallery.js";
 const entries=[
   {id:"a",title:"相遇",description:"第一次",workId:"muse",category:"story"},
   {id:"b",title:"合照",description:"",workId:"series",category:"interaction"},
@@ -151,4 +151,31 @@ test("CG editor uses the newly saved entry to rerender the grid and viewer befor
  assert.ok(saved.includes("if(viewer.open){viewList=filtered().map(e=>e.id);"));
  assert.ok(js.includes('img.src=entry.url'));
  assert.ok(js.includes('$("cgViewerImage").src=entry.url'));
+});
+
+test("a cover opens with a smooth downward scroll below the sticky header, respecting reduced motion",()=>{
+  const scrolls=[];
+  let top=506,reduced=false;
+  const panel={ownerDocument:{querySelector:()=>({getBoundingClientRect:()=>({bottom:59})})},getBoundingClientRect:()=>({top})};
+  const win={innerHeight:800,matchMedia:()=>({matches:reduced}),scrollBy:options=>scrolls.push(options)};
+  revealCGWork(panel,win);
+  assert.deepEqual(scrolls,[{top:415,behavior:"smooth"}]);
+  top=70;revealCGWork(panel,win);assert.equal(scrolls.length,1);
+  top=389;reduced=true;win.innerHeight=500;revealCGWork(panel,win);
+  assert.deepEqual(scrolls[1],{top:310,behavior:"instant"});
+  const js=readFileSync(new URL("../public/cg-gallery.js",import.meta.url),"utf8");
+  assert.equal((js.match(/revealCGWork\(expanded\)/g)||[]).length,1);
+  assert.ok(js.indexOf("revealCGWork(expanded)")<js.indexOf("function card("));
+  assert.match(js,/if\(workAnimation!==closing\)return/);
+  assert.match(js,/if\(selectedWork===null\|\|expanded.hidden\)return/);
+});
+
+test("mobile CG titles fit on one line, retaining the full accessible label and photo viewer title",()=>{
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  const js=readFileSync(new URL("../public/cg-gallery.js",import.meta.url),"utf8");
+  assert.match(css,/\.cg-card-photo\{container-type:inline-size\}/);
+  assert.match(css,/\.cg-card \.cg-card-title\{[^}]*font-size:clamp\(11px,7.5cqw,13px\);[^}]*white-space:nowrap;overflow:hidden;text-overflow:ellipsis/);
+  assert.match(css,/\.cg-card-title:has\(\.cg-text-symbol ~ \.cg-text-symbol\)\{font-size:clamp\(10.5px,6.8cqw,12.5px\)/);
+  assert.ok(js.includes('card.setAttribute("aria-label","查看 "+(entry.title||"CG"))'));
+  assert.ok(js.includes('renderCGSymbolText($("cgViewerTitle"),entry.title||"")'));
 });

@@ -8,7 +8,7 @@ import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261229-map-profile-tabs";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
-import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js";
+import {wrapPhotoIndex,createWheelPager,fitPhotoStage,downloadPhoto} from "./photo-viewer.js?v=20261230-cg-flow";
 import {installCardCarousel} from "./card-carousel.js?v=20261228-carousel-2000";
 const SCENE_CAPTION_LIMIT=500;
 const $=id=>document.getElementById(id);
@@ -130,6 +130,8 @@ export function sceneAffiliationOptions(names){
 export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),getRegionOrder=()=>regionDirectoryOrder(MAP_SEEDS),loadMapDirectory=async()=>{},lookupFaction=async()=>undefined,openFaction=()=>{},lookupIndustry=async()=>undefined,openIndustry=()=>{},openProfile=null,backProfile=()=>false,formatAffiliation=value=>value,lookupOwner,onChange=()=>{}}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
   let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,viewGroup=null,index=0,grouping="faction",orderDraft=null;
+  fitPhotoStage($("sceneViewerImage"));
+  $("sceneDownload").addEventListener("click",()=>downloadPhoto(viewGroup?.photos?.[index]?.downloadUrl));
   let affiliationNames=["中立"],editingIndustryId=null,linkedAffiliation="",linkedLocation="";
   const groupsFor=(records,dimension)=>groupScenes(records,dimension,dimension==="faction"?affiliationNames:getRegionOrder());
   const sceneLocations=()=>[...getLocations(),...(entries||[]).flatMap(e=>[e.location,...industryBranches(e).map(b=>b.location)]).filter(Boolean).map(sceneLocation)];
@@ -302,21 +304,22 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   const pager=createWheelPager(step);
   function updateViewer(){
     const photos=viewGroup?.photos||[],p=photos[index];
-    const captionSlot=$("sceneViewerCaptionSlot");if(captionSlot){captionSlot.hidden=!photos.some(photo=>String(photo.caption||"").trim());captionSlot.scrollTop=0;}
+    const description=String(p?.caption||"").trim(),captionSlot=$("sceneViewerCaptionSlot");
+    captionSlot.hidden=!description;captionSlot.scrollTop=0;
     $("sceneViewerLocation").textContent=viewGroup?.key===COMMON_SCENE_BRANCH?"各館通用":viewGroup?.location||sceneLocation(viewRecord.location);
     const image=$("sceneViewerImage"),empty=$("sceneViewerEmpty");image.parentElement.hidden=!p;empty.hidden=!!p;
     $("sceneViewerCount").parentElement.hidden=true;
     $("sceneDownload").hidden=!p;
     const controls=$("sceneViewerControls");if(controls)controls.hidden=!p&&!canEdit();
     if(!p){
-      image.removeAttribute("src");$("sceneViewerCaption").hidden=true;$("sceneDownload").removeAttribute("href");return;
+      image.removeAttribute("src");$("sceneViewerCaption").hidden=true;return;
     }
     image.src=p.url;image.alt=viewRecord.name+" "+(index+1);
-    const description=String(p.caption||"").trim(),caption=$("sceneViewerCaption");
+    const caption=$("sceneViewerCaption");
     caption.textContent=description;caption.hidden=!description;
     $("sceneViewerCount").textContent=(index+1)+" / "+photos.length;
     selectSceneThumbnail($("sceneThumbnails"),index);
-    $("sceneDownload").href=p.downloadUrl;$("scenePrev").hidden=$("sceneNext").hidden=photos.length<2;
+    $("sceneDownload").disabled=!p.downloadUrl;$("scenePrev").hidden=$("sceneNext").hidden=photos.length<2;
   }
   function openViewer(record,initialIndex=0,branchKey=null){
     const render=saved=>{

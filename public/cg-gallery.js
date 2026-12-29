@@ -2,7 +2,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261230-cg-square-serif-captions";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {coverGeometry,zoomValue} from "./format.js";
-import {createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
+import {createWheelPager,fitPhotoStage,downloadPhoto} from "./photo-viewer.js?v=20261230-cg-flow";
 
 const $=id=>document.getElementById(id);
 const el=(tag,cls="",text)=>{const node=document.createElement(tag);node.className=cls;if(text!==undefined)node.textContent=text;return node;};
@@ -46,6 +46,15 @@ export function shouldPageCGPhoto(event,viewer){
   const body=viewer.querySelector?.(".dialog-body")||viewer;
   return body.scrollHeight<=body.clientHeight+2;
 }
+// Only an explicit cover click moves the page. A filter, save or re-render must
+// not pull readers away from the photo or category they were looking at.
+export function revealCGWork(panel,win=window){
+  const header=panel.ownerDocument.querySelector("#archiveShell .topbar");
+  const offset=(header?.getBoundingClientRect().bottom||0)+Math.max(12,Math.min(36,win.innerHeight*.04));
+  const distance=panel.getBoundingClientRect().top-offset;
+  if(distance>1)win.scrollBy({top:distance,behavior:win.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+}
+
 async function readCGPhoto(file,compressPhoto){
   if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("僅支援 JPG、PNG、WebP。");
   if(file.size>30_000_000)throw Error("原圖請小於 30 MB。");
@@ -58,6 +67,8 @@ async function readCGPhoto(file,compressPhoto){
 export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel}){
   const root=$("cgPanel"),editor=$("cgEditor"),viewer=$("cgViewer"),form=$("cgForm"),input=$("cgInput"),preview=$("cgPreview"),save=$("cgSave"),remove=$("cgDelete");
   const workEditor=$("cgWorkEditor"),workForm=$("cgWorkForm"),workInput=$("cgWorkInput"),workPreview=$("cgWorkPreview"),workSave=$("cgWorkSave"),workRemove=$("cgWorkRemove");
+  fitPhotoStage($("cgViewerImage"));
+  $("cgDownload").addEventListener("click",()=>downloadPhoto(entries.find(entry=>entry.id===viewId)?.downloadUrl));
   const symbolPickers=attachCGSymbolPickers(form);
   const frameEditor=$("cgFrameEditor"),framePreview=$("cgFramePreview"),frameTitle=$("cgFrameTitle");
   const frameControls=[["cgFrameX","frameX"],["cgFrameY","frameY"],["cgFrameZoom","frameZoom"]];
@@ -71,7 +82,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   const loadState=el("div","cg-grid"),expanded=el("section","cg-work-expanded"),globalResults=el("section","cg-global-results"),detailCount=el("p","record-meta");
   expanded.id="cgExpandedWork";expanded.hidden=true;home.append(mainWorks,secondaryWorks);
   globalResults.hidden=true;globalResults.append(grid);
-  let homeSignature="",tiles=new Map();
+  let homeSignature="",tiles=new Map(),workAnimation=null;
   field.append(search);row.append(field,button("清除","button button-outline",()=>{search.value="";renderCards();search.focus();}));searchBox.append(row);searchBox.hidden=true;
   const toggle=button("","button search-toggle",()=>{searchBox.hidden=!searchBox.hidden;toggle.setAttribute("aria-expanded",String(!searchBox.hidden));if(!searchBox.hidden)search.focus();else{search.value="";renderCards();}});
   toggle.setAttribute("aria-label","搜尋CG");toggle.setAttribute("aria-expanded","false");toggle.append(el("span","magnifier"));headingLine.append(el("h2","","CG大賞"),toggle,searchBox);heading.append(headingLine,count);header.append(heading);
@@ -79,11 +90,31 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   const filtered=()=>filterCGEntries(entries,{work:selectedWork,category:selectedCategory,query:search.value,works});
   const showMessage=(text="",isError=false)=>{$("cgStatus").textContent=text;$("cgStatus").classList.toggle("error",isError);};
   function clearSearch(){search.value="";searchBox.hidden=true;toggle.setAttribute("aria-expanded","false");}
+  function cancelWorkAnimation(){
+    workAnimation?.cancel();workAnimation=null;expanded.inert=false;
+  }
   function showWork(id){
     if(order)return;
-    selectedWork=selectedWork===id?null:id;selectedCategory="all";clearSearch();render();
+    cancelWorkAnimation();
+    selectedWork=selectedWork===id?null:id;selectedCategory="all";clearSearch();
+    const animate=!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&expanded.animate;
+    if(selectedWork===null&&animate&&!expanded.hidden){
+      // Keep the old content in place during the fade. A new click cancels this
+      // animation before the old close handler can affect the new work.
+      renderHome();expanded.inert=true;
+      const closing=expanded.animate([{opacity:1},{opacity:0}],{duration:160,easing:"ease-in",fill:"forwards"});
+      workAnimation=closing;
+      closing.onfinish=()=>{
+        if(workAnimation!==closing)return;
+        cancelWorkAnimation();render();
+      };
+      return;
+    }
+    render();
+    if(selectedWork===null||expanded.hidden)return;
+    if(animate)workAnimation=expanded.animate([{opacity:0},{opacity:1}],{duration:320,easing:"ease-out"});
+    revealCGWork(expanded);
   }
-  function showWorks(){selectedWork=null;selectedCategory="all";clearSearch();render();}
   function card(entry,reorder=false){
     const card=button("","cg-card",reorder?null:()=>openViewer(entry.id));
     const visual=el("span","cg-card-photo");
@@ -139,6 +170,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   }
   function render(){
     if(root.hidden)return;
+    if(expanded.inert)cancelWorkAnimation();
     if(!canEdit()&&order)order=null;
     if(!root.contains(header))root.replaceChildren(header,loadState,home,globalResults);
     count.textContent="共 "+entries.length+" 張CG";toggle.disabled=!!order;
@@ -183,11 +215,11 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     },closeOrder,{kind:"cg",renderItem:e=>card(e,true),viewLabel:workTitle(selectedWork,works)+" · "+(selectedCategory==="all"?"全部":categoryTitle(selectedCategory))});
     render();
   }
-  function resetPage(){order=null;selectedWork=null;selectedCategory="all";clearSearch();}
+  function resetPage(){cancelWorkAnimation();order=null;selectedWork=null;selectedCategory="all";clearSearch();}
   function cancelAction(){
     if(order){closeOrder();return true;}
     if(!searchBox.hidden||search.value){clearSearch();render();return true;}
-    if(selectedWork!==null){showWorks();return true;}
+    if(selectedWork!==null){showWork(selectedWork);return true;}
     return false;
   }
   function renderViewer(){
@@ -195,7 +227,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     if(!entry){if(viewer.open)viewer.close();return;}
     renderCGSymbolText($("cgViewerTitle"),entry.title||"");$("cgViewerTitleSlot").hidden=!entry.title;$("cgViewerImage").src=entry.url;$("cgViewerImage").alt=entry.title||"CG照片";
     $("cgViewerDescription").scrollTop=0;renderCGSymbolText($("cgViewerDescription"),entry.description||"");$("cgViewerDescription").hidden=!entry.description;
-    $("cgDownload").href=entry.downloadUrl;$("cgViewerEdit").hidden=!canEdit();
+    $("cgDownload").disabled=!entry.downloadUrl;$("cgViewerEdit").hidden=!canEdit();
     const i=viewList.indexOf(viewId);$("cgViewerCount").textContent=i>=0?(i+1)+" / "+viewList.length:"";
     $("cgPrev").disabled=$("cgNext").disabled=viewList.length<2;
   }

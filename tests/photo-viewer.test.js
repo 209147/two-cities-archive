@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {wrapPhotoIndex,createWheelPager} from "../public/photo-viewer.js";
+import {wrapPhotoIndex,createWheelPager,fitPhotoStage,downloadPhoto} from "../public/photo-viewer.js";
 
 test("photo navigation wraps in both directions",()=>{
   assert.equal(wrapPhotoIndex(0,-1,3),2);
@@ -51,4 +51,53 @@ test("photo viewer reserves fixed left and right navigation columns and a viewpo
   assert.match(css,/\.lightbox-body\{[^}]*height:82dvh;flex:0 1 auto;min-height:0/);
   assert.match(css,/\.lightbox-thumbnails\{flex-shrink:0/);
   assert.doesNotMatch(css,/94dvh - (?:158|145)px/);
+});
+
+test("photo stages track each image's intrinsic aspect ratio, including cached images and error recovery",()=>{
+  const listeners={},values=new Map();
+  const style={setProperty:(key,value)=>values.set(key,value),removeProperty:key=>values.delete(key)};
+  const img={parentElement:{style},complete:true,naturalWidth:1600,naturalHeight:1067,addEventListener:(type,fn)=>listeners[type]=fn};
+  fitPhotoStage(img);
+  assert.equal(Number(values.get("--photo-height-ratio")),1067/1600);
+  img.naturalWidth=1086;img.naturalHeight=1448;listeners.load();
+  assert.equal(Number(values.get("--photo-height-ratio")),1448/1086);
+  img.naturalWidth=2000;img.naturalHeight=600;listeners.load();
+  assert.equal(Number(values.get("--photo-height-ratio")),.3);
+  listeners.error();assert.equal(values.size,0);
+  img.naturalWidth=0;listeners.load();assert.equal(values.size,0);
+  listeners.load();assert.equal(values.size,0);
+});
+
+test("photo downloads use only a transient link after a button activation and preserve the server URL",async()=>{
+  const links=[];
+  const doc={createElement:tag=>{assert.equal(tag,"a");return {click(){links.push([this.href,this.download]);}};}};
+  downloadPhoto(null,doc);assert.equal(links.length,0);
+  const urls=["/api/cg/a/image/download?v=123","/api/scene-photos/b/download"];
+  for(const url of urls)downloadPhoto(url,doc);
+  assert.deepEqual(links,urls.map(url=>[url,""]));
+  const {readFileSync}=await import("node:fs");
+  const read=name=>readFileSync(new URL("../public/"+name,import.meta.url),"utf8");
+  const html=read("index.html");
+  for(const id of ["cgDownload","sceneDownload"]){
+    assert.ok(html.includes('<button type="button" id="'+id+'" class="button button-gold">下載照片</button>'));
+    assert.ok(!html.includes('<a id="'+id+'"'));
+  }
+  const cg=read("cg-gallery.js");
+  assert.ok(cg.includes('downloadPhoto(entries.find(entry=>entry.id===viewId)?.downloadUrl)'));
+  assert.ok(!cg.includes('$("cgDownload").href'));
+});
+
+test("CG and scene descriptions share a small gap and image rail widths adapt to the arrow spacing",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.ok(css.includes("--caption-gap:clamp(6px,1dvh,10px)"));
+  assert.ok(css.includes("--viewer-rails:calc(60px + 2 * var(--viewer-gap))"));
+  for(const selector of [".scene-viewer-image",".cg-viewer-image"]){
+    const rule=css.split(selector+"{")[1].split("}")[0];
+    assert.ok(rule.includes("calc((100cqw - var(--viewer-rails)) * var(--photo-height-ratio,"));
+    assert.ok(rule.includes("gap:var(--viewer-gap)"));
+  }
+  for(const selector of [".scene-viewer-caption-slot",".cg-viewer-description"]){
+    assert.ok(css.split(selector+"{")[1].split("}")[0].includes("margin:var(--caption-gap) 0 0"));
+  }
 });
