@@ -37,7 +37,16 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
   const activeKey=()=>selected===0?MAIN_SCENE_BRANCH:includeCommon&&selected===rows.length+1?COMMON_SCENE_BRANCH:rows[selected-1]?.row.dataset.branchKey||MAIN_SCENE_BRANCH;
   function sync(){
     const hasBranches=rows.length>0,showTabs=hasBranches||includeCommon,showMain=hasBranches||photoTabs||includeCommon;
-    section.hidden=inherited&&!showMain;tabs.hidden=!showTabs;list.hidden=!showMain;heading.hidden=inherited;
+    // Industry records without branches use ordinary, unboxed fields above the add button.
+    const plainMain=photoTabs&&!includeCommon&&!hasBranches;
+    section.hidden=inherited&&!showMain;tabs.hidden=!showTabs;list.hidden=!showMain||plainMain;heading.hidden=inherited;
+    if(plainMain){
+      if(main.parentNode!==container)container.prepend(main);
+      main.className="form-grid";main.style.marginTop="15px";
+    }else{
+      if(main.parentNode!==list)list.prepend(main);
+      main.className="industry-branch-row industry-main-row";main.style.marginTop="";
+    }
     const options=sceneBranchOptions({name:form.elements.name?.value,location:mainLocationField?.value,mainName:mainInput.value,branches:read()},true);
     mainTab.textContent=photoTabs?options[0].name:mainInput.value.trim()?options[0].name:"本館";mainTab.title=mainTab.textContent;
     if(locationWrap){
