@@ -39,3 +39,36 @@ export function mountEditorTextTabs(form,definitions){
   select(0);
   return {reset:()=>select(0)};
 }
+
+// The read view uses the same definitions as editing, but never creates empty tabs.
+export function mountDisplayTextTabs(container,definitions,record,renderValue){
+  const entries=(definitions||[]).map(([name,label])=>({name,label,value:record?.[name]})).filter(entry=>String(entry.value??"").trim().length>0);
+  if(!entries.length)return null;
+  const doc=container.ownerDocument,section=doc.createElement("section");
+  section.className="section-block";
+  if(entries.length===1){
+    const title=doc.createElement("h3");title.textContent=entries[0].label;
+    section.append(title,renderValue(entries[0].value));container.append(section);return section;
+  }
+  section.className+=" archive-display-text-tabs";
+  const id="archive-display-text-"+(++sequence),tabs=doc.createElement("div"),buttons=[],panels=[];
+  tabs.className="editor-text-tablist archive-display-tablist";tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","檔案內容分頁");
+  section.append(tabs);let selected=0;
+  function select(index){
+    selected=(index+entries.length)%entries.length;
+    buttons.forEach((button,i)=>{const active=i===selected;button.setAttribute("aria-selected",String(active));button.tabIndex=active?0:-1;panels[i].hidden=!active;});
+  }
+  entries.forEach(({name,label,value},i)=>{
+    const button=doc.createElement("button"),panel=doc.createElement("div");
+    button.type="button";button.textContent=label;button.id=id+"-tab-"+name;button.setAttribute("role","tab");button.setAttribute("aria-controls",id+"-panel-"+name);
+    panel.id=id+"-panel-"+name;panel.className="archive-display-text-panel";panel.setAttribute("role","tabpanel");panel.setAttribute("aria-labelledby",button.id);
+    panel.append(renderValue(value));tabs.append(button);section.append(panel);buttons.push(button);panels.push(panel);
+    button.addEventListener("click",()=>select(i));
+    button.addEventListener("keydown",e=>{
+      const next=e.key==="ArrowRight"?selected+1:e.key==="ArrowLeft"?selected-1:e.key==="Home"?0:e.key==="End"?entries.length-1:null;
+      if(next===null||e.isComposing)return;
+      e.preventDefault();e.stopPropagation();select(next);buttons[selected].focus({preventScroll:true});buttons[selected].scrollIntoView?.({block:"nearest",inline:"nearest"});
+    });
+  });
+  select(0);container.append(section);return section;
+}

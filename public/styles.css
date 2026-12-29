@@ -1016,3 +1016,11 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 
 /* Recognized archive mentions keep their existing gold link appearance while remaining editable. */
 .markdown-editor-mention{color:var(--mention);text-decoration:underline;text-decoration-color:var(--mention-underline);text-underline-offset:3px}
+
+/* Read-only profile content follows the same tab treatment as its editor. */
+.archive-display-text-tabs{min-width:0}
+.archive-display-tablist{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+.archive-display-tablist button{flex:1 0 0;min-width:78px;white-space:nowrap;overflow-wrap:normal}
+.archive-display-text-panel{margin-top:14px;min-width:0}
+.archive-display-text-panel[hidden]{display:none!important}
+@media(max-width:580px){.archive-display-tablist button{min-width:72px;padding-inline:5px}.archive-display-text-panel{margin-top:12px}}

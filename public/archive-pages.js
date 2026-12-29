@@ -1,5 +1,5 @@
 import {sceneDisplayGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH,inferScenePhotoBranch} from "./scene-branches.js?v=20261229-scene-no-empty-tabs";
-import {mountEditorTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261228-editor-text-tabs";
+import {mountEditorTextTabs,mountDisplayTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261229-display-tabs";
 import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-scene-no-empty-tabs";
@@ -951,8 +951,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         memberHeading.append(reorder);
       }
       appendEditActions();
-      section(root,"勢力介紹",record.intro);section(root,"勢力經歷",record.history);
-      section(root,"勢力架構",record.structure);section(root,"勢力據點",record.outposts);
+      mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.factions,record,richText);
     }else if(kind==="industries"){
       meta(root,[["所屬集團／勢力",record.owner,value=>industryOwnerValue(value,record)],["所在地",record.location],...(record.mainName&&industryBranches(record).length?[["本館名稱",record.mainName]]:[])]);
       const branches=industryBranches(record);
@@ -978,9 +977,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       related.append(richText(relatedText));
       }
       appendEditActions();
-      section(root,"事件背景",record.background);
-      section(root,"詳細內容",record.details);
-      section(root,"其他相關",record.otherRelated);
+      mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.events,record,richText);
     }
 
   }

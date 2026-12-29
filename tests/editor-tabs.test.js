@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mountEditorTextTabs,CHARACTER_TEXT_TABS,ARCHIVE_TEXT_TABS} from "../public/editor-tabs.js";
+import {mountEditorTextTabs,mountDisplayTextTabs,CHARACTER_TEXT_TABS,ARCHIVE_TEXT_TABS} from "../public/editor-tabs.js";
 
 class Element {
   constructor(tagName,doc){this.tagName=tagName;this.ownerDocument=doc;this.childNodes=[];this.attrs={};this.listeners={};this.hidden=false;this.rows=3;this.nodeType=1;}
@@ -50,3 +50,19 @@ test("all shared tabbed text editors use the enlarged height",async()=>{
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.match(css,/\.editor-text-panel textarea\{[^}]*height:400px;min-height:150px/);
 });
+
+for(const [kind,definitions] of Object.entries({characters:CHARACTER_TEXT_TABS,...ARCHIVE_TEXT_TABS})){
+  test(kind+" read tabs hide empty sections and leave basic data intact",()=>{
+    const root=fixture([]),doc=root.ownerDocument,basics=root.childNodes[0],rich=value=>{const node=doc.createElement("div");node.textContent=value;return node;};
+    assert.equal(mountDisplayTextTabs(root,definitions,{},rich),null);
+    const [one,two,three]=definitions;
+    let section=mountDisplayTextTabs(root,definitions,{[one[0]]:"  ",[two[0]]:"原本的 Markdown"},rich);
+    assert.equal(section.childNodes[0].tagName,"h3");assert.equal(section.childNodes[0].textContent,two[1]);assert.equal(section.childNodes[1].textContent,"原本的 Markdown");section.remove();
+    section=mountDisplayTextTabs(root,definitions,{[one[0]]:"", [two[0]]:"## 第一段",[three[0]]:"#人物"},rich);
+    const buttons=section.childNodes[0].childNodes,panels=section.childNodes.slice(1);
+    assert.deepEqual(buttons.map(b=>b.textContent),[two[1],three[1]]);assert.equal(root.childNodes[0],basics);
+    assert.equal(panels[0].hidden,false);assert.equal(panels[1].hidden,true);assert.equal(panels[0].childNodes[0].textContent,"## 第一段");
+    buttons[1].listeners.click();assert.equal(panels[0].hidden,true);assert.equal(panels[1].childNodes[0].textContent,"#人物");
+    buttons[1].listeners.keydown({key:"Home",preventDefault(){},stopPropagation(){}});assert.equal(panels[0].hidden,false);assert.equal(doc.activeElement,buttons[0]);
+  });
+}
