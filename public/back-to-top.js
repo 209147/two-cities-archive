@@ -11,7 +11,8 @@ export function initScrollButtons(up,down,win=window,doc=document){
   const update=()=>{
     const {up:showUp,down:showDown}=scrollButtonVisibility(win.scrollY,page().scrollHeight,win.innerHeight);
     for(const [button,visible] of [[up,showUp],[down,showDown]]){
-      button.hidden=!visible;
+      if(!visible&&doc.activeElement===button)button.blur();
+      button.classList.toggle("is-visible",visible);
       button.setAttribute("aria-hidden",String(!visible));
       button.tabIndex=visible?0:-1;
     }
