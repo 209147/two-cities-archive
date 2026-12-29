@@ -46,3 +46,12 @@ test("CG cover editors remain separate buttons inside the unified tile and hover
  assert.match(css,/\.cg-work-label \.cg-work-count\{margin-left:0/);
  assert.match(css,/\.cg-work-tile:has\(\.cg-work-card:not\(:disabled\)\):hover[^}]*transform:translateY\(-3px\)/);
 });
+
+test("CG work picker requires one of the three works and does not offer an unclassified choice",()=>{
+ const source=readFileSync(new URL("../public/cg-gallery.js",import.meta.url),"utf8");
+ const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ assert.match(html,/<select name="workId" aria-label="所屬作品" required>/);
+ assert.match(source,/populateSelect\(form\.elements\.workId,\[\["","選擇作品"\],\.\.\.works\.map/);
+ assert.match(source,/placeholder\.disabled=true;placeholder\.hidden=true/);
+ assert.match(source,/if\(!normalizeWorkId\(form\.elements\.workId\.value,works\)\)/);
+});

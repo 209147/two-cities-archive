@@ -176,7 +176,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   $("cgViewerEdit").addEventListener("click",()=>openEditor(entries.find(e=>e.id===viewId)));
   function populateSelect(select,choices){select.replaceChildren();for(const [id,label] of choices){const option=el("option","",label);option.value=id;select.append(option);}}
   const values=()=>({title:form.elements.title.value,description:form.elements.description.value,workId:form.elements.workId.value,category:form.elements.category.value});
-  const write=v=>{form.elements.title.value=v.title||"";form.elements.description.value=v.description||"";form.elements.workId.value=v.workId||"";form.elements.category.value=v.category||"";};
+  const write=v=>{form.elements.title.value=v.title||"";form.elements.description.value=v.description||"";form.elements.workId.value=normalizeWorkId(v.workId,works);form.elements.category.value=v.category||"";};
   function updatePreview(){
     const source=image?"data:"+image.mime+";base64,"+image.data:editing?.url;
     preview.hidden=!source;if(source)preview.src=source;else preview.removeAttribute("src");
@@ -186,7 +186,9 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   function openEditor(entry=null){
     if(!canEdit()||busy||editor.open)return;
     draft?.close();editing=entry;image=null;
-    populateSelect(form.elements.workId,[...works.map(w=>[w.id,w.title]),["","未分類"]]);populateSelect(form.elements.category,CG_CATEGORIES);
+    populateSelect(form.elements.workId,[["","選擇作品"],...works.map(w=>[w.id,w.title])]);
+    const placeholder=form.elements.workId.options[0];placeholder.disabled=true;placeholder.hidden=true;
+    populateSelect(form.elements.category,CG_CATEGORIES);
     write(entry||{workId:selectedWork||"",category:selectedCategory==="all"?"":selectedCategory});baseline=JSON.stringify(values());input.value="";
     $("cgEditorTitle").textContent=entry?"編輯CG":"新增CG";remove.hidden=!entry;showMessage();updatePreview();
     draft=bindTextDraft({form,key:draftKey("cg",entry?.id||null),read:values,write});openEditorAtTop(editor);
@@ -201,6 +203,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   });
   form.addEventListener("submit",async e=>{
     e.preventDefault();if(busy||!canEdit())return;
+    if(!normalizeWorkId(form.elements.workId.value,works)){showMessage("請選擇所屬作品。",true);return;}
     if(!editing&&!image){showMessage("請選擇CG照片。",true);return;}
     setBusy(true);showMessage("正在儲存CG…");const data={...values(),...(editing?{id:editing.id}:{}),...(image?{image}:{})};
     try{
