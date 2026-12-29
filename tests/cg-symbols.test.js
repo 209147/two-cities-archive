@@ -1,0 +1,69 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {CG_SYMBOL_GROUPS,cgTextParts,cgSymbolInsertion,renderCGSymbolText,attachCGSymbolPickers} from "../public/cg-symbols.js";
+
+test("every offered cute symbol is preserved verbatim, including multi-character decorations and emoji",()=>{
+  for(const group of CG_SYMBOL_GROUPS)for(const symbol of group.symbols){
+    assert.deepEqual(cgTextParts("前"+symbol+"後"),[{text:"前",symbol:false},{text:symbol,symbol:true},{text:"後",symbol:false}],symbol);
+  }
+  const value="性感小野貓♡\n\n雪夜 ✧ 👩‍❤️‍👨 <b>原文字</b>";
+  assert.equal(cgTextParts(value).map(p=>p.text).join(""),value);
+  assert.ok(cgTextParts(value).some(p=>p.symbol&&p.text==="👩‍❤️‍👨"));
+  assert.deepEqual(cgTextParts("未裝飾的CG"),[{text:"未裝飾的CG",symbol:false}]);
+});
+test("insertion respects the caret, selected text and maxlength without truncating Unicode",()=>{
+  assert.deepEqual(cgSymbolInsertion("小野貓",2,2,"♡",120),{value:"小野♡貓",caret:3,start:2,end:2});
+  assert.deepEqual(cgSymbolInsertion("聖誕快樂",0,2,"✧",120),{value:"✧快樂",caret:1,start:0,end:2});
+  assert.equal(cgSymbolInsertion("123",3,3,"♡",3),null);
+  assert.equal(cgSymbolInsertion("123",1,3,"♡",3).value,"1♡");
+  assert.equal(cgSymbolInsertion("A",1,1,"👩‍❤️‍👨",2),null);
+});
+class FakeNode extends EventTarget{
+  constructor(doc,tag=""){super();this.ownerDocument=doc;this.tagName=tag;this.children=[];this.attrs={};this.hidden=false;this.textContent="";this.disabled=false;}
+  append(...items){this.children.push(...items);}
+  replaceChildren(...items){this.children=items;}
+  setAttribute(k,v){this.attrs[k]=v;}
+  contains(target){return this===target||this.children.some(child=>child.contains?.(target));}
+  focus(){this.focused=true;}
+  click(){this.dispatchEvent(new Event("click",{bubbles:true}));}
+}
+function mockDoc(){const doc={defaultView:{Event},createElement:tag=>new FakeNode(doc,tag),createTextNode:text=>({textContent:text})};return doc;}
+test("rendering uses text nodes, and only special symbols gain the cute visual span",()=>{
+  const doc=mockDoc(),target=doc.createElement("span");
+  renderCGSymbolText(target,"<script>不執行</script>♡");
+  assert.equal(target.children[0].textContent,"<script>不執行</script>");
+  assert.equal(target.children[1].className,"cg-text-symbol");
+  assert.equal(target.children[1].textContent,"♡");
+});
+test("both editor pickers insert safely, notify normal input listeners, toggle and disable independently",()=>{
+  const doc=mockDoc(),form=doc.createElement("form");
+  function createField(tag){
+    const wrapper=doc.createElement("div"),field=doc.createElement(tag),toggle=doc.createElement("button"),panel=doc.createElement("div");
+    Object.assign(field,{value:"小野貓",selectionStart:2,selectionEnd:2,maxLength:120,
+      setRangeText(symbol,start,end){this.value=this.value.slice(0,start)+symbol+this.value.slice(end);},
+      setSelectionRange(start,end){this.selectionStart=start;this.selectionEnd=end;}});
+    panel.hidden=true;wrapper.append(field,toggle,panel);
+    wrapper.querySelector=selector=>selector==="input,textarea"?field:selector===".cg-symbol-toggle"?toggle:panel;
+    return {wrapper,field,toggle,panel};
+  }
+  const a=createField("input"),b=createField("textarea");
+  form.querySelectorAll=()=>[a.wrapper,b.wrapper];
+  const picker=attachCGSymbolPickers(form);let count=0;
+  a.field.addEventListener("input",()=>count++);
+  a.toggle.click();assert.equal(a.panel.hidden,false);assert.equal(a.toggle.attrs["aria-expanded"],"true");
+  const heart=a.panel.children[0].children[1].children[0];heart.click();
+  assert.equal(a.field.value,"小野♡貓");assert.equal(a.field.selectionStart,3);assert.equal(count,1);assert.equal(b.field.value,"小野貓");
+  a.field.maxLength=a.field.value.length;heart.click();assert.equal(a.field.value,"小野♡貓");assert.equal(count,1);assert.equal(a.panel.children.at(-1).textContent,"已達文字長度上限");
+  b.toggle.click();assert.equal(a.panel.hidden,true);assert.equal(b.panel.hidden,false);
+  picker.setDisabled(true);assert.equal(b.panel.hidden,true);assert.equal(a.toggle.disabled,true);assert.equal(b.toggle.disabled,true);
+  picker.setDisabled(false);assert.equal(a.toggle.disabled,false);
+});
+test("CG title and description expose accessible symbol buttons and decorate the card and viewer",()=>{
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  const source=readFileSync(new URL("../public/cg-gallery.js",import.meta.url),"utf8");
+  for(const id of ["cgTitleSymbols","cgDescriptionSymbols"]){assert.match(html,new RegExp('aria-controls="'+id+'"'));assert.match(html,new RegExp('id="'+id+'"[^>]*hidden'));}
+  assert.match(source,/renderCGSymbolText\(title,entry.title\)/);
+  assert.match(source,/renderCGSymbolText\(\$\("cgViewerTitle"\)/);
+  assert.match(source,/renderCGSymbolText\(\$\("cgViewerDescription"\)/);
+});

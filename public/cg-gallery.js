@@ -1,4 +1,5 @@
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
+import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261230-cg-symbols";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 
 const $=id=>document.getElementById(id);
@@ -32,6 +33,7 @@ async function readCGPhoto(file,compressPhoto){
 export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel}){
   const root=$("cgPanel"),editor=$("cgEditor"),viewer=$("cgViewer"),form=$("cgForm"),input=$("cgInput"),preview=$("cgPreview"),save=$("cgSave"),remove=$("cgDelete");
   const workEditor=$("cgWorkEditor"),workForm=$("cgWorkForm"),workInput=$("cgWorkInput"),workPreview=$("cgWorkPreview"),workSave=$("cgWorkSave"),workRemove=$("cgWorkRemove");
+  const symbolPickers=attachCGSymbolPickers(form);
   let entries=[],works=DEFAULT_WORKS,loaded=false,pending=null,error="",order=null,editing=null,image=null,busy=false,draft=null,baseline="",viewId=null,viewList=[];
   let selectedWork=null,selectedCategory="all",editingWork=null,workImage=null,workBusy=false;
   const search=el("input");search.type="search";search.placeholder="搜尋CG名稱或圖片說明";search.setAttribute("aria-label",search.placeholder);
@@ -57,7 +59,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   function card(entry,reorder=false){
     const card=button("","cg-card",reorder?null:()=>openViewer(entry.id));
     const img=el("img");img.src=entry.url;img.alt=entry.title||"CG";img.loading="lazy";img.draggable=false;card.append(img);
-    if(entry.title)card.append(el("span","cg-card-title",entry.title));
+    if(entry.title){const title=el("span","cg-card-title");renderCGSymbolText(title,entry.title);card.append(title);}
     if(selectedWork===null&&!reorder)card.append(el("span","cg-card-meta",workTitle(entry.workId,works)+" · "+categoryTitle(entry.category)));
     card.setAttribute("aria-label","查看 "+(entry.title||"CG"));return card;
   }
@@ -161,8 +163,8 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   function renderViewer(){
     const entry=entries.find(e=>e.id===viewId);
     if(!entry){if(viewer.open)viewer.close();return;}
-    $("cgViewerTitle").textContent=entry.title||"";$("cgViewerTitleSlot").hidden=!entry.title;$("cgViewerImage").src=entry.url;$("cgViewerImage").alt=entry.title||"CG照片";
-    $("cgViewerDescription").textContent=entry.description||"";$("cgViewerDescription").hidden=!entry.description;
+    renderCGSymbolText($("cgViewerTitle"),entry.title||"");$("cgViewerTitleSlot").hidden=!entry.title;$("cgViewerImage").src=entry.url;$("cgViewerImage").alt=entry.title||"CG照片";
+    renderCGSymbolText($("cgViewerDescription"),entry.description||"");$("cgViewerDescription").hidden=!entry.description;
     $("cgDownload").href=entry.downloadUrl;$("cgViewerEdit").hidden=!canEdit();
     const i=viewList.indexOf(viewId);$("cgViewerCount").textContent=i>=0?(i+1)+" / "+viewList.length:"";
     $("cgPrev").disabled=$("cgNext").disabled=viewList.length<2;
@@ -182,10 +184,10 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     preview.hidden=!source;if(source)preview.src=source;else preview.removeAttribute("src");
     $("cgUploadLabel").textContent=source?"更換照片":"選擇照片";
   }
-  function setBusy(value){busy=value;save.disabled=value;remove.disabled=value;input.disabled=value;for(const key of ["title","description","workId","category"])form.elements[key].disabled=value;}
+  function setBusy(value){busy=value;symbolPickers.setDisabled(value);save.disabled=value;remove.disabled=value;input.disabled=value;for(const key of ["title","description","workId","category"])form.elements[key].disabled=value;}
   function openEditor(entry=null){
     if(!canEdit()||busy||editor.open)return;
-    draft?.close();editing=entry;image=null;
+    symbolPickers.close();draft?.close();editing=entry;image=null;
     populateSelect(form.elements.workId,[["","選擇作品"],...works.map(w=>[w.id,w.title])]);
     const placeholder=form.elements.workId.options[0];placeholder.disabled=true;placeholder.hidden=true;
     populateSelect(form.elements.category,CG_CATEGORIES);
@@ -194,7 +196,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     draft=bindTextDraft({form,key:draftKey("cg",entry?.id||null),read:values,write});openEditorAtTop(editor);
   }
   function mayClose(){return !busy&&(!image&&JSON.stringify(values())===baseline||confirm("尚有未正式儲存的CG修改，確定離開？文字草稿會保留。"));}
-  editor.addEventListener("close",()=>{if(!editor.open){draft?.close();draft=null;editing=null;image=null;input.value="";updatePreview();}});
+  editor.addEventListener("close",()=>{if(!editor.open){symbolPickers.close();draft?.close();draft=null;editing=null;image=null;input.value="";updatePreview();}});
   input.addEventListener("change",async()=>{
     const file=input.files?.[0];input.value="";if(!file||busy||!canEdit())return;
     setBusy(true);showMessage("正在處理照片…");

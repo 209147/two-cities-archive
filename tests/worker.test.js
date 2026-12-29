@@ -999,3 +999,14 @@ test("CG work categories preserve old entries, allow reassignment and persist co
   assert.equal(env.DB.db.prepare("SELECT COUNT(*) n FROM cg_classifications WHERE entry_id=?").get(legacyId).n,0);
   assert.equal((await read()).entries[0].id,second);
 });
+
+test("CG title and description preserve cute Unicode symbols through saving and reading",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const title="性感小野貓♡",description="ʚ♡ɞ\nฅ^•ﻌ•^ฅ ✧˖°";
+  const result=await call(env,"/api/cg","POST",{title,description,workId:"muse",category:"character",image:photo},cookie);
+  assert.equal(result.status,201);
+  const id=(await result.json()).id;
+  const read=(await (await call(env,"/api/cg")).json()).entries.find(e=>e.id===id);
+  assert.equal(read.title,title);assert.equal(read.description,description);
+  assert.equal((await call(env,"/api/cg/"+id+"/image")).status,200);
+});
