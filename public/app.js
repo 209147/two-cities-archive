@@ -1,6 +1,6 @@
 import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-mention-style";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
-import {mountEditorTextTabs,mountDisplayTextTabs,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20261229-display-tabs";
+import {mountEditorTextTabs,mountDisplayTextTabs,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20261229-faction-layout-sticky-tabs";
 import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
 import {attachSuggestedInput} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {initMusicPlayer} from "./music-player.js?v=20261228-play-ripple";
@@ -15,7 +15,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261227-modal-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261229-display-tabs";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261229-faction-layout-sticky-tabs";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} from "./mentions.js?v=20261227-cross-archive";

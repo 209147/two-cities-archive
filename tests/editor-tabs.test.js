@@ -66,3 +66,15 @@ for(const [kind,definitions] of Object.entries({characters:CHARACTER_TEXT_TABS,.
     buttons[1].listeners.keydown({key:"Home",preventDefault(){},stopPropagation(){}});assert.equal(panels[0].hidden,false);assert.equal(doc.activeElement,buttons[0]);
   });
 }
+
+test("switching a pinned read tab returns to the beginning of its new content",()=>{
+  const root=fixture([]),doc=root.ownerDocument,dialog=doc.createElement("dialog"),header=doc.createElement("header");
+  dialog.style={setProperty(key,value){dialog.offset=[key,value];}};dialog.querySelector=()=>header;header.getBoundingClientRect=()=>({height:57,bottom:57});
+  dialog.append(root);
+  const section=mountDisplayTextTabs(root,CHARACTER_TEXT_TABS,{appearance:"長內容",personality:"另一頁"},value=>{const el=doc.createElement("div");el.textContent=value;return el;});
+  assert.deepEqual(dialog.offset,["--archive-sticky-header","57px"]);
+  let top=100,scrolls=0;section.getBoundingClientRect=()=>({top});section.scrollIntoView=()=>scrolls++;
+  const [first,second]=section.childNodes[0].childNodes;
+  second.listeners.click();assert.equal(scrolls,0);
+  top=-300;first.listeners.click();assert.equal(scrolls,1);assert.equal(section.childNodes[1].hidden,false);
+});

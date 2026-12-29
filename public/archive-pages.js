@@ -1,5 +1,5 @@
 import {sceneDisplayGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH,inferScenePhotoBranch} from "./scene-branches.js?v=20261229-scene-no-empty-tabs";
-import {mountEditorTextTabs,mountDisplayTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261229-display-tabs";
+import {mountEditorTextTabs,mountDisplayTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261229-faction-layout-sticky-tabs";
 import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-scene-no-empty-tabs";
@@ -17,7 +17,7 @@ const PAGE_NAMES={characters:"人物圖鑑",factions:"勢力圖鑑",industries:"
 const ITEM_NAMES={factions:"勢力",industries:"產業",scenes:"場景",events:"事件"};
 const FACTION_FIELDS=[
   ["name","勢力名稱",120,"text",true],["type","勢力類型",120,"text"],
-  ["established","成立時間",160,"text"],["base","活動範圍",240,"text"],["leader","現任首領",240,"textarea"],
+  ["leader","現任首領",240,"textarea"],["established","成立時間",160,"text"],["base","活動範圍",240,"text"],
   ["intro","勢力介紹",16000,"textarea"],["history","勢力經歷",16000,"textarea"],
   ["structure","勢力架構",12000,"textarea"],
   ["outposts","勢力據點",12000,"textarea"]
@@ -1122,7 +1122,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     root.replaceChildren();branchEditor=null;emblemChange=undefined;industryPhotoDrafts=[];
     $("entryEditorTitle").textContent=(record?"編輯":"新增")+ITEM_NAMES[kind];
     $("saveEntry").textContent="儲存"+ITEM_NAMES[kind];$("deleteEntry").textContent="刪除"+ITEM_NAMES[kind];$("deleteEntry").hidden=!record;
-    const basic=node("div","form-grid");root.append(basic);
+    const basic=node("div","form-grid"+(kind==="factions"?" faction-editor-grid":""));root.append(basic);
     const choices=key=>key==="people"?characters():key==="relatedEvents"?(list.events||[]).filter(e=>e.id!==record?.id).map(e=>archiveMentionTarget("events",e)):[];
     const taggedValue=(key,value)=>kind==="events"&&key==="location"?normalizeLocationChoices(value,locationSuggestions(map.directory())):kind==="events"&&["people","relatedEvents"].includes(key)?tagArchiveChoices(value,choices(key)):kind==="factions"&&key==="base"?normalizeCityScope(value,mapCityOptions(map.directory()).map(p=>p.name)):value;
     const pickMention=(field,key,value,separator)=>{
@@ -1133,16 +1133,17 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       setMentionValue(field,appendMultiValue(getMentionValue(field),token,separator));return true;
     };
     for(const [key,label,max,type,required] of fieldsFor(kind)){
-      const field=node(type==="textarea"?"textarea":"input"),wrapper=node("label",type==="textarea"?"block-label":"",label);
+      const inBasic=type!=="textarea"||kind==="factions"&&key==="leader";
+      const field=node(type==="textarea"?"textarea":"input"),wrapper=node("label",inBasic?"":"block-label",label);
       if(required)wrapper.append(node("span","required"," *"));
       field.name=key;field.required=Boolean(required);field.spellcheck=false;
-      if(type==="textarea"){field.rows=["leader","location"].includes(key)?2:4;field.maxLength=max;}
+      if(type==="textarea"){field.rows=key==="leader"?1:key==="location"?2:4;field.maxLength=max;}
       else{field.type=type;if(type!=="datetime-local")field.maxLength=max;}
       if(key==="leader")field.placeholder="輸入人物姓名（可用、分隔），或輸入 # 搜尋人物";
       if(key==="people")field.placeholder="點選右側箭頭加入人物，或自行輸入";
       if(key==="relatedEvents")field.placeholder="點選右側箭頭加入事件，或每行輸入一個事件名稱";
       if(key==="time")field.placeholder="例如：2026-12-26 23:30 或劇情時間";
-      wrapper.append(field);(type==="textarea"?root:basic).append(wrapper);
+      wrapper.append(field);(inBasic?basic:root).append(wrapper);
       if(kind==="industries"&&key==="owner"){
         const ownerPicker=attachSuggestedInput(field,()=>industryOwnerOptions(list.factions||[],list.industries||[],record,characters().flatMap(c=>[c.faction,c.family]),display),{label});
         ensureIndustryOwnershipData().then(()=>{if(field.isConnected)ownerPicker.refresh();});

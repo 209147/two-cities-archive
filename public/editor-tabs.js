@@ -40,6 +40,19 @@ export function mountEditorTextTabs(form,definitions){
   return {reset:()=>select(0)};
 }
 
+// Reuse one observation per header even when the profile contents are re-rendered.
+const measuredStickyHeaders=new WeakSet();
+function stickyHeaderFor(section){
+  const doc=section.ownerDocument,dialog=section.closest?.("dialog"),owner=dialog||doc.querySelector?.("#archiveShell");
+  const header=owner?.querySelector?.(dialog?":scope > .dialog-header":".topbar");
+  if(!header)return null;
+  const measure=()=>{const height=header.getBoundingClientRect().height;if(height>0)owner.style.setProperty("--archive-sticky-header",Math.ceil(height)+"px");};
+  measure();
+  if(!measuredStickyHeaders.has(header)&&typeof ResizeObserver!=="undefined"){
+    measuredStickyHeaders.add(header);new ResizeObserver(measure).observe(header);
+  }
+  return header;
+}
 // The read view uses the same definitions as editing, but never creates empty tabs.
 export function mountDisplayTextTabs(container,definitions,record,renderValue){
   const entries=(definitions||[]).map(([name,label])=>({name,label,value:record?.[name]})).filter(entry=>String(entry.value??"").trim().length>0);
@@ -53,22 +66,24 @@ export function mountDisplayTextTabs(container,definitions,record,renderValue){
   section.className+=" archive-display-text-tabs";
   const id="archive-display-text-"+(++sequence),tabs=doc.createElement("div"),buttons=[],panels=[];
   tabs.className="editor-text-tablist archive-display-tablist";tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","檔案內容分頁");
-  section.append(tabs);let selected=0;
-  function select(index){
+  section.append(tabs);let selected=0,header=null;
+  function select(index,fromUser=false){
     selected=(index+entries.length)%entries.length;
     buttons.forEach((button,i)=>{const active=i===selected;button.setAttribute("aria-selected",String(active));button.tabIndex=active?0:-1;panels[i].hidden=!active;});
+    // If the reader switched tabs while scrolled down, bring the new content start into view.
+    if(fromUser&&section.getBoundingClientRect&&section.getBoundingClientRect().top<(header?.getBoundingClientRect().bottom||0)+4)section.scrollIntoView?.({block:"start",inline:"nearest",behavior:"instant"});
   }
   entries.forEach(({name,label,value},i)=>{
     const button=doc.createElement("button"),panel=doc.createElement("div");
     button.type="button";button.textContent=label;button.id=id+"-tab-"+name;button.setAttribute("role","tab");button.setAttribute("aria-controls",id+"-panel-"+name);
     panel.id=id+"-panel-"+name;panel.className="archive-display-text-panel";panel.setAttribute("role","tabpanel");panel.setAttribute("aria-labelledby",button.id);
     panel.append(renderValue(value));tabs.append(button);section.append(panel);buttons.push(button);panels.push(panel);
-    button.addEventListener("click",()=>select(i));
+    button.addEventListener("click",()=>select(i,true));
     button.addEventListener("keydown",e=>{
       const next=e.key==="ArrowRight"?selected+1:e.key==="ArrowLeft"?selected-1:e.key==="Home"?0:e.key==="End"?entries.length-1:null;
       if(next===null||e.isComposing)return;
-      e.preventDefault();e.stopPropagation();select(next);buttons[selected].focus({preventScroll:true});buttons[selected].scrollIntoView?.({block:"nearest",inline:"nearest"});
+      e.preventDefault();e.stopPropagation();select(next,true);buttons[selected].focus({preventScroll:true});buttons[selected].scrollIntoView?.({block:"nearest",inline:"nearest"});
     });
   });
-  select(0);container.append(section);return section;
+  select(0);container.append(section);header=stickyHeaderFor(section);return section;
 }

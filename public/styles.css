@@ -1024,3 +1024,18 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .archive-display-text-panel{margin-top:14px;min-width:0}
 .archive-display-text-panel[hidden]{display:none!important}
 @media(max-width:580px){.archive-display-tablist button{min-width:72px;padding-inline:5px}.archive-display-text-panel{margin-top:12px}}
+
+/* Faction editing: balanced compact fields, and a full row for geographic tags. */
+.faction-editor-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.faction-editor-grid>*{min-width:0}
+.faction-editor-grid>:has(input[name="base"]){grid-column:1/-1}
+.faction-editor-grid input:not(.suggestion-chip-input){min-height:44px}
+.faction-editor-grid .markdown-editor[data-field="leader"],.faction-editor-grid textarea[name="leader"]{height:44px;min-height:44px;line-height:1.6;padding:10px 12px;resize:vertical}
+.faction-editor-grid .suggestion-chip{flex:0 0 auto}
+.faction-editor-grid .suggestion-chip-text{word-break:keep-all;overflow-wrap:anywhere}
+/* Keep reading tabs in sight within the dialog, below its existing sticky title. */
+dialog.dialog{--archive-sticky-header:61px}
+#archiveShell{--archive-sticky-header:60px}
+.archive-display-text-tabs{scroll-margin-top:calc(var(--archive-sticky-header,0px) + 8px)}
+.archive-display-tablist{position:sticky;top:calc(var(--archive-sticky-header,0px) + 4px);z-index:1;background:var(--field);box-shadow:0 4px 8px #0c131b44}
+@media(max-width:580px){dialog.dialog{--archive-sticky-header:57px}.faction-editor-grid{gap:12px}}
