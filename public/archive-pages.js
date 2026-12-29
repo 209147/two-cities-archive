@@ -1,12 +1,12 @@
 import {sceneDisplayGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH,inferScenePhotoBranch} from "./scene-branches.js?v=20261229-scene-no-empty-tabs";
-import {mountEditorTextTabs,mountDisplayTextTabs,ARCHIVE_TEXT_TABS,mapTextTabs} from "./editor-tabs.js?v=20261229-map-profile-tabs";
+import {mountEditorTextTabs,mountDisplayTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261229-map-sections";
 import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261229-branch-label";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-linked-location";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261229-map-profile-tabs";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261229-map-sections";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {compareNames} from "./format.js";
@@ -823,7 +823,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     heading.append(node("h3","entry-name",record.city?record.name:record.name+"全區"));
     if(record.city)heading.append(node("p","entry-type",record.city));
     container.append(heading);
-    mountDisplayTextTabs(container,mapTextTabs(record),record,richText);
+    section(container,record.city?"區域介紹":"城市介紹",record.intro);
+    section(container,"地理環境／重要地標",record.details);
     appendMapBusinessRelations(container,record,map.directory(),allData(),showEntry);
     container.append(node("footer","archive-profile-footer","— End of record. —"));
   }

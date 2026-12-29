@@ -169,3 +169,15 @@ test("map dialogs use their header close buttons instead of duplicate cancel but
   assert.match(html,/data-close="mapArtEditor"[^>]*>×<\/button>/);
   assert.match(js,/function mayClosePlace\(/);
 });
+
+test("map city and district introductions remain stacked with a shared profile footer",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const map=readFileSync(new URL("../public/map-places.js",import.meta.url),"utf8");
+ const archive=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
+ const profile=archive.slice(archive.indexOf("function renderPlaceProfile"),archive.indexOf("function lookupCity"));
+ assert.match(map,/\[\[place\.city\?"區域介紹":"城市介紹",place\.intro\],\["地理環境／重要地標",place\.details\]\]/);
+ assert.doesNotMatch(map,/mountDisplayTextTabs|mountEditorTextTabs/);
+ assert.match(map,/content\.append\(el\("footer","archive-profile-footer","— End of record\. —"\)\)/);
+ assert.match(profile,/section\(container,record\.city\?"區域介紹":"城市介紹",record\.intro\);\s*section\(container,"地理環境／重要地標",record\.details\);/);
+ assert.match(profile,/archive-profile-footer/);
+});

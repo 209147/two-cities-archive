@@ -5,7 +5,6 @@ export const ARCHIVE_TEXT_TABS={
   factions:[["intro","勢力介紹"],["history","勢力經歷"],["structure","勢力架構"],["outposts","勢力據點"]],
   events:[["background","事件背景"],["details","詳細內容"],["otherRelated","其他相關"]]
 };
-export const mapTextTabs=place=>[["intro",place?.city?"區域介紹":"城市介紹"],["details","地理環境／重要地標"]];
 let sequence=0;
 export function mountEditorTextTabs(form,definitions){
   const entries=(definitions||[]).map(([name,label])=>{

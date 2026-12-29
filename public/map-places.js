@@ -1,4 +1,3 @@
-import {mountEditorTextTabs,mountDisplayTextTabs,mapTextTabs} from "./editor-tabs.js?v=20261229-map-profile-tabs";
 import {industryBranches} from "./industry-branches.js?v=20261229-scene-branch-tabs";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
@@ -271,7 +270,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     const [nameWrap,name]=field("name","城市名稱",true);
     form.append(nameWrap);
     const [introWrap,cityIntro]=field("intro","城市介紹",false,true),[detailsWrap,cityDetails]=field("details","地理環境／重要地標",false,true);
-    form.append(introWrap,detailsWrap);initMentionEditor(cityIntro);initMentionEditor(cityDetails);mountEditorTextTabs(form,mapTextTabs({}));
+    form.append(introWrap,detailsWrap);initMentionEditor(cityIntro);initMentionEditor(cityDetails);
     const section=el("section","industry-branch-editor city-region-editor"),heading=el("div","industry-branch-heading"),tabs=el("div","editor-text-tablist city-region-tablist"),list=el("div","city-region-rows");
     tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","城市區域分頁");
     const add=button("＋ 新增區域","button button-outline",()=>{if(busy)return;appendRegion({},true);changed();});
@@ -340,7 +339,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     const form=el("form","map-place-modal-form"),[nameWrap,name]=field("name","城市名稱",true);
     name.value=place.name;name.readOnly=!!place.seed;form.append(nameWrap);
     const [introWrap,intro]=field("intro","城市介紹",false,true),[detailsWrap,details]=field("details","地理環境／重要地標",false,true);
-    form.append(introWrap,detailsWrap);initMentionEditor(intro);initMentionEditor(details);setMentionValue(intro,place.intro||"");setMentionValue(details,place.details||"");mountEditorTextTabs(form,mapTextTabs(place));
+    form.append(introWrap,detailsWrap);initMentionEditor(intro);initMentionEditor(details);setMentionValue(intro,place.intro||"");setMentionValue(details,place.details||"");
     const actions=el("div","form-actions"),submit=el("button","button button-gold","儲存城市"),message=el("p","form-status");
     submit.type="submit";actions.append(submit);
     const read=()=>({name:name.value,intro:getMentionValue(intro),details:getMentionValue(details)});
@@ -385,7 +384,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     name.value=place?.name||"";name.readOnly=!!place;form.append(nameWrap);
     form.append(el("p","record-meta","所屬城市："+parent));
     const [introWrap,intro]=field("intro","區域介紹",false,true);form.append(introWrap);initMentionEditor(intro);setMentionValue(intro,place?.intro||"");
-    const [detailsWrap,details]=field("details","地理環境／重要地標",false,true);form.append(detailsWrap);initMentionEditor(details);setMentionValue(details,place?.details||"");mountEditorTextTabs(form,mapTextTabs({city:parent}));
+    const [detailsWrap,details]=field("details","地理環境／重要地標",false,true);form.append(detailsWrap);initMentionEditor(details);setMentionValue(details,place?.details||"");
     const actions=el("div","form-actions"),submit=el("button","button button-gold","儲存地點"),message=el("p","form-status");
     submit.type="submit";actions.append(submit);
     const payload=()=>({name:name.value.trim(),city:parent,type:place?.type||"",intro:getMentionValue(intro),details:getMentionValue(details)});
@@ -490,7 +489,10 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     if(canEdit()&&loaded)detailActions.append(button("編輯"+(place.city?"區域":"城市"),"button button-gold",()=>isCityProfile?beginCityProfileEdit(place):beginEdit(place)));
     if(isCityProfile)content.id="mapCityDetailContent";
     if(detailActions.childElementCount)heading.append(detailActions);detail.append(heading,content);
-    mountDisplayTextTabs(content,mapTextTabs(place),place,richText);
+    for(const [label,value] of [[place.city?"區域介紹":"城市介紹",place.intro],["地理環境／重要地標",place.details]]){
+      if(!isCityProfile&&!showArchiveField(value,canEdit()))continue;
+      const section=el("section","section-block");section.append(el("h3","",label),richText(value||"尚未設定"));content.append(section);
+    }
     appendMapBusinessRelations(content,place,directory(),data(),openRecord);
     content.append(el("footer","archive-profile-footer","— End of record. —"));
     return detail;
