@@ -71,7 +71,11 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     else {visual.classList.add("cg-work-placeholder");visual.append(el("span","cg-work-placeholder-title",work.title));}
     const labels=el("div","cg-work-label");labels.append(el("span","cg-work-title",work.title),el("span","cg-work-count",items.length+" 張CG"));
     tile.append(visual,labels);wrap.append(tile);
-    if(canEdit()&&work.id!=="")wrap.append(button("編輯封面","button button-outline cg-cover-edit",()=>openWorkEditor(work)));
+    if(canEdit()&&work.id!==""){
+      wrap.classList.add("has-cover-editor");
+      const edit=button("編輯封面","button button-outline cg-cover-edit",()=>openWorkEditor(work));
+      edit.setAttribute("aria-label","編輯"+work.title+"封面");wrap.append(edit);
+    }
     return wrap;
   }
   function renderCards(){

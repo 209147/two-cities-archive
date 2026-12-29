@@ -36,3 +36,13 @@ test("CG viewer keeps a fixed gallery header, with CG title in the body and bold
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.match(css,/\.cg-viewer-description\{[^}]*font-size:18px;font-weight:700/);
 });
+
+test("CG cover editors remain separate buttons inside the unified tile and hover matches archive cards",()=>{
+ const source=readFileSync(new URL("../public/cg-gallery.js",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+ assert.match(source,/wrap\.classList\.add\("has-cover-editor"\)/);
+ assert.match(source,/wrap\.append\(edit\)/);
+ assert.match(css,/\.cg-work-tile\{[^}]*border:1px solid var\(--border\)/);
+ assert.match(css,/\.cg-work-label \.cg-work-count\{margin-left:0/);
+ assert.match(css,/\.cg-work-tile:has\(\.cg-work-card:not\(:disabled\)\):hover[^}]*transform:translateY\(-3px\)/);
+});
