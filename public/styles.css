@@ -1025,3 +1025,7 @@ dialog.dialog{--archive-sticky-header:61px}
 .archive-display-text-tabs{scroll-margin-top:calc(var(--archive-sticky-header,0px) + 8px)}
 .archive-display-tablist{position:sticky;top:calc(var(--archive-sticky-header,0px) + 4px);z-index:1;background:var(--field);box-shadow:0 4px 8px #0c131b44}
 @media(max-width:580px){dialog.dialog{--archive-sticky-header:57px}.faction-editor-grid{gap:12px}}
+
+/* Quiet closing line for read-only character and archive profiles. */
+.archive-profile-footer{margin-top:24px;padding:14px 0 3px;border-top:1px solid var(--border);text-align:center;color:#aa9475;font-size:11px;font-weight:400;letter-spacing:.18em;line-height:1.6;overflow-wrap:anywhere}
+@media(max-width:580px){.archive-profile-footer{margin-top:22px;padding:12px 0 3px;font-size:10px;letter-spacing:.13em}}

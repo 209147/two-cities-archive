@@ -979,7 +979,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       appendEditActions();
       mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.events,record,richText);
     }
-
+    root.append(node("footer","archive-profile-footer","—　雙城之下・世界圖鑑　—"));
   }
   function retireCommentProfile(dialog){
     const context=profileComments.get(dialog);
