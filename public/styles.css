@@ -992,3 +992,24 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .industry-main-row{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
 .industry-branch-row[hidden],.industry-branch-inherited[hidden]{display:none!important}
 @media(max-width:580px){.industry-main-row{grid-template-columns:minmax(0,1fr)}}
+
+/* Inline block Markdown: the hidden source textarea retains the original text. */
+.markdown-editor{width:100%;border:1px solid #475963;border-radius:5px;background:var(--field);color:var(--text);padding:10px 12px;box-sizing:border-box;outline:none;min-height:75px;height:calc(var(--editor-rows,4)*1.7em + 22px);overflow:auto;resize:vertical;font-family:inherit;font-size:14px;font-weight:500;line-height:1.7;letter-spacing:normal;white-space:pre-wrap;overflow-wrap:anywhere;position:relative;cursor:text;margin-top:6px}
+.markdown-editor:focus{border-color:var(--gold)}
+.markdown-editor[aria-disabled="true"]{opacity:.6;cursor:default;resize:none}
+.markdown-editor[data-empty="true"]::before{content:attr(data-placeholder);position:absolute;color:#748790;pointer-events:none}
+.markdown-editor-line{min-height:1em;margin:0}
+.markdown-editor-h1,.markdown-editor-h2,.markdown-editor-h3{font-family:"Noto Serif TC","PMingLiU",serif;color:var(--markdown-heading);font-weight:700;letter-spacing:normal;line-height:1.5;margin:.3em 0}
+.markdown-editor-h1{font-size:1.6em}
+.markdown-editor-h2{font-size:1.35em}
+.markdown-editor-h3{font-size:1.15em}
+.markdown-editor-quote{border-left:2px solid var(--quote-border);padding-left:10px;color:var(--quote)}
+.markdown-editor-subtext{font-size:.84em;color:var(--muted)}
+.markdown-editor-list{padding-left:12px;position:relative}
+.markdown-editor-list::before{content:"•";position:absolute;left:0}
+.editor-text-panel .markdown-editor{height:350px;min-height:150px;margin:0}
+#entryForm .markdown-editor[data-field="intro"]{height:350px;min-height:150px}
+#editForm .markdown-editor[data-field="persona"]{height:44px;min-height:44px;line-height:1.55;padding:10px 12px;resize:none}
+.event-comments-dialog .comment-form .markdown-editor{min-height:90px;max-height:180px}
+.inline-event .comment-form .markdown-editor{min-height:90px;max-height:120px}
+@media(max-width:580px){.editor-text-panel .markdown-editor{min-height:140px}}

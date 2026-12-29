@@ -1,3 +1,4 @@
+import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-markdown";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {mountEditorTextTabs,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20261228-editor-text-tabs";
 import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
@@ -244,7 +245,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     }
     return root;
   }
-  function closeMentionMenu(editor){editor.menu.hidden=true;editor.active=-1;editor.options=[];editor.field.setAttribute("aria-expanded","false");editor.field.removeAttribute("aria-activedescendant");}
+  function closeMentionMenu(editor){editor.menu.hidden=true;editor.active=-1;editor.options=[];editor.control.setAttribute("aria-expanded","false");editor.control.removeAttribute("aria-activedescendant");}
   function selectMention(editor,character){
     const field=editor.field,q=editor.query;if(!q)return;
     const text=field.value,insert="#"+character.name;
@@ -254,7 +255,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     editor.refs=updateRefs(editor.text,next,editor.refs).filter(r=>r.end<=q.start||r.start>=q.start+insert.length);
     editor.refs.push({start:q.start,end:q.start+insert.length,id:character.id,name:character.name,...(character.kind?{kind:character.kind}:{})});
     editor.text=next;field.value=next;closeMentionMenu(editor);
-    field.focus();field.setSelectionRange(q.start+insert.length,q.start+insert.length);
+    if(editor.markdown)editor.markdown.setRaw(next,q.start+insert.length);
+    else{field.focus();field.setSelectionRange(q.start+insert.length,q.start+insert.length);}
     field.dispatchEvent(new Event("input",{bubbles:true}));
   }
   function highlightMention(editor,index){
@@ -262,12 +264,12 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
     editor.active=(index+count)%count;
     [...editor.menu.children].forEach((node,i)=>node.setAttribute("aria-selected",String(i===editor.active)));
     const selected=editor.menu.children[editor.active];
-    if(selected){editor.field.setAttribute("aria-activedescendant",selected.id);selected.scrollIntoView({block:"nearest"});}
+    if(selected){editor.control.setAttribute("aria-activedescendant",selected.id);selected.scrollIntoView({block:"nearest"});}
   }
   function showMentionMenu(editor){
-    const field=editor.field;
-    if(document.activeElement!==field||editor.composing||field.selectionStart!==field.selectionEnd){closeMentionMenu(editor);return;}
-    const q=suggestionQuery(field.value,field.selectionStart);
+    const field=editor.field,control=editor.control,selection=editor.markdown?.selection()||{start:field.selectionStart,end:field.selectionEnd};
+    if(document.activeElement!==control||editor.composing||selection.start!==selection.end){closeMentionMenu(editor);return;}
+    const q=suggestionQuery(field.value,selection.start);
     if(!q||editor.refs.some(r=>q.start===r.start&&q.end===r.end)){closeMentionMenu(editor);return;}
     const query=q.query.toLocaleLowerCase();
     const options=mentionTargets().filter(c=>c.name?.toLocaleLowerCase().includes(query)).sort((a,b)=>Number(!a.name.toLocaleLowerCase().startsWith(query))-Number(!b.name.toLocaleLowerCase().startsWith(query))||compareNames(a.name,b.name)).slice(0,12);
@@ -284,21 +286,24 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery} f
       b.addEventListener("pointerdown",e=>e.preventDefault());
       editor.menu.append(b);
     });
-    editor.menu.hidden=false;positionFloatingMenu(editor.menu,field,250);field.setAttribute("aria-expanded","true");
-    field.setAttribute("aria-activedescendant",editor.menu.children[0].id);
+    editor.menu.hidden=false;positionFloatingMenu(editor.menu,control,250);control.setAttribute("aria-expanded","true");
+    control.setAttribute("aria-activedescendant",editor.menu.children[0].id);
   }
   function initMentionEditor(field){
     if(!field||mentionEditors.has(field))return;
     const menu=el("div","mention-menu");menu.id="mentions-"+field.name+"-"+(++mentionMenuId);menu.hidden=true;menu.setAttribute("role","listbox");menu.setAttribute("aria-label","搜尋人物、勢力、產業、事件");
-    const anchor=field.closest(".suggestion-input")||field;anchor.parentElement.classList.add("mention-anchor");anchor.after(menu);field.setAttribute("aria-controls",menu.id);field.setAttribute("aria-expanded","false");field.setAttribute("aria-autocomplete","list");
-    const editor={field,menu,text:"",refs:[],options:[],active:-1,composing:false};mentionEditors.set(field,editor);
+    let markdown=null;
+    if(field.tagName==="TEXTAREA"&&!field.closest(".suggestion-input"))try{markdown=createMarkdownEditor(field);}catch(err){field.hidden=false;if(field.nextElementSibling?.classList.contains("markdown-editor"))field.nextElementSibling.remove();console.warn("Markdown editor fallback",err);}
+    const control=markdown?.view||field;
+    const anchor=field.closest(".suggestion-input")||control;anchor.parentElement.classList.add("mention-anchor");anchor.after(menu);control.setAttribute("aria-controls",menu.id);control.setAttribute("aria-expanded","false");control.setAttribute("aria-autocomplete","list");
+    const editor={field,control,markdown,menu,text:field.value,refs:[],options:[],active:-1,composing:false};mentionEditors.set(field,editor);
     const changed=()=>{editor.refs=updateRefs(editor.text,field.value,editor.refs);editor.text=field.value;showMentionMenu(editor);};
     field.addEventListener("input",changed);
-    field.addEventListener("compositionstart",()=>{editor.composing=true;closeMentionMenu(editor);});
-    field.addEventListener("compositionend",()=>{editor.composing=false;changed();});
-    field.addEventListener("click",()=>showMentionMenu(editor));
-    field.addEventListener("blur",()=>closeMentionMenu(editor));
-    field.addEventListener("keydown",e=>{
+    control.addEventListener("compositionstart",()=>{editor.composing=true;closeMentionMenu(editor);});
+    control.addEventListener("compositionend",()=>{editor.composing=false;changed();});
+    control.addEventListener("click",()=>showMentionMenu(editor));
+    control.addEventListener("blur",()=>closeMentionMenu(editor));
+    control.addEventListener("keydown",e=>{
       if(editor.composing||e.isComposing||editor.menu.hidden)return;
       if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();highlightMention(editor,editor.active+(e.key==="ArrowDown"?1:-1));}
       else if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();selectMention(editor,editor.options[editor.active]);}
