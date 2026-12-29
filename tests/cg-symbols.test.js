@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {CG_SYMBOL_GROUPS,cgTextParts,cgSymbolInsertion,renderCGSymbolText,attachCGSymbolPickers} from "../public/cg-symbols.js";
+import {CG_SYMBOL_GROUPS,cgTextParts,cgSymbolInsertion,cgEllipsisDisplay,renderCGSymbolText,attachCGSymbolPickers} from "../public/cg-symbols.js";
 
 test("every offered cute symbol is preserved verbatim, including multi-character decorations and emoji",()=>{
   for(const group of CG_SYMBOL_GROUPS)for(const symbol of group.symbols){
@@ -66,4 +66,24 @@ test("CG title and description expose accessible symbol buttons and decorate the
   assert.match(source,/renderCGSymbolText\(title,entry.title\)/);
   assert.match(source,/renderCGSymbolText\(\$\("cgViewerTitle"\)/);
   assert.match(source,/renderCGSymbolText\(\$\("cgViewerDescription"\)/);
+});
+
+test("ASCII and Chinese ellipses render as midline dots without altering the saved text",()=>{
+  assert.equal(cgEllipsisDisplay("......"),"⋯⋯");
+  assert.equal(cgEllipsisDisplay("……"),"⋯⋯");
+  assert.equal(cgEllipsisDisplay("⋯⋯"),"⋯⋯");
+  const doc=mockDoc(),target=doc.createElement("span"),value="徐宴兮：爹地......已經穿好了。";
+  renderCGSymbolText(target,value);
+  assert.equal(target.children[1].className,"cg-ellipsis");
+  assert.equal(target.children[1].textContent,"⋯⋯");
+  assert.equal(cgTextParts(value).map(x=>x.text).join(""),value);
+});
+test("symbol buttons are positioned inside both input boxes, with space reserved for text",()=>{
+ const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+ assert.match(html,/<div class="cg-symbol-input-wrap"><input id="cgTitleInput"[^>]*><button[^>]*aria-controls="cgTitleSymbols"/);
+ assert.match(html,/<div class="cg-symbol-input-wrap cg-symbol-input-wrap-multiline"><textarea id="cgDescriptionInput"[^>]*><\/textarea><button[^>]*aria-controls="cgDescriptionSymbols"/);
+ assert.match(css,/\.cg-symbol-input-wrap input,\.cg-symbol-input-wrap textarea\{[^}]*padding-right:48px/);
+ assert.match(css,/\.cg-symbol-toggle\.button\{position:absolute;right:7px;top:50%/);
+ assert.match(css,/\.cg-symbol-input-wrap-multiline \.cg-symbol-toggle\.button\{top:7px;transform:none/);
 });

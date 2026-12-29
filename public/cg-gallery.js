@@ -1,15 +1,16 @@
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
-import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261230-cg-symbols";
+import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261230-cg-field-refine";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 
 const $=id=>document.getElementById(id);
 const el=(tag,cls="",text)=>{const node=document.createElement(tag);node.className=cls;if(text!==undefined)node.textContent=text;return node;};
 const button=(text,cls,action)=>{const b=el("button",cls,text);b.type="button";if(action)b.addEventListener("click",action);return b;};
 const DEFAULT_WORKS=[{id:"muse",title:"暮色經年"},{id:"kiss",title:"以吻封罪"},{id:"forbidden",title:"禁愛無期"}];
-export const CG_CATEGORIES=[["story","劇情CG"],["character","人物CG"],["interaction","互動CG"],["special","特別CG"],["","未分類"]];
+export const CG_CATEGORIES=[["story","劇情CG"],["character","人物CG"],["interaction","互動CG"],["special","特別CG"]];
 const normalizeWorkId=(id,works=DEFAULT_WORKS)=>works.some(w=>w.id===id)?id:"";
 const workTitle=(id,works=DEFAULT_WORKS)=>works.find(w=>w.id===id)?.title||"未分類";
-const categoryTitle=id=>CG_CATEGORIES.find(([key])=>key===id)?.[1]||"未分類";
+const categoryTitle=id=>CG_CATEGORIES.find(([key])=>key===id)?.[1]||"";
+const normalizeCategory=id=>CG_CATEGORIES.some(([key])=>key===id)?id:"";
 export function filterCGEntries(entries,{work=null,category="all",query="",works=DEFAULT_WORKS}={}){
   const q=query.trim().toLocaleLowerCase();
   return entries.filter(e=>(work===null||normalizeWorkId(e.workId,works)===work)&&(category==="all"||(e.category||"")===category)&&
@@ -60,7 +61,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     const card=button("","cg-card",reorder?null:()=>openViewer(entry.id));
     const img=el("img");img.src=entry.url;img.alt=entry.title||"CG";img.loading="lazy";img.draggable=false;card.append(img);
     if(entry.title){const title=el("span","cg-card-title");renderCGSymbolText(title,entry.title);card.append(title);}
-    if(selectedWork===null&&!reorder)card.append(el("span","cg-card-meta",workTitle(entry.workId,works)+" · "+categoryTitle(entry.category)));
+    if(selectedWork===null&&!reorder)card.append(el("span","cg-card-meta",[workTitle(entry.workId,works),categoryTitle(entry.category)].filter(Boolean).join(" · ")));
     card.setAttribute("aria-label","查看 "+(entry.title||"CG"));return card;
   }
   function workCard(work,compact=false){
@@ -128,7 +129,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
       detailTitle.append(el("h3","",workTitle(selectedWork,works)),detailCount);detailHead.append(detailTitle);
       if(canEdit()&&scoped().length>1)detailHead.append(button("調整CG順序","button button-outline directory-order-button",openOrder));
       const tabs=el("div","cg-category-tabs");tabs.setAttribute("role","group");tabs.setAttribute("aria-label","CG分類");
-      const categories=[["all","全部"],...CG_CATEGORIES.filter(([key])=>key||entries.some(e=>e.workId===selectedWork&&!e.category)||selectedCategory==="")];
+      const categories=[["all","全部"],...CG_CATEGORIES];
       for(const [key,label] of categories){const tab=button(label,"button button-outline cg-category-tab",()=>{selectedCategory=key;render();});tab.setAttribute("aria-pressed",String(selectedCategory===key));tabs.append(tab);}
       expanded.replaceChildren(detailHead,tabs,grid);
     }else{
@@ -178,7 +179,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   $("cgViewerEdit").addEventListener("click",()=>openEditor(entries.find(e=>e.id===viewId)));
   function populateSelect(select,choices){select.replaceChildren();for(const [id,label] of choices){const option=el("option","",label);option.value=id;select.append(option);}}
   const values=()=>({title:form.elements.title.value,description:form.elements.description.value,workId:form.elements.workId.value,category:form.elements.category.value});
-  const write=v=>{form.elements.title.value=v.title||"";form.elements.description.value=v.description||"";form.elements.workId.value=normalizeWorkId(v.workId,works);form.elements.category.value=v.category||"";};
+  const write=v=>{form.elements.title.value=v.title||"";form.elements.description.value=v.description||"";form.elements.workId.value=normalizeWorkId(v.workId,works);form.elements.category.value=normalizeCategory(v.category);};
   function updatePreview(){
     const source=image?"data:"+image.mime+";base64,"+image.data:editing?.url;
     preview.hidden=!source;if(source)preview.src=source;else preview.removeAttribute("src");
@@ -190,7 +191,8 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     symbolPickers.close();draft?.close();editing=entry;image=null;
     populateSelect(form.elements.workId,[["","選擇作品"],...works.map(w=>[w.id,w.title])]);
     const placeholder=form.elements.workId.options[0];placeholder.disabled=true;placeholder.hidden=true;
-    populateSelect(form.elements.category,CG_CATEGORIES);
+    populateSelect(form.elements.category,[["","選擇類別"],...CG_CATEGORIES]);
+    const categoryPlaceholder=form.elements.category.options[0];categoryPlaceholder.disabled=true;categoryPlaceholder.hidden=true;
     write(entry||{workId:selectedWork||"",category:selectedCategory==="all"?"":selectedCategory});baseline=JSON.stringify(values());input.value="";
     $("cgEditorTitle").textContent=entry?"編輯CG":"新增CG";remove.hidden=!entry;showMessage();updatePreview();
     draft=bindTextDraft({form,key:draftKey("cg",entry?.id||null),read:values,write});openEditorAtTop(editor);
@@ -206,6 +208,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   form.addEventListener("submit",async e=>{
     e.preventDefault();if(busy||!canEdit())return;
     if(!normalizeWorkId(form.elements.workId.value,works)){showMessage("請選擇所屬作品。",true);return;}
+    if(!normalizeCategory(form.elements.category.value)){showMessage("請選擇CG類別。",true);return;}
     if(!editing&&!image){showMessage("請選擇CG照片。",true);return;}
     setBusy(true);showMessage("正在儲存CG…");const data={...values(),...(editing?{id:editing.id}:{}),...(image?{image}:{})};
     try{

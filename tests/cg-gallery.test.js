@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {filterCGEntries,mergeCGOrder} from "../public/cg-gallery.js";
+import {filterCGEntries,mergeCGOrder,CG_CATEGORIES} from "../public/cg-gallery.js";
 const entries=[
   {id:"a",title:"相遇",description:"第一次",workId:"muse",category:"story"},
   {id:"b",title:"合照",description:"",workId:"series",category:"interaction"},
@@ -68,4 +68,20 @@ test("small CG counts stay beside titles with optical vertical centering",()=>{
  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
  assert.match(css,/\.cg-work-label\{[^}]*align-items:center/);
  assert.match(css,/\.cg-work-label \.cg-work-count\{margin-left:0;align-self:center;position:relative;top:2px\}/);
+});
+
+test("CG editor requires one of four named categories; legacy uncategorized CGs stay in all",()=>{
+ assert.deepEqual(CG_CATEGORIES.map(([key,label])=>label),["劇情CG","人物CG","互動CG","特別CG"]);
+ const source=readFileSync(new URL("../public/cg-gallery.js",import.meta.url),"utf8");
+ const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ assert.match(html,/<select name="category" aria-label="CG類別" required>/);
+ assert.match(source,/categoryPlaceholder\.disabled=true;categoryPlaceholder\.hidden=true/);
+ assert.match(source,/const categories=\[\["all","全部"\],\.\.\.CG_CATEGORIES\]/);
+ assert.deepEqual(ids(filterCGEntries(entries)),["a","b","c","d","e","f"]);
+});
+test("CG photos use natural image ratios, no letterbox color, and do not stretch to adjacent card heights",()=>{
+ const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+ assert.match(css,/\.cg-card img\{[^}]*width:100%;height:auto;aspect-ratio:auto;object-fit:contain;background:transparent;flex:none/);
+ assert.match(css,/\.cg-grid\{[^}]*align-items:start/);
+ assert.match(css,/\.cg-card\{[^}]*background:transparent;align-self:start/);
 });

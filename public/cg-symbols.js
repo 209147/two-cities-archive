@@ -19,11 +19,19 @@ export function cgTextParts(text){
   if(last<source.length)parts.push({text:source.slice(last),symbol:false});
   return parts;
 }
+// Render ellipsis at the CJK midline while leaving the stored and editable text untouched.
+export function cgEllipsisDisplay(text){
+  if(/^\.{3,}$/.test(text))return "⋯".repeat(Math.floor(text.length/3))+"·".repeat(text.length%3);
+  return text.replace(/…/g,"⋯");
+}
 export function renderCGSymbolText(target,text){
   const doc=target.ownerDocument;
-  target.replaceChildren(...cgTextParts(text).map(part=>{
-    if(!part.symbol)return doc.createTextNode(part.text);
-    const span=doc.createElement("span");span.className="cg-text-symbol";span.textContent=part.text;return span;
+  target.replaceChildren(...cgTextParts(text).flatMap(part=>{
+    if(part.symbol){const span=doc.createElement("span");span.className="cg-text-symbol";span.textContent=part.text;return [span];}
+    return part.text.split(/(\.{3,}|[…⋯]+)/gu).filter(Boolean).map(segment=>{
+      if(!/^(?:\.{3,}|[…⋯]+)$/u.test(segment))return doc.createTextNode(segment);
+      const span=doc.createElement("span");span.className="cg-ellipsis";span.textContent=cgEllipsisDisplay(segment);return span;
+    });
   }));
 }
 
