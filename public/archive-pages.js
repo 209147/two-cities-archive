@@ -1,3 +1,4 @@
+import {characterFieldGroups,characterMemberships} from "./character-affiliations.js?v=20261230-affiliations";
 import {sceneDisplayGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH,inferScenePhotoBranch} from "./scene-branches.js?v=20261229-scene-no-empty-tabs";
 import {mountEditorTextTabs,mountDisplayTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261229-map-sections";
 import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20261228-picker-scroll";
@@ -6,7 +7,7 @@ import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261229-profile-history";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261229-map-sections";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261230-character-affiliations";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {compareNames} from "./format.js";
@@ -67,7 +68,7 @@ const CHARACTER_CATEGORIES=[["city","城市"],["family","家族"],["faction","�
 export function characterCategoryOptions(entries){
   const options=[{value:"",label:"不分區"}];
   for(const [field,group] of CHARACTER_CATEGORIES){
-    const values=[...new Set(entries.map(e=>categoryValue(e[field])))];
+    const values=[...new Set(entries.flatMap(e=>characterFieldGroups(e,field)))];
     for(const value of values.filter(Boolean).sort(compareNames))options.push({value:field+":"+value,label:value,group});
     if(values.includes(""))options.push({value:field+":",label:"未設定"+group,group});
   }
@@ -77,7 +78,7 @@ export function filterCharacterCategory(entries,selection){
   const colon=selection.indexOf(":"),field=selection.slice(0,colon),value=selection.slice(colon+1);
   const category=CHARACTER_CATEGORIES.find(([key])=>key===field);
   if(colon<0||!category)return {name:"全部人物",entries};
-  return {name:value||"未設定"+category[1],entries:entries.filter(c=>categoryValue(c[field])===value)};
+  return {name:value||"未設定"+category[1],entries:entries.filter(c=>characterFieldGroups(c,field).includes(value))};
 }
 export const characterPersonaPhotos=record=>(record.photos||[]).filter(photo=>photo.mime==="image/gif");
 export const characterPersonaPhoto=record=>characterPersonaPhotos(record)[0];
@@ -95,9 +96,10 @@ export function characterDirectoryGroups(entries,dimension,orders={}){
   const groups=new Map(),catalog=new Map((orders[dimension]||[]).map((name,i)=>[name,i]));
   const last={city:"海外",family:"無家族",faction:"中立"}[dimension];
   for(const person of sorted){
-    const key=categoryValue(person[dimension]);
-    if(!groups.has(key))groups.set(key,[]);
-    groups.get(key).push(person);
+    for(const key of characterFieldGroups(person,dimension)){
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(person);
+    }
   }
   const rank=key=>!key?Infinity:key===last?1e9:catalog.get(key)??1e8;
   return [...groups].sort(([a],[b])=>rank(a)-rank(b)||compareNames(a,b)).map(([key,entries])=>({key,name:key||"未分類",entries}));
@@ -216,7 +218,7 @@ export function archiveCategoryGroups(kind,entries,selection,format=value=>value
 export function orderMembers(record,characters){
   const order=new Map((Array.isArray(record.memberOrder)?record.memberOrder:[]).map((id,i)=>[id,i]));
   const rank=c=>order.get(c.id)??Infinity;
-  return characters.filter(c=>[c.faction,c.family].some(name=>name?.trim()===record.name.trim())).sort((a,b)=>(rank(a)-rank(b))||compareNames(a.name,b.name));
+  return characters.filter(c=>characterMemberships(c).includes(record.name.trim())).sort((a,b)=>(rank(a)-rank(b))||compareNames(a.name,b.name));
 }
 export function findNamedEntry(entries,name,key="name"){
   const value=String(name||"").trim();
@@ -525,15 +527,17 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(!list.events)throw Error(errors.events||"無法載入事件");
     return eventsForCharacter(list.events,character,characters(),targets());
   }
-  function orderPanel(title,items,onSave,onCancel,{kind="characters",groups=null,characterPersona=false,hideOwner=!!groups,hideLocation=false,renderItem=null,viewLabel=""}={}){
+  function orderPanel(title,items,onSave,onCancel,{kind="characters",groups=null,sharedGroups=false,characterPersona=false,hideOwner=!!groups,hideLocation=false,renderItem=null,viewLabel=""}={}){
     const gridClass=kind==="characters"?"cards order-card-grid":kind==="scenes"?"scene-grid order-card-grid":kind==="events"?"event-timeline order-card-grid":"faction-grid order-card-grid";
     if(viewLabel)title+=" · "+viewLabel;
     const panel=node("section","group-panel order-panel"),heading=node("h3","",title),rows=node("div",groups?"industry-order-groups":gridClass),actions=node("div","order-actions"),message=node("p","form-status"),toolbar=node("div","order-toolbar"),intro=node("div","order-intro");
-    let saving=false,dragId=null,selectedId=null,draft=[...items];
+    let saving=false,dragId=null,selectedId=null,dragGroup=null,selectedGroup=null,draft=[...items];
     const groupIds=new Map(groups?.flatMap((group,i)=>group.entries.map(item=>[item.id,i]))||[]);
     const groupOf=item=>groupIds.get(item.id);
     const closedGroups=new Set();
-    const canMoveTo=(id,item)=>!groups||groupIds.get(id)===groupOf(item);
+    const members=groups?.map(g=>new Set(g.entries.map(item=>item.id)));
+    const belongs=(item,index)=>sharedGroups?members[index]?.has(item.id):groupOf(item)===index;
+    const canMoveTo=(id,item,index,origin)=>!groups||(sharedGroups?origin===index&&members[index]?.has(id)&&belongs(item,index):groupIds.get(id)===groupOf(item));
     panel.tabIndex=-1;panel.setAttribute("aria-label",title);
     message.setAttribute("role","status");
     const save=btn("儲存順序","button button-gold",async()=>{
@@ -546,54 +550,55 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     const cancel=btn("取消","button button-outline",()=>{if(!saving)onCancel();});
     orderCancel.set(panel,()=>{if(!saving)onCancel();});
     const label=item=>kind==="events"?item.title:item.name;
-    const clearDrag=()=>{dragId=null;rows.querySelectorAll(".is-dragging,.is-drop-target").forEach(c=>c.classList.remove("is-dragging","is-drop-target"));};
-    function move(from,to){
+    const clearDrag=()=>{dragId=null;dragGroup=null;rows.querySelectorAll(".is-dragging,.is-drop-target").forEach(c=>c.classList.remove("is-dragging","is-drop-target"));};
+    function move(from,to,index){
       if(saving)return;
-      const next=groups?moveGroupedOrderItem(draft,from,to,groupOf):moveOrderItem(draft,from,to);
+      const classifier=sharedGroups?item=>belongs(item,index)?index:-1:groupOf;
+      const next=groups?moveGroupedOrderItem(draft,from,to,classifier):moveOrderItem(draft,from,to);
       if(next===draft)return;
-      const item=draft[from];draft=next;selectedId=null;draw(item.id);
-      message.classList.remove("error");message.textContent=label(item)+" 已移至"+(groups?"分類內":"")+"第 "+(groups?draft.slice(0,to+1).filter(x=>groupOf(x)===groupOf(item)).length:to+1)+" 位（尚未儲存）";
+      const item=draft[from];draft=next;selectedId=null;selectedGroup=null;draw(item.id,index);
+      message.classList.remove("error");message.textContent=label(item)+" 已移至"+(groups?"分類內":"")+"第 "+(groups?draft.slice(0,to+1).filter(x=>classifier(x)===classifier(item)).length:to+1)+" 位（尚未儲存）";
     }
-    function draw(focusId){
+    function draw(focusId,focusGroup){
       rows.replaceChildren();
-      const renderCard=(item,i,target)=>{
+      const renderCard=(item,i,target,index)=>{
         const card=renderItem?renderItem(item):kind==="characters"?renderCharacterCard(item,{reorder:true,persona:characterPersona}):archiveCard(kind,item,undefined,{hideOwner,hideLocation:hideLocation&&groups?.[groupOf(item)]?.name!=="未分類"});
-        card.classList.add("order-card");card.dataset.orderId=item.id;card.draggable=!saving;card.disabled=saving;
-        card.setAttribute("aria-label","移動 "+label(item));card.setAttribute("aria-pressed",String(selectedId===item.id));
+        card.classList.add("order-card");card.dataset.orderId=item.id;card.dataset.orderGroup=String(index);card.draggable=!saving;card.disabled=saving;
+        card.setAttribute("aria-label","移動 "+label(item));card.setAttribute("aria-pressed",String(selectedId===item.id&&(!sharedGroups||selectedGroup===index)));
         card.title="拖曳調整順序，或點擊後選擇目標卡片";
         card.querySelectorAll("img").forEach(img=>img.draggable=false);
         card.addEventListener("dragstart",e=>{
           if(saving){e.preventDefault();return;}
-          dragId=item.id;selectedId=null;
+          dragId=item.id;dragGroup=index;selectedId=null;selectedGroup=null;
           rows.querySelectorAll("[aria-pressed=true]").forEach(c=>c.setAttribute("aria-pressed","false"));
           e.dataTransfer.setData("text/plain",item.id);e.dataTransfer.effectAllowed="move";
           card.classList.add("is-dragging");
         });
         card.addEventListener("dragend",clearDrag);
         card.addEventListener("dragover",e=>{
-          if(!dragId||saving||!canMoveTo(dragId,item))return;
+          if(!dragId||saving||!canMoveTo(dragId,item,index,dragGroup))return;
           e.preventDefault();e.dataTransfer.dropEffect="move";
           rows.querySelectorAll(".is-drop-target").forEach(c=>c.classList.remove("is-drop-target"));
           if(dragId!==item.id)card.classList.add("is-drop-target");
         });
         card.addEventListener("dragleave",e=>{if(!card.contains(e.relatedTarget))card.classList.remove("is-drop-target");});
         card.addEventListener("drop",e=>{
-          if(!dragId||saving||!canMoveTo(dragId,item))return;
-          e.preventDefault();const from=draft.findIndex(x=>x.id===dragId);clearDrag();move(from,i);
+          if(!dragId||saving||!canMoveTo(dragId,item,index,dragGroup))return;
+          e.preventDefault();const from=draft.findIndex(x=>x.id===dragId);clearDrag();move(from,i,index);
         });
         card.addEventListener("click",()=>{
           if(saving)return;
-          if(selectedId&&selectedId!==item.id&&canMoveTo(selectedId,item)){move(draft.findIndex(x=>x.id===selectedId),i);return;}
-          selectedId=selectedId===item.id?null:item.id;
-          rows.querySelectorAll(".order-card").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.orderId===selectedId)));
+          if(selectedId&&selectedId!==item.id&&canMoveTo(selectedId,item,index,selectedGroup)){move(draft.findIndex(x=>x.id===selectedId),i,index);return;}
+          selectedId=selectedId===item.id&&(!sharedGroups||selectedGroup===index)?null:item.id;selectedGroup=selectedId?index:null;
+          rows.querySelectorAll(".order-card").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.orderId===selectedId&&(!sharedGroups||c.dataset.orderGroup===String(selectedGroup)))));
           message.classList.remove("error");message.textContent=selectedId?"已選擇 "+label(item)+"，再點擊目標卡片。":"";
         });
         card.addEventListener("keydown",e=>{
           if(saving||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return;
           e.preventDefault();const step=["ArrowLeft","ArrowUp"].includes(e.key)?-1:1;
           let to=i+step;
-          if(groups)while(to>=0&&to<draft.length&&groupOf(draft[to])!==groupOf(item))to+=step;
-          move(i,to);
+          if(groups)while(to>=0&&to<draft.length&&!belongs(draft[to],index))to+=step;
+          move(i,to,index);
         });
         if(kind==="events"){const row=node("article","timeline-item");row.append(card);target.append(row);}else target.append(card);
       };
@@ -602,18 +607,18 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         title.append(document.createTextNode(" "),node("small","",group.entries.length+(kind==="characters"?" 位人物":kind==="scenes"?" 個場景":" 筆"+(kind==="factions"?(categorySelections.factions==="region"?"勢力":group.name):"產業"))));
         const toggle=btn("","group-title industry-group-heading",()=>{
           if(closedGroups.has(index))closedGroups.delete(index);else closedGroups.add(index);
-          if(selectedId&&groupIds.get(selectedId)===index){selectedId=null;grid.querySelectorAll("[aria-pressed=true]").forEach(c=>c.setAttribute("aria-pressed","false"));message.textContent="";}
+          if(selectedId&&(sharedGroups?selectedGroup===index:groupIds.get(selectedId)===index)){selectedId=null;grid.querySelectorAll("[aria-pressed=true]").forEach(c=>c.setAttribute("aria-pressed","false"));message.textContent="";}
           grid.hidden=closedGroups.has(index);toggle.setAttribute("aria-expanded",String(!grid.hidden));
         });
         toggle.append(title);grid.id="industry-order-group-"+index;toggle.setAttribute("aria-controls",grid.id);
         grid.hidden=closedGroups.has(index);toggle.setAttribute("aria-expanded",String(!grid.hidden));
-        draft.forEach((item,i)=>{if(groupOf(item)===index)renderCard(item,i,grid);});
+        draft.forEach((item,i)=>{if(belongs(item,index))renderCard(item,i,grid,index);});
         section.append(toggle,grid);rows.append(section);
       });
       else draft.forEach((item,i)=>renderCard(item,i,rows));
-      if(focusId)[...rows.querySelectorAll(".order-card")].find(card=>card.dataset.orderId===focusId)?.focus({preventScroll:true});
+      if(focusId)[...rows.querySelectorAll(".order-card")].find(card=>card.dataset.orderId===focusId&&(!sharedGroups||card.dataset.orderGroup===String(focusGroup)))?.focus({preventScroll:true});
     }
-    draw();intro.append(heading,node("p","record-meta",groups?"點選分類展開，拖曳或點選卡片調整分類內的順序。":"拖曳卡片，或點選卡片再點目標位置。"));actions.append(cancel,save);toolbar.append(intro,actions);panel.append(toolbar,rows,message);return panel;
+    draw();intro.append(heading,node("p","record-meta",groups?(sharedGroups?"拖曳或點選卡片調整分類內的順序；跨分類人物共用此排序。":"點選分類展開，拖曳或點選卡片調整分類內的順序。"):"拖曳卡片，或點選卡片再點目標位置。"));actions.append(cancel,save);toolbar.append(intro,actions);panel.append(toolbar,rows,message);return panel;
   }
   const orderCancel=new WeakMap();
   function cancelOrder(scope=document){
@@ -1143,7 +1148,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(key==="time")field.placeholder="例如：2026-12-26 23:30 或劇情時間";
       wrapper.append(field);(inBasic?basic:root).append(wrapper);
       if(kind==="industries"&&key==="owner"){
-        const ownerPicker=attachSuggestedInput(field,()=>industryOwnerOptions(list.factions||[],list.industries||[],record,characters().flatMap(c=>[c.faction,c.family]),display),{label});
+        const ownerPicker=attachSuggestedInput(field,()=>industryOwnerOptions(list.factions||[],list.industries||[],record,characters().flatMap(characterMemberships),display),{label});
         ensureIndustryOwnershipData().then(()=>{if(field.isConnected)ownerPicker.refresh();});
       }else if(kind==="factions"&&key==="type"){
         attachSuggestedInput(field,()=>orderArchiveEntries("factions",list.factions||[]).map(f=>f.type),{label});
@@ -1282,7 +1287,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     entryDraft?.close();entryDraft=null;entryDialog.close();editing=null;editingKind=null;baseline="";
   }
   $("newArchiveEntry").addEventListener("click",()=>{if(active==="scenes")scenes.openEditor();else if(active!=="characters"&&active!=="map")openEditor(active);});
-  return {activate,leaveForWelcome,render,characterGroupOrder,characterSuggestions:field=>[...(characterGroupOrder()[field]||[]),...characters().map(c=>c[field])],mayClose,cancelOrder,cancelPageAction,cancelModalEditor,cancelCategoryMenu:()=>false,refresh,refreshMap:map.refresh,lookupCity,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
+  return {activate,leaveForWelcome,render,characterGroupOrder,characterSuggestions:field=>[...(characterGroupOrder()[field]||[]),...characters().flatMap(c=>characterFieldGroups(c,field))],mayClose,cancelOrder,cancelPageAction,cancelModalEditor,cancelCategoryMenu:()=>false,refresh,refreshMap:map.refresh,lookupCity,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
 }
 
 

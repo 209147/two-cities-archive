@@ -1,4 +1,5 @@
-import {mountCharacterMultiField,splitCharacterField,formatCharacterField} from "./character-multi-fields.js?v=20261230-character-multi";
+import {characterAffiliations} from "./character-affiliations.js?v=20261230-affiliations";
+import {mountCharacterMultiField,splitCharacterField,formatCharacterField} from "./character-multi-fields.js?v=20261230-character-affiliations";
 import {prepareCharacterPhoto} from "./character-photo.js?v=20261230-photo-compat";
 import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-mention-style";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
@@ -17,7 +18,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261226-photo-loop";
 import {createProfileStack} from "./profile-stack.js?v=20261229-profile-history";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261229-profile-history";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261230-character-affiliations";
 import {initArchiveNavigation} from "./archive-navigation.js?v=20261228-event-nav";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -144,7 +145,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       installCardCarousel(b,picture,photos,{prepareImage:applyFrame,excludeGif:true});
     }
     const info=el("div","card-info");
-    const editable=mode()&&state.authorized,affiliation=[c.city,c.family,c.faction].filter(hasArchiveValue).join(" · ");
+    const editable=mode()&&state.authorized,affiliation=[characterAffiliations(c.city).join(" ｜ "),c.family,characterAffiliations(c.faction).join(" ｜ ")].filter(hasArchiveValue).join(" · ");
     if(!persona&&showArchiveField(c.role,editable))info.append(el("div","card-role",formatCharacterField("role",c.role)||"身分未設定"));
     info.append(el("h3","card-name",c.name));
     if(persona&&hasArchiveValue(c.persona))info.append(el("div","card-meta",decodeMentions(c.persona,mentionTargets()).text));
@@ -165,7 +166,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     const groups=["faction","family","city"].includes(dimension)?characterDirectoryGroups(state.characters,dimension,archivePages.characterGroupOrder()):null;
     characterOrderDraft=archivePages.orderPanel("調整人物名錄順序",items,async ids=>{
       await api("/api/characters/order",{method:"POST",body:{ids,dimension}});closeCharacterOrder();await refresh();status("人物名錄順序已儲存。");
-    },()=>{closeCharacterOrder();render();$("characterOrderButton").focus({preventScroll:true});},{groups,characterPersona:dimension==="persona",viewLabel:{all:"全部人物",faction:"勢力",family:"家族",city:"城市",persona:"人素"}[dimension]});
+    },()=>{closeCharacterOrder();render();$("characterOrderButton").focus({preventScroll:true});},{groups,sharedGroups:["city","faction"].includes(dimension),characterPersona:dimension==="persona",viewLabel:{all:"全部人物",faction:"勢力",family:"家族",city:"城市",persona:"人素"}[dimension]});
     $("characters").before(characterOrderDraft);render();characterOrderDraft.focus({preventScroll:true});
   }
   function render(){
@@ -344,13 +345,21 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     const meta=el("div","detail-meta");
     for(const f of ["persona","city","family","faction"]){
       if(!showArchiveField(c[f],editable))continue;
-      const d=el("div","detail-field detail-"+f),value=f==="persona"?richText(c[f]||"未設定"):el("span","",c[f]||"未設定");
+      const d=el("div","detail-field detail-"+f),value=f==="persona"?richText(c[f]||"未設定"):el("span","",f==="city"?characterAffiliations(c.city).join(" ｜ ")||"未設定":c[f]||"未設定");
       d.append(el("small","",labels[f]),value);meta.append(d);
-      if((f==="faction"||f==="family")&&c[f])archivePages.lookupFaction(c[f]).then(record=>{
-        if(!record||!value.isConnected)return;
-        const link=button(c[f],"character-mention",()=>archivePages.openFaction(record));
-        link.setAttribute("aria-label","查看勢力 "+record.name);value.replaceWith(link);
-      });
+      if((f==="faction"||f==="family")&&c[f]){
+        const names=f==="faction"?characterAffiliations(c[f]):[c[f]];
+        value.replaceChildren();
+        names.forEach((name,index)=>{
+          if(index)value.append(document.createTextNode(" ｜ "));
+          const item=el("span","",name);value.append(item);
+          archivePages.lookupFaction(name).then(record=>{
+            if(!record||!item.isConnected)return;
+            const link=button(name,"character-mention",()=>archivePages.openFaction(record));
+            link.setAttribute("aria-label","查看勢力 "+record.name);item.replaceWith(link);
+          });
+        });
+      }
     }
     if(meta.childElementCount)info.append(meta);
     if(mode()&&state.authorized){const actions=el("div","form-actions");actions.append(button("編輯人物","button button-gold",()=>openEditor(c)));info.append(actions);}
@@ -656,7 +665,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   document.addEventListener("wheel",event=>archiveModalScroll.wheel(event,{photoDialog:$("lightbox"),photoWheel:e=>photoWheel.handle(e)}),{passive:false});
   $("lightbox").addEventListener("keydown",event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();stepLightbox(event.key==="ArrowLeft"?-1:1);}});
   const archivePages=initArchivePages({api,compressPhoto:compress,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,openProfile:(dialog,render,options)=>profileStack.open(dialog,render,options),backProfile:()=>profileStack.back(),activeProfiles:()=>profileStack.active(),renderCharacterCard:card,cancelCharacterOrder:()=>{if(characterOrderDraft){closeCharacterOrder();render();}},renderCharacters:render,resetCharacterSearch:()=>{characterTransition.cancel();characterGrouping="all";collapsedCharacterGroups.clear();searchCollapsedCharacterGroups.clear();$("search").value="";syncSearchIndicator();setSearchOpen(false,false);render();},onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["eventCommentsDialog","entryEditor","entryDetail","entryDetail2"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
-  for(const field of ["city","family","faction"])attachSuggestedInput($("editForm").elements[field],()=>archivePages.characterSuggestions(field),{label:labels[field]});
+  attachSuggestedInput($("editForm").elements.family,()=>archivePages.characterSuggestions("family"),{label:labels.family});
+  for(const field of ["city","faction"])mountCharacterMultiField($("editForm").elements[field],field,{configureInput:input=>attachSuggestedInput(input,()=>archivePages.characterSuggestions(field),{label:labels[field]})});
   const music=initMusicPlayer({api,canEdit:()=>mode()&&state.authorized,onUnauthorized:async()=>{state.authorized=false;await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   initBackToTop($("backToTop"));
   const navigation=initArchiveNavigation({activate:archivePages.activate});

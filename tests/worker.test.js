@@ -900,3 +900,19 @@ test("character JPG and PNG originals survive staging, save, framing and retriev
     assert.equal(entry.photos[i].frameZoom,120);
   }
 });
+
+test("multi-faction character can be ordered in both member lists without losing city values",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  const ids=[];
+  for(const name of ["墨宸會","黑色秩序"]){
+    const r=await call(env,"/api/factions","POST",{name,type:"勢力"},cookie);
+    assert.equal(r.status,201);ids.push((await r.json()).id);
+  }
+  const create=await call(env,"/api/characters","POST",{character:{...person,city:"京川市｜臨港市",faction:"墨宸會｜黑色秩序"},photos:[]},cookie);
+  assert.equal(create.status,201);const id=(await create.json()).id;
+  for(const factionId of ids)assert.equal((await call(env,"/api/factions/order","POST",{factionId,ids:[id]},cookie)).status,200);
+  assert.equal((await call(env,"/api/characters/order","POST",{dimension:"city",ids:[id]},cookie)).status,200);
+  const saved=(await (await call(env,"/api/characters")).json()).characters[0];
+  assert.equal(saved.city,"京川市｜臨港市");assert.equal(saved.faction,"墨宸會｜黑色秩序");
+});

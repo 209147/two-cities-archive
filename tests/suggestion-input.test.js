@@ -19,7 +19,8 @@ test("editor forms use explicit suggestions instead of native datalists",()=>{
   assert.match(source("scenes.js"),/attachSuggestedInput\(form.elements.location/);
   assert.match(source("archive-pages.js"),/getLocations:\(\)=>locationSuggestions\(map.directory\(\)\)/);
   assert.match(source("industry-branches.js"),/attachSuggestedInput\(location,/);
-  assert.match(source("app.js"),/\["city","family","faction"\]\)attachSuggestedInput/);
+  assert.match(source("app.js"),/\["city","faction"\]\)mountCharacterMultiField[^\n]*configureInput:input=>attachSuggestedInput/);
+  assert.match(source("app.js"),/attachSuggestedInput\(\$\("editForm"\)\.elements\.family/);
   assert.match(source("map-art-editor.js"),/select.disabled=busy\|\|!regions.length;/);
 });
 test("scene card non-button area opens viewer without intercepting separate edit controls",()=>{

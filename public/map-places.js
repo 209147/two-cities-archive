@@ -1,3 +1,4 @@
+import {characterAffiliations} from "./character-affiliations.js?v=20261230-affiliations";
 import {industryBranches} from "./industry-branches.js?v=20261229-scene-branch-tabs";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
@@ -134,8 +135,7 @@ export function cityCreationPayload(name,rows,intro="",details=""){
 export function mapDirectory(saved=[],characters=[],hiddenCities=[]){
   const hidden=new Set(hiddenCities);
   const all=new Map(MAP_SEEDS.map(p=>[placeKey(p),{...p,seed:true}]));
-  for(const person of characters){
-    const name=String(person.city||"").trim();
+  for(const person of characters)for(const name of characterAffiliations(person.city)){
     if(name&&name!==HIDDEN_CITY&&!all.has(placeKey({name})))all.set(placeKey({name}),{name,city:"",discovered:true});
   }
   for(const record of saved){
@@ -168,7 +168,7 @@ function locationMatches(text,place,directory){
 }
 export function placeRelations(place,directory,data){
   return {
-    characters:place.city?[]:(data.characters||[]).filter(c=>String(c.city||"").trim()===place.name),
+    characters:place.city?[]:(data.characters||[]).filter(c=>characterAffiliations(c.city).includes(place.name)),
     factions:(data.factions||[]).filter(e=>locationMatches(e.base,place,directory)||locationMatches(e.outposts,place,directory)),
     industries:(data.industries||[]).filter(e=>locationMatches(e.location,place,directory)||industryBranches(e).some(b=>locationMatches(b.location,place,directory))),
     events:(data.events||[]).filter(e=>locationMatches(e.location,place,directory))

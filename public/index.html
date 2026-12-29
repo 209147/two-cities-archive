@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#101a21">
 <title>雙城之下｜世界圖鑑</title>
-<link rel="stylesheet" href="./styles.css?v=20261230-character-multi">
-<script type="module" src="./app.js?v=20261230-character-multi"></script>
+<link rel="stylesheet" href="./styles.css?v=20261230-character-affiliations">
+<script type="module" src="./app.js?v=20261230-character-affiliations"></script>
 </head>
 <body spellcheck="false">
 <main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
@@ -113,8 +113,8 @@
 <div class="form-grid">
 <label>姓名 <span class="required">*</span><input spellcheck="false" name="name" required maxlength="120" placeholder="人物姓名"></label><div class="character-multi-field" role="group" aria-label="身分／職位"><input type="hidden" hidden name="role"><div class="character-multi-heading"><span>身分／職位</span><button type="button" class="button button-outline character-multi-add" aria-label="新增身分／職位" title="新增身分／職位">＋</button></div><div class="character-multi-rows"></div></div>
 <div class="character-multi-field" role="group" aria-label="別名"><input type="hidden" hidden name="alias"><div class="character-multi-heading"><span>別名</span><button type="button" class="button button-outline character-multi-add" aria-label="新增別名" title="新增別名">＋</button></div><div class="character-multi-rows"></div></div><label>人素<textarea spellcheck="false" name="persona" rows="1" maxlength="8000" placeholder="輸入人素名稱"></textarea></label>
-<label>年齡<input spellcheck="false" name="age" maxlength="40" placeholder="年齡"></label><label>城市<input spellcheck="false" name="city" maxlength="100" placeholder="所屬城市"></label>
-<label>家族<input spellcheck="false" name="family" maxlength="120" placeholder="所屬家族"></label><label>勢力<input spellcheck="false" name="faction" maxlength="120" placeholder="所屬勢力"></label>
+<label>年齡<input spellcheck="false" name="age" maxlength="40" placeholder="年齡"></label><div class="character-multi-field" role="group" aria-label="城市"><input type="hidden" hidden name="city"><div class="character-multi-heading"><span>城市</span><button type="button" class="button button-outline character-multi-add" aria-label="新增城市" title="新增城市">＋</button></div><div class="character-multi-rows"></div></div>
+<label>家族<input spellcheck="false" name="family" maxlength="120" placeholder="所屬家族"></label><div class="character-multi-field" role="group" aria-label="勢力"><input type="hidden" hidden name="faction"><div class="character-multi-heading"><span>勢力</span><button type="button" class="button button-outline character-multi-add" aria-label="新增勢力" title="新增勢力">＋</button></div><div class="character-multi-rows"></div></div>
 </div>
 <div class="block-label"><div class="label-line"><span>人物照片</span><small id="photoCount">0 / 12 張</small></div><div class="photo-help">拖曳照片右上角調整順序，第一張為人物封面，每張皆可調整取景；支援 JPG、PNG、WebP，多選上傳，大圖會自動壓縮。</div><div id="photoList" class="photo-list"></div><label class="upload-area" for="photoInput"><span class="upload-plus">＋</span><span>選擇照片</span></label><input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp" multiple hidden></div>
 <div class="block-label gif-section"><div class="label-line"><span>人素照片</span><small id="gifCount">0 / 2 張</small></div><div class="photo-help">最多 2 張人素照片，限定 GIF，固定在一般照片之後，可拖曳調整順序。每張上限 100KB。</div><div id="gifList" class="photo-list"></div><label class="upload-area gif-upload" id="gifUploadArea" for="gifInput"><span class="upload-plus">＋</span><span id="gifUploadText">選擇照片</span></label><input type="file" id="gifInput" accept="image/gif,.gif" multiple hidden></div>

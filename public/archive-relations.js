@@ -1,5 +1,6 @@
+import {characterMemberships} from "./character-affiliations.js?v=20261230-affiliations";
 import {decodeMentions,findMentions} from "./mentions.js?v=20261227-cross-archive";
-import {placeKey,placeRelations} from "./map-places.js?v=20261228-ui-polish";
+import {placeKey,placeRelations} from "./map-places.js?v=20261230-character-affiliations";
 
 const KINDS=["characters","map","factions","industries","events"];
 const SINGULAR={characters:"character",factions:"faction",industries:"industry",events:"event"};
@@ -53,7 +54,7 @@ export function archiveRelations(data,places,resolveOwner){
     }
   }
   for(const c of data.characters||[]){
-    for(const name of [c.family,c.faction]){
+    for(const name of characterMemberships(c)){
       const matches=(data.factions||[]).filter(f=>f.name?.trim()===String(name||"").trim()&&name);
       if(matches.length===1)connect(recordKey("characters",c),recordKey("factions",matches[0]));
     }

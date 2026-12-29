@@ -1,3 +1,4 @@
+import {characterAffiliations,characterMemberships} from "../public/character-affiliations.js";
 import {inferScenePhotoBranch} from "../public/scene-branches.js";
 import {sceneRegionNames,SCENE_PHOTO_LIMIT} from "../public/scene-regions.js";
 import {handleMusicApi} from "./music.js";
@@ -444,7 +445,7 @@ async function saveArchiveOrder(req,env,kind){
     await existingEntry(env,"factions",body.factionId);
     const row=await env.DB.prepare("SELECT data FROM archive_entries WHERE id=? AND kind='factions'").bind(body.factionId).first();
     const name=JSON.parse(row.data).name;
-    const members=((await env.DB.prepare("SELECT id,faction,family FROM characters").all()).results||[]).filter(c=>[c.faction,c.family].some(value=>value?.trim()===name.trim()));
+    const members=((await env.DB.prepare("SELECT id,faction,family FROM characters").all()).results||[]).filter(c=>characterMemberships(c).includes(name.trim()));
     if(ids.length!==members.length||ids.some(id=>!members.some(c=>c.id===id)))fail(409,"成員名單已有變動，請重新開啟檔案。");
     await env.DB.prepare("UPDATE archive_entries SET data=json_set(data,'$.memberOrder',json(?)),updated_at=? WHERE id=? AND kind='factions'").bind(JSON.stringify(ids),now,body.factionId).run();
   }else{
@@ -514,7 +515,7 @@ const BUILTIN_MAP_CITIES=["京川市","臨港市","青陵市"];
 const OVERVIEW_MAP_KEY="__world_overview__";
 async function mapCityExists(env,city){
   if(await env.DB.prepare("SELECT name FROM map_city_hidden WHERE name=?").bind(city).first())return false;
-  return BUILTIN_MAP_CITIES.includes(city)||!!(await env.DB.prepare("SELECT 1 FROM map_places WHERE (city='' AND name=?) OR city=? LIMIT 1").bind(city,city).first()||await env.DB.prepare("SELECT 1 FROM characters WHERE trim(city)=? LIMIT 1").bind(city).first());
+  return BUILTIN_MAP_CITIES.includes(city)||!!(await env.DB.prepare("SELECT 1 FROM map_places WHERE (city='' AND name=?) OR city=? LIMIT 1").bind(city,city).first()||((await env.DB.prepare("SELECT DISTINCT city FROM characters").all()).results||[]).some(r=>characterAffiliations(r.city).includes(city)));
 }
 async function changeMapCity(req,env,remove){
   await ensureArchive(env);await ensureMapArt(env);
