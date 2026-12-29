@@ -424,3 +424,14 @@ test("shared branch editors show classification tabs for photo editors even with
   const {industryBranchSearch}=await import("../public/industry-branches.js");
   assert.match(industryBranchSearch({mainName:"南埠本館",branches:[]}),/南埠本館/);
 });
+
+test("industry details keep owner above aligned main hall and branch locations, and omit hall names without branches",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
+  const body=source.slice(source.indexOf("function renderEntry("),source.indexOf("function retireCommentProfile("));
+  assert.match(body,/meta\(root,\[\["所屬集團／勢力",record\.owner,[^\n]+!branches\.length\?\[\["所在地",record\.location\]\]/);
+  assert.match(body,/siteGroup\("本館",\[\{name:record\.mainName\|\|record\.name,location:record\.location\}\]\);\s*siteGroup\("分部",branches\);/);
+  assert.doesNotMatch(body,/本館名稱|industry-branch-display-row/);
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(css,/\.industry-location-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+});

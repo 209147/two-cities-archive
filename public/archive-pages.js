@@ -953,13 +953,19 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       appendEditActions();
       mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.factions,record,richText);
     }else if(kind==="industries"){
-      meta(root,[["所屬集團／勢力",record.owner,value=>industryOwnerValue(value,record)],["所在地",record.location],...(record.mainName&&industryBranches(record).length?[["本館名稱",record.mainName]]:[])]);
       const branches=industryBranches(record);
+      const basics=meta(root,[["所屬集團／勢力",record.owner,value=>industryOwnerValue(value,record)],...(!branches.length?[["所在地",record.location]]:[])]);
+      basics.classList.add("industry-entry-meta");
       if(branches.length){
-        const section=node("section","section-block"),list=node("div","industry-branch-display");
-        section.append(node("h3","","分部"),list);
-        for(const branch of branches){const row=node("div","industry-branch-display-row");row.append(node("strong","",branch.name),richText(branch.location));list.append(row);}
-        root.append(section);
+        const siteGroup=(label,sites)=>{
+          const grid=node("div","industry-location-grid");
+          grid.append(node("small","",label),node("small","","所在地"));
+          for(const site of sites)grid.append(node("div","industry-site-name",site.name||"未設定"),richText(site.location||"未設定"));
+          basics.append(grid);
+        };
+        siteGroup("本館",[{name:record.mainName||record.name,location:record.location}]);
+        siteGroup("分部",branches);
+        basics.hidden=false;
       }
       appendEditActions();
       section(root,"詳細介紹",record.intro);

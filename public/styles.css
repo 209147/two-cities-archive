@@ -1030,3 +1030,11 @@ dialog.dialog{--archive-sticky-header:61px}
 /* Quiet closing line for read-only character and archive profiles. */
 .archive-profile-footer{margin-top:24px;padding:14px 0 3px;border-top:1px solid var(--border);text-align:center;color:#aa9475;font-size:11px;font-weight:400;font-style:italic;letter-spacing:.13em;line-height:1.6;overflow-wrap:anywhere}
 @media(max-width:580px){.archive-profile-footer{margin-top:22px;padding:12px 0 3px;font-size:10px;letter-spacing:.13em}}
+
+/* Industry directory details: owner on its own line, followed by aligned hall and branch locations. */
+.entry-meta.industry-entry-meta{grid-template-columns:minmax(0,1fr);gap:14px}
+.industry-location-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:5px;align-items:start}
+.industry-location-grid>small{color:var(--muted);font-size:13px}
+.industry-location-grid>.industry-site-name{min-width:0;color:#d0d9dd;overflow-wrap:anywhere}
+.industry-location-grid>.rich-text{min-width:0}
+@media(max-width:580px){.industry-location-grid{column-gap:10px}}
