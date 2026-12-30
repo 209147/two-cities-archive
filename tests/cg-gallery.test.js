@@ -43,7 +43,6 @@ test("small screens use compact type only inside the CG viewer",()=>{
     .map(block=>block.split(/\n\}|@media/)[0]).find(block=>block.includes(".cg-viewer .scene-viewer-heading .entry-name"));
   assert.ok(mobile);
   assert.match(mobile,/\.cg-viewer \.scene-viewer-heading \.entry-name\{[^}]*font-size:18px/);
-  assert.match(mobile,/\.cg-viewer-description\{[^}]*font-size:14px/);
   assert.doesNotMatch(mobile,/nowrap|ellipsis|line-clamp/);
 });
 
@@ -71,7 +70,10 @@ test("CG card selection has a single border and scene photo captions match CG ca
  assert.match(css,/\.cg-work-tile\.is-expanded\{border-color:var\(--gold\)\}/);
  assert.match(css,/\.cg-work-tile:focus-within\{border-color:var\(--gold\)\}/);
  assert.match(css,/\.scene-viewer-caption\{[^}]*text-align:center;font-size:18px;font-weight:700;line-height:1\.65/);
- assert.match(css,/\.scene-viewer-caption\{font-size:16px\}/);
+ const sharedCaption=".scene-viewer-caption,.cg-viewer-description{font-size:14px;line-height:1.55}";
+ const phoneRules=css.split("@media(max-width:580px){").slice(1).map(block=>block.split(/\n\}|@media/)[0]);
+ assert.ok(phoneRules.some(block=>block.includes(sharedCaption)));
+ assert.ok(css.indexOf(sharedCaption)>css.lastIndexOf(".scene-viewer-caption{font-size:16px}"));
 });
 
 test("small CG counts stay beside titles with optical vertical centering",()=>{
