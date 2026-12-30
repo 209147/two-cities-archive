@@ -195,10 +195,17 @@ test("the font check skips missing characters and keeps supported faces, includi
   assert.equal(createFaceFilter({ownerDocument:{}})("(〃∀〃)"),true);
 });
 
- test("warm-gold editor mirror preserves native editable values",()=>{
+ test("warm-gold editor uses a single selectable text surface instead of a duplicate mirror",()=>{
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(css,/\.cg-symbol-mirror \.cg-text-symbol\{[^}]*color:var\(--gold2\)/);
-  assert.match(css,/\.cg-symbol-input-wrap \.cg-symbol-colored\{[^}]*caret-color:var\(--text\)/);
+  const js=readFileSync(new URL("../public/cg-symbols.js",import.meta.url),"utf8");
+  assert.match(css,/\.cg-symbol-editor \.cg-text-symbol\{[^}]*color:var\(--gold2\)/);
+  assert.match(css,/::highlight\(cg-title-gold\)/);
+  assert.match(css,/\.cg-symbol-editor::selection/);
+  assert.match(js,/editor.contentEditable="plaintext-only"/);
+  assert.match(js,/source.hidden=true/);
+  assert.match(js,/highlights.set\(highlightName,new HighlightClass\(\.\.\.ranges\)\)/);
+  assert.doesNotMatch(css,/\.cg-symbol-mirror|\.cg-symbol-colored/);
+  assert.doesNotMatch(js,/cg-symbol-mirror|cg-symbol-colored/);
 });
 
  test("recombined and split faces remain gold without coloring ordinary captions",()=>{
