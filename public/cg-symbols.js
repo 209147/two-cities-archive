@@ -1,5 +1,80 @@
 import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
 
+const additionalFaces=[
+  "◟꒰◍´Д‵◍꒱◞",
+  "(੭*ˊ꒳\u200bˋ)੭♡",
+  "( \u00a0ૢ⁼̴̤̆ ꇴ ⁼̴̤̆ ૢ)",
+  "( ˊ̱˂˃ˋ̱ )",
+  "ᵕ᷄≀ ̠ᵕ᷅",
+  "(;´༎ຶД༎ຶ`)",
+  "｡ﾟヽ(ﾟ´Д`)ﾉﾟ｡",
+  "╰(〒皿〒)╯",
+  "(΄◞ิ౪◟ิ‵)",
+  "•᷄ᯅ•᷅",
+  "ヾ(´･_･`)ノ",
+  "( ･᷅ὢ･᷄ )",
+  "(ಠ_ಠ)",
+  "థ౪థ",
+  "ꉂ(°▹｡)",
+  "(σ′▽‵)′▽‵)σ",
+  "σ`∀´)σ",
+  "( ՞ټ՞)",
+  "⁼̴̤̆◡̶͂⁼̴̤̆",
+  "٩(˃̶͈̀௰˂̶͈́)و",
+  "⁽⁽٩(๑˃̶͈̀ ᗨ ˂̶͈́)۶⁾⁾",
+  "⁝(ᵒ̴̶̷᷄൧̑ ᵒ̴̶̷᷅ )⁝",
+  "( •̥́ ˍ •̀ू )",
+  "(〃∀〃)",
+  "(・᷄ ᵌ・᷅)",
+  "٩(๑`н´๑)۶",
+  "ꉂ(ˊᗜˋ*)",
+  "（ ´///_ゝ///｀）",
+  "(⑉･̆⌓･̆⑉)",
+  "(*´艸`*)",
+  "(ʘᴗʘ)",
+  "( ⑉¯ ꇴ ¯⑉ )",
+  "(•̤̀ᵕ•̤́๑)",
+  "∠( ᐛ 」∠)_",
+  "( \u00a0･᷄֊･᷅ )",
+  "୧(๑•̀ᴗ•́๑)୨",
+  "ヽ(✿ﾟ▽ﾟ)ノ",
+  "٩(✿∂‿∂✿)۶",
+  "₍₍ (̨̡ ‾᷄⌂‾᷅ )̧̢ ₎₎",
+  "(ง •_•)ง",
+  "٩( ´ω`* )و",
+  "ᕙ(˵ ಠ ਊ ಠ ˵)ᕗ",
+  "(,, -᷅ ̫̈-᷄ ,,)",
+  "Σ(*ﾟдﾟﾉ)ﾉ",
+  "(´ﾟдﾟ`)",
+  "(⌯˃̶᷄ ⁻̫ ˂̶᷄⌯)",
+  "(｢･ω･)｢",
+  "(･ิω･ิ)",
+  "( ⸝⸝>⤚<)",
+  "( ;ᯅ; )",
+  "ಥ_ಥ",
+  "(˘̩̩̩ε˘̩ƪ)",
+  "(˚ ˃̣̣̥⌓˂̣̣̥ )",
+  "｡°(°¯᷄◠¯᷅°)° ｡",
+  "థ◡ಥ",
+  "( ߹꒳\u200b߹ )",
+  "╰(；▽；)╯",
+  "ᕕ( ᐛ ) ᕗ",
+  "ʅ(´◔౪◔)ʃ",
+  "( ´༎ຶㅂ༎ຶ`)",
+  "(꒦໊ྀㅇ꒦໊ི )",
+  "(*꒦ິ⌓꒦ີ)",
+  "( ・◇・)",
+  "´͈ ᵕ `͈",
+  "( ⸝⸝⸝⁼̴́◡︎⁼̴̀⸝⸝⸝)",
+  "(  ˃᷄˶˶̫˶˂᷅  )",
+  "(●´◡`●)",
+  "( ᵒ̴̶̷᷄꒳ᵒ̴̶̷᷅ )",
+  "(๑⃙⃘·́ω·̀๑⃙⃘)",
+  "(つд⊂)",
+  "(´_ゝ`)",
+  "(´,_ゝ`)"
+];
+
 // Curated Unicode symbols: editable plain text, no external library or image dependency.
 // Curated text-only entries from https://emojidb.org/aesthetic-emojis (ranked page, accessed 2026-12-30).
 export const CG_SYMBOL_GROUPS=[
@@ -126,7 +201,8 @@ export const CG_SYMBOL_GROUPS=[
       "(づ♡ ᵕ ♡)づ",
       "♡(ӦｖӦ｡)",
       "(҂ `з´ )",
-      "ଘ(੭ˊᵕˋ)੭"
+      "ଘ(੭ˊᵕˋ)੭",
+      ...additionalFaces
     ]
   }
 ];
@@ -177,6 +253,8 @@ function distinctiveGlyph(value){
 }
 const fragments=new Set(symbols);
 for(const symbol of symbols){
+  // These faces are complete expressions, not independently highlighted ornaments.
+  if(additionalFaces.includes(symbol))continue;
   const units=symbolGraphemes(symbol);
   for(let start=0;start<units.length;start++){
     if(/^\s+$/u.test(units[start]))continue;

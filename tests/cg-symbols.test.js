@@ -160,3 +160,13 @@ test("three additional user kaomoji stay exact and highlighted",()=>{
  const faces=mergeCGSymbolGroups([]).find(group=>group.name==="顏文字").symbols;
  for(const symbol of ["♡(ӦｖӦ｡)","(҂ `з´ )","ଘ(੭ˊᵕˋ)੭"]){assert.equal(faces.filter(value=>value===symbol).length,1);assert.deepEqual(cgTextParts("前"+symbol+"後"),[{text:"前",symbol:false},{text:symbol,symbol:true},{text:"後",symbol:false}]);}
 });
+
+test("new faces remain complete, unique and available before any captions are loaded",()=>{
+  const faces=mergeCGSymbolGroups([]).find(g=>g.name==="顏文字").symbols;
+  assert.equal(new Set(faces).size,faces.length);
+  for(const face of ["◟꒰◍´Д‵◍꒱◞","(੭*ˊ꒳\u200bˋ)੭♡","( ⸝⸝>⤚<)","( ;ᯅ; )","(´,_ゝ`)"]){
+    assert.ok(faces.includes(face),face);
+    assert.deepEqual(cgTextParts("前"+face+"後"),[{text:"前",symbol:false},{text:face,symbol:true},{text:"後",symbol:false}]);
+  }
+  assert.ok(faces.every(face=>!/[\u202a\ufeff]/u.test(face)));
+});
