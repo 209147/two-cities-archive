@@ -207,3 +207,9 @@ test("the font check skips missing characters and keeps supported faces, includi
    }
    for(const plain of ["普通文字(中文說明)","(Hello)","(2026)","正常文字……"])assert.deepEqual(cgTextParts(plain),[{text:plain,symbol:false}]);
  });
+
+ test("photo viewer columns remain stable as the open attribute is removed during fade-out",()=>{
+ const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+ assert.match(css,/\:is\(\.scene-viewer,\.cg-viewer,\.lightbox\)\{[^}]*flex-direction:column/);
+ assert.match(css,/\:is\(\.scene-viewer,\.cg-viewer,\.lightbox\)\[open\]\{display:flex\}/);
+ });
