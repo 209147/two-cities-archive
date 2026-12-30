@@ -1537,3 +1537,21 @@ dialog.fixed-editor .editor-footer .form-status{margin:0 0 8px;max-height:4em;ov
 dialog.fixed-editor .editor-footer .form-status:empty{display:none}
 @media(max-width:580px){dialog.fixed-editor .editor-scroll{padding:16px 14px}dialog.fixed-editor .editor-footer{padding:10px 14px}dialog.fixed-editor .editor-footer-actions{gap:6px}dialog.fixed-editor .editor-footer-actions>.button{padding-inline:10px;min-height:38px}}
 @media(max-height:500px){dialog.fixed-editor .editor-scroll{padding-block:12px}dialog.fixed-editor .editor-footer{padding-block:8px}}
+
+/* Reading dialogs use the same fixed bottom action bar as their editors. */
+dialog.fixed-profile[open]{display:flex;flex-direction:column;overflow:hidden;scroll-padding:0}
+dialog.fixed-profile>.dialog-header{position:relative;flex:0 0 auto}
+dialog.fixed-profile>.dialog-body{min-height:0;min-width:0;flex:1 1 auto;overflow:auto;overscroll-behavior:contain;scroll-padding:8px 12px 12px}
+dialog.fixed-profile .archive-display-text-tabs{scroll-margin-top:8px}
+dialog.fixed-profile .archive-display-tablist{top:4px}
+dialog.fixed-profile>.profile-action-footer,.viewer-action-footer{flex:0 0 auto;background:#22323d;border-top:1px solid var(--border);padding:12px 22px;min-width:0;z-index:3}
+dialog.fixed-profile>.profile-action-footer{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:8px}
+:is(.scene-viewer,.cg-viewer){overflow:hidden}
+:is(.scene-viewer,.cg-viewer)>.viewer-action-footer{margin:0}
+.viewer-action-footer .scene-viewer-actions{flex:1 1 auto;min-width:0;max-width:100%;margin:0;justify-content:flex-start;gap:8px}
+.viewer-action-footer #cgViewerCount{margin-inline:auto}
+.viewer-action-footer :is(#cgDownload,#sceneDownload){margin-inline-start:auto}
+@media(max-width:580px){dialog.fixed-profile>.profile-action-footer,.viewer-action-footer{padding:10px 14px}.profile-action-footer>.button,.viewer-action-footer .button{min-height:38px;padding-inline:10px}.profile-action-footer,.viewer-action-footer .scene-viewer-actions{gap:6px}}
+@media(max-height:500px){dialog.fixed-profile>.profile-action-footer,.viewer-action-footer{padding-block:8px}}
+
+.scene-viewer-footer:has(> #sceneThumbnails[hidden]){display:none}

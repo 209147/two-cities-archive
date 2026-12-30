@@ -838,6 +838,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   }
   function renderPlaceProfile(record,container){
     container.replaceChildren();
+    const footer=container.closest("dialog")?.querySelector(".profile-action-footer");if(footer){footer.replaceChildren();footer.hidden=true;}
     const heading=node("div","entry-heading");
     heading.append(node("h3","entry-name",record.city?record.name:record.name+"全區"));
     if(record.city)heading.append(node("p","entry-type",record.city));
@@ -867,6 +868,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   function drawIndustrySceneSection(host){
     const record=industrySceneRecords.get(host);if(!record)return;
     const scene=scenes.forIndustry(record.id),photos=scene?.photos||[],editable=canEdit();
+    const footer=host.closest("dialog.fixed-profile")?.querySelector(".profile-action-footer");
+    footer?.querySelector(".industry-scene-footer-edit")?.remove();
     host.replaceChildren();host.hidden=!editable&&!photos.length;
     const heading=node("div","industry-scene-heading");
     heading.append(node("h3","","場景照片"+(photos.length?"（"+photos.length+" 張）":"")));
@@ -886,7 +889,12 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         if(group.photos.length)host.append(gallery);
       }
     }else if(editable)host.append(node("p","record-meta","尚無場景照片。"));
-    if(editable){const actions=node("div","industry-scene-actions");actions.append(btn(scene?"編輯場景照片":"＋ 添加場景照片","button button-outline",()=>openIndustrySceneEditor(record)));host.append(actions);}
+    if(editable){
+      const edit=btn(scene?"編輯場景照片":"＋ 添加場景照片","button button-outline",()=>openIndustrySceneEditor(record));
+      if(scene&&footer){edit.classList.add("industry-scene-footer-edit");footer.append(edit);footer.hidden=false;}
+      else{const actions=node("div","industry-scene-actions");actions.append(edit);host.append(actions);}
+    }
+    if(footer)footer.hidden=!footer.childElementCount;
   }
   function refreshIndustrySceneSections(){
     for(const host of document.querySelectorAll(".industry-scene-section[data-industry-id]"))drawIndustrySceneSection(host);
@@ -922,7 +930,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     return host;
   }
   function renderEntry(kind,record,container,inline){
-    const dialog=inline?null:container.closest("dialog");
+    const dialog=inline?null:container.closest("dialog"),footer=dialog?.querySelector(".profile-action-footer");
+    if(footer){footer.replaceChildren();footer.hidden=true;}
     if(inline){detailGeneration++;commentField=null;commentBusy=false;}
     else {retireCommentProfile(dialog);profileRecords.set(dialog,{kind,record});}
     container.replaceChildren();
@@ -944,7 +953,11 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(emblem){const wrap=node("div","faction-detail-heading");trigger=emblemTrigger(record,emblem,"faction-detail-emblem-trigger");wrap.append(heading,trigger);root.append(wrap);}else root.append(heading);
     }else root.append(heading);
     function appendEditActions(){
-      if(canEdit()){const actions=node("div","form-actions");actions.append(btn("編輯"+ITEM_NAMES[kind],"button button-gold",()=>{if(inline?commentBusy:profileComments.get(dialog)?.busy)return;if(orderBusy||dialog?.querySelector(".order-panel")){status("請先儲存或取消成員排序。",true);return;}openEditor(kind,record);}));root.append(actions);}
+      if(canEdit()){
+        const edit=btn("編輯"+ITEM_NAMES[kind],"button button-gold",()=>{if(inline?commentBusy:profileComments.get(dialog)?.busy)return;if(orderBusy||dialog?.querySelector(".order-panel")){status("請先儲存或取消成員排序。",true);return;}openEditor(kind,record);});
+        if(footer){footer.append(edit);footer.hidden=false;}
+        else{const actions=node("div","form-actions");actions.append(edit);root.append(actions);}
+      }
     }
     if(kind==="factions"){
       const basics=meta(root,[["成立時間",record.established],["活動範圍",record.base],["現任首領",autoLeaderMentions(record.leader,characters())]]);
@@ -1249,10 +1262,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         for(const dialog of profileDialogs()){
           const current=profileRecords.get(dialog);
           if(!dialog.open||current?.kind!==kind||current.record.id!==updated.id)continue;
-          const scroll=dialog.scrollTop,comment=profileComments.get(dialog)?.field,draft=comment?getMentionValue(comment):"";
-          renderEntry(kind,updated,dialog.querySelector(".dialog-body"),false);
+          const body=dialog.querySelector(".dialog-body"),scroll=body.scrollTop,comment=profileComments.get(dialog)?.field,draft=comment?getMentionValue(comment):"";
+          renderEntry(kind,updated,body,false);
           const field=profileComments.get(dialog)?.field;if(field&&draft)setMentionValue(field,draft);
-          dialog.scrollTop=scroll;
+          body.scrollTop=scroll;
         }
       }
       render();entryDialog.close();

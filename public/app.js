@@ -18,7 +18,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261230-photo-overlay";
 import {createProfileStack} from "./profile-stack.js?v=20261229-profile-history";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261231-fixed-editor-footer";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261231-fixed-profile-actions";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -342,7 +342,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   }
   function renderCharacterDetail(c,dialog){
     dialog.dataset.profileId=c.id;
-    const root=dialog.querySelector(".dialog-body");root.replaceChildren();
+    const root=dialog.querySelector(".dialog-body"),footer=dialog.querySelector(".profile-action-footer");root.replaceChildren();footer.replaceChildren();footer.hidden=true;
     const top=el("div","detail-top"),info=el("div");
     const first=safePhotoUrl(c.photos?.[0]?.url);
     if(first){
@@ -374,7 +374,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       }
     }
     if(meta.childElementCount)info.append(meta);
-    if(mode()&&state.authorized){const actions=el("div","form-actions");actions.append(button("編輯人物","button button-gold",()=>openEditor(c)));info.append(actions);}
+    if(editable){footer.append(button("編輯人物","button button-gold",()=>openEditor(c)));footer.hidden=false;}
     top.append(info);root.append(top);
     const eventBlock=el("section","section-block detail-events"),events=el("div","person-event-list");
     eventBlock.append(el("h3","","涉及事件"),events);root.append(eventBlock);
@@ -581,7 +581,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
         const updated=state.characters.find(c=>c.id===record.id)||record;
         for(const dialog of [$("detailDialog"),$("detailDialog2")]){
           if(!dialog.open||dialog.dataset.profileId!==record.id)continue;
-          const scroll=dialog.scrollTop;renderCharacterDetail(updated,dialog);dialog.scrollTop=scroll;
+          const body=dialog.querySelector(".dialog-body"),scroll=body.scrollTop;renderCharacterDetail(updated,dialog);body.scrollTop=scroll;
         }
       }
       $("editDialog").close();state.editing=null;state.editBaseline=null;
@@ -675,7 +675,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   $("lightbox").addEventListener("close",()=>{if(!$("lightbox").open){$("lightboxThumbnails").replaceChildren();$("lightboxThumbnails").hidden=true;}});
   $("lightbox").addEventListener("wheel",event=>photoWheel.handle(event),{passive:false});
   document.addEventListener("wheel",event=>{
-    const dialog=archiveModalScroll.active(),body=dialog?.classList.contains("fixed-editor")&&dialog.querySelector(".editor-scroll");
+    const dialog=archiveModalScroll.active(),body=dialog?.classList.contains("fixed-editor")?dialog.querySelector(".editor-scroll"):dialog?.matches(".fixed-profile,.scene-viewer,.cg-viewer")?dialog.querySelector(".dialog-body"):null;
     // Wheel over the fixed header/footer or backdrop still scrolls the active editor.
     // Fields and other scrollable descendants inside the body retain native scrolling.
     if(body&&!event.defaultPrevented&&!event.ctrlKey&&!event.metaKey&&!body.contains(event.target)&&!event.target.closest?.(".form-status")&&event.deltaY){
