@@ -34,7 +34,7 @@ test("character narratives use the shared tabs and hide empty sections; standalo
   assert.doesNotMatch(app,/這個人很懶/);
 });
 
-test("character editor groups basic and repeatable fields and places save after text tabs and both photo managers before delete",async()=>{
+test("character editor groups fields and keeps save and delete in the fixed footer below both photo managers",async()=>{
   const {readFileSync}=await import("node:fs");
   const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
@@ -43,7 +43,9 @@ test("character editor groups basic and repeatable fields and places save after 
   for(const [id,names] of [["characterBasicsHeading",["name","age","family","persona"]],["characterIdentityHeading",["role","alias"]],["characterAffiliationHeading",["city","faction"]]]){
     assert.deepEqual([...group(id).matchAll(/name="([^"]+)"/g)].map(m=>m[1]),names);
   }
-  const ordered=['name="relations"','id="saveCharacter"','id="photoList"','id="gifList"','id="deleteCharacter"'].map(token=>form.indexOf(token));
+  const ordered=['name="relations"','id="photoList"','id="gifList"','<footer class="editor-footer">','id="saveCharacter"','id="deleteCharacter"'].map(token=>form.indexOf(token));
   assert.ok(ordered.every((n,i)=>n>=0&&(!i||n>ordered[i-1])));
+  assert.match(form,/<div class="editor-scroll">/);
+  assert.match(css,/dialog\.fixed-editor \.editor-footer\{flex:0 0 auto/);
   assert.match(css,/@media\(max-width:480px\)\{#editForm \.character-edit-multiple \.form-grid\{grid-template-columns:minmax\(0,1fr\)/);
 });

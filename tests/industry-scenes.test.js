@@ -109,13 +109,15 @@ test("industry inline scene photo upload shares the sixteen-photo limit with the
   assert.equal(scene.photos[15].caption,"16");
 });
 
-test("existing industry editor omits photos, and the detail view places the photo action after galleries",()=>{
+test("existing industry editor omits photos, and existing scene edit stays in the fixed footer",()=>{
   const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
   const editor=source.slice(source.indexOf("function openEditor(kind"),source.indexOf("function mayClose(id"));
   assert.match(editor,/if\(!record\?\.id\)appendIndustrySceneSection\(root,record\)/);
   const detail=source.slice(source.indexOf("function drawIndustrySceneSection"),source.indexOf("function refreshIndustrySceneSections"));
   assert.ok(detail.indexOf('host.append(gallery)')<detail.indexOf('node("div","industry-scene-actions")'));
-  assert.match(detail,/actions\.append\(btn\(scene\?"編輯場景照片":"＋ 添加場景照片"/);
+  assert.match(detail,/const edit=btn\(scene\?"編輯場景照片":"＋ 添加場景照片"/);
+  assert.match(detail,/if\(scene&&footer\)\{edit\.classList\.add\("industry-scene-footer-edit"\);footer\.append\(edit\);footer\.hidden=false;\}/);
+  assert.match(detail,/else\{const actions=node\("div","industry-scene-actions"\);actions\.append\(edit\);host\.append\(actions\);\}/);
   assert.doesNotMatch(detail,/heading\.append\(btn\(scene\?/);
 });
 

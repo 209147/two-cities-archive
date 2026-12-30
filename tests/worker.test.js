@@ -1067,7 +1067,8 @@ test("CG image replacement immediately returns a new versioned entry and preserv
  for(const url of [after.entry.url,after.entry.downloadUrl]){
    const imageResponse=await call(env,url);
    assert.equal(imageResponse.status,200);
-   assert.match(imageResponse.headers.get("cache-control"),/no-store/);
+   if(url===after.entry.downloadUrl)assert.match(imageResponse.headers.get("cache-control"),/no-store/);
+   else assert.equal(imageResponse.headers.get("cache-control"),"private, max-age=300");
    assert.deepEqual(Buffer.from(await imageResponse.arrayBuffer()),Buffer.from(replacement.data,"base64"));
  }
  assert.deepEqual(Buffer.from(await (await call(env,"/api/cg/"+before.id+"/image")).arrayBuffer()),Buffer.from(replacement.data,"base64"));

@@ -49,7 +49,9 @@ test("all three viewers overlay controls without reserving width or cropping pho
   const css=read("styles.css"),html=read("index.html");
   for(const [name,id,source] of [["lightbox-body","lightboxImage","app.js"],["scene-viewer-image","sceneViewerImage","scenes.js"],["cg-viewer-image","cgViewerImage","cg-gallery.js"]]){
     assert.ok(html.includes('class="'+name+' photo-stage"'));
-    assert.ok(read(source).includes('installPhotoNavigation($("'+id+'")'));
+    const js=read(source);
+    if(id==="cgViewerImage"){assert.ok(js.includes('const viewerImage=$("cgViewerImage")'));assert.ok(js.includes("installPhotoNavigation(viewerImage,step)"));}
+    else assert.ok(js.includes('installPhotoNavigation($("'+id+'")'));
   }
   assert.match(css,/\.photo-stage img\{[^}]*width:var\(--photo-width\);[^}]*object-fit:contain;touch-action:pan-y pinch-zoom/);
   assert.match(css,/\.photo-stage \.photo-nav\{[^}]*position:absolute;[^}]*opacity:0;pointer-events:none/);

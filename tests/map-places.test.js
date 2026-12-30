@@ -160,11 +160,12 @@ test("legacy city descriptions remain stored without displaying city profiles",(
   }
 });
 
-test("map dialogs use their header close buttons instead of duplicate cancel buttons",async()=>{
+test("map editors retain fixed footer save and cancel plus header close",async()=>{
   const {readFileSync}=await import("node:fs");
   const js=readFileSync(new URL("../public/map-places.js",import.meta.url),"utf8"),html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
-  assert.doesNotMatch(js,/button\("取消","button button-outline"/);
-  assert.doesNotMatch(html,/data-close="mapArtEditor">取消<\/button>/);
+  assert.match(js,/const cancel=button\("取消","button button-outline",\(\)=>placeDialog\.querySelector\("\.dialog-header \[data-close\]"\)\.click\(\)\)/);
+  assert.match(js,/footer\.append\(message,actions\);form\.append\(scroll,footer\)/);
+  assert.match(html,/data-close="mapArtEditor">取消<\/button>/);
   assert.match(html,/data-close="mapPlaceEditor"[^>]*>×<\/button>/);
   assert.match(html,/data-close="mapArtEditor"[^>]*>×<\/button>/);
   assert.match(js,/function mayClosePlace\(/);

@@ -284,7 +284,7 @@ test("event comment popup is a separate native dialog and shares the modal scrol
   assert.match(source,/button.setAttribute\("aria-controls","eventCommentsDialog"\)/);
 });
 
-test("archive detail edit controls appear directly before lengthy introductions and event background",async()=>{
+test("archive detail edit controls stay in the fixed profile footer, with inline fallback",async()=>{
   const {readFileSync}=await import("node:fs");
   const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
   const body=source.slice(source.indexOf("function renderEntry("),source.indexOf("function retireCommentProfile("));
@@ -294,7 +294,10 @@ test("archive detail edit controls appear directly before lengthy introductions 
     "mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.events,record,richText)"
   ])assert.ok(body.includes('appendEditActions();\n      '+content),content);
   assert.equal((body.match(/appendEditActions\(\);/g)||[]).length,3);
-  assert.match(body,/if\(canEdit\(\)\)\{const actions=node\("div","form-actions"\)/);
+  assert.match(body,/footer=dialog\?\.querySelector\("\.profile-action-footer"\)/);
+  assert.match(body,/function appendEditActions\(\)\{\s*if\(canEdit\(\)\)/);
+  assert.match(body,/if\(footer\)\{footer\.append\(edit\);footer\.hidden=false;\}/);
+  assert.match(body,/else\{const actions=node\("div","form-actions"\);actions\.append\(edit\);root\.append\(actions\);\}/);
 });
 
 test("faction emblem URLs accept only the archive's own media endpoint",async()=>{
