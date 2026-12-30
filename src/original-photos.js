@@ -11,7 +11,7 @@ export async function ensureOriginals(env){
 export function originalRecord(env,kind,id){
   return env.DB.prepare("SELECT file_id,mime,size FROM archive_photo_originals WHERE kind=? AND photo_id=? AND file_id LIKE 'r2/%'").bind(kind,id).first();
 }
-export async function stageOriginal(req,env,{fail,json}){
+export async function stageOriginal(req,env,{fail,json,expectedSha256}){
   const mime=req.headers.get("Content-Type");
   if(!Object.hasOwn(TYPES,mime))fail(415,"原圖僅支援 JPG、PNG、WebP。");
   if(Number(req.headers.get("Content-Length")||0)>MAX)fail(413,"原圖不得超過 30 MB。");
@@ -21,6 +21,7 @@ export async function stageOriginal(req,env,{fail,json}){
   const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}chunks.length=0;
   const header=String.fromCharCode(...bytes.subarray(0,12));
   if(size<12||!(mime==="image/jpeg"?header.startsWith("\xff\xd8\xff"):mime==="image/png"?header.startsWith("\x89PNG\r\n\x1a\n"):header.startsWith("RIFF")&&header.slice(8,12)==="WEBP"))fail(400,"原圖格式不正確。");
+  if(expectedSha256){const actual=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");if(actual!==expectedSha256)fail(409,"原始檔案與比對清單不一致。");}
   await ensureOriginals(env);
   const stageId=crypto.randomUUID();
   if(!env.ORIGINALS)fail(503,"R2 原圖儲存尚未啟用；原有照片未變更。");

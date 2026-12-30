@@ -1148,3 +1148,25 @@ test("site-wide original associations retain exact bytes for character, emblem, 
   assert.deepEqual(Buffer.from(await (await call(env,old.url)).arrayBuffer()),Buffer.from(photo.data,"base64"));
   assert.equal(updated.originalUrl,undefined);
 });
+
+test("matched-original restore checks editor, preview and exact source hashes, never replaces a saved original or archive record",async()=>{
+  const env=makeEnv(),files=new Map(),raw=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.alloc(1024,11)]);
+  env.ORIGINALS={put:async(key,data)=>{files.set(key,Buffer.from(data));return {size:data.byteLength};},get:async key=>{const bytes=files.get(key);return bytes?{body:new Response(bytes).body,size:bytes.length}:null;}};
+  const sha=async bytes=>Buffer.from(await crypto.subtle.digest("SHA-256",bytes)).toString("hex");
+  const cookie=(await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD})).headers.get("set-cookie").split(";")[0];
+  const stage=await (await call(env,"/api/scenes/photos/stage","POST",photo,cookie)).json();
+  const made=await call(env,"/api/scenes","POST",{scene:{name:"比對場景",location:"示例"},photos:[{...stage,caption:"不變",branchKey:"main"}]},cookie);assert.equal(made.status,201);
+  const entry=(await (await call(env,"/api/scenes")).json()).entries[0],old=entry.photos[0];
+  const previewHash=await sha(Buffer.from(photo.data,"base64")),originalHash=await sha(raw);
+  const request=(auth=cookie,previous=previewHash,original=originalHash,data=raw)=>worker.fetch(new Request(base+"/api/photo-originals/restore/scene/"+old.id,{method:"POST",headers:{Origin:base,"X-Archive-Client":"1","Content-Type":"image/png","X-Archive-Preview-SHA256":previous,"X-Archive-Original-SHA256":original,...(auth?{Cookie:auth}:{})},body:data}),env);
+  assert.equal((await request("")).status,401);
+  assert.equal((await request(cookie,"0".repeat(64))).status,409);
+  assert.equal((await request(cookie,previewHash,"0".repeat(64))).status,409);
+  assert.equal(files.size,0);
+  const restored=await request();assert.equal(restored.status,201);assert.equal((await restored.json()).status,"restored");
+  const updated=(await (await call(env,"/api/scenes")).json()).entries[0];
+  assert.deepEqual({...updated.photos[0],originalUrl:undefined},{...old,originalUrl:undefined});assert.equal(updated.id,entry.id);
+  assert.deepEqual(Buffer.from(await (await call(env,updated.photos[0].originalUrl)).arrayBuffer()),raw);
+  assert.equal((await (await request()).json()).status,"already");assert.equal(files.size,1);
+  assert.equal((await request(cookie,previewHash,"0".repeat(64))).status,409);assert.equal(files.size,1);
+});

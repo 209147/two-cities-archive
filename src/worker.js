@@ -995,6 +995,51 @@ async function deleteCG(env,id){
   return json({ok:true});
 }
 
+// Editor-only, additive restore of previously matched original bytes. Never replaces archive records or previews.
+async function restoreMatchedOriginal(req,env,kind,id){
+  const specs={
+    character:{table:"photos",column:"id",ensure:async()=>{}},
+    scene:{table:"scene_photos",column:"id",ensure:ensureScenes},
+    cg:{table:"cg_entries",column:"id",ensure:ensureCG},
+    emblem:{table:"faction_emblems",column:"id",ensure:ensureArchive},
+    cover:{table:"cg_work_covers",column:"work_id",ensure:ensureCG},
+    map:{table:"map_art",column:"image_id",ensure:ensureMapArt}
+  };
+  const spec=specs[kind];
+  if(!spec||(kind==="cover"?!validCGWork(id):!UUID.test(id)))fail(404,"照片不存在。");
+  const previewHash=req.headers.get("X-Archive-Preview-SHA256")||"",originalHash=req.headers.get("X-Archive-Original-SHA256")||"";
+  const validHash=v=>/^[0-9a-f]{64}$/.test(v);
+  if(!validHash(previewHash)||!validHash(originalHash))fail(400,"缺少正確的比對指紋。");
+  await spec.ensure(env);await ensureOriginals(env);
+  const db=env.DB,readTarget=()=>db.prepare(`SELECT mime,payload FROM ${spec.table} WHERE ${spec.column}=?`).bind(id).first();
+  const row=await readTarget();
+  if(!row||!["image/png","image/jpeg","image/webp"].includes(row.mime))fail(404,"照片不存在或格式不支援。");
+  const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+  // Never replace an existing saved original, even if a previous cloud provider is recorded.
+  const existing=await db.prepare("SELECT file_id,mime,size FROM archive_photo_originals WHERE kind=? AND photo_id=?").bind(kind,id).first();
+  if(existing){
+    if(!existing.file_id.startsWith("r2/"))fail(409,"此照片已有舊原圖記錄，請另外確認。");
+    const object=await env.ORIGINALS?.get(existing.file_id);
+    if(!object||!object.body||object.size!==existing.size||await sha(await new Response(object.body).arrayBuffer())!==originalHash)fail(409,"已有不同的原圖，未覆蓋。");
+    return json({status:"already",size:existing.size});
+  }
+  let preview;
+  if(row.payload===""){
+    if(kind!=="scene"||!env.MEDIA)fail(409,"無法驗證舊照片。");
+    const response=await getScenePhoto(env,id,false);
+    preview=await response.arrayBuffer();
+  }else preview=Uint8Array.from(atob(row.payload),c=>c.charCodeAt(0));
+  if(await sha(preview)!==previewHash)fail(409,"圖鑑照片已變更，未補存。");
+  const staged=await stageOriginal(req,env,{fail,json,expectedSha256:originalHash});
+  const {originalStageId}=await staged.json();
+  // Conditional insert/link guarantees that a concurrent replacement cannot attach a file to a changed image.
+  await db.prepare(`UPDATE archive_photo_originals SET kind=?,photo_id=? WHERE kind='staged' AND photo_id=? AND NOT EXISTS(SELECT 1 FROM archive_photo_originals WHERE kind=? AND photo_id=?) AND EXISTS(SELECT 1 FROM ${spec.table} WHERE ${spec.column}=? AND mime=? AND payload=?)`)
+    .bind(kind,id,originalStageId,kind,id,id,row.mime,row.payload).run();
+  const linked=await originalRecord(env,kind,id);
+  if(!linked||!linked.file_id.startsWith("r2/"+originalStageId+"."))fail(409,"照片已變更，未連結暫存原圖。");
+  return json({status:"restored",size:linked.size},201);
+}
+
 async function api(req,env,path){
   const method=req.method;
   if(path.startsWith("/api/drive/"))fail(404,"此設定功能已停用。");
@@ -1031,6 +1076,8 @@ async function api(req,env,path){
   if(path==="/api/login"&&method==="POST")return login(req,env);
   if(path==="/api/logout"&&method==="POST")return json({authorized:false},200,{"Set-Cookie":sessionCookie(req,"",0)});
   if(!await validSession(req,env))fail(401,"請先輸入編輯密碼。");
+  const restorePath=path.match(/^\/api\/photo-originals\/restore\/(character|scene|cg|emblem|cover|map)\/([a-zA-Z0-9-]+)$/);
+  if(restorePath&&method==="POST")return restoreMatchedOriginal(req,env,restorePath[1],restorePath[2]);
   const thumbnailSave=path.match(/^\/api\/scene-photos\/([0-9a-fA-F-]{36})\/thumb$/);
   if(thumbnailSave&&method==="POST")return saveSceneThumbnails(req,env,thumbnailSave[1]);
   if(path==="/api/photo-originals/stage"&&method==="POST")return stageOriginal(req,env,{fail,json});
