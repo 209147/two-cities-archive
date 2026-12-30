@@ -24,6 +24,12 @@ import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
 (() => {
   "use strict";
+  // Keep real, keyboard-accessible links, but navigate on the surrounding mouse/touch target.
+  for(const item of document.querySelectorAll(".welcome-policy-link")){
+    const link=item.querySelector("a[href]");if(!link)continue;
+    item.addEventListener("click",event=>{if(event.target===link)return;event.preventDefault();if(event.ctrlKey||event.metaKey)window.open(link.href,"_blank","noopener,noreferrer");else location.assign(link.href);});
+    item.classList.add("preview-disabled");
+  }
   installArchiveContextMenu();
   const $ = id => document.getElementById(id);
   const MAX_PHOTOS = 16;
