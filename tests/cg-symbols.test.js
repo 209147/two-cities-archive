@@ -52,7 +52,7 @@ test("both editor pickers insert safely, notify normal input listeners, toggle a
   const picker=attachCGSymbolPickers(form);let count=0;
   a.field.addEventListener("input",()=>count++);
   a.toggle.click();assert.equal(a.panel.hidden,false);assert.equal(a.toggle.attrs["aria-expanded"],"true");
-  const heart=a.panel.children[0].children[1].children[0];heart.click();
+  const category=a.panel.children[0];assert.equal(category.value,"0");assert.equal(category.children.length,CG_SYMBOL_GROUPS.length);category.value="1";category.dispatchEvent(new Event("change"));const heart=a.panel.children[1].children[0];heart.click();
   assert.equal(a.field.value,"小野♡貓");assert.equal(a.field.selectionStart,3);assert.equal(count,1);assert.equal(b.field.value,"小野貓");
   a.field.maxLength=a.field.value.length;heart.click();assert.equal(a.field.value,"小野♡貓");assert.equal(count,1);assert.equal(a.panel.children.at(-1).textContent,"已達文字長度上限");
   b.toggle.click();assert.equal(a.panel.hidden,true);assert.equal(b.panel.hidden,false);
@@ -62,7 +62,7 @@ test("both editor pickers insert safely, notify normal input listeners, toggle a
 test("CG title and description expose accessible symbol buttons and decorate the card and viewer",()=>{
   const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
   const source=readFileSync(new URL("../public/cg-gallery.js",import.meta.url),"utf8");
-  for(const id of ["cgTitleSymbols","cgDescriptionSymbols"]){assert.match(html,new RegExp('aria-controls="'+id+'"'));assert.match(html,new RegExp('id="'+id+'"[^>]*hidden'));}
+  for(const id of ["cgTitleSymbols","cgDescriptionSymbols"]){assert.match(html,new RegExp('aria-controls="'+id+'"[^>]*>☺</button>'));assert.match(html,new RegExp('id="'+id+'"[^>]*hidden'));}
   assert.match(source,/renderCGSymbolText\(title,entry.title\)/);
   assert.match(source,/renderCGSymbolText\(\$\("cgViewerTitle"\)/);
   assert.match(source,/renderCGSymbolText\(\$\("cgViewerDescription"\)/);
@@ -85,4 +85,12 @@ test("symbol buttons are positioned inside both input boxes, with space reserved
  assert.match(css,/\.cg-symbol-input-wrap input,\.cg-symbol-input-wrap textarea\{[^}]*padding-right:48px/);
  assert.match(css,/\.cg-symbol-toggle\.button\{position:absolute;right:7px;top:50%/);
  assert.match(css,/\.cg-symbol-input-wrap-multiline \.cg-symbol-toggle\.button\{top:7px;transform:none/);
+});
+
+test("CG dropdown floats instead of expanding the editor and offers a scrollable category grid",()=>{
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(css,/\.cg-symbol-picker\{position:absolute/);
+  assert.match(css,/\.cg-symbol-picker\[hidden\]\{display:none\}/);
+  assert.ok(CG_SYMBOL_GROUPS.length>=10);
+  assert.ok(new Set(CG_SYMBOL_GROUPS.flatMap(group=>group.symbols)).size>=250);
 });

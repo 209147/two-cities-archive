@@ -1,9 +1,336 @@
+import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
+
 // Curated Unicode symbols: editable plain text, no external library or image dependency.
 export const CG_SYMBOL_GROUPS=[
-  {name:"愛心",symbols:["♡","♥","❥","ღ","ෆ","ʚ♡ɞ","୨୧","꒰♡꒱","₊˚⊹♡","♡‧₊˚"]},
-  {name:"星光・花朵",symbols:["✧","✦","☆","★","⋆","⟡","✿","❀","❁","❦","⚘","₊˚⊹","⋆｡˚","✧˖°"]},
-  {name:"裝飾",symbols:["☾","☽","☁","♫","♬","∞","ꕤ","꒰ა ♡ ໒꒱","・｡・","──♡──","⊹ ࣪ ˖"]},
-  {name:"可愛顏文字",symbols:["ฅ^•ﻌ•^ฅ","=^･ω･^=","(ฅ'ω'ฅ)","(=^･^=)","(｡･ω･｡)","(˶ᵔ ᵕ ᵔ˶)","(づ♡ ᵕ ♡)づ","(๑˃̵ᴗ˂̵)","(♡˙︶˙♡)","(๑•̀ㅂ•́)و"]}
+  {
+    "name": "開心・微笑",
+    "symbols": [
+      "☺",
+      "☻",
+      "(˶ᵔ ᵕ ᵔ˶)",
+      "(๑˃̵ᴗ˂̵)",
+      "(｡･ω･｡)",
+      "(◕‿◕)",
+      "(≧▽≦)",
+      "( ´ ▽ ` )",
+      "(❁´◡`❁)",
+      "(ˊᗜˋ*)",
+      "٩(ˊᗜˋ*)و",
+      "(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧",
+      "(๑•̀ㅂ•́)و",
+      "ヽ(✿ﾟ▽ﾟ)ノ",
+      "(∩˃o˂∩)♡",
+      "(*´▽`*)",
+      "(っ˘ω˘ς )",
+      "(｡•̀ᴗ-)✧",
+      "(o´ω`o)",
+      "(๑´ㅂ`๑)"
+    ]
+  },
+  {
+    "name": "愛心",
+    "symbols": [
+      "♡",
+      "♥",
+      "❥",
+      "ღ",
+      "ෆ",
+      "ʚ♡ɞ",
+      "୨୧",
+      "꒰♡꒱",
+      "₊˚⊹♡",
+      "♡‧₊˚",
+      "❣",
+      "❤",
+      "❦",
+      "♡⃛",
+      "ᥫ᭡",
+      "🫶",
+      "♡̷̷",
+      "♡₊˚",
+      "♥︎",
+      "༺♡༻",
+      "꒰ა ♡ ໒꒱",
+      "──♡──"
+    ]
+  },
+  {
+    "name": "星光・花朵",
+    "symbols": [
+      "✧",
+      "✦",
+      "☆",
+      "★",
+      "⋆",
+      "⟡",
+      "✿",
+      "❀",
+      "❁",
+      "❦",
+      "⚘",
+      "₊˚⊹",
+      "⋆｡˚",
+      "✧˖°",
+      "✩",
+      "✪",
+      "✫",
+      "✬",
+      "✭",
+      "✮",
+      "✯",
+      "✰",
+      "✵",
+      "✶",
+      "✷",
+      "✸",
+      "✹",
+      "✺",
+      "✻",
+      "✼",
+      "✽",
+      "✾",
+      "❃",
+      "❋",
+      "❊",
+      "❈",
+      "❇",
+      "ꕤ",
+      "❀˖°",
+      "✧･ﾟ:*",
+      "｡⋆୨୧˚"
+    ]
+  },
+  {
+    "name": "月亮・天空・音樂",
+    "symbols": [
+      "☾",
+      "☽",
+      "☁",
+      "☀",
+      "☼",
+      "☄",
+      "☂",
+      "☔",
+      "❄",
+      "☃",
+      "♩",
+      "♪",
+      "♫",
+      "♬",
+      "♭",
+      "♮",
+      "♯",
+      "𝄞",
+      "☽⋆",
+      "☾⋆⁺₊",
+      "☁︎",
+      "☀︎",
+      "˚☽˚｡⋆",
+      "✩°｡⋆⸜"
+    ]
+  },
+  {
+    "name": "裝飾・分隔線",
+    "symbols": [
+      "∞",
+      "・｡・",
+      "⊹ ࣪ ˖",
+      "⊹",
+      "⟢",
+      "◇",
+      "◆",
+      "♢",
+      "◈",
+      "◊",
+      "❖",
+      "✢",
+      "✣",
+      "✤",
+      "✥",
+      "✴",
+      "❂",
+      "༶",
+      "༄",
+      "࿐",
+      "꒰ა ໒꒱",
+      "ʚɞ",
+      "୨୧",
+      "༺ ༻",
+      "『』",
+      "「」",
+      "【】",
+      "〈〉",
+      "⋆ ˚｡⋆୨୧˚",
+      "──────",
+      "═══",
+      "┈┈┈",
+      "⋯♡⋯",
+      "· · ─ ·✶· ─ · ·",
+      "꧁༺༻꧂",
+      "˚₊‧꒰ა ♡ ໒꒱ ‧₊˚"
+    ]
+  },
+  {
+    "name": "可愛・動物",
+    "symbols": [
+      "ฅ^•ﻌ•^ฅ",
+      "=^･ω･^=",
+      "(ฅ'ω'ฅ)",
+      "(=^･^=)",
+      "(=｀ω´=)",
+      "ฅ( ̳• ·̫ • ̳ฅ)",
+      "(=ↀωↀ=)",
+      "(ᵔᴥᵔ)",
+      "ʕ•ᴥ•ʔ",
+      "ʕっ•ᴥ•ʔっ",
+      "(ᐢ. .ᐢ)",
+      "૮₍ ˶ᵔ ᵕ ᵔ˶ ₎ა",
+      "U｡･ｪ･｡U",
+      "(•ө•)",
+      "(・θ・)",
+      "(=①ω①=)",
+      "(=^ ◡ ^=)",
+      "ฅ(•ㅅ•❀)ฅ"
+    ]
+  },
+  {
+    "name": "害羞・撒嬌",
+    "symbols": [
+      "(づ♡ ᵕ ♡)づ",
+      "(♡˙︶˙♡)",
+      "(⁄ ⁄•⁄ω⁄•⁄ ⁄)",
+      "(〃ω〃)",
+      "(〃▽〃)",
+      "(⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)",
+      "(♡°▽°♡)",
+      "(｡♥‿♥｡)",
+      "(つ≧▽≦)つ",
+      "(っ˘з(˘⌣˘ )",
+      "(◍•ᴗ•◍)♡",
+      "(˶˃ ᵕ ˂˶)",
+      "(ᵕ—ᴗ—)",
+      "(｡・//ε//・｡)",
+      "(づ￣ ³￣)づ",
+      "(,,>﹏<,,)"
+    ]
+  },
+  {
+    "name": "難過・委屈",
+    "symbols": [
+      "(｡ŏ_ŏ)",
+      "(╥﹏╥)",
+      "(ಥ﹏ಥ)",
+      "(っ◞‸◟c)",
+      "(｡•́︿•̀｡)",
+      "(｡•́ - •̀｡)",
+      "(つω`｡)",
+      "(；ω；)",
+      "(T_T)",
+      "(๑•́ ₃ •̀๑)",
+      "(╯︵╰,)",
+      "(ノД`)",
+      "(இ﹏இ`｡)",
+      "( ; ω ; )",
+      "(˘̩̩̩ε˘̩ƪ)",
+      "(っ- ‸ - ς)",
+      "(つ﹏⊂)"
+    ]
+  },
+  {
+    "name": "生氣・吐槽",
+    "symbols": [
+      "(｀Д´)",
+      "(｀へ´)",
+      "(╬ Ò﹏Ó)",
+      "(ง •̀_•́)ง",
+      "(¬_¬)",
+      "(¬‿¬)",
+      "(눈_눈)",
+      "(ー_ー゛)",
+      "(￣へ￣)",
+      "(￣▽￣;)",
+      "(｡•̀⤙•́｡)",
+      "(＃`Д´)",
+      "(ノಠ益ಠ)ノ",
+      "(╯°□°)╯︵ ┻━┻",
+      "(＃￣ω￣)",
+      "( •̀_•́ )"
+    ]
+  },
+  {
+    "name": "驚訝・困惑・疲倦",
+    "symbols": [
+      "(⊙_⊙)",
+      "(°ロ°)",
+      "(・_・;)",
+      "(・・?)",
+      "(・・)",
+      "(ﾟДﾟ;)",
+      "Σ(°△°|||)",
+      "(๑•ૅㅁ•๑)",
+      "(◎_◎;)",
+      "(￣□￣)",
+      "(－_－) zzZ",
+      "(ᴗ˳ᴗ)",
+      "(。-ω-)",
+      "(∪｡∪)｡｡｡zzz",
+      "(×_×)",
+      "(=_=)",
+      "(๑•﹏•)",
+      "(꒪⌓꒪)"
+    ]
+  },
+  {
+    "name": "手勢・其他",
+    "symbols": [
+      "☜",
+      "☞",
+      "☚",
+      "☛",
+      "☝",
+      "✌",
+      "✋",
+      "☻",
+      "☯",
+      "♠",
+      "♣",
+      "♦",
+      "♧",
+      "♤",
+      "♔",
+      "♕",
+      "♚",
+      "♛",
+      "⚜",
+      "⚔",
+      "☠",
+      "☕",
+      "⚓",
+      "⚙",
+      "☘",
+      "♾",
+      "⚝",
+      "☑",
+      "✓",
+      "✔",
+      "✕",
+      "✖",
+      "✗",
+      "➳",
+      "➵",
+      "➶",
+      "➷",
+      "➸",
+      "➹",
+      "➺",
+      "➻",
+      "➼",
+      "➽",
+      "➾",
+      "↬",
+      "↫"
+    ]
+  }
 ];
 const symbols=[...new Set(CG_SYMBOL_GROUPS.flatMap(group=>group.symbols))].sort((a,b)=>b.length-a.length);
 const escapeRegex=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
@@ -49,10 +376,16 @@ export function attachCGSymbolPickers(form){
     if(!field||!toggle||!panel)continue;
     const status=doc.createElement("p");status.className="cg-symbol-status";status.setAttribute("role","status");
     const control={field,toggle,panel,status,wrapper};controls.push(control);
-    for(const group of CG_SYMBOL_GROUPS){
-      const section=doc.createElement("section");section.className="cg-symbol-group";
-      const title=doc.createElement("div");title.className="cg-symbol-group-name";title.textContent=group.name;
-      const grid=doc.createElement("div");grid.className="cg-symbol-grid";
+    const category=doc.createElement("select");category.className="cg-symbol-category";category.setAttribute("aria-label","特殊符號與顏文字分類");
+    for(const [index,group] of CG_SYMBOL_GROUPS.entries()){
+      const option=doc.createElement("option");option.value=String(index);option.textContent=group.name;category.append(option);
+    }
+    category.value="0";
+    const grid=doc.createElement("div");grid.className="cg-symbol-grid suggestion-options";
+    const reposition=()=>{if(active===control&&panel.offsetParent)positionFloatingMenu(panel,field,290);};
+    const renderGroup=()=>{
+      const group=CG_SYMBOL_GROUPS[Number(category.value)]||CG_SYMBOL_GROUPS[0];
+      grid.replaceChildren();grid.scrollTop=0;status.textContent="";
       for(const symbol of group.symbols){
         const option=doc.createElement("button");option.type="button";option.className="cg-symbol-option";option.textContent=symbol;option.setAttribute("aria-label","插入 "+symbol);
         option.addEventListener("click",()=>{
@@ -64,15 +397,18 @@ export function attachCGSymbolPickers(form){
         });
         grid.append(option);
       }
-      section.append(title,grid);panel.append(section);
-    }
-    panel.append(status);
+      reposition();
+    };
+    panel.append(category,grid,status);renderGroup();category.addEventListener("change",renderGroup);
     toggle.addEventListener("click",()=>{
       if(field.disabled)return;
       if(active===control){close();return;}
-      close();active=control;panel.hidden=false;toggle.setAttribute("aria-expanded","true");
+      close();active=control;panel.hidden=false;toggle.setAttribute("aria-expanded","true");reposition();
     });
   }
+  const repositionActive=()=>{if(!active?.panel.offsetParent)return;const bounds=active.field.getBoundingClientRect(), dialog=active.field.closest("dialog"), clip=dialog?.getBoundingClientRect(), header=dialog?.querySelector(".dialog-header")?.getBoundingClientRect();if(bounds.bottom<=Math.max(0,clip?.top??0,header?.bottom??0)||bounds.top>=Math.min(win.innerHeight,clip?.bottom??win.innerHeight)){close();return;}positionFloatingMenu(active.panel,active.field,290);};
+  win.addEventListener?.("resize",repositionActive);
+  doc.addEventListener?.("scroll",repositionActive,true);
   form.addEventListener("click",event=>{if(active&&!active.wrapper.contains(event.target))close();});
   form.addEventListener("keydown",event=>{if(event.key==="Escape"&&!event.isComposing&&active){event.preventDefault();event.stopPropagation();close({restoreFocus:true});}});
   return {close,setDisabled(disabled){if(disabled)close();for(const {toggle} of controls)toggle.disabled=disabled;}};

@@ -1221,7 +1221,13 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .cg-symbol-toggle.button{position:absolute;right:7px;top:50%;transform:translateY(-50%);display:grid;place-items:center;padding:0;width:31px;height:28px;min-height:28px;font-size:19px;line-height:1;color:var(--gold2);flex:none}
 .cg-symbol-input-wrap-multiline .cg-symbol-toggle.button{top:7px;transform:none}
 .cg-symbol-toggle[aria-expanded=true]{border-color:var(--gold);background:rgba(190,158,92,.12)}
-.cg-symbol-picker{margin-top:7px;padding:10px;background:var(--field);border:1px solid var(--border);border-radius:6px;max-height:246px;overflow:auto;overscroll-behavior:contain}
+.cg-symbol-field{position:relative}
+.cg-symbol-picker{position:absolute;z-index:12;left:0;right:0;top:var(--floating-top,calc(100% + 5px));padding:10px;background:var(--field);border:1px solid var(--border);border-radius:6px;max-height:var(--floating-max-height,290px);overflow:hidden;overscroll-behavior:contain;box-shadow:0 10px 28px #0008;display:flex;flex-direction:column;gap:8px}
+.cg-symbol-picker[hidden]{display:none}
+.cg-symbol-picker[data-side=above]{transform:translateY(-100%)}
+.cg-symbol-category{flex:0 0 auto;width:100%;min-height:36px;color:var(--gold2);font-size:13px}
+.cg-symbol-picker .cg-symbol-grid{min-height:0;overflow:auto;overscroll-behavior:contain;align-content:flex-start;flex:1 1 auto}
+.cg-symbol-picker .cg-symbol-status{flex:0 0 auto}
 .cg-symbol-group+.cg-symbol-group{margin-top:10px}
 .cg-symbol-group-name{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px}
 .cg-symbol-grid{display:flex;flex-wrap:wrap;gap:5px}
@@ -1229,7 +1235,7 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .cg-symbol-option:hover,.cg-symbol-option:focus-visible{border-color:var(--gold);background:#2b3c46;color:#f0dfc0}
 .cg-symbol-status{color:var(--red);font-size:12px;margin:5px 0 0}.cg-symbol-status:empty{display:none}
 .cg-symbol-field input,.cg-symbol-field textarea{font-family:system-ui,-apple-system,"Microsoft JhengHei","PingFang TC","Noto Sans Symbols 2","Segoe UI Symbol",sans-serif}
-@media(max-width:580px){.cg-symbol-picker{max-height:220px}.cg-symbol-option{min-height:35px}}
+@media(max-width:580px){.cg-symbol-option{min-height:35px}}
 
 /* Adaptive archive layout. Keep the original desktop reading width, but let
    the controls reflow independently of the available height. */
@@ -1288,7 +1294,7 @@ dialog.dialog:has(.profile-history-path:not([hidden])){--archive-sticky-header:c
 .map-editor-stage{margin-inline:auto}
 .map-art-toolbar label,.map-art-toolbar .archive-select{min-width:0;max-width:100%}
 .map-art-toolbar .archive-select{width:min(170px,100%)}
-.map-search-results,.cg-symbol-picker{max-height:min(220px,48dvh)}
+.map-search-results{max-height:min(220px,48dvh)}
 .music-panel,.music-panel.is-managing{
   max-height:calc(100dvh - 36px - env(safe-area-inset-bottom));
   overflow:auto;overscroll-behavior:contain
