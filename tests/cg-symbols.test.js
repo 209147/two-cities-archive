@@ -52,7 +52,7 @@ test("both editor pickers insert safely, notify normal input listeners, toggle a
   const picker=attachCGSymbolPickers(form);let count=0;
   a.field.addEventListener("input",()=>count++);
   a.toggle.click();assert.equal(a.panel.hidden,false);assert.equal(a.toggle.attrs["aria-expanded"],"true");
-  const categories=a.panel.children[0];assert.equal(categories.attrs.role,"tablist");assert.equal(categories.children.length,CG_SYMBOL_GROUPS.length);assert.equal(categories.children[0].attrs["aria-selected"],"true");assert.ok(!categories.children.some(tab=>tab.textContent==="已使用"));picker.setUsedEntries([{title:"美好♡",description:"(╥﹏╥)"}]);categories.children[4].click();assert.equal(categories.children[4].attrs["aria-selected"],"true");assert.ok(a.panel.children[1].children.some(option=>option.textContent==="(╥﹏╥)"));categories.children[0].click();assert.equal(categories.children[0].attrs["aria-selected"],"true");const heart=a.panel.children[1].children[0];heart.click();
+  const categories=a.panel.children[0];assert.equal(categories.attrs.role,"tablist");assert.equal(categories.children.length,CG_SYMBOL_GROUPS.length);assert.equal(categories.children[0].attrs["aria-selected"],"true");assert.ok(!categories.children.some(tab=>tab.textContent==="已使用"));picker.setUsedEntries([{title:"美好♡",description:"(╥﹏╥)"}]);categories.children[5].click();assert.equal(categories.children[5].attrs["aria-selected"],"true");assert.ok(a.panel.children[1].children.some(option=>option.textContent==="(╥﹏╥)"));categories.children[0].click();assert.equal(categories.children[0].attrs["aria-selected"],"true");const heart=a.panel.children[1].children[0];heart.click();
   assert.equal(a.field.value,"小野♡貓");assert.equal(a.field.selectionStart,3);assert.equal(count,1);assert.equal(b.field.value,"小野貓");
   a.field.maxLength=a.field.value.length;heart.click();assert.equal(a.field.value,"小野♡貓");assert.equal(count,1);assert.equal(a.panel.children.at(-1).textContent,"已達文字長度上限");
   b.toggle.click();assert.equal(a.panel.hidden,true);assert.equal(b.panel.hidden,false);
@@ -92,7 +92,7 @@ test("CG dropdown floats instead of expanding the editor and offers tabbed categ
   assert.match(css,/\.cg-symbol-picker\{position:absolute/);
   assert.match(css,/\.cg-symbol-picker\[hidden\]\{display:none\}/);
   assert.equal(CG_SYMBOL_GROUPS.length,6);
-  assert.ok(new Set(CG_SYMBOL_GROUPS.flatMap(group=>group.symbols)).size>=100);
+  assert.ok(new Set(CG_SYMBOL_GROUPS.flatMap(group=>group.symbols)).size>=80);
 });
 
 test("the symbol palette has text presentation only, with no emoji presentation characters or colored emoji selectors",()=>{
@@ -117,12 +117,20 @@ test("legacy options appear in existing categories only when present in actual C
 
 test("removed divider and music choices do not reappear through saved-caption merging",()=>{
  const groups=mergeCGSymbolGroups([{title:"♫ ────୨ৎ────",description:"☾ ☽ . ݁₊ ⊹ . ݁ ⟡ ݁ . ⊹ ₊ ݁."}]);
- assert.deepEqual(groups.map(g=>g.name),["愛心","蝴蝶結","星光","花草","顏文字","其他裝飾"]);
+ assert.deepEqual(groups.map(g=>g.name),["愛心","星光","花草","其他","蝴蝶結","顏文字"]);
  const options=groups.flatMap(g=>g.symbols);
  for(const sym of ["♫","────୨ৎ────",". ݁₊ ⊹ . ݁ ⟡ ݁ . ⊹ ₊ ݁."])assert.ok(!options.includes(sym),sym);
  assert.ok(!groups.find(g=>g.name==="花草").symbols.includes("☾"));
  assert.ok(!groups.find(g=>g.name==="花草").symbols.includes("☽"));
- assert.ok(groups.find(g=>g.name==="其他裝飾").symbols.includes("☾"));
- assert.ok(groups.find(g=>g.name==="其他裝飾").symbols.includes("☽"));
+ assert.ok(groups.find(g=>g.name==="其他").symbols.includes("☾"));
+ assert.ok(groups.find(g=>g.name==="其他").symbols.includes("☽"));
  assert.equal(cgTextParts("♫ ────୨ৎ────").map(p=>p.text).join(""),"♫ ────୨ৎ────");
+});
+
+test("manually removed symbols are not returned by used-caption merging",()=>{
+ const deleted=["𓆝 𓆟 𓆞 𓆝 𓆟","°❀⋆.ೃ࿔*:･","𓇼","ꕤ","࣪ ִֶָ☾.","𓍼","⡞⠳⣄⣀⣠⠞⢷ ֹ۪","𖾕𖾝𖽙𖾟","༘⋆","⤷ ゛ ˎˊ˗","ᵗ᷒ᰰ","⋆.˚໑ ݁༝ ۫ ׅ","᭪༊","𓍯𓂃𓏧♡","ᥫ᭡.","ᥫ᭡.ִֶָ𓂃","ᥫ᭡"];
+ const palette=mergeCGSymbolGroups([{title:deleted.join(" "),description:"ꕤ"}]);
+ const options=palette.flatMap(group=>group.symbols);
+ for(const symbol of deleted)assert.ok(!options.includes(symbol),symbol);
+ assert.equal(cgTextParts(deleted.join(" ")).map(p=>p.text).join(""),deleted.join(" "));
 });
