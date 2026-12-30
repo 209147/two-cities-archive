@@ -1548,9 +1548,8 @@ dialog.fixed-profile>.profile-action-footer,.viewer-action-footer{flex:0 0 auto;
 dialog.fixed-profile>.profile-action-footer{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:8px}
 :is(.scene-viewer,.cg-viewer){overflow:hidden}
 :is(.scene-viewer,.cg-viewer)>.viewer-action-footer{margin:0}
-.viewer-action-footer .scene-viewer-actions{flex:1 1 auto;min-width:0;max-width:100%;margin:0;justify-content:flex-start;gap:8px}
-.viewer-action-footer #cgViewerCount{margin-inline:auto}
-.viewer-action-footer :is(#cgDownload,#sceneDownload){margin-inline-start:auto}
+.viewer-action-footer .scene-viewer-actions{flex:1 1 auto;min-width:0;max-width:100%;margin:0;justify-content:flex-end;gap:8px}
+.viewer-action-footer #cgViewerCount{order:-1;margin-inline-end:auto}
 @media(max-width:580px){dialog.fixed-profile>.profile-action-footer,.viewer-action-footer{padding:10px 14px}.profile-action-footer>.button,.viewer-action-footer .button{min-height:38px;padding-inline:10px}.profile-action-footer,.viewer-action-footer .scene-viewer-actions{gap:6px}}
 @media(max-height:500px){dialog.fixed-profile>.profile-action-footer,.viewer-action-footer{padding-block:8px}}
 
