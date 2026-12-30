@@ -1,3 +1,4 @@
+import {stageOriginalPhoto,upgradeOriginal,downloadOriginal} from "./original-photos.js?v=20261231-drive-originals";
 import {sceneDisplayGroups,sceneBranchOptions,inferScenePhotoBranch,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH} from "./scene-branches.js?v=20261230-binzhou";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {sceneLocation,sceneRegionNames,SCENE_PHOTO_LIMIT} from "./scene-regions.js?v=20261230-binzhou";
@@ -117,8 +118,8 @@ export async function readScenePhotoFiles(files,drafts,compressPhoto,errors=[],b
         if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("僅支援 JPG、PNG、WebP。");
         if(file.size<=1080000){
           const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(Error("讀取照片失敗。"));reader.readAsDataURL(file);});
-          drafts.push({mime:file.type,data,branchKey});
-        }else drafts.push({...await compressPhoto(file),branchKey});
+          drafts.push({mime:file.type,data,branchKey,originalFile:file});
+        }else drafts.push({...await compressPhoto(file),branchKey,originalFile:file});
       }catch(e){errors.push(file.name+"："+e.message);}
     }
     if(files.length>room)errors.push("每個場景最多 "+SCENE_PHOTO_LIMIT+" 張照片。");
@@ -167,8 +168,8 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     if(downloadingScene||!photo?.downloadUrl)return;
     const fallbackName=viewRecord.name+"-"+(index+1);
     downloadingScene=true;$("sceneDownload").disabled=true;
-    const button=$("sceneDownload");button.textContent="轉換 PNG 中…";
-    try{await downloadScenePNG(photo.downloadUrl,fallbackName);}
+    const button=$("sceneDownload");button.textContent=photo.originalUrl?"下載原圖中…":"轉換 PNG 中…";
+    try{if(photo.originalUrl)await downloadOriginal(photo.downloadUrl,fallbackName);else await downloadScenePNG(photo.downloadUrl,fallbackName);}
     catch(e){status("下載照片失敗："+e.message,true);}
     finally{downloadingScene=false;button.textContent="下載照片";button.disabled=!viewGroup?.photos?.[index]?.downloadUrl;}
   });
@@ -328,7 +329,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     try{
       const photos=[];
       for(const p of drafts){
-        const ref=p.id?{id:p.id}:await api("/api/scenes/photos/stage",{method:"POST",body:{mime:p.mime,data:p.data}});
+        const ref=p.id?{id:p.id}:{...await stageOriginalPhoto(api,p),...await api("/api/scenes/photos/stage",{method:"POST",body:{mime:p.mime,data:p.data}})};
         photos.push({...ref,caption:(p.caption||"").trim(),branchKey:p.branchKey||COMMON_SCENE_BRANCH});
       }
       await api("/api/scenes",{method:"POST",body:{scene,photos}});sceneDraft?.complete();sceneDraft=null;await refresh();editor.close();status("場景已儲存。");
@@ -342,7 +343,10 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   });
   editor.addEventListener("close",()=>{if(!editor.open){sceneDraft?.close();sceneDraft=null;drafts=[];editing=null;editingIndustryId=null;}});
   const pager=createWheelPager(step);
+  let viewerRevision=0;
+  viewer.addEventListener("close",()=>{++viewerRevision;});
   function updateViewer(){
+    const revision=++viewerRevision;
     const photos=viewGroup?.photos||[],p=photos[index];
     photoNav.setCount(photos.length);
     const description=String(p?.caption||"").trim(),captionSlot=$("sceneViewerCaptionSlot");
@@ -356,6 +360,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
       image.removeAttribute("src");$("sceneViewerCaption").hidden=true;return;
     }
     image.src=p.url;image.alt=viewRecord.name+" "+(index+1);
+    upgradeOriginal(image,p.originalUrl,()=>revision===viewerRevision&&viewGroup?.photos?.[index]?.id===p.id);
     const caption=$("sceneViewerCaption");
     caption.textContent=description;caption.hidden=!description;
     $("sceneViewerCount").textContent=(index+1)+" / "+photos.length;

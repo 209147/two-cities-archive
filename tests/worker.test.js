@@ -1072,3 +1072,52 @@ test("CG image replacement immediately returns a new versioned entry and preserv
  }
  assert.deepEqual(Buffer.from(await (await call(env,"/api/cg/"+before.id+"/image")).arrayBuffer()),Buffer.from(replacement.data,"base64"));
 });
+
+test("Drive original staging is editor-only; scene and CG downloads return exact original bytes, previews stay lightweight",async()=>{
+  const env=makeEnv();
+  Object.assign(env,{GOOGLE_DRIVE_CLIENT_ID:"test.apps.googleusercontent.com",GOOGLE_DRIVE_CLIENT_SECRET:"fake-client-secret",GOOGLE_DRIVE_SETUP_KEY:"fake-setup-key-long-enough"});
+  const enc=new TextEncoder(),iv=crypto.getRandomValues(new Uint8Array(12)),key=await crypto.subtle.importKey("raw",await crypto.subtle.digest("SHA-256",enc.encode("drive-refresh:v1:"+env.SESSION_SECRET)),"AES-GCM",false,["encrypt"]);
+  const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:enc.encode("archive-drive-refresh-v1")},key,enc.encode("fake-refresh-token"));
+  env.DB.db.exec("CREATE TABLE drive_connection (id INTEGER PRIMARY KEY, refresh_token TEXT NOT NULL, folder_id TEXT NOT NULL, created_at TEXT NOT NULL)");
+  env.DB.db.prepare("INSERT INTO drive_connection VALUES(1,?,?,?)").run(Buffer.from(iv).toString("base64url")+"."+Buffer.from(encrypted).toString("base64url"),"test-folder","2026-12-31");
+  const raw=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.alloc(1_100_000,9)]),files=new Map();
+  let requests=0,uploadIndex=0,failReads=false;
+  const oldFetch=globalThis.fetch;
+  globalThis.fetch=async(url,opts={})=>{
+    requests++;
+    if(url==="https://oauth2.googleapis.com/token")return Response.json({access_token:"fake-access"});
+    assert.equal(opts.headers.Authorization,"Bearer fake-access");
+    if(String(url).includes("uploadType=resumable")&&opts.method==="POST"){
+      const meta=JSON.parse(opts.body);assert.deepEqual(meta.parents,["test-folder"]);
+      assert.equal(meta.mimeType,"image/png");assert.equal(opts.headers["X-Upload-Content-Length"],String(raw.length));
+      return new Response(null,{headers:{Location:"https://www.googleapis.com/upload/drive/v3/files?upload_id="+(++uploadIndex)}});
+    }
+    if(opts.method==="PUT"){const id="mock-file-"+uploadIndex;files.set(id,Buffer.from(opts.body));assert.deepEqual(files.get(id),raw);return Response.json({id,size:String(raw.length),mimeType:"image/png"});}
+    if(String(url).includes("?alt=media")){if(failReads)return new Response("",{status:503});return new Response(files.get(new URL(url).pathname.split("/").pop()),{headers:{"Content-Type":"image/png"}});}
+    throw Error("unexpected request");
+  };
+  try{
+    const login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+    const upload=(auth=cookie,origin=base,mime="image/png",body=raw)=>worker.fetch(new Request(base+"/api/photo-originals/stage",{method:"POST",headers:{"Origin":origin,"X-Archive-Client":"1","Content-Type":mime,...(auth?{Cookie:auth}:{})},body}),env);
+    assert.equal((await upload("")).status,401);assert.equal((await upload(cookie,"https://evil.example")).status,403);assert.equal((await upload(cookie,base,"image/png",Buffer.alloc(20))).status,400);assert.equal(requests,0);
+    const stage=await upload();assert.equal(stage.status,201);const original=await stage.json();
+    assert.deepEqual(Object.keys(original),["originalStageId"]);
+    const p=await (await call(env,"/api/scenes/photos/stage","POST",photo,cookie)).json();
+    const scene=await call(env,"/api/scenes","POST",{scene:{name:"高清場景",location:"示例"},photos:[{...p,...original,caption:"保留說明",branchKey:"main"}]},cookie);
+    assert.equal(scene.status,201);
+    const entry=(await (await call(env,"/api/scenes")).json()).entries[0].photos[0];
+    assert.ok(entry.originalUrl);assert.equal(entry.caption,"保留說明");assert.equal(entry.branchKey,"main");
+    assert.deepEqual(Buffer.from(await (await call(env,entry.url)).arrayBuffer()),Buffer.from(photo.data,"base64"));
+    for(const url of [entry.originalUrl,entry.downloadUrl]){const res=await call(env,url);assert.equal(res.status,200);assert.equal(res.headers.get("content-type"),"image/png");assert.deepEqual(Buffer.from(await res.arrayBuffer()),raw);}
+    failReads=true;assert.equal((await call(env,entry.originalUrl)).status,503);assert.equal((await call(env,entry.url)).status,200);failReads=false;
+    const another=await (await upload()).json();
+    const cg=await call(env,"/api/cg","POST",{title:"高清CG",workId:"muse",category:"story",image:photo,...another},cookie);
+    assert.equal(cg.status,201);const saved=(await cg.json()).entry;
+    assert.ok(saved.originalUrl);assert.deepEqual(Buffer.from(await (await call(env,saved.downloadUrl)).arrayBuffer()),raw);
+    const textEdit=await call(env,"/api/cg","POST",{id:saved.id,title:"修改說明",description:"保留原圖"},cookie);
+    assert.equal(textEdit.status,200);assert.ok((await textEdit.json()).entry.originalUrl);
+    const replace=await call(env,"/api/cg","POST",{id:saved.id,title:"換圖",image:photo},cookie);
+    assert.equal(replace.status,200);assert.equal((await replace.json()).entry.originalUrl,undefined);
+    assert.equal(files.size,2,"No original files deleted");
+  }finally{globalThis.fetch=oldFetch;}
+});

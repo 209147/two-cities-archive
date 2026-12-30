@@ -1,3 +1,4 @@
+import {stageOriginalPhoto,upgradeOriginal,downloadOriginal} from "./original-photos.js?v=20261231-drive-originals";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261231-cg-single-text";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
@@ -58,18 +59,18 @@ export function revealCGWork(panel,win=window){
 async function readCGPhoto(file,compressPhoto){
   if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("僅支援 JPG、PNG、WebP。");
   if(file.size>30_000_000)throw Error("原圖請小於 30 MB。");
-  if(file.size>1_080_000)return compressPhoto(file);
+  if(file.size>1_080_000)return {...await compressPhoto(file),originalFile:file};
   const data=await new Promise((resolve,reject)=>{
     const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(Error("讀取照片失敗。"));reader.readAsDataURL(file);
   });
-  return {mime:file.type,data};
+  return {mime:file.type,data,originalFile:file};
 }
 export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel}){
   const root=$("cgPanel"),editor=$("cgEditor"),viewer=$("cgViewer"),form=$("cgForm"),input=$("cgInput"),preview=$("cgPreview"),save=$("cgSave"),remove=$("cgDelete");
   const workEditor=$("cgWorkEditor"),workForm=$("cgWorkForm"),workInput=$("cgWorkInput"),workPreview=$("cgWorkPreview"),workSave=$("cgWorkSave"),workRemove=$("cgWorkRemove");
   const viewerImage=$("cgViewerImage"),photoNav=installPhotoNavigation(viewerImage,step);
   let viewerImageUrl="",viewerImageRevision=0;
-  $("cgDownload").addEventListener("click",()=>downloadPhoto(entries.find(entry=>entry.id===viewId)?.downloadUrl));
+  $("cgDownload").addEventListener("click",async()=>{const entry=entries.find(entry=>entry.id===viewId);if(!entry?.originalUrl){downloadPhoto(entries.find(entry=>entry.id===viewId)?.downloadUrl);return;}const button=$("cgDownload");button.disabled=true;try{await downloadOriginal(entry.downloadUrl,entry.title||"CG");}catch(e){status(e.message,true);}finally{button.disabled=!entries.find(e=>e.id===viewId)?.downloadUrl;}});
   const symbolPickers=attachCGSymbolPickers(form);
   const frameEditor=$("cgFrameEditor"),framePreview=$("cgFramePreview"),frameTitle=$("cgFrameTitle");
   const frameControls=[["cgFrameX","frameX"],["cgFrameY","frameY"],["cgFrameZoom","frameZoom"]];
@@ -250,6 +251,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     };
     viewerImage.src=url;
     if(viewerImage.complete)show();
+    upgradeOriginal(viewerImage,entry.originalUrl,()=>revision===viewerImageRevision&&viewerImageUrl===url,()=>{viewerImage.style.visibility="";});
   }
   viewer.addEventListener("close",()=>{if(!viewer.open){clearViewerImage();viewId=null;viewList=[];}});
   function renderViewer(){
@@ -334,8 +336,9 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     if(!normalizeWorkId(form.elements.workId.value,works)){showMessage("請選擇所屬作品。",true);return;}
     if(!normalizeCategory(form.elements.category.value)){showMessage("請選擇CG類別。",true);return;}
     if(!editing&&!image){showMessage("請選擇CG照片。",true);return;}
-    setBusy(true);showMessage("正在儲存CG…");const data={...values(),...frame,...(editing?{id:editing.id}:{}),...(image?{image}:{})};
+    setBusy(true);showMessage("正在儲存CG…");const data={...values(),...frame,...(editing?{id:editing.id}:{}),...(image?{image:{mime:image.mime,data:image.data}}:{})};
     try{
+      if(image)Object.assign(data,await stageOriginalPhoto(api,image));
       const result=await api("/api/cg",{method:"POST",body:data});
       // Finish any earlier list request before applying the canonical saved
       // entry, so a stale response cannot restore the old image.
@@ -393,7 +396,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     if(!canEdit()||workBusy||!editingWork||(!removeCover&&!workImage))return;
     setWorkBusy(true);workMessage("正在儲存封面…");
     try{
-      await api("/api/cg/works",{method:"POST",body:{id:editingWork.id,...(removeCover?{removeCover:true}:{image:workImage})}});
+      await api("/api/cg/works",{method:"POST",body:{id:editingWork.id,...(removeCover?{removeCover:true}:{image:{mime:workImage.mime,data:workImage.data}})}});
       workImage=null;workEditor.close();await refresh();status(error?"封面已儲存，但名錄重新載入失敗。":"作品封面已更新。",!!error);
     }catch(e){workMessage(e.message,true);if(e.status===401){workEditor.close();onUnauthorized();}}
     finally{setWorkBusy(false);}

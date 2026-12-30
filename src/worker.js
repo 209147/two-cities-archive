@@ -1,4 +1,5 @@
 import {handleDriveSetup} from "./drive.js";
+import {ensureOriginals,originalRecord,stageOriginal,serveOriginal} from "./original-photos.js";
 import {characterAffiliations,characterMemberships} from "../public/character-affiliations.js";
 import {inferScenePhotoBranch} from "../public/scene-branches.js";
 import {sceneRegionNames,SCENE_PHOTO_LIMIT} from "../public/scene-regions.js";
@@ -652,6 +653,7 @@ async function ensureScenes(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_main_names (scene_id TEXT PRIMARY KEY REFERENCES scenes(id) ON DELETE CASCADE, main_name TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS staged_scene_photos (id TEXT PRIMARY KEY,mime TEXT NOT NULL,payload TEXT NOT NULL,created_at INTEGER NOT NULL)")
   ]);
+  await ensureOriginals(env);
   scenesReady.add(env.DB);
 }
 // Only unambiguous exact names are automatically linked; explicit stable IDs
@@ -666,12 +668,12 @@ async function linkMatchingIndustryScenes(env){
 async function listScenes(env){
   await ensureScenes(env);await linkMatchingIndustryScenes(env);
   const entries=(await env.DB.prepare("SELECT s.id,s.name,CASE WHEN i.id IS NOT NULL THEN COALESCE(json_extract(i.data,'$.location'),'') ELSE s.location END AS location,s.created_at,CASE WHEN i.id IS NOT NULL THEN COALESCE(json_extract(i.data,'$.owner'),'') ELSE COALESCE(a.affiliation,'') END AS affiliation,COALESCE(json_extract(i.data,'$.branches'),b.branches,'[]') AS branches,COALESCE(json_extract(i.data,'$.mainName'),m.main_name,'') AS mainName,COALESCE(d.description,'') AS description,l.industry_id AS industryId,COALESCE(json_extract(i.data,'$.type'),'') AS industryType FROM scenes s LEFT JOIN scene_affiliations a ON a.scene_id=s.id LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN scene_descriptions d ON d.scene_id=s.id LEFT JOIN scene_main_names m ON m.scene_id=s.id LEFT JOIN industry_scene_links l ON l.scene_id=s.id LEFT JOIN industry_entries i ON i.id=l.industry_id ORDER BY s.created_at,s.id").all()).results;
-  const photos=(await env.DB.prepare("SELECT p.id,p.scene_id,p.mime,COALESCE(c.caption,'') AS caption,k.branch_key AS branchKey FROM scene_photos p LEFT JOIN scene_photo_captions c ON c.photo_id=p.id LEFT JOIN scene_photo_branches k ON k.photo_id=p.id ORDER BY p.position,p.id").all()).results;
+  const photos=(await env.DB.prepare("SELECT p.id,p.scene_id,p.mime,COALESCE(c.caption,'') AS caption,k.branch_key AS branchKey, o.photo_id IS NOT NULL AS hasOriginal FROM scene_photos p LEFT JOIN scene_photo_captions c ON c.photo_id=p.id LEFT JOIN scene_photo_branches k ON k.photo_id=p.id LEFT JOIN archive_photo_originals o ON o.kind='scene' AND o.photo_id=p.id ORDER BY p.position,p.id").all()).results;
   const orders=(await env.DB.prepare("SELECT dimension,ids FROM scene_directory_order").all()).results;
   const ranks=orders.filter(row=>row.dimension!=="region-groups").map(row=>[row.dimension,new Map(JSON.parse(row.ids).map((id,i)=>[id,i]))]);
   const regionRanks=JSON.parse(orders.find(row=>row.dimension==="region-groups")?.ids||"[]").map(({name,ids})=>[name,new Map(ids.map((id,i)=>[id,i]))]);
   const byScene=new Map(entries.map(e=>[e.id,Object.assign(e,{branches:JSON.parse(e.branches),photos:[],regionOrders:Object.fromEntries(regionRanks.filter(([,map])=>map.has(e.id)).map(([name,map])=>[name,map.get(e.id)])),groupOrders:Object.fromEntries(ranks.filter(([,map])=>map.has(e.id)).map(([dimension,map])=>[dimension,map.get(e.id)]))})]));
-  for(const p of photos)byScene.get(p.scene_id)?.photos.push({id:p.id,mime:p.mime,caption:p.caption,...(p.branchKey!==null?{branchKey:p.branchKey}:{}),url:"/api/scene-photos/"+p.id,downloadUrl:"/api/scene-photos/"+p.id+"/download"});
+  for(const p of photos)byScene.get(p.scene_id)?.photos.push({id:p.id,mime:p.mime,caption:p.caption,...(p.branchKey!==null?{branchKey:p.branchKey}:{}),url:"/api/scene-photos/"+p.id,...(p.hasOriginal?{originalUrl:"/api/scene-photos/"+p.id+"/original"}:{}),downloadUrl:"/api/scene-photos/"+p.id+"/download"});
   return json({entries});
 }
 async function saveSceneOrder(req,env){
@@ -750,10 +752,14 @@ async function prepareSceneWrite(env,body,newIndustryId=null){
       if(typeof p.caption!=="string"||p.caption.length>500||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(p.caption))fail(400,"照片說明最多 500 字，請確認文字格式。");
       caption=p.caption.trim();
     }
-    return {id,staged:!!p.stageId,caption,branchKey:Object.hasOwn(p,"branchKey")?validBranchKey(p.branchKey):undefined};
+    if(p.originalStageId!==undefined&&(!p.stageId||typeof p.originalStageId!=="string"||!UUID.test(p.originalStageId)))fail(400,"原圖識別碼不正確。");
+    return {id,originalStageId:p.originalStageId,staged:!!p.stageId,caption,branchKey:Object.hasOwn(p,"branchKey")?validBranchKey(p.branchKey):undefined};
   });
   if(new Set(refs.map(p=>p.id)).size!==refs.length)fail(400,"照片不可重複。");
   await ensureScenes(env);
+  const originals=refs.map(p=>p.originalStageId).filter(Boolean);
+  if(new Set(originals).size!==originals.length)fail(400,"原圖不可重複。");
+  for(const original of originals)if(!await originalRecord(env,"staged",original))fail(400,"原圖暫存已失效，請重新上傳。");
   const existing=scene.id!==undefined,id=existing?scene.id:crypto.randomUUID(),now=new Date().toISOString();
   if(typeof id!=="string"||!UUID.test(id))fail(400,"場景識別碼不正確。");
   if(existing&&!await env.DB.prepare("SELECT id FROM scenes WHERE id=?").bind(id).first())fail(404,"場景不存在。");
@@ -790,7 +796,8 @@ async function prepareSceneWrite(env,body,newIndustryId=null){
   for(const p of old)if(!refs.some(r=>!r.staged&&r.id===p.id))stmts.push(db.prepare("DELETE FROM scene_photos WHERE id=? AND scene_id=?").bind(p.id,id));
   refs.forEach((p,i)=>{
     if(p.staged)stmts.push(db.prepare("INSERT INTO scene_photos(id,scene_id,position,mime,payload) SELECT id,?,?,mime,payload FROM staged_scene_photos WHERE id=?").bind(id,i,p.id),db.prepare("DELETE FROM staged_scene_photos WHERE id=?").bind(p.id));
-    else stmts.push(db.prepare("UPDATE scene_photos SET position=? WHERE id=? AND scene_id=?").bind(i,p.id,id));
+    if(p.originalStageId)stmts.push(db.prepare("UPDATE archive_photo_originals SET kind='scene',photo_id=? WHERE kind='staged' AND photo_id=?").bind(p.id,p.originalStageId));
+    if(!p.staged)stmts.push(db.prepare("UPDATE scene_photos SET position=? WHERE id=? AND scene_id=?").bind(i,p.id,id));
     if(p.branchKey!==undefined)stmts.push(db.prepare("INSERT INTO scene_photo_branches(photo_id,branch_key) VALUES(?,?) ON CONFLICT(photo_id) DO UPDATE SET branch_key=excluded.branch_key").bind(p.id,p.branchKey));
     // Older clients that omit caption leave the existing description intact.
     if(p.caption!==undefined){
@@ -800,11 +807,12 @@ async function prepareSceneWrite(env,body,newIndustryId=null){
   });
   return {id,existing,stmts,removed:old.filter(p=>p.external&&!refs.some(r=>!r.staged&&r.id===p.id)).map(p=>sceneKey(p.id))};
 }
-async function getScenePhoto(env,id,download){
+async function getScenePhoto(env,id,download,original=false){
   if(!UUID.test(id))fail(404,"照片不存在。");
   await ensureScenes(env);
   const p=await env.DB.prepare("SELECT p.mime,p.payload,p.position,s.name FROM scene_photos p JOIN scenes s ON s.id=p.scene_id WHERE p.id=?").bind(id).first();
   if(!p)fail(404,"照片不存在。");
+  if(original||download){const saved=await originalRecord(env,"scene",id);if(saved)return serveOriginal(env,saved,p.name+"-"+(p.position+1),download,{fail,secureHeaders});if(original)fail(404,"尚未保存高清原圖。");}
   const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[p.mime];
   const name=p.name+"-"+(p.position+1)+"."+ext;
   const headers=secureHeaders({"Cache-Control":download?"private, no-store, max-age=0":"private, max-age=300","Content-Type":p.mime,"Content-Disposition":download?"attachment; filename*=UTF-8''"+encodeURIComponent(name).replace(/'/g,"%27"):"inline"});
@@ -837,12 +845,13 @@ async function ensureCG(env){
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS cg_classifications (entry_id TEXT PRIMARY KEY REFERENCES cg_entries(id) ON DELETE CASCADE,work_id TEXT NOT NULL DEFAULT '',category TEXT NOT NULL DEFAULT '')").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS cg_work_covers (work_id TEXT PRIMARY KEY,mime TEXT NOT NULL,payload TEXT NOT NULL,updated_at TEXT NOT NULL)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS cg_framing (entry_id TEXT PRIMARY KEY REFERENCES cg_entries(id) ON DELETE CASCADE,x REAL NOT NULL DEFAULT 50 CHECK(x >= 0 AND x <= 100),y REAL NOT NULL DEFAULT 50 CHECK(y >= 0 AND y <= 100),zoom REAL NOT NULL DEFAULT 100 CHECK(zoom >= 100 AND zoom <= 300))").run();
+  await ensureOriginals(env);
   cgReady.add(env.DB);
 }
-const CG_ENTRY_SELECT="SELECT e.id,e.title,e.description,e.mime,e.updated_at,COALESCE(c.work_id,'') AS workId,COALESCE(c.category,'') AS category,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY,COALESCE(f.zoom,100) AS frameZoom FROM cg_entries e LEFT JOIN cg_classifications c ON c.entry_id=e.id LEFT JOIN cg_framing f ON f.entry_id=e.id";
-function cgEntryResponse({updated_at,...row}){
+const CG_ENTRY_SELECT="SELECT e.id,e.title,e.description,e.mime,e.updated_at,COALESCE(c.work_id,'') AS workId,COALESCE(c.category,'') AS category,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY,COALESCE(f.zoom,100) AS frameZoom,o.photo_id IS NOT NULL AS hasOriginal FROM cg_entries e LEFT JOIN cg_classifications c ON c.entry_id=e.id LEFT JOIN cg_framing f ON f.entry_id=e.id LEFT JOIN archive_photo_originals o ON o.kind='cg' AND o.photo_id=e.id";
+function cgEntryResponse({updated_at,hasOriginal,...row}){
   const path="/api/cg/"+row.id+"/image",version="?v="+encodeURIComponent(updated_at);
-  return {...row,workId:validCGWork(row.workId)?row.workId:"",url:path+version,downloadUrl:path+"/download"+version};
+  return {...row,workId:validCGWork(row.workId)?row.workId:"",url:path+version,...(hasOriginal?{originalUrl:path+"/original"+version}:{}),downloadUrl:path+"/download"+version};
 }
 async function listCG(env){
   await ensureCG(env);
@@ -874,10 +883,11 @@ async function saveCGWorkCover(req,env){
   }
   return json({ok:true});
 }
-async function getCGImage(env,id,download){
+async function getCGImage(env,id,download,original=false){
   await ensureCG(env);
   const row=await env.DB.prepare("SELECT title,mime,payload FROM cg_entries WHERE id=?").bind(id).first();
   if(!row)fail(404,"CG不存在。");
+  if(original||download){const saved=await originalRecord(env,"cg",id);if(saved)return serveOriginal(env,saved,row.title||"CG",download,{fail,secureHeaders});if(original)fail(404,"尚未保存高清原圖。");}
   const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp"})[row.mime],name=(row.title||"CG")+"."+ext;
   return new Response(Uint8Array.from(atob(row.payload),char=>char.charCodeAt(0)),{headers:secureHeaders({"Cache-Control":download?"private, no-store, max-age=0":"private, max-age=300","Content-Type":row.mime,"Content-Disposition":download?"attachment; filename*=UTF-8''"+encodeURIComponent(name).replace(/'/g,"%27"):"inline"})});
 }
@@ -899,6 +909,7 @@ async function saveCG(req,env){
     if(!image.data||!["image/jpeg","image/png","image/webp"].includes(image.mime))fail(400,"CG照片必須為 JPG、PNG 或 WebP。");
   }
   if(!existing&&!image)fail(400,"請選擇CG照片。");
+  if(body.originalStageId!==undefined&&(!image||typeof body.originalStageId!=="string"||!UUID.test(body.originalStageId)||!await originalRecord(env,"staged",body.originalStageId)))fail(400,"原圖暫存已失效，請重新上傳。");
   const requestedFrame=cleanFrame(body);
   if(requestedFrame&&[requestedFrame.x,requestedFrame.y,requestedFrame.zoom].some(v=>v===undefined))fail(400,"CG取景資料不完整。");
   const frame=requestedFrame||(image?{x:50,y:50,zoom:100}:null);
@@ -908,6 +919,7 @@ async function saveCG(req,env){
       :env.DB.prepare("UPDATE cg_entries SET title=?,description=?,updated_at=? WHERE id=?").bind(title,description,now,id)
     :env.DB.prepare("INSERT INTO cg_entries(id,title,description,mime,payload,position,created_at,updated_at) VALUES(?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM cg_entries),?,?)").bind(id,title,description,image.mime,image.data,now,now);
   const statements=[entryStatement,env.DB.prepare("INSERT INTO cg_classifications(entry_id,work_id,category) VALUES(?,?,?) ON CONFLICT(entry_id) DO UPDATE SET work_id=excluded.work_id,category=excluded.category").bind(id,workId,category)];
+  if(image){statements.push(env.DB.prepare("DELETE FROM archive_photo_originals WHERE kind='cg' AND photo_id=?").bind(id));if(body.originalStageId)statements.push(env.DB.prepare("UPDATE archive_photo_originals SET kind='cg',photo_id=? WHERE kind='staged' AND photo_id=?").bind(id,body.originalStageId));}
   if(frame)statements.push(env.DB.prepare("INSERT INTO cg_framing(entry_id,x,y,zoom) VALUES(?,?,?,?) ON CONFLICT(entry_id) DO UPDATE SET x=excluded.x,y=excluded.y,zoom=excluded.zoom").bind(id,frame.x,frame.y,frame.zoom));
   await env.DB.batch(statements);
   const saved=await env.DB.prepare(CG_ENTRY_SELECT+" WHERE e.id=?").bind(id).first();
@@ -942,10 +954,10 @@ async function api(req,env,path){
   if(path==="/api/cg"&&method==="GET")return listCG(env);
   const cgCover=path.match(/^\/api\/cg\/works\/([a-z-]+)\/cover$/);
   if(cgCover&&method==="GET")return getCGWorkCover(env,cgCover[1]);
-  const cgImage=path.match(/^\/api\/cg\/([0-9a-fA-F-]{36})\/image(\/download)?$/);
-  if(cgImage&&method==="GET"&&UUID.test(cgImage[1]))return getCGImage(env,cgImage[1],!!cgImage[2]);
-  const scenePhoto=path.match(/^\/api\/scene-photos\/([0-9a-fA-F-]{36})(\/download)?$/);
-  if(scenePhoto&&method==="GET")return getScenePhoto(env,scenePhoto[1],!!scenePhoto[2]);
+  const cgImage=path.match(/^\/api\/cg\/([0-9a-fA-F-]{36})\/image(\/(?:download|original))?$/);
+  if(cgImage&&method==="GET"&&UUID.test(cgImage[1]))return getCGImage(env,cgImage[1],cgImage[2]==="/download",cgImage[2]==="/original");
+  const scenePhoto=path.match(/^\/api\/scene-photos\/([0-9a-fA-F-]{36})(\/(?:download|original))?$/);
+  if(scenePhoto&&method==="GET")return getScenePhoto(env,scenePhoto[1],scenePhoto[2]==="/download",scenePhoto[2]==="/original");
   if(path==="/api/map-art"&&method==="GET")return listMapArt(env);
   if(path.startsWith("/api/map-art/image/")&&method==="GET")return getMapArtImage(env,path.slice(19));
   if(path==="/api/map-places"&&method==="GET")return listMapPlaces(env);
@@ -962,6 +974,7 @@ async function api(req,env,path){
   if(path==="/api/login"&&method==="POST")return login(req,env);
   if(path==="/api/logout"&&method==="POST")return json({authorized:false},200,{"Set-Cookie":sessionCookie(req,"",0)});
   if(!await validSession(req,env))fail(401,"請先輸入編輯密碼。");
+  if(path==="/api/photo-originals/stage"&&method==="POST")return stageOriginal(req,env,{fail,json});
   if(path==="/api/scenes/photos/stage"&&method==="POST")return stageScenePhoto(req,env);
   if(path==="/api/cg/works"&&method==="POST")return saveCGWorkCover(req,env);
   if(path==="/api/cg/order"&&method==="POST")return saveCGOrder(req,env);
