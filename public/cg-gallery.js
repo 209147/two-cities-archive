@@ -1,5 +1,5 @@
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
-import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261230-cg-symbol-tabs";
+import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261230-emojidb-aesthetic";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {coverGeometry,zoomValue} from "./format.js";
 import {createWheelPager,fitPhotoStage,downloadPhoto} from "./photo-viewer.js?v=20261230-cg-flow";
@@ -200,7 +200,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   }
   async function refresh(){
     if(pending)return pending;
-    pending=(async()=>{try{const result=await api("/api/cg");works=(result.works||DEFAULT_WORKS).filter(w=>DEFAULT_WORKS.some(d=>d.id===w.id));entries=(result.entries||[]).map(e=>({...e,workId:normalizeWorkId(e.workId,works)}));loaded=true;error="";}catch(e){error=e.message;}finally{pending=null;render();}})();
+    pending=(async()=>{try{const result=await api("/api/cg");works=(result.works||DEFAULT_WORKS).filter(w=>DEFAULT_WORKS.some(d=>d.id===w.id));entries=(result.entries||[]).map(e=>({...e,workId:normalizeWorkId(e.workId,works)}));symbolPickers.setUsedEntries(entries);loaded=true;error="";}catch(e){error=e.message;}finally{pending=null;render();}})();
     return pending;
   }
   function closeOrder(){order=null;render();}
@@ -315,7 +315,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
       // Display the new image URL directly without a second list request.
       if(result.entry){
         const saved={...result.entry,workId:normalizeWorkId(result.entry.workId,works)};
-        entries=entries.some(e=>e.id===saved.id)?entries.map(e=>e.id===saved.id?saved:e):[...entries,saved];
+        entries=entries.some(e=>e.id===saved.id)?entries.map(e=>e.id===saved.id?saved:e):[...entries,saved];symbolPickers.setUsedEntries(entries);
         loaded=true;error="";
       }
       draft?.complete();draft=null;baseline=JSON.stringify(values());image=null;editor.close();
@@ -337,7 +337,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     setBusy(true);showMessage("正在刪除CG…");
     try{
       const id=editing.id;await api("/api/cg/"+id,{method:"DELETE"});
-      entries=entries.filter(e=>e.id!==id);draft?.complete();draft=null;editor.close();if(viewer.open&&viewId===id)viewer.close();render();status("CG已刪除。");
+      entries=entries.filter(e=>e.id!==id);symbolPickers.setUsedEntries(entries);draft?.complete();draft=null;editor.close();if(viewer.open&&viewId===id)viewer.close();render();status("CG已刪除。");
     }catch(e){showMessage(e.message,true);if(e.status===401){editor.close();onUnauthorized();}}
     finally{setBusy(false);}
   });

@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {CG_SYMBOL_GROUPS,cgTextParts,cgSymbolInsertion,renderCGSymbolText,attachCGSymbolPickers} from "../public/cg-symbols.js";
+import {CG_SYMBOL_GROUPS,collectCGUsedSymbols,cgTextParts,cgSymbolInsertion,renderCGSymbolText,attachCGSymbolPickers} from "../public/cg-symbols.js";
 
 test("every offered cute symbol is preserved verbatim, including multi-character decorations and emoji",()=>{
   for(const group of CG_SYMBOL_GROUPS)for(const symbol of group.symbols){
@@ -52,7 +52,7 @@ test("both editor pickers insert safely, notify normal input listeners, toggle a
   const picker=attachCGSymbolPickers(form);let count=0;
   a.field.addEventListener("input",()=>count++);
   a.toggle.click();assert.equal(a.panel.hidden,false);assert.equal(a.toggle.attrs["aria-expanded"],"true");
-  const categories=a.panel.children[0];assert.equal(categories.attrs.role,"tablist");assert.equal(categories.children.length,CG_SYMBOL_GROUPS.length);assert.equal(categories.children[0].attrs["aria-selected"],"true");categories.children[1].click();assert.equal(categories.children[0].attrs["aria-selected"],"false");assert.equal(categories.children[1].attrs["aria-selected"],"true");const heart=a.panel.children[1].children[0];heart.click();
+  const categories=a.panel.children[0];assert.equal(categories.attrs.role,"tablist");assert.equal(categories.children.length,CG_SYMBOL_GROUPS.length+1);assert.equal(categories.children[1].attrs["aria-selected"],"true");picker.setUsedEntries([{title:"美好♡",description:"(╥﹏╥)"}]);categories.children[0].click();assert.equal(categories.children[0].attrs["aria-selected"],"true");assert.ok(a.panel.children[1].children.some(option=>option.textContent==="(╥﹏╥)"));categories.children[1].click();assert.equal(categories.children[1].attrs["aria-selected"],"true");const heart=a.panel.children[1].children[0];heart.click();
   assert.equal(a.field.value,"小野♡貓");assert.equal(a.field.selectionStart,3);assert.equal(count,1);assert.equal(b.field.value,"小野貓");
   a.field.maxLength=a.field.value.length;heart.click();assert.equal(a.field.value,"小野♡貓");assert.equal(count,1);assert.equal(a.panel.children.at(-1).textContent,"已達文字長度上限");
   b.toggle.click();assert.equal(a.panel.hidden,true);assert.equal(b.panel.hidden,false);
@@ -91,8 +91,8 @@ test("CG dropdown floats instead of expanding the editor and offers tabbed categ
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.match(css,/\.cg-symbol-picker\{position:absolute/);
   assert.match(css,/\.cg-symbol-picker\[hidden\]\{display:none\}/);
-  assert.ok(CG_SYMBOL_GROUPS.length>=10);
-  assert.ok(new Set(CG_SYMBOL_GROUPS.flatMap(group=>group.symbols)).size>=250);
+  assert.ok(CG_SYMBOL_GROUPS.length>=8);
+  assert.ok(new Set(CG_SYMBOL_GROUPS.flatMap(group=>group.symbols)).size>=100);
 });
 
 test("the symbol palette has text presentation only, with no emoji presentation characters or colored emoji selectors",()=>{
@@ -102,4 +102,14 @@ test("the symbol palette has text presentation only, with no emoji presentation 
   }
   const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
   for(const button of html.match(/<button[^>]*class="cg-symbol-toggle[^>]*>[^<]*<\/button>/g)){assert.doesNotMatch(button,/\stitle=/);assert.match(button,/>♡<\/button>$/);}
+});
+
+test("legacy options appear in the used category only when present in actual CG captions",()=>{
+  const used=collectCGUsedSymbols([{title:"測試♡ (╥﹏╥)",description:"✿"}]);
+  assert.ok(used.includes("♡"));
+  assert.ok(used.includes("(╥﹏╥)"));
+  assert.ok(used.includes("✿"));
+  assert.ok(!used.includes("(¬_¬)"));
+  assert.deepEqual(collectCGUsedSymbols([{title:"常規文字",description:"🎀"}]),[]);
+  assert.ok(!CG_SYMBOL_GROUPS.some(group=>group.symbols.includes("(╥﹏╥)")));
 });
