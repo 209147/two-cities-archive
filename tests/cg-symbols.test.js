@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {CG_SYMBOL_GROUPS,collectCGUsedSymbols,mergeCGSymbolGroups,cgTextParts,cgSymbolInsertion,renderCGSymbolText,attachCGSymbolPickers} from "../public/cg-symbols.js";
+import {CG_SYMBOL_GROUPS,collectCGUsedSymbols,mergeCGSymbolGroups,cgTextParts,cgSymbolInsertion,renderCGSymbolText,attachCGSymbolPickers,createFaceFilter} from "../public/cg-symbols.js";
 
 test("every offered cute symbol is preserved verbatim, including multi-character decorations and emoji",()=>{
   for(const group of CG_SYMBOL_GROUPS)for(const symbol of group.symbols){
@@ -164,9 +164,30 @@ test("three additional user kaomoji stay exact and highlighted",()=>{
 test("new faces remain complete, unique and available before any captions are loaded",()=>{
   const faces=mergeCGSymbolGroups([]).find(g=>g.name==="顏文字").symbols;
   assert.equal(new Set(faces).size,faces.length);
-  for(const face of ["◟꒰◍´Д‵◍꒱◞","(੭*ˊ꒳\u200bˋ)੭♡","( ⸝⸝>⤚<)","( ;ᯅ; )","(´,_ゝ`)"]){
+  for(const face of ["◟꒰◍´Д‵◍꒱◞","(*´艸`*)","( ⸝⸝>⤚<)","(ಠ_ಠ)","(´,_ゝ`)"]){
     assert.ok(faces.includes(face),face);
     assert.deepEqual(cgTextParts("前"+face+"後"),[{text:"前",symbol:false},{text:face,symbol:true},{text:"後",symbol:false}]);
   }
   assert.ok(faces.every(face=>!/[\u202a\ufeff]/u.test(face)));
+});
+
+test("retired faces cannot reappear in the picker from old titles or descriptions",()=>{
+  const retired=["(๑⃙⃘·́ω·̀๑⃙⃘)","( ⑉¯ ꇴ ¯⑉ )","( ᵒ̴̶̷᷄꒳ᵒ̴̶̷᷅ )","(  ˃᷄˶˶̫˶˂᷅  )","( ;ᯅ; )"];
+  const groups=mergeCGSymbolGroups([{title:retired.join(""),description:retired.join(" ")}]);
+  const options=groups.find(g=>g.name==="顏文字").symbols;
+  for(const face of retired){
+    assert.ok(!options.includes(face));
+    assert.deepEqual(cgTextParts(face),[{text:face,symbol:true}]);
+  }
+  assert.ok(options.includes("(*´艸`*)"));
+});
+
+test("the font check skips missing characters and keeps supported faces, including without a canvas",()=>{
+  let glyph;
+  const ctx={clearRect(){},fillText(c){glyph=c;},getImageData(){return {data:[0,1,["\u0378","\u0379","ᯅ"].includes(glyph)?2:3]};}};
+  const field={ownerDocument:{defaultView:{getComputedStyle:()=>({fontFamily:"sans-serif"})},createElement:()=>({getContext:()=>ctx})}};
+  const supported=createFaceFilter(field);
+  assert.equal(supported("( ;ᯅ; )"),false);
+  assert.equal(supported("(〃∀〃)"),true);
+  assert.equal(createFaceFilter({ownerDocument:{}})("(〃∀〃)"),true);
 });

@@ -1,18 +1,36 @@
 import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
 
+// Keep these faces recognizable in older captions without offering them for insertion.
+const retiredFaces=[
+  "(੭*ˊ꒳\u200bˋ)੭♡",
+  "ᵕ᷄≀ ̠ᵕ᷅",
+  "•᷄ᯅ•᷅",
+  "( ･᷅ὢ･᷄ )",
+  "⁝(ᵒ̴̶̷᷄൧̑ ᵒ̴̶̷᷅ )⁝",
+  "(・᷄ ᵌ・᷅)",
+  "(⑉･̆⌓･̆⑉)",
+  "( ⑉¯ ꇴ ¯⑉ )",
+  "( \u00a0･᷄֊･᷅ )",
+  "₍₍ (̨̡ ‾᷄⌂‾᷅ )̧̢ ₎₎",
+  "(,, -᷅ ̫̈-᷄ ,,)",
+  "(⌯˃̶᷄ ⁻̫ ˂̶᷄⌯)",
+  "( ;ᯅ; )",
+  "｡°(°¯᷄◠¯᷅°)° ｡",
+  "( ߹꒳\u200b߹ )",
+  "(  ˃᷄˶˶̫˶˂᷅  )",
+  "( ᵒ̴̶̷᷄꒳ᵒ̴̶̷᷅ )",
+  "(๑⃙⃘·́ω·̀๑⃙⃘)"
+];
+
 const additionalFaces=[
   "◟꒰◍´Д‵◍꒱◞",
-  "(੭*ˊ꒳\u200bˋ)੭♡",
   "( \u00a0ૢ⁼̴̤̆ ꇴ ⁼̴̤̆ ૢ)",
   "( ˊ̱˂˃ˋ̱ )",
-  "ᵕ᷄≀ ̠ᵕ᷅",
   "(;´༎ຶД༎ຶ`)",
   "｡ﾟヽ(ﾟ´Д`)ﾉﾟ｡",
   "╰(〒皿〒)╯",
   "(΄◞ิ౪◟ิ‵)",
-  "•᷄ᯅ•᷅",
   "ヾ(´･_･`)ノ",
-  "( ･᷅ὢ･᷄ )",
   "(ಠ_ಠ)",
   "థ౪థ",
   "ꉂ(°▹｡)",
@@ -22,41 +40,30 @@ const additionalFaces=[
   "⁼̴̤̆◡̶͂⁼̴̤̆",
   "٩(˃̶͈̀௰˂̶͈́)و",
   "⁽⁽٩(๑˃̶͈̀ ᗨ ˂̶͈́)۶⁾⁾",
-  "⁝(ᵒ̴̶̷᷄൧̑ ᵒ̴̶̷᷅ )⁝",
   "( •̥́ ˍ •̀ू )",
   "(〃∀〃)",
-  "(・᷄ ᵌ・᷅)",
   "٩(๑`н´๑)۶",
   "ꉂ(ˊᗜˋ*)",
   "（ ´///_ゝ///｀）",
-  "(⑉･̆⌓･̆⑉)",
   "(*´艸`*)",
   "(ʘᴗʘ)",
-  "( ⑉¯ ꇴ ¯⑉ )",
   "(•̤̀ᵕ•̤́๑)",
   "∠( ᐛ 」∠)_",
-  "( \u00a0･᷄֊･᷅ )",
   "୧(๑•̀ᴗ•́๑)୨",
   "ヽ(✿ﾟ▽ﾟ)ノ",
   "٩(✿∂‿∂✿)۶",
-  "₍₍ (̨̡ ‾᷄⌂‾᷅ )̧̢ ₎₎",
   "(ง •_•)ง",
   "٩( ´ω`* )و",
   "ᕙ(˵ ಠ ਊ ಠ ˵)ᕗ",
-  "(,, -᷅ ̫̈-᷄ ,,)",
   "Σ(*ﾟдﾟﾉ)ﾉ",
   "(´ﾟдﾟ`)",
-  "(⌯˃̶᷄ ⁻̫ ˂̶᷄⌯)",
   "(｢･ω･)｢",
   "(･ิω･ิ)",
   "( ⸝⸝>⤚<)",
-  "( ;ᯅ; )",
   "ಥ_ಥ",
   "(˘̩̩̩ε˘̩ƪ)",
   "(˚ ˃̣̣̥⌓˂̣̣̥ )",
-  "｡°(°¯᷄◠¯᷅°)° ｡",
   "థ◡ಥ",
-  "( ߹꒳\u200b߹ )",
   "╰(；▽；)╯",
   "ᕕ( ᐛ ) ᕗ",
   "ʅ(´◔౪◔)ʃ",
@@ -66,10 +73,7 @@ const additionalFaces=[
   "( ・◇・)",
   "´͈ ᵕ `͈",
   "( ⸝⸝⸝⁼̴́◡︎⁼̴̀⸝⸝⸝)",
-  "(  ˃᷄˶˶̫˶˂᷅  )",
   "(●´◡`●)",
-  "( ᵒ̴̶̷᷄꒳ᵒ̴̶̷᷅ )",
-  "(๑⃙⃘·́ω·̀๑⃙⃘)",
   "(つд⊂)",
   "(´_ゝ`)",
   "(´,_ゝ`)"
@@ -211,7 +215,7 @@ const retiredSymbols=["────୨ৎ────","── .✦","───�
 // Former palette entries are kept solely as a recognition dictionary for captions already saved.
 // They are not offered unless an existing CG actually uses them.
 const legacyByCategory=[["♡","♥︎","❥","ღ","ෆ","ʚ♡ɞ","꒰♡꒱","₊˚⊹♡","♡‧₊˚","❣︎","❤︎","♡⃛","ᥫ᭡","♡̷̷","♡₊˚","༺♡༻","꒰ა ♡ ໒꒱","♥","❣","❤"],["୨୧","꒰ა ໒꒱","ʚɞ","⋆ ˚｡⋆୨୧˚","˚₊‧꒰ა ♡ ໒꒱ ‧₊˚"],["✧","✦","☆","★","⋆","⟡","₊˚⊹","⋆｡˚","✧˖°","✩","✪","✫","✬","✭","✮","✯","✰","✵","✶","✷","✸","✹","✺","✻","✧･ﾟ:*","｡⋆୨୧˚"],["❦","✿","❀","❁","⚘","✼","✽","✾","❃","❋","❊","❈","❇︎","ꕤ","❀˖°","☾","☽","☁︎","☀︎","☼","☄︎","☂︎","❄︎","☽⋆","☾⋆⁺₊","˚☽˚｡⋆","✩°｡⋆⸜","❇","☁","☀","☄","☂","❄"],["──♡──","──────","═══","┈┈┈","· · ─ ·✶· ─ · ·"],["(˶ᵔ ᵕ ᵔ˶)","(๑˃̵ᴗ˂̵)","(｡･ω･｡)","(◕‿◕)","(≧▽≦)","( ´ ▽ ` )","(❁´◡`❁)","(ˊᗜˋ*)","٩(ˊᗜˋ*)و","(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧","(๑•̀ㅂ•́)و","ヽ(✿ﾟ▽ﾟ)ノ","(∩˃o˂∩)♡","(*´▽`*)","(っ˘ω˘ς )","(｡•̀ᴗ-)✧","(o´ω`o)","(๑´ㅂ`๑)","ฅ^•ﻌ•^ฅ","=^･ω･^=","(ฅ'ω'ฅ)","(=^･^=)","(=｀ω´=)","ฅ( ̳• ·̫ • ̳ฅ)","(=ↀωↀ=)","(ᵔᴥᵔ)","ʕ•ᴥ•ʔ","ʕっ•ᴥ•ʔっ","(ᐢ. .ᐢ)","૮₍ ˶ᵔ ᵕ ᵔ˶ ₎ა","U｡･ｪ･｡U","(•ө•)","(・θ・)","(=①ω①=)","(=^ ◡ ^=)","ฅ(•ㅅ•❀)ฅ","(づ♡ ᵕ ♡)づ","(♡˙︶˙♡)","(⁄ ⁄•⁄ω⁄•⁄ ⁄)","(〃ω〃)","(〃▽〃)","(⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)","(♡°▽°♡)","(｡♥︎‿♥︎｡)","(つ≧▽≦)つ","(っ˘з(˘⌣˘ )","(◍•ᴗ•◍)♡","(˶˃ ᵕ ˂˶)","(ᵕ—ᴗ—)","(｡・//ε//・｡)","(づ￣ ³￣)づ","(,,>﹏<,,)","(｡ŏ_ŏ)","(╥﹏╥)","(ಥ﹏ಥ)","(っ◞‸◟c)","(｡•́︿•̀｡)","(｡•́ - •̀｡)","(つω`｡)","(；ω；)","(T_T)","(๑•́ ₃ •̀๑)","(╯︵╰,)","(ノД`)","(இ﹏இ`｡)","( ; ω ; )","(˘̩̩̩ε˘̩ƪ)","(っ- ‸ - ς)","(つ﹏⊂)","(｀Д´)","(｀へ´)","(╬ Ò﹏Ó)","(ง •̀_•́)ง","(¬_¬)","(¬‿¬)","(눈_눈)","(ー_ー゛)","(￣へ￣)","(￣▽￣;)","(｡•̀⤙•́｡)","(＃`Д´)","(ノಠ益ಠ)ノ","(╯°□°)╯︵ ┻━┻","(＃￣ω￣)","( •̀_•́ )","(⊙_⊙)","(°ロ°)","(・_・;)","(・・?)","(・・)","(ﾟДﾟ;)","Σ(°△°|||)","(๑•ૅㅁ•๑)","(◎_◎;)","(￣□￣)","(－_－) zzZ","(ᴗ˳ᴗ)","(。-ω-)","(∪｡∪)｡｡｡zzz","(×_×)","(=_=)","(๑•﹏•)","(꒪⌓꒪)","(｡♥‿♥｡)"],["♩","♪","♫","♬","♭","♮","♯","𝄞"],["∞","・｡・","⊹ ࣪ ˖","⊹","⟢","◇","◆","♢","◈","◊","❖","✢","✣","✤","✥","✴︎","❂","༶","༄","࿐","༺ ༻","『』","「」","【】","〈〉","⋯♡⋯","꧁༺༻꧂","☜","☞","☚","☛","☯︎","♠︎","♣︎","♦︎","♧","♤","♔","♕","♚","♛","⚜︎","⚔︎","⚙︎","☘︎","♾︎","⚝","☑︎","✓","✔︎","✕","✖︎","✗","➳","➵","➶","➷","➸","➹","➺","➻","➼","➽","➾","↬","↫","☺","☻","🫶","☔","☃","✴","☝","✌","✋","☯","♠","♣","♦","⚜","⚔","☠","☕","⚓","⚙","☘","♾","☑","✔","✖"]];
-const legacySymbols=[...legacyByCategory.flat(),...retiredSymbols];
+const legacySymbols=[...legacyByCategory.flat(),...retiredSymbols,...retiredFaces];
 const symbols=[...new Set([...CG_SYMBOL_GROUPS.flatMap(group=>group.symbols),...legacySymbols])].sort((a,b)=>b.length-a.length);
 const isTextOption=value=>typeof value==="string"&&!!value.trim()&&!/[\p{Emoji_Presentation}\uFE0F☺☻☃☝✌☠]/u.test(value);
 const asTextOption=value=>Array.from(value).map((ch,i,chars)=>/\p{Emoji}/u.test(ch)&&/\p{Extended_Pictographic}/u.test(ch)&&chars[i+1]!=="\uFE0E"?ch+"\uFE0E":ch).join("");
@@ -227,7 +231,7 @@ export function mergeCGSymbolGroups(entries){
   // Legacy category order: heart, bow, star, nature, divider, kaomoji, music, other.
   const categoryIndexes=[0,4,1,2,-1,5,-1,3];
   const categoryBySymbol=new Map(legacyByCategory.flatMap((items,index)=>items.map(symbol=>[asTextOption(symbol),categoryIndexes[index]])));
-  const retired=new Set(retiredSymbols.map(asTextOption));
+  const retired=new Set([...retiredSymbols,...retiredFaces].map(asTextOption));
   const graphemes=typeof Intl.Segmenter==="function"?new Intl.Segmenter("zh",{granularity:"grapheme"}):null;
   for(const symbol of collectCGUsedSymbols(entries)){
     if(existing.has(symbol)||retired.has(symbol))continue;
@@ -254,7 +258,7 @@ function distinctiveGlyph(value){
 const fragments=new Set(symbols);
 for(const symbol of symbols){
   // These faces are complete expressions, not independently highlighted ornaments.
-  if(additionalFaces.includes(symbol))continue;
+  if(additionalFaces.includes(symbol)||retiredFaces.includes(symbol))continue;
   const units=symbolGraphemes(symbol);
   for(let start=0;start<units.length;start++){
     if(/^\s+$/u.test(units[start]))continue;
@@ -294,6 +298,41 @@ export function cgSymbolInsertion(value,start,end,symbol,maxLength=-1){
   return {value:next,caret:start+symbol.length,start,end};
 }
 
+// Font fallback differs by device. Compare text drawn in the actual editor font
+// against the browser's missing-glyph box; never change the stored captions.
+export function createFaceFilter(field){
+  const doc=field.ownerDocument;
+  const font=doc.defaultView?.getComputedStyle?.(field)?.fontFamily;
+  if(!font)return ()=>true;
+  try{
+    const canvas=doc.createElement("canvas");
+    canvas.width=48;canvas.height=48;
+    const ctx=canvas.getContext?.("2d",{willReadFrequently:true});
+    if(!ctx)return ()=>true;
+    ctx.font="24px "+font;
+    const pixels=char=>{
+      ctx.clearRect(0,0,48,48);ctx.fillText(char,8,32);
+      return ctx.getImageData(0,0,48,48).data;
+    };
+    const box=pixels("\u0378");
+    if(!box.some(v=>v)||!pixels("\u0379").every((v,i)=>v===box[i]))return ()=>true;
+    const supported=new Map();
+    return face=>{
+      try{
+        for(const char of face){
+          if(/[\x00-\x7f\s\u200b\ufe0e]/u.test(char))continue;
+          if(!supported.has(char)){
+            const data=pixels(char);
+            supported.set(char,!data.every((v,i)=>v===box[i]));
+          }
+          if(!supported.get(char))return false;
+        }
+      }catch{return true;}
+      return true;
+    };
+  }catch{return ()=>true;}
+}
+
 export function attachCGSymbolPickers(form){
   const doc=form.ownerDocument,win=doc.defaultView,controls=[];
   let active=null;
@@ -310,7 +349,7 @@ export function attachCGSymbolPickers(form){
     const control={field,toggle,panel,status,wrapper};controls.push(control);
     const categories=doc.createElement("div");categories.className="cg-symbol-tabs";categories.setAttribute("role","tablist");categories.setAttribute("aria-label","特殊符號與顏文字分類");
     const grid=doc.createElement("div");grid.className="cg-symbol-grid suggestion-options";grid.id=panel.id+"-options";grid.setAttribute("role","tabpanel");
-    let selected=0;
+    let selected=0,faceFilter;
     const tabs=pickerGroups.map((group,index)=>{
       const tab=doc.createElement("button");tab.type="button";tab.className="cg-symbol-tab";tab.id=panel.id+"-tab-"+index;tab.textContent=group.name;tab.setAttribute("role","tab");tab.setAttribute("aria-controls",grid.id);
       tab.addEventListener("click",()=>selectGroup(index));
@@ -332,6 +371,10 @@ export function attachCGSymbolPickers(form){
       grid.setAttribute("aria-labelledby",tabs[selected].id);
       grid.replaceChildren();grid.scrollTop=0;status.textContent="";
       for(const symbol of group.symbols){
+        if(group.name==="顏文字"){
+          faceFilter??=createFaceFilter(field);
+          if(!faceFilter(symbol))continue;
+        }
         const option=doc.createElement("button");option.type="button";option.className="cg-symbol-option";option.textContent=symbol;option.setAttribute("aria-label","插入 "+symbol);
         option.addEventListener("click",()=>{
           if(field.disabled)return;
