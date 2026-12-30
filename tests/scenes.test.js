@@ -133,7 +133,7 @@ test("scene viewer edit sits beside download, including when no photo is availab
   assert.match(scene,/<div class="scene-viewer-actions"><button[^>]*id="sceneViewerEdit" hidden>編輯<\/button><button type="button" id="sceneDownload"/);
   assert.match(css,/\.scene-viewer-actions\{margin-left:auto\}/);
   assert.match(js,/\$\("sceneDownload"\).hidden=!p;/);
-  assert.match(js,/downloadPhoto\(viewGroup\?\.photos\?\.\[index\]\?\.downloadUrl\)/);
+  assert.match(js,/downloadScenePNG\(photo\.downloadUrl,fallbackName\)/);
   assert.match(js,/captionSlot.hidden=!description;captionSlot.scrollTop=0/);
   assert.doesNotMatch(js,/\$\("sceneDownload"\).href/);
   assert.match(js,/const controls=\$\("sceneViewerControls"\);if\(controls\)controls.hidden=!p&&!canEdit\(\)/);
@@ -266,4 +266,36 @@ test("scene draft sorting and removal operate only on the selected category",asy
   assert.match(code,/key=record.branches.length\?branchEditor.activeKey\(\):null/);
   assert.match(code,/key=branchEditor.activeKey\(\)/);
   assert.doesNotMatch(code,/name:"未分類"/);
+});
+
+
+test("scene PNG download converts at stored dimensions and preserves the server filename",async()=>{
+  const {downloadScenePNG}=await import("../public/scenes.js");
+  const stored=new Blob(["webp"],{type:"image/webp"});
+  const png=new Blob(["png"],{type:"image/png"});
+  let clicked=false,removed=false,closed=false,released=false,drawn=false,exported=false;
+  const bitmap={width:1600,height:980,close(){closed=true;}};
+  const canvas={getContext(){return {drawImage(image,x,y){assert.equal(image,bitmap);assert.equal(x,0);assert.equal(y,0);drawn=true;}};},toBlob(cb,type){assert.equal(this.width,1600);assert.equal(this.height,980);assert.equal(type,"image/png");cb(png);exported=true;}};
+  const link={click(){clicked=true;assert.equal(this.download,"瀾庭-8.png");assert.equal(this.href,"blob:download");},remove(){removed=true;}};
+  await downloadScenePNG("/api/scene-photos/id/download","fallback",{
+    fetchPhoto:async url=>{assert.equal(url,"/api/scene-photos/id/download");return {ok:true,blob:async()=>stored,headers:new Headers({"Content-Disposition":"attachment; filename*=UTF-8''"+encodeURIComponent("瀾庭-8.webp")})};},
+    decodeImage:async blob=>{assert.equal(blob,stored);return bitmap;},
+    doc:{createElement:tag=>tag==="canvas"?canvas:link,body:{append(el){assert.equal(el,link);}}},
+    urls:{createObjectURL(blob){assert.equal(blob,png);return "blob:download";},revokeObjectURL(url){assert.equal(url,"blob:download");released=true;}},
+    schedule:fn=>fn()
+  });
+  assert.ok(clicked&&removed&&closed&&released&&drawn&&exported);
+});
+
+test("scene PNG download keeps existing PNG bytes without conversion and reports HTTP errors",async()=>{
+  const {downloadScenePNG}=await import("../public/scenes.js");
+  const png=new Blob(["original"],{type:"image/png"});
+  const link={click(){assert.equal(this.download,"場景-1.png");},remove(){}};
+  await downloadScenePNG("/image","場景-1",{
+    fetchPhoto:async()=>({ok:true,blob:async()=>png,headers:new Headers()}),
+    decodeImage:async()=>assert.fail("PNG must not be re-encoded"),
+    doc:{createElement:tag=>{assert.equal(tag,"a");return link;},body:{append(){}}},
+    urls:{createObjectURL(blob){assert.equal(blob,png);return "blob:original";},revokeObjectURL(){}},schedule:fn=>fn()
+  });
+  await assert.rejects(downloadScenePNG("/missing","場景",{fetchPhoto:async()=>({ok:false})}),/無法取得場景照片/);
 });

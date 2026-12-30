@@ -8,7 +8,7 @@ import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261230-binzhou";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
-import {wrapPhotoIndex,createWheelPager,fitPhotoStage,downloadPhoto} from "./photo-viewer.js?v=20261230-cg-flow";
+import {wrapPhotoIndex,createWheelPager,fitPhotoStage} from "./photo-viewer.js?v=20261230-cg-flow";
 import {installCardCarousel} from "./card-carousel.js?v=20261228-carousel-2000";
 const SCENE_CAPTION_LIMIT=500;
 const $=id=>document.getElementById(id);
@@ -127,11 +127,51 @@ export async function readScenePhotoFiles(files,drafts,compressPhoto,errors=[],b
 export function sceneAffiliationOptions(names){
   return [...new Set([...names,"中立"])];
 }
+// Export only the downloaded copy; never modify the stored scene photo.
+export async function downloadScenePNG(url,fallbackName="場景照片",{
+  fetchPhoto=globalThis.fetch,decodeImage=globalThis.createImageBitmap,
+  doc=globalThis.document,urls=globalThis.URL,schedule=globalThis.setTimeout
+}={}){
+  if(!url)return;
+  const response=await fetchPhoto(url);
+  if(!response.ok)throw Error("無法取得場景照片。");
+  let blob=await response.blob();
+  if(blob.type!=="image/png"){
+    const bitmap=await decodeImage(blob);
+    try{
+      const canvas=doc.createElement("canvas");
+      canvas.width=bitmap.width;canvas.height=bitmap.height;
+      const ctx=canvas.getContext("2d");
+      if(!ctx)throw Error("無法轉換場景照片。");
+      ctx.drawImage(bitmap,0,0);
+      blob=await new Promise((resolve,reject)=>canvas.toBlob(png=>png?.type==="image/png"?resolve(png):reject(Error("無法轉換成 PNG。")),"image/png"));
+    }finally{bitmap.close?.();}
+  }
+  const encoded=response.headers.get("Content-Disposition")?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  let name=fallbackName;
+  if(encoded){try{name=decodeURIComponent(encoded);}catch{}}
+  name=name.replace(/\.(?:jpe?g|png|webp)$/i,"").replace(/[\\/:*?"<>|]/g,"_")+".png";
+  const objectURL=urls.createObjectURL(blob);
+  try{
+    const link=doc.createElement("a");link.href=objectURL;link.download=name;
+    doc.body.append(link);try{link.click();}finally{link.remove();}
+  }finally{schedule(()=>urls.revokeObjectURL(objectURL),30000);}
+}
 export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),getRegionOrder=()=>regionDirectoryOrder(MAP_SEEDS),loadMapDirectory=async()=>{},lookupFaction=async()=>undefined,openFaction=()=>{},lookupIndustry=async()=>undefined,openIndustry=()=>{},openProfile=null,backProfile=()=>false,formatAffiliation=value=>value,lookupOwner,onChange=()=>{}}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
   let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,viewGroup=null,index=0,grouping="faction",orderDraft=null;
   fitPhotoStage($("sceneViewerImage"));
-  $("sceneDownload").addEventListener("click",()=>downloadPhoto(viewGroup?.photos?.[index]?.downloadUrl));
+  let downloadingScene=false;
+  $("sceneDownload").addEventListener("click",async()=>{
+    const photo=viewGroup?.photos?.[index];
+    if(downloadingScene||!photo?.downloadUrl)return;
+    const fallbackName=viewRecord.name+"-"+(index+1);
+    downloadingScene=true;$("sceneDownload").disabled=true;
+    const button=$("sceneDownload");button.textContent="轉換 PNG 中…";
+    try{await downloadScenePNG(photo.downloadUrl,fallbackName);}
+    catch(e){status("下載照片失敗："+e.message,true);}
+    finally{downloadingScene=false;button.textContent="下載照片";button.disabled=!viewGroup?.photos?.[index]?.downloadUrl;}
+  });
   let affiliationNames=["中立"],editingIndustryId=null,linkedAffiliation="",linkedLocation="";
   const groupsFor=(records,dimension)=>groupScenes(records,dimension,dimension==="faction"?affiliationNames:getRegionOrder());
   const sceneLocations=()=>[...getLocations(),...(entries||[]).flatMap(e=>[e.location,...industryBranches(e).map(b=>b.location)]).filter(Boolean).map(sceneLocation)];
@@ -319,7 +359,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     caption.textContent=description;caption.hidden=!description;
     $("sceneViewerCount").textContent=(index+1)+" / "+photos.length;
     selectSceneThumbnail($("sceneThumbnails"),index);
-    $("sceneDownload").disabled=!p.downloadUrl;$("scenePrev").hidden=$("sceneNext").hidden=photos.length<2;
+    $("sceneDownload").disabled=downloadingScene||!p.downloadUrl;$("scenePrev").hidden=$("sceneNext").hidden=photos.length<2;
   }
   function openViewer(record,initialIndex=0,branchKey=null){
     const render=saved=>{
