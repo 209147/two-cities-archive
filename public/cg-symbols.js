@@ -41,7 +41,6 @@ export const CG_SYMBOL_GROUPS=[
       "ᨳଓ",
       "⋆𐙚 ̊.",
       "𐙚⋆",
-      "⊹₊˚‧︵‿₊୨ᰔ୧₊‿︵‧˚₊⊹",
       "⋆˚𝜗𝜚˚⋆",
       "༘˚⋆𐙚｡⋆𖦹.✧˚",
       "⋆𐙚 ̊",
@@ -63,10 +62,8 @@ export const CG_SYMBOL_GROUPS=[
       "ᯓ★",
       "⋆˚࿔",
       "๋࣭ ⭑⚝",
-      ". ݁₊ ⊹ . ݁ ⟡ ݁ . ⊹ ₊ ݁.",
       "☆",
       "✶⋆.˚",
-      "✮ ⋆ ˚｡𖦹 ⋆｡°✩",
       ".✦ ݁˖",
       "⋆˚꩜｡ּ",
       "⋆",
@@ -82,13 +79,11 @@ export const CG_SYMBOL_GROUPS=[
     ]
   },
   {
-    "name": "花草・自然",
+    "name": "花草",
     "symbols": [
       ".⋆❀°",
       ".☘︎ ݁˖",
       "𓍯 ִֶָ",
-      "𓇼 ⋆.˚ 𓆉 𓆝 𓆡⋆.˚ 𓇼",
-      "°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･",
       "࣪ ִֶָ☾.",
       "𓍼",
       "𓆝 𓆟 𓆞 𓆝 𓆟",
@@ -103,19 +98,6 @@ export const CG_SYMBOL_GROUPS=[
     ]
   },
   {
-    "name": "分隔線",
-    "symbols": [
-      "────୨ৎ────",
-      "── .✦",
-      "────۶ৎ────",
-      "⋮ ⌗ ┆",
-      "﹌﹌﹌﹌﹌﹌﹌﹌",
-      "⏔⏔⏔ ꒰ ᧔ෆ᧓ ꒱ ⏔⏔⏔",
-      "──── ୨୧ ────",
-      "╰┈➤"
-    ]
-  },
-  {
     "name": "顏文字",
     "symbols": [
       "≽^• ˕ • ྀི≼",
@@ -125,15 +107,6 @@ export const CG_SYMBOL_GROUPS=[
       "⸜(｡˃ ᵕ ˂ )⸝♡",
       "𐔌՞. .՞𐦯",
       "˙𐃷˙"
-    ]
-  },
-  {
-    "name": "音樂",
-    "symbols": [
-      "˖ ݁♬⋆.˚𝄞",
-      "𓏲ּ𝄢",
-      "▶︎ •၊၊||၊|။||||| 0:10",
-      "𝄞"
     ]
   },
   {
@@ -156,14 +129,18 @@ export const CG_SYMBOL_GROUPS=[
       "༘⋆",
       "⤷ ゛ ˎˊ˗",
       "ഒ·˚",
-      ".⋆♱"
+      ".⋆♱",
+      "☾",
+      "☽"
     ]
   }
 ];
+// Retired options are kept for rendering already-saved captions, not offered as choices.
+const retiredSymbols=["────୨ৎ────","── .✦","────۶ৎ────","⋮ ⌗ ┆","﹌﹌﹌﹌﹌﹌﹌﹌","⏔⏔⏔ ꒰ ᧔ෆ᧓ ꒱ ⏔⏔⏔","──── ୨୧ ────","╰┈➤","˖ ݁♬⋆.˚𝄞","𓏲ּ𝄢","▶︎ •၊၊||၊|။||||| 0:10","𝄞","⊹₊˚‧︵‿₊୨ᰔ୧₊‿︵‧˚₊⊹",". ݁₊ ⊹ . ݁ ⟡ ݁ . ⊹ ₊ ݁.","✮ ⋆ ˚｡𖦹 ⋆｡°✩","𓇼 ⋆.˚ 𓆉 𓆝 𓆡⋆.˚ 𓇼","°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･"];
 // Former palette entries are kept solely as a recognition dictionary for captions already saved.
 // They are not offered unless an existing CG actually uses them.
 const legacyByCategory=[["♡","♥︎","❥","ღ","ෆ","ʚ♡ɞ","꒰♡꒱","₊˚⊹♡","♡‧₊˚","❣︎","❤︎","♡⃛","ᥫ᭡","♡̷̷","♡₊˚","༺♡༻","꒰ა ♡ ໒꒱","♥","❣","❤"],["୨୧","꒰ა ໒꒱","ʚɞ","⋆ ˚｡⋆୨୧˚","˚₊‧꒰ა ♡ ໒꒱ ‧₊˚"],["✧","✦","☆","★","⋆","⟡","₊˚⊹","⋆｡˚","✧˖°","✩","✪","✫","✬","✭","✮","✯","✰","✵","✶","✷","✸","✹","✺","✻","✧･ﾟ:*","｡⋆୨୧˚"],["❦","✿","❀","❁","⚘","✼","✽","✾","❃","❋","❊","❈","❇︎","ꕤ","❀˖°","☾","☽","☁︎","☀︎","☼","☄︎","☂︎","❄︎","☽⋆","☾⋆⁺₊","˚☽˚｡⋆","✩°｡⋆⸜","❇","☁","☀","☄","☂","❄"],["──♡──","──────","═══","┈┈┈","· · ─ ·✶· ─ · ·"],["(˶ᵔ ᵕ ᵔ˶)","(๑˃̵ᴗ˂̵)","(｡･ω･｡)","(◕‿◕)","(≧▽≦)","( ´ ▽ ` )","(❁´◡`❁)","(ˊᗜˋ*)","٩(ˊᗜˋ*)و","(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧","(๑•̀ㅂ•́)و","ヽ(✿ﾟ▽ﾟ)ノ","(∩˃o˂∩)♡","(*´▽`*)","(っ˘ω˘ς )","(｡•̀ᴗ-)✧","(o´ω`o)","(๑´ㅂ`๑)","ฅ^•ﻌ•^ฅ","=^･ω･^=","(ฅ'ω'ฅ)","(=^･^=)","(=｀ω´=)","ฅ( ̳• ·̫ • ̳ฅ)","(=ↀωↀ=)","(ᵔᴥᵔ)","ʕ•ᴥ•ʔ","ʕっ•ᴥ•ʔっ","(ᐢ. .ᐢ)","૮₍ ˶ᵔ ᵕ ᵔ˶ ₎ა","U｡･ｪ･｡U","(•ө•)","(・θ・)","(=①ω①=)","(=^ ◡ ^=)","ฅ(•ㅅ•❀)ฅ","(づ♡ ᵕ ♡)づ","(♡˙︶˙♡)","(⁄ ⁄•⁄ω⁄•⁄ ⁄)","(〃ω〃)","(〃▽〃)","(⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)","(♡°▽°♡)","(｡♥︎‿♥︎｡)","(つ≧▽≦)つ","(っ˘з(˘⌣˘ )","(◍•ᴗ•◍)♡","(˶˃ ᵕ ˂˶)","(ᵕ—ᴗ—)","(｡・//ε//・｡)","(づ￣ ³￣)づ","(,,>﹏<,,)","(｡ŏ_ŏ)","(╥﹏╥)","(ಥ﹏ಥ)","(っ◞‸◟c)","(｡•́︿•̀｡)","(｡•́ - •̀｡)","(つω`｡)","(；ω；)","(T_T)","(๑•́ ₃ •̀๑)","(╯︵╰,)","(ノД`)","(இ﹏இ`｡)","( ; ω ; )","(˘̩̩̩ε˘̩ƪ)","(っ- ‸ - ς)","(つ﹏⊂)","(｀Д´)","(｀へ´)","(╬ Ò﹏Ó)","(ง •̀_•́)ง","(¬_¬)","(¬‿¬)","(눈_눈)","(ー_ー゛)","(￣へ￣)","(￣▽￣;)","(｡•̀⤙•́｡)","(＃`Д´)","(ノಠ益ಠ)ノ","(╯°□°)╯︵ ┻━┻","(＃￣ω￣)","( •̀_•́ )","(⊙_⊙)","(°ロ°)","(・_・;)","(・・?)","(・・)","(ﾟДﾟ;)","Σ(°△°|||)","(๑•ૅㅁ•๑)","(◎_◎;)","(￣□￣)","(－_－) zzZ","(ᴗ˳ᴗ)","(。-ω-)","(∪｡∪)｡｡｡zzz","(×_×)","(=_=)","(๑•﹏•)","(꒪⌓꒪)","(｡♥‿♥｡)"],["♩","♪","♫","♬","♭","♮","♯","𝄞"],["∞","・｡・","⊹ ࣪ ˖","⊹","⟢","◇","◆","♢","◈","◊","❖","✢","✣","✤","✥","✴︎","❂","༶","༄","࿐","༺ ༻","『』","「」","【】","〈〉","⋯♡⋯","꧁༺༻꧂","☜","☞","☚","☛","☯︎","♠︎","♣︎","♦︎","♧","♤","♔","♕","♚","♛","⚜︎","⚔︎","⚙︎","☘︎","♾︎","⚝","☑︎","✓","✔︎","✕","✖︎","✗","➳","➵","➶","➷","➸","➹","➺","➻","➼","➽","➾","↬","↫","☺","☻","🫶","☔","☃","✴","☝","✌","✋","☯","♠","♣","♦","⚜","⚔","☠","☕","⚓","⚙","☘","♾","☑","✔","✖"]];
-const legacySymbols=legacyByCategory.flat();
+const legacySymbols=[...legacyByCategory.flat(),...retiredSymbols];
 const symbols=[...new Set([...CG_SYMBOL_GROUPS.flatMap(group=>group.symbols),...legacySymbols])].sort((a,b)=>b.length-a.length);
 const isTextOption=value=>typeof value==="string"&&!!value.trim()&&!/[\p{Emoji_Presentation}\uFE0F☺☻☃☝✌☠]/u.test(value);
 const asTextOption=value=>Array.from(value).map((ch,i,chars)=>/\p{Emoji}/u.test(ch)&&/\p{Extended_Pictographic}/u.test(ch)&&chars[i+1]!=="\uFE0E"?ch+"\uFE0E":ch).join("");
@@ -176,10 +153,18 @@ export function collectCGUsedSymbols(entries){
 export function mergeCGSymbolGroups(entries){
   const groups=CG_SYMBOL_GROUPS.map(group=>({...group,symbols:[...group.symbols]}));
   const existing=new Set(groups.flatMap(group=>group.symbols));
-  const categoryBySymbol=new Map(legacyByCategory.flatMap((items,index)=>items.map(symbol=>[asTextOption(symbol),index])));
+  // Legacy category order: heart, bow, star, nature, divider, kaomoji, music, other.
+  const categoryIndexes=[0,1,2,3,-1,4,-1,5];
+  const categoryBySymbol=new Map(legacyByCategory.flatMap((items,index)=>items.map(symbol=>[asTextOption(symbol),categoryIndexes[index]])));
+  const retired=new Set(retiredSymbols.map(asTextOption));
+  const graphemes=typeof Intl.Segmenter==="function"?new Intl.Segmenter("zh",{granularity:"grapheme"}):null;
   for(const symbol of collectCGUsedSymbols(entries)){
-    if(existing.has(symbol))continue;
-    groups[categoryBySymbol.get(symbol)??groups.length-1].symbols.push(symbol);existing.add(symbol);
+    if(existing.has(symbol)||retired.has(symbol))continue;
+    const category=categoryBySymbol.get(symbol);
+    if(category===undefined||category<0)continue;
+    const length=graphemes?[...graphemes.segment(symbol)].length:Array.from(symbol).length;
+    if(category!==4&&length>=12)continue;
+    groups[category].symbols.push(symbol);existing.add(symbol);
   }
   return groups;
 }

@@ -52,7 +52,7 @@ test("both editor pickers insert safely, notify normal input listeners, toggle a
   const picker=attachCGSymbolPickers(form);let count=0;
   a.field.addEventListener("input",()=>count++);
   a.toggle.click();assert.equal(a.panel.hidden,false);assert.equal(a.toggle.attrs["aria-expanded"],"true");
-  const categories=a.panel.children[0];assert.equal(categories.attrs.role,"tablist");assert.equal(categories.children.length,CG_SYMBOL_GROUPS.length);assert.equal(categories.children[0].attrs["aria-selected"],"true");assert.ok(!categories.children.some(tab=>tab.textContent==="已使用"));picker.setUsedEntries([{title:"美好♡",description:"(╥﹏╥)"}]);categories.children[5].click();assert.equal(categories.children[5].attrs["aria-selected"],"true");assert.ok(a.panel.children[1].children.some(option=>option.textContent==="(╥﹏╥)"));categories.children[0].click();assert.equal(categories.children[0].attrs["aria-selected"],"true");const heart=a.panel.children[1].children[0];heart.click();
+  const categories=a.panel.children[0];assert.equal(categories.attrs.role,"tablist");assert.equal(categories.children.length,CG_SYMBOL_GROUPS.length);assert.equal(categories.children[0].attrs["aria-selected"],"true");assert.ok(!categories.children.some(tab=>tab.textContent==="已使用"));picker.setUsedEntries([{title:"美好♡",description:"(╥﹏╥)"}]);categories.children[4].click();assert.equal(categories.children[4].attrs["aria-selected"],"true");assert.ok(a.panel.children[1].children.some(option=>option.textContent==="(╥﹏╥)"));categories.children[0].click();assert.equal(categories.children[0].attrs["aria-selected"],"true");const heart=a.panel.children[1].children[0];heart.click();
   assert.equal(a.field.value,"小野♡貓");assert.equal(a.field.selectionStart,3);assert.equal(count,1);assert.equal(b.field.value,"小野貓");
   a.field.maxLength=a.field.value.length;heart.click();assert.equal(a.field.value,"小野♡貓");assert.equal(count,1);assert.equal(a.panel.children.at(-1).textContent,"已達文字長度上限");
   b.toggle.click();assert.equal(a.panel.hidden,true);assert.equal(b.panel.hidden,false);
@@ -91,7 +91,7 @@ test("CG dropdown floats instead of expanding the editor and offers tabbed categ
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.match(css,/\.cg-symbol-picker\{position:absolute/);
   assert.match(css,/\.cg-symbol-picker\[hidden\]\{display:none\}/);
-  assert.ok(CG_SYMBOL_GROUPS.length>=8);
+  assert.equal(CG_SYMBOL_GROUPS.length,6);
   assert.ok(new Set(CG_SYMBOL_GROUPS.flatMap(group=>group.symbols)).size>=100);
 });
 
@@ -113,4 +113,16 @@ test("legacy options appear in existing categories only when present in actual C
   assert.deepEqual(collectCGUsedSymbols([{title:"常規文字",description:"🎀"}]),[]);
   assert.ok(!CG_SYMBOL_GROUPS.some(group=>group.symbols.includes("(╥﹏╥)")));
   const merged=mergeCGSymbolGroups([{title:"♡",description:"(╥﹏╥)"}]);assert.deepEqual(merged.map(group=>group.name),CG_SYMBOL_GROUPS.map(group=>group.name));assert.ok(merged.find(group=>group.name==="顏文字").symbols.includes("(╥﹏╥)"));assert.ok(!merged.flatMap(group=>group.symbols).includes("(¬_¬)"));
+});
+
+test("removed divider and music choices do not reappear through saved-caption merging",()=>{
+ const groups=mergeCGSymbolGroups([{title:"♫ ────୨ৎ────",description:"☾ ☽ . ݁₊ ⊹ . ݁ ⟡ ݁ . ⊹ ₊ ݁."}]);
+ assert.deepEqual(groups.map(g=>g.name),["愛心","蝴蝶結","星光","花草","顏文字","其他裝飾"]);
+ const options=groups.flatMap(g=>g.symbols);
+ for(const sym of ["♫","────୨ৎ────",". ݁₊ ⊹ . ݁ ⟡ ݁ . ⊹ ₊ ݁."])assert.ok(!options.includes(sym),sym);
+ assert.ok(!groups.find(g=>g.name==="花草").symbols.includes("☾"));
+ assert.ok(!groups.find(g=>g.name==="花草").symbols.includes("☽"));
+ assert.ok(groups.find(g=>g.name==="其他裝飾").symbols.includes("☾"));
+ assert.ok(groups.find(g=>g.name==="其他裝飾").symbols.includes("☽"));
+ assert.equal(cgTextParts("♫ ────୨ৎ────").map(p=>p.text).join(""),"♫ ────୨ৎ────");
 });
