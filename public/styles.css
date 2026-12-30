@@ -1258,12 +1258,17 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .cg-symbol-option{font-variant-emoji:text;border:1px solid var(--border);border-radius:5px;background:var(--surface2);color:var(--gold2);font-size:16px;font-weight:500;line-height:1.3;min-height:33px;min-width:34px;padding:5px 8px;max-width:100%;overflow-wrap:anywhere;transition:border-color .18s,background .18s}
 .cg-symbol-option:hover,.cg-symbol-option:focus-visible{border-color:var(--gold);background:#2b3c46;color:#f0dfc0}
 .cg-symbol-status{color:var(--red);font-size:12px;margin:5px 0 0}.cg-symbol-status:empty{display:none}
-.cg-symbol-field input,.cg-symbol-field textarea{font-family:system-ui,-apple-system,"Microsoft JhengHei","PingFang TC","Noto Sans Symbols 2","Segoe UI Symbol",sans-serif}
-.cg-symbol-input-wrap .cg-symbol-colored{-webkit-text-fill-color:transparent;caret-color:var(--text)}
-.cg-symbol-mirror{position:absolute;pointer-events:none;overflow:hidden;white-space:pre;box-sizing:border-box;z-index:1;border:0;user-select:none}
-.cg-symbol-mirror[data-multiline=true]{white-space:pre-wrap;overflow-wrap:break-word;word-break:normal}
-.cg-symbol-mirror .cg-text-symbol{font:inherit;letter-spacing:inherit;line-height:inherit;overflow-wrap:inherit;color:var(--gold2)}
-.cg-symbol-picker .cg-symbol-option,.cg-symbol-mirror .cg-text-symbol,.cg-text-symbol{-webkit-text-fill-color:currentColor;font-variant-emoji:text}
+/* The visible editor is the actual text and selection surface, not an overlay. */
+.cg-symbol-field input,.cg-symbol-field textarea,.cg-symbol-editor{font-family:system-ui,-apple-system,"Microsoft JhengHei","PingFang TC","Noto Sans Symbols 2","Segoe UI Symbol",sans-serif}
+.cg-symbol-editor{display:block;position:relative;width:100%;min-width:0;min-height:40px;border:1px solid #475963;border-radius:5px;background:var(--field);color:var(--text);padding:10px 48px 10px 12px;outline:none;font-size:14px;font-weight:400;line-height:1.55;white-space:pre;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;text-align:start;direction:ltr;caret-color:var(--text);font-variant-emoji:text;-webkit-tap-highlight-color:transparent}
+.cg-symbol-editor:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+.cg-symbol-editor[data-multiline=true]{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;min-height:calc(3 * 1.55em + 22px);max-height:300px;overflow:auto;scrollbar-width:thin;resize:vertical}
+.cg-symbol-editor[data-empty=true]::before{content:attr(data-placeholder);pointer-events:none;color:#81919a;position:absolute;left:12px;top:10px}
+.cg-symbol-editor[aria-disabled=true]{opacity:.55;cursor:wait}
+.cg-symbol-editor .cg-text-symbol{font:inherit;letter-spacing:inherit;line-height:inherit;overflow-wrap:inherit;color:var(--gold2)}
+.cg-symbol-editor::highlight(cg-title-gold),.cg-symbol-editor::highlight(cg-description-gold){color:var(--gold2)}
+.cg-symbol-editor::selection,.cg-symbol-editor *::selection{background:transparent;color:#9aa7ae}
+.cg-symbol-picker .cg-symbol-option,.cg-symbol-editor .cg-text-symbol,.cg-text-symbol{-webkit-text-fill-color:currentColor;font-variant-emoji:text}
 .cg-symbol-picker .cg-symbol-option{color:var(--gold2)}
 .cg-symbol-input-wrap .cg-symbol-toggle{z-index:2}
 @media(max-width:580px){.cg-symbol-option{min-height:35px}}

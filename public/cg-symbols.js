@@ -356,34 +356,151 @@ export function createFaceFilter(field){
   }catch{return ()=>true;}
 }
 
-// Keep the real native input for editing, selection, IME, drafts and submission.
- // A non-interactive text mirror paints just the known symbols in warm gold.
-function attachCGFieldColors(field){
-  const doc=field.ownerDocument,win=doc.defaultView,wrap=field.parentElement;
-  if(!wrap?.classList.contains("cg-symbol-input-wrap"))return ()=>{};
-  const mirror=doc.createElement("div");mirror.className="cg-symbol-mirror";
-  mirror.setAttribute("aria-hidden","true");mirror.hidden=true;wrap.append(mirror);
-  const multiline=field.tagName==="TEXTAREA";mirror.dataset.multiline=String(multiline);
-  let composing=false;
-  function syncScroll(){mirror.scrollTop=field.scrollTop;mirror.scrollLeft=field.scrollLeft;}
-  function refresh(){
-    const decorated=!composing&&cgTextParts(field.value).some(part=>part.symbol);
-    field.classList.toggle("cg-symbol-colored",decorated);mirror.hidden=!decorated;
-    if(!decorated)return;
-    const style=win.getComputedStyle(field);
-    for(const key of ["fontFamily","fontSize","fontStyle","fontWeight","lineHeight","letterSpacing","wordSpacing","textAlign","textIndent","paddingTop","paddingRight","paddingBottom","paddingLeft","direction","tabSize"])mirror.style[key]=style[key];
-    mirror.style.color=style.color==="rgba(0, 0, 0, 0)"?"var(--text)":style.color;
-    mirror.style.left=field.clientLeft+"px";mirror.style.top=field.clientTop+"px";
-    mirror.style.width=field.clientWidth+"px";mirror.style.height=field.clientHeight+"px";
-    renderCGSymbolText(mirror,field.value);
-    if(multiline&&field.value.endsWith("\n"))mirror.append(doc.createTextNode("\u200b"));
-    syncScroll();
+// One visible editing surface: the exact same glyphs are used for display,
+// caret, selection and typing. The original form control is only a hidden
+// backing value for the existing draft/save listeners.
+function attachCGFieldColors(source){
+  const doc=source.ownerDocument,win=doc.defaultView,wrap=source.parentElement;
+  if(!wrap?.classList.contains("cg-symbol-input-wrap")){
+    // Native fallback for environments without the styled editor container.
+    return {field:source,refresh(){},setDisabled(){},insert(symbol){
+      const result=cgSymbolInsertion(source.value,source.selectionStart,source.selectionEnd,symbol,source.maxLength);
+      if(!result)return false;
+      const left=source.scrollLeft??0,top=source.scrollTop??0;
+      source.focus({preventScroll:true});
+      source.setRangeText(symbol,result.start,result.end,"end");
+      source.setSelectionRange(result.caret,result.caret);
+      source.scrollLeft=left;source.scrollTop=top;
+      source.dispatchEvent(new win.Event("input",{bubbles:true}));return true;
+    }};
   }
-  field.addEventListener("input",refresh);field.addEventListener("scroll",syncScroll);
-  field.addEventListener("compositionstart",()=>{composing=true;refresh();});
-  field.addEventListener("compositionend",()=>{composing=false;refresh();});
-  if(win.ResizeObserver){const observer=new win.ResizeObserver(refresh);observer.observe(field);}
-  win.addEventListener("resize",refresh);refresh();return refresh;
+  const multiline=source.tagName==="TEXTAREA",editor=doc.createElement("div");
+  editor.className="cg-symbol-editor";editor.dataset.multiline=String(multiline);
+  editor.id=source.id+"Visible";
+  try{editor.contentEditable="plaintext-only";}catch{editor.contentEditable="true";}
+  const editableMode=editor.contentEditable;
+  editor.setAttribute("role","textbox");editor.setAttribute("aria-multiline",String(multiline));
+  editor.setAttribute("spellcheck","false");editor.setAttribute("aria-placeholder",source.placeholder||"");
+  editor.dataset.placeholder=source.placeholder||"";
+  const label=wrap.parentElement.querySelector("label");
+  if(label){
+    label.id=source.id+"Label";editor.setAttribute("aria-labelledby",label.id);
+    label.addEventListener("click",event=>{event.preventDefault();if(!source.disabled)editor.focus({preventScroll:true});});
+  }
+  wrap.insertBefore(editor,source);source.hidden=true;source.tabIndex=-1;source.setAttribute("aria-hidden","true");
+  let composing=false,committing=false,lastSelection={start:0,end:0},lastValue="";
+  const highlightName=multiline?"cg-description-gold":"cg-title-gold";
+  const highlights=win.CSS?.highlights,HighlightClass=win.Highlight;
+  const supportsHighlight=!!(highlights&&HighlightClass);
+  const normalize=value=>String(value??"").replace(/\r\n?/g,"\n").replace(multiline?/\u0000/g:/[\n\u0000]/g,multiline?"":" ");
+  const bounded=value=>{
+    if(source.maxLength<0||value.length<=source.maxLength)return value;
+    let end=source.maxLength;if(/[\uD800-\uDBFF]/u.test(value[end-1])&&/[\uDC00-\uDFFF]/u.test(value[end]||""))end--;
+    return value.slice(0,end);
+  };
+  function readText(){return normalize(editor.querySelector("div,br,p")?editor.innerText:editor.textContent);}
+  function readSelection(){
+    const selection=doc.getSelection();
+    if(!selection?.rangeCount)return null;
+    const range=selection.getRangeAt(0);
+    if(!editor.contains(range.startContainer)||!editor.contains(range.endContainer))return null;
+    const prefix=doc.createRange();prefix.selectNodeContents(editor);
+    prefix.setEnd(range.startContainer,range.startOffset);const start=prefix.toString().length;
+    prefix.setEnd(range.endContainer,range.endOffset);const end=prefix.toString().length;
+    return {start,end};
+  }
+  function pointAt(offset){
+    const walker=doc.createTreeWalker(editor,4);let n,remaining=Math.max(0,offset);
+    while((n=walker.nextNode())){if(remaining<=n.length)return [n,remaining];remaining-=n.length;}
+    return [editor,editor.childNodes.length];
+  }
+  function rangeAt(start,end){
+    const range=doc.createRange(),a=pointAt(start),b=pointAt(end);
+    range.setStart(...a);range.setEnd(...b);return range;
+  }
+  function restoreSelection(selection){
+    lastSelection=selection;
+    if(doc.activeElement!==editor)return;
+    const active=doc.getSelection();active.removeAllRanges();active.addRange(rangeAt(selection.start,selection.end));
+  }
+  function paint(value,selection,preserveDOM=false){
+    const left=editor.scrollLeft,top=editor.scrollTop;
+    if(supportsHighlight){
+      // The CSS Highlight API colors real native text ranges without
+      // changing the DOM, so regular typing and native undo stay intact.
+      if(!preserveDOM||editor.textContent!==value)editor.textContent=value;
+      const ranges=[];let offset=0;
+      for(const part of cgTextParts(value)){
+        if(part.symbol)ranges.push(rangeAt(offset,offset+part.text.length));
+        offset+=part.text.length;
+      }
+      highlights.set(highlightName,new HighlightClass(...ranges));
+    }else{
+      // Older browsers use inline spans in this SAME editable element,
+      // never an absolute-positioned replica.
+      renderCGSymbolText(editor,value);
+    }
+    editor.dataset.empty=String(!value);
+    if(selection)restoreSelection(selection);
+    editor.scrollLeft=left;editor.scrollTop=top;
+  }
+  function commit(value,selection,preserveDOM=false){
+    value=bounded(normalize(value));
+    selection={start:Math.min(value.length,selection.start),end:Math.min(value.length,selection.end)};
+    lastValue=value;source.value=value;paint(value,selection,preserveDOM);
+    committing=true;try{source.dispatchEvent(new win.Event("input",{bubbles:true}));}finally{committing=false;}
+  }
+  function refresh(){
+    if(committing||composing)return;
+    const value=normalize(source.value);
+    if(value===lastValue&&editor.textContent===value)return;
+    lastValue=value;paint(value,{start:value.length,end:value.length});
+  }
+  function insert(symbol){
+    if(source.disabled)return false;
+    let selection=readSelection()||lastSelection;
+    const result=cgSymbolInsertion(source.value,selection.start,selection.end,normalize(symbol),source.maxLength);
+    if(!result)return false;
+    const left=editor.scrollLeft,top=editor.scrollTop;
+    editor.focus({preventScroll:true});restoreSelection(selection);
+    // Use the browser's own edit operation when supported to retain undo.
+    let inserted=false;
+    if(supportsHighlight&&doc.execCommand){
+      try{inserted=doc.execCommand("insertText",false,normalize(symbol));}catch{}
+    }
+    if(!inserted||source.value!==result.value)commit(result.value,{start:result.caret,end:result.caret});
+    editor.scrollLeft=left;editor.scrollTop=top;return true;
+  }
+  editor.addEventListener("input",event=>{
+    event.stopPropagation();
+    if(composing||event.isComposing)return;
+    const value=readText(),selection=readSelection()||{start:value.length,end:value.length};
+    commit(value,selection,!editor.querySelector("div,br,p"));
+  });
+  editor.addEventListener("compositionstart",()=>{composing=true;});
+  editor.addEventListener("compositionend",()=>{
+    composing=false;const value=readText();commit(value,readSelection()||{start:value.length,end:value.length},!editor.querySelector("div,br,p"));
+  });
+  editor.addEventListener("beforeinput",event=>{
+    if(event.isComposing||composing)return;
+    if(event.inputType==="insertParagraph"||event.inputType==="insertLineBreak"){
+      event.preventDefault();if(multiline)insert("\n");return;
+    }
+    if(event.inputType?.startsWith("insert")&&typeof event.data==="string"){
+      const selection=readSelection()||lastSelection;
+      if(!cgSymbolInsertion(source.value,selection.start,selection.end,normalize(event.data),source.maxLength))event.preventDefault();
+    }
+  });
+  editor.addEventListener("paste",event=>{
+    event.preventDefault();const text=event.clipboardData?.getData("text/plain");if(text!==undefined&&text!=="")insert(text);
+  });
+  editor.addEventListener("drop",event=>{event.preventDefault();});
+  editor.addEventListener("focus",()=>{if(!readSelection())restoreSelection(lastSelection);});
+  doc.addEventListener("selectionchange",()=>{const selection=readSelection();if(selection)lastSelection=selection;});
+  source.addEventListener("input",refresh);
+  const setDisabled=disabled=>{editor.contentEditable=disabled?"false":editableMode;editor.setAttribute("aria-disabled",String(disabled));editor.tabIndex=disabled?-1:0;};
+  setDisabled(source.disabled);paint(normalize(source.value),{start:source.value.length,end:source.value.length});lastValue=normalize(source.value);
+  return {field:editor,refresh,insert,setDisabled};
 }
 
 export function attachCGSymbolPickers(form){
@@ -396,10 +513,11 @@ export function attachCGSymbolPickers(form){
     if(restoreFocus)current.toggle.focus({preventScroll:true});return true;
   };
   for(const wrapper of form.querySelectorAll(".cg-symbol-field")){
-    const field=wrapper.querySelector("input,textarea"),toggle=wrapper.querySelector(".cg-symbol-toggle"),panel=wrapper.querySelector(".cg-symbol-picker");
-    if(!field||!toggle||!panel)continue;
+    const source=wrapper.querySelector("input,textarea"),toggle=wrapper.querySelector(".cg-symbol-toggle"),panel=wrapper.querySelector(".cg-symbol-picker");
+    if(!source||!toggle||!panel)continue;
+    const editing=attachCGFieldColors(source),field=editing.field;
     const status=doc.createElement("p");status.className="cg-symbol-status";status.setAttribute("role","status");
-    const control={field,toggle,panel,status,wrapper,refreshColors:attachCGFieldColors(field)};controls.push(control);
+    const control={field,source,toggle,panel,status,wrapper,refreshColors:editing.refresh,setDisabled:editing.setDisabled};controls.push(control);
     const categories=doc.createElement("div");categories.className="cg-symbol-tabs";categories.setAttribute("role","tablist");categories.setAttribute("aria-label","特殊符號與顏文字分類");
     const grid=doc.createElement("div");grid.className="cg-symbol-grid suggestion-options";grid.id=panel.id+"-options";grid.setAttribute("role","tabpanel");
     let selected=0,faceFilter;
@@ -432,22 +550,9 @@ export function attachCGSymbolPickers(form){
         }
         const option=doc.createElement("button");option.type="button";option.className="cg-symbol-option";option.textContent=symbol;option.setAttribute("aria-label","插入 "+symbol);
         option.addEventListener("click",()=>{
-          if(field.disabled)return;
-          const result=cgSymbolInsertion(field.value,field.selectionStart,field.selectionEnd,symbol,field.maxLength);
-          if(!result){status.textContent="已達文字長度上限";return;}
-          const left=field.scrollLeft??0,top=field.scrollTop??0;
-          field.focus({preventScroll:true});
-          field.setRangeText(symbol,result.start,result.end,"end");
-          field.setSelectionRange(result.caret,result.caret);
-          field.scrollLeft=left;field.scrollTop=top;
-          field.dispatchEvent(new win.Event("input",{bubbles:true}));
-          // Input listeners may redraw the overlay; synchronize again after the final caret position.
-          field.scrollLeft=left;field.scrollTop=top;
-          control.refreshColors();status.textContent="";
-          win.requestAnimationFrame?.(()=>{
-            if(field.value!==result.value||field.selectionStart!==result.caret||field.selectionEnd!==result.caret)return;
-            field.scrollLeft=left;field.scrollTop=top;control.refreshColors();
-          });
+          if(source.disabled)return;
+          if(!editing.insert(symbol)){status.textContent="已達文字長度上限";return;}
+          status.textContent="";
         });
         grid.append(option);
       }
@@ -457,7 +562,7 @@ export function attachCGSymbolPickers(form){
     control.refreshUsed=()=>{renderGroup();};
     panel.append(categories,grid,status);renderGroup();
     toggle.addEventListener("click",()=>{
-      if(field.disabled)return;
+      if(source.disabled)return;
       if(active===control){close();return;}
       close();active=control;panel.hidden=false;toggle.setAttribute("aria-expanded","true");reveal();
     });
@@ -467,5 +572,5 @@ export function attachCGSymbolPickers(form){
   doc.addEventListener?.("scroll",repositionActive,true);
   form.addEventListener("click",event=>{if(active&&!active.wrapper.contains(event.target))close();});
   form.addEventListener("keydown",event=>{if(event.key==="Escape"&&!event.isComposing&&active){event.preventDefault();event.stopPropagation();close({restoreFocus:true});}});
-  return {close,refreshColors(){for(const control of controls)control.refreshColors();},setUsedEntries(entries){pickerGroups=mergeCGSymbolGroups(entries);for(const control of controls)control.refreshUsed();},setDisabled(disabled){if(disabled)close();for(const {toggle} of controls)toggle.disabled=disabled;}};
+  return {close,refreshColors(){for(const control of controls)control.refreshColors();},setUsedEntries(entries){pickerGroups=mergeCGSymbolGroups(entries);for(const control of controls)control.refreshUsed();},setDisabled(disabled){if(disabled)close();for(const control of controls){control.toggle.disabled=disabled;control.setDisabled(disabled);}}};
 }
