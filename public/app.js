@@ -27,8 +27,9 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   // Keep real, keyboard-accessible links, but navigate on the surrounding mouse/touch target.
   for(const item of document.querySelectorAll(".welcome-policy-link")){
     const link=item.querySelector("a[href]");if(!link)continue;
-    item.addEventListener("click",event=>{if(event.target===link)return;event.preventDefault();if(event.ctrlKey||event.metaKey)window.open(link.href,"_blank","noopener,noreferrer");else location.assign(link.href);});
-    item.classList.add("preview-disabled");
+    const hit=document.createElement("button");hit.type="button";hit.className="welcome-policy-hit";hit.tabIndex=-1;hit.setAttribute("aria-hidden","true");
+    hit.addEventListener("click",event=>{event.preventDefault();if(event.ctrlKey||event.metaKey)window.open(link.href,"_blank","noopener,noreferrer");else location.assign(link.href);});
+    item.classList.add("preview-disabled");item.append(hit);
   }
   installArchiveContextMenu();
   const $ = id => document.getElementById(id);
