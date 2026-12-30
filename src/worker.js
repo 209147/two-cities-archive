@@ -272,7 +272,7 @@ async function getPhoto(env,id){
   if(!p)fail(404,"圖片不存在。");
   const raw=atob(p.payload),bytes=new Uint8Array(raw.length);
   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
-  return new Response(bytes,{headers:secureHeaders({"Content-Type":p.mime,"Content-Disposition":"inline"})});
+  return new Response(bytes,{headers:secureHeaders({"Content-Type":p.mime,"Content-Disposition":"inline","Cache-Control":"private, max-age=300"})});
 }
 // Additive tables: existing characters, photos and their IDs are untouched.
 const archiveReady=new WeakSet();
@@ -807,7 +807,7 @@ async function getScenePhoto(env,id,download){
   if(!p)fail(404,"照片不存在。");
   const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[p.mime];
   const name=p.name+"-"+(p.position+1)+"."+ext;
-  const headers=secureHeaders({"Content-Type":p.mime,"Content-Disposition":download?"attachment; filename*=UTF-8''"+encodeURIComponent(name).replace(/'/g,"%27"):"inline"});
+  const headers=secureHeaders({"Cache-Control":download?"private, no-store, max-age=0":"private, max-age=300","Content-Type":p.mime,"Content-Disposition":download?"attachment; filename*=UTF-8''"+encodeURIComponent(name).replace(/'/g,"%27"):"inline"});
   if(p.payload===""){
     if(!env.MEDIA)fail(503,"照片儲存服務暫時無法使用。");
     const object=await env.MEDIA.get(sceneKey(id));
@@ -857,7 +857,7 @@ async function getCGWorkCover(env,id){
   if(!validCGWork(id))fail(404,"作品不存在。");
   const row=await env.DB.prepare("SELECT mime,payload FROM cg_work_covers WHERE work_id=?").bind(id).first();
   if(!row)fail(404,"尚未設定作品封面。");
-  return new Response(Uint8Array.from(atob(row.payload),char=>char.charCodeAt(0)),{headers:secureHeaders({"Content-Type":row.mime,"Content-Disposition":"inline"})});
+  return new Response(Uint8Array.from(atob(row.payload),char=>char.charCodeAt(0)),{headers:secureHeaders({"Content-Type":row.mime,"Content-Disposition":"inline","Cache-Control":"private, max-age=300"})});
 }
 async function saveCGWorkCover(req,env){
   await ensureCG(env);
@@ -879,7 +879,7 @@ async function getCGImage(env,id,download){
   const row=await env.DB.prepare("SELECT title,mime,payload FROM cg_entries WHERE id=?").bind(id).first();
   if(!row)fail(404,"CG不存在。");
   const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp"})[row.mime],name=(row.title||"CG")+"."+ext;
-  return new Response(Uint8Array.from(atob(row.payload),char=>char.charCodeAt(0)),{headers:secureHeaders({"Content-Type":row.mime,"Content-Disposition":download?"attachment; filename*=UTF-8''"+encodeURIComponent(name).replace(/'/g,"%27"):"inline"})});
+  return new Response(Uint8Array.from(atob(row.payload),char=>char.charCodeAt(0)),{headers:secureHeaders({"Cache-Control":download?"private, no-store, max-age=0":"private, max-age=300","Content-Type":row.mime,"Content-Disposition":download?"attachment; filename*=UTF-8''"+encodeURIComponent(name).replace(/'/g,"%27"):"inline"})});
 }
 async function saveCG(req,env){
   await ensureCG(env);
