@@ -67,7 +67,8 @@ async function readCGPhoto(file,compressPhoto){
 export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel}){
   const root=$("cgPanel"),editor=$("cgEditor"),viewer=$("cgViewer"),form=$("cgForm"),input=$("cgInput"),preview=$("cgPreview"),save=$("cgSave"),remove=$("cgDelete");
   const workEditor=$("cgWorkEditor"),workForm=$("cgWorkForm"),workInput=$("cgWorkInput"),workPreview=$("cgWorkPreview"),workSave=$("cgWorkSave"),workRemove=$("cgWorkRemove");
-  const photoNav=installPhotoNavigation($("cgViewerImage"),step);
+  const viewerImage=$("cgViewerImage"),photoNav=installPhotoNavigation(viewerImage,step);
+  let viewerImageUrl="",viewerImageRevision=0;
   $("cgDownload").addEventListener("click",()=>downloadPhoto(entries.find(entry=>entry.id===viewId)?.downloadUrl));
   const symbolPickers=attachCGSymbolPickers(form);
   const frameEditor=$("cgFrameEditor"),framePreview=$("cgFramePreview"),frameTitle=$("cgFrameTitle");
@@ -82,7 +83,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   const loadState=el("div","cg-grid"),expanded=el("section","cg-work-expanded"),globalResults=el("section","cg-global-results"),detailCount=el("p","record-meta");
   expanded.id="cgExpandedWork";expanded.hidden=true;home.append(mainWorks,secondaryWorks);
   globalResults.hidden=true;globalResults.append(grid);
-  let homeSignature="",tiles=new Map(),workAnimation=null;
+  let homeSignature="",cardSignature=null,tiles=new Map(),workAnimation=null;
   field.append(search);row.append(field,button("清除","button button-outline",()=>{search.value="";renderCards();search.focus();}));searchBox.append(row);searchBox.hidden=true;
   const toggle=button("","button search-toggle",()=>{searchBox.hidden=!searchBox.hidden;toggle.setAttribute("aria-expanded",String(!searchBox.hidden));if(!searchBox.hidden)search.focus();else{search.value="";renderCards();}});
   toggle.setAttribute("aria-label","搜尋CG");toggle.setAttribute("aria-expanded","false");toggle.append(el("span","magnifier"));headingLine.append(el("h2","","CG大賞"),toggle,searchBox);heading.append(headingLine,count);header.append(heading);
@@ -118,7 +119,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   function card(entry,reorder=false){
     const card=button("","cg-card",reorder?null:()=>openViewer(entry.id));
     const visual=el("span","cg-card-photo");
-    const img=el("img");img.src=entry.url;img.alt=entry.title||"CG";img.loading="lazy";img.draggable=false;applyCGFrame(img,entry);visual.append(img);
+    const img=el("img");img.loading="lazy";img.decoding="async";img.alt=entry.title||"CG";img.draggable=false;img.src=entry.url;applyCGFrame(img,entry);visual.append(img);
     if(entry.title){const title=el("span","cg-card-title");renderCGSymbolText(title,entry.title);visual.append(title);}
     card.append(visual);
     if(selectedWork===null&&!reorder)card.append(el("span","cg-card-meta",[workTitle(entry.workId,works),categoryTitle(entry.category)].filter(Boolean).join(" · ")));
@@ -130,7 +131,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     tile.setAttribute("aria-label",work.title+" "+items.length+" 張CG");tile.setAttribute("aria-expanded","false");tile.setAttribute("aria-controls",expanded.id);
     wrap.dataset.workId=work.id;
     const visual=el("div","cg-work-cover");
-    if(work.coverUrl){const img=el("img");img.src=work.coverUrl;img.alt="";img.loading="lazy";img.draggable=false;visual.append(img);}
+    if(work.coverUrl){const img=el("img");img.loading="lazy";img.decoding="async";img.alt="";img.draggable=false;img.src=work.coverUrl;visual.append(img);}
     else {visual.classList.add("cg-work-placeholder");visual.append(el("span","cg-work-placeholder-title",work.title));}
     const labels=el("div","cg-work-label");labels.append(el("span","cg-work-title",work.title),el("span","cg-work-count",items.length+" 張CG"));
     tile.append(visual,labels);wrap.append(tile);
@@ -143,12 +144,18 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   }
   function renderCards(){
     const items=filtered(),query=search.value.trim();
-    grid.replaceChildren();count.textContent="共 "+entries.length+" 張CG";detailCount.textContent="共 "+items.length+" 張CG";
+    count.textContent="共 "+entries.length+" 張CG";detailCount.textContent="共 "+items.length+" 張CG";
     toggle.classList.toggle("has-query",!!query);
     globalResults.hidden=selectedWork!==null||!query||!loaded||!!error;
-    if(!loaded||error)return;
+    if(!loaded||error||(selectedWork===null&&!query)){
+      if(grid.childElementCount)grid.replaceChildren();
+      cardSignature=null;return;
+    }
+    const signature=JSON.stringify([selectedWork,query,items.map(e=>[e.id,e.url,e.title,e.workId,e.category,e.frameX,e.frameY,e.frameZoom])]);
+    if(signature===cardSignature)return;
+    cardSignature=signature;grid.replaceChildren();
     if(!items.length){grid.append(el("div","empty",query?"找不到符合的CG":"尚未收錄CG"));return;}
-    for(const e of items)grid.append(card(e));
+    const fragment=document.createDocumentFragment();for(const e of items)fragment.append(card(e));grid.append(fragment);
   }
   function renderHome(){
     const unclassified=entries.some(e=>!e.workId);
@@ -222,10 +229,33 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     if(selectedWork!==null){showWork(selectedWork);return true;}
     return false;
   }
+  function clearViewerImage(){
+    ++viewerImageRevision;viewerImageUrl="";
+    viewerImage.style.visibility="hidden";viewerImage.onload=null;viewerImage.onerror=null;
+    viewerImage.removeAttribute("src");
+  }
+  function updateViewerImage(entry){
+    const url=new URL(entry.url,location.href).href;
+    viewerImage.alt=entry.title||"CG照片";
+    if(viewerImageUrl===url)return;
+    clearViewerImage();viewerImageUrl=url;const revision=viewerImageRevision;
+    const show=()=>{
+      if(revision!==viewerImageRevision||viewerImageUrl!==url||viewerImage.currentSrc!==url||!viewerImage.complete||!viewerImage.naturalWidth)return;
+      viewerImage.style.visibility="";
+    };
+    viewerImage.onload=show;
+    viewerImage.onerror=()=>{
+      if(revision!==viewerImageRevision||viewerImageUrl!==url||viewerImage.src!==url||!viewerImage.complete||viewerImage.naturalWidth)return;
+      viewerImage.alt="照片載入失敗";viewerImage.style.visibility="";
+    };
+    viewerImage.src=url;
+    if(viewerImage.complete)show();
+  }
+  viewer.addEventListener("close",()=>{if(!viewer.open){clearViewerImage();viewId=null;viewList=[];}});
   function renderViewer(){
     const entry=entries.find(e=>e.id===viewId);
     if(!entry){if(viewer.open)viewer.close();return;}
-    renderCGSymbolText($("cgViewerTitle"),entry.title||"");$("cgViewerTitleSlot").hidden=!entry.title;$("cgViewerImage").src=entry.url;$("cgViewerImage").alt=entry.title||"CG照片";
+    renderCGSymbolText($("cgViewerTitle"),entry.title||"");$("cgViewerTitleSlot").hidden=!entry.title;updateViewerImage(entry);
     $("cgViewerDescription").scrollTop=0;renderCGSymbolText($("cgViewerDescription"),entry.description||"");$("cgViewerDescription").hidden=!entry.description;
     $("cgDownload").disabled=!entry.downloadUrl;$("cgViewerEdit").hidden=!canEdit();
     const i=viewList.indexOf(viewId);$("cgViewerCount").textContent=i>=0?(i+1)+" / "+viewList.length:"";
