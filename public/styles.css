@@ -1523,3 +1523,17 @@ body:has(#archiveShell:not([hidden])) .footer{padding-bottom:calc(72px + env(saf
   .photo-nav{min-height:48px}
   .archive-group-switch button{min-height:40px}
 }
+
+/* Edit modals keep their controls in a dedicated, non-scrolling footer. */
+dialog.fixed-editor[open]{display:flex;flex-direction:column;overflow:hidden;scroll-padding:0}
+dialog.fixed-editor>.dialog-header{flex:0 0 auto;position:relative}
+dialog.fixed-editor>.dialog-body,dialog.fixed-editor .map-place-modal-form{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;min-width:0;padding:0;overflow:hidden}
+dialog.fixed-editor .editor-scroll{flex:1 1 auto;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;padding:22px;scroll-padding:12px;scrollbar-width:none}
+dialog.fixed-editor .editor-footer{flex:0 0 auto;min-width:0;background:#22323d;border-top:1px solid var(--border);padding:12px 22px;z-index:3}
+dialog.fixed-editor .editor-footer-actions{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:8px;margin:0}
+dialog.fixed-editor .editor-footer-actions>.button-danger,dialog.fixed-editor .editor-footer-actions>.editor-footer-trailing{margin-inline-start:auto}
+dialog.fixed-editor .editor-footer-actions>.button{flex:0 0 auto;white-space:nowrap;max-width:100%}
+dialog.fixed-editor .editor-footer .form-status{margin:0 0 8px;max-height:4em;overflow:auto;overflow-wrap:anywhere}
+dialog.fixed-editor .editor-footer .form-status:empty{display:none}
+@media(max-width:580px){dialog.fixed-editor .editor-scroll{padding:16px 14px}dialog.fixed-editor .editor-footer{padding:10px 14px}dialog.fixed-editor .editor-footer-actions{gap:6px}dialog.fixed-editor .editor-footer-actions>.button{padding-inline:10px;min-height:38px}}
+@media(max-height:500px){dialog.fixed-editor .editor-scroll{padding-block:12px}dialog.fixed-editor .editor-footer{padding-block:8px}}

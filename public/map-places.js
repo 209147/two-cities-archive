@@ -265,6 +265,17 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     }
   }
   function closeDetail(){if(!mayLeave())return;selected=null;render();scrollToMap();}
+  function mountPlaceEditor(form,actions,message){
+    // Keep the form controls and their listeners intact; only the field area scrolls.
+    const scroll=el("div","editor-scroll"),footer=el("footer","editor-footer");
+    actions.classList.add("editor-footer-actions");
+    actions.querySelector('button[type="submit"]').textContent="儲存";
+    const cancel=button("取消","button button-outline",()=>placeDialog.querySelector(".dialog-header [data-close]").click());
+    actions.insertBefore(cancel,actions.children[1]||null);
+    for(const child of [...form.childNodes])if(child!==actions&&child!==message)scroll.append(child);
+    footer.append(message,actions);form.append(scroll,footer);
+    placeBody.replaceChildren(form);openEditorAtTop(placeDialog);
+  }
   function beginCityEdit(){
     if(!canEdit()||!loaded||!mayLeave())return;
     const form=el("form","map-place-modal-form city-create-form");
@@ -333,7 +344,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
         editing?.draft?.complete();resetEdit();render();status("城市及 "+body.regions.length+" 個區域已儲存。");
       }catch(err){message.textContent=err.message;message.classList.add("error");}finally{busy=false;submit.disabled=false;}
     });
-    document.getElementById("mapPlaceEditorTitle").textContent="新增城市";placeBody.replaceChildren(form);openEditorAtTop(placeDialog);
+    document.getElementById("mapPlaceEditorTitle").textContent="新增城市";mountPlaceEditor(form,actions,message);
   }
   function beginCityProfileEdit(place){
     if(!canEdit()||!loaded||!mayLeave())return;
@@ -374,7 +385,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
         saved=[...saved.filter(r=>r.city||r.name!==body.name),{...body,saved:true}];city=body.name;selected=null;editing?.draft?.complete();resetEdit();render();status("城市已儲存。");
       }catch(err){message.textContent=err.message;message.classList.add("error");}finally{busy=false;submit.disabled=remove.disabled=false;}
     });
-    document.getElementById("mapPlaceEditorTitle").textContent="編輯城市";placeBody.replaceChildren(form);openEditorAtTop(placeDialog);
+    document.getElementById("mapPlaceEditorTitle").textContent="編輯城市";mountPlaceEditor(form,actions,message);
   }
   function beginEdit(place=null){
     if(!canEdit()||!loaded||!mayLeave())return;
@@ -406,7 +417,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       try{await api("/api/map-places",{method:"POST",body});saved=[...saved.filter(r=>placeKey(r)!==key),{...body,saved:true}];editing?.draft?.complete();render();resetEdit();status("地點已儲存。");}
       catch(err){message.textContent=err.message;message.classList.add("error");}finally{busy=false;submit.disabled=false;}
     });
-    document.getElementById("mapPlaceEditorTitle").textContent=label;placeBody.replaceChildren(form);openEditorAtTop(placeDialog);
+    document.getElementById("mapPlaceEditorTitle").textContent=label;mountPlaceEditor(form,actions,message);
   }
   function mapImage(root,places,current){
     const art=artwork(current?current.name:OVERVIEW_MAP_KEY);

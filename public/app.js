@@ -18,7 +18,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261230-photo-overlay";
 import {createProfileStack} from "./profile-stack.js?v=20261229-profile-history";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261231-cg-single-text";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261231-fixed-editor-footer";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -669,10 +669,20 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     dialog.addEventListener("pointerdown",e=>{outsideDown=outside(e);});
     dialog.addEventListener("click",e=>{if(outsideDown&&outside(e))requestClose(dialog);outsideDown=false;});
     dialog.addEventListener("cancel",e=>{e.preventDefault();if(!archivePages.cancelOrder(dialog))requestClose(dialog);});
+    // Scroll positions belong to the editable body, not the fixed action bar.
+    if(dialog.classList.contains("fixed-editor"))dialog.addEventListener("close",()=>{if(!dialog.open){const body=dialog.querySelector(".editor-scroll");if(body)body.scrollTop=0;}});
   }
   $("lightbox").addEventListener("close",()=>{if(!$("lightbox").open){$("lightboxThumbnails").replaceChildren();$("lightboxThumbnails").hidden=true;}});
   $("lightbox").addEventListener("wheel",event=>photoWheel.handle(event),{passive:false});
-  document.addEventListener("wheel",event=>archiveModalScroll.wheel(event,{photoDialog:$("lightbox"),photoWheel:e=>photoWheel.handle(e)}),{passive:false});
+  document.addEventListener("wheel",event=>{
+    const dialog=archiveModalScroll.active(),body=dialog?.classList.contains("fixed-editor")&&dialog.querySelector(".editor-scroll");
+    // Wheel over the fixed header/footer or backdrop still scrolls the active editor.
+    // Fields and other scrollable descendants inside the body retain native scrolling.
+    if(body&&!event.defaultPrevented&&!event.ctrlKey&&!event.metaKey&&!body.contains(event.target)&&!event.target.closest?.(".form-status")&&event.deltaY){
+      event.preventDefault();body.scrollTop+=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?body.clientHeight:1);return;
+    }
+    archiveModalScroll.wheel(event,{photoDialog:$("lightbox"),photoWheel:e=>photoWheel.handle(e)});
+  },{passive:false});
   const archivePages=initArchivePages({api,compressPhoto:compress,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,openProfile:(dialog,render,options)=>profileStack.open(dialog,render,options),backProfile:()=>profileStack.back(),activeProfiles:()=>profileStack.active(),renderCharacterCard:card,cancelCharacterOrder:()=>{if(characterOrderDraft){closeCharacterOrder();render();}},renderCharacters:render,resetCharacterSearch:()=>{characterTransition.cancel();characterGrouping="all";collapsedCharacterGroups.clear();searchCollapsedCharacterGroups.clear();$("search").value="";syncSearchIndicator();setSearchOpen(false,false);render();},onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["eventCommentsDialog","entryEditor","entryDetail","entryDetail2"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   attachSuggestedInput($("editForm").elements.family,()=>archivePages.characterSuggestions("family"),{label:labels.family});
   for(const field of ["city","faction"])mountCharacterMultiField($("editForm").elements[field],field,{configureInput:input=>attachSuggestedInput(input,()=>archivePages.characterSuggestions(field),{label:labels[field]})});

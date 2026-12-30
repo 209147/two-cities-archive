@@ -7,7 +7,7 @@ import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261230-photo-overlay";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261230-binzhou";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261231-fixed-editor-footer";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {compareNames} from "./format.js";
@@ -1142,7 +1142,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     bottomActions.prepend(save);bottomActions.after(entryStatus);bottomActions.style.justifyContent="";bottomActions.hidden=false;
     root.replaceChildren();branchEditor=null;emblemChange=undefined;industryPhotoDrafts=[];
     $("entryEditorTitle").textContent=(record?"編輯":"新增")+ITEM_NAMES[kind];
-    $("saveEntry").textContent="儲存"+ITEM_NAMES[kind];$("deleteEntry").textContent="刪除"+ITEM_NAMES[kind];$("deleteEntry").hidden=!record;
+    $("saveEntry").textContent="儲存";$("deleteEntry").textContent="刪除"+ITEM_NAMES[kind];$("deleteEntry").hidden=!record;
     const basic=node("div","form-grid"+(kind==="factions"?" faction-editor-grid":""));root.append(basic);
     const choices=key=>key==="people"?characters():key==="relatedEvents"?(list.events||[]).filter(e=>e.id!==record?.id).map(e=>archiveMentionTarget("events",e)):[];
     const taggedValue=(key,value)=>kind==="events"&&key==="location"?normalizeLocationChoices(value,locationSuggestions(map.directory())):kind==="events"&&["people","relatedEvents"].includes(key)?tagArchiveChoices(value,choices(key)):kind==="factions"&&key==="base"?normalizeCityScope(value,mapCityOptions(map.directory()).map(p=>p.name)):value;
