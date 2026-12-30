@@ -95,10 +95,12 @@ test("the mobile header keeps every archive icon and a single account action wit
   assert.match(read("index.html"),/id="navActions"[^>]*><button [^>]*id="accountAction">管理<\/button><\/div>/);
   assert.doesNotMatch(app+css,/account-toggle|account-actions|accountToggle|closeAccountMenu|nav-label-short/);
   assert.match(app,/initAccountAction\(\$\("accountAction"\)/);
-  assert.match(app,/setAccountAuthorized\(state.authorized\)/);
+  assert.match(app,/setAccountAuthorized\(mode\(\)&&state.authorized\)/);
   assert.match(app,/await api\("\/api\/logout",\{method:"POST"\}\);\s*state.authorized=false;\s*if\(mode\(\)\)location.hash=""/);
   assert.match(app,/else location.hash="#edit"/);
-  assert.match(app,/await syncMode\(true\)/);
+  assert.match(app,/await syncMode\(\)/);
+  assert.doesNotMatch(app,/syncMode\(true\)|checkSession/);
+  assert.match(app,/async function syncMode\(\)\{[\s\S]*?if\(mode\(\)\)\{[\s\S]*?api\("\/api\/session"\)[\s\S]*?\}else state.authorized=false;/);
 });
 
 function accountFixture(onLogout){

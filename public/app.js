@@ -87,10 +87,10 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     onError:error=>status(error.message,true)
   });
   let sessionRequest=0;
-  async function syncMode(checkSession=false){
+  async function syncMode(){
     const request=++sessionRequest;
     status();
-    if(mode()||checkSession){
+    if(mode()){
       try{
         const result=await api("/api/session");
         if(request!==sessionRequest)return;
@@ -100,11 +100,11 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
         state.authorized=false;
         if(mode())status(e.message,true);
       }
-    }
+    }else state.authorized=false;
     $("gate").hidden=!(mode()&&!state.authorized);
     $("archive").hidden=mode()&&!state.authorized;
     $("adminbar").hidden=!(mode()&&state.authorized);
-    music.syncMode();setAccountAuthorized(state.authorized);render();archivePages.render();
+    music.syncMode();setAccountAuthorized(mode()&&state.authorized);render();archivePages.render();
   }
   function updateStats(){
     const values=[state.loading?"—":state.characters.length,archivePages.count("factions"),archivePages.count("industries")];
@@ -704,7 +704,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     }
   ]));
   window.addEventListener("hashchange",()=>syncMode());
-  (async()=>{try{await syncMode(true);await Promise.all([...["factions","industries","events"].map(kind=>archivePages.refresh(kind)),archivePages.refreshMap()]);await refresh();}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
+  (async()=>{try{await syncMode();await Promise.all([...["factions","industries","events"].map(kind=>archivePages.refresh(kind)),archivePages.refreshMap()]);await refresh();}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();
 
 
