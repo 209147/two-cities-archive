@@ -41,7 +41,8 @@ test("both editor pickers insert safely, notify normal input listeners, toggle a
   function createField(tag){
     const wrapper=doc.createElement("div"),field=doc.createElement(tag),toggle=doc.createElement("button"),panel=doc.createElement("div");
     Object.assign(field,{value:"小野貓",selectionStart:2,selectionEnd:2,maxLength:120,
-      setRangeText(symbol,start,end){this.value=this.value.slice(0,start)+symbol+this.value.slice(end);},
+      scrollLeft:15,scrollTop:8,
+      setRangeText(symbol,start,end){this.value=this.value.slice(0,start)+symbol+this.value.slice(end);this.scrollLeft=80;this.scrollTop=50;},
       setSelectionRange(start,end){this.selectionStart=start;this.selectionEnd=end;}});
     panel.hidden=true;wrapper.append(field,toggle,panel);
     wrapper.querySelector=selector=>selector==="input,textarea"?field:selector===".cg-symbol-toggle"?toggle:panel;
@@ -53,7 +54,7 @@ test("both editor pickers insert safely, notify normal input listeners, toggle a
   a.field.addEventListener("input",()=>count++);
   a.toggle.click();assert.equal(a.panel.hidden,false);assert.equal(a.toggle.attrs["aria-expanded"],"true");
   const categories=a.panel.children[0];assert.equal(categories.attrs.role,"tablist");assert.equal(categories.children.length,CG_SYMBOL_GROUPS.length);assert.equal(categories.children[0].attrs["aria-selected"],"true");assert.ok(!categories.children.some(tab=>tab.textContent==="已使用"));picker.setUsedEntries([{title:"美好♡",description:"(╥﹏╥)"}]);categories.children[5].click();assert.equal(categories.children[5].attrs["aria-selected"],"true");assert.ok(a.panel.children[1].children.some(option=>option.textContent==="(╥﹏╥)"));categories.children[0].click();assert.equal(categories.children[0].attrs["aria-selected"],"true");const heart=a.panel.children[1].children[0];heart.click();
-  assert.equal(a.field.value,"小野♡貓");assert.equal(a.field.selectionStart,3);assert.equal(count,1);assert.equal(b.field.value,"小野貓");
+  assert.equal(a.field.value,"小野♡貓");assert.equal(a.field.selectionStart,3);assert.equal(a.field.scrollLeft,15);assert.equal(a.field.scrollTop,8);assert.equal(count,1);assert.equal(b.field.value,"小野貓");
   a.field.maxLength=a.field.value.length;heart.click();assert.equal(a.field.value,"小野♡貓");assert.equal(count,1);assert.equal(a.panel.children.at(-1).textContent,"已達文字長度上限");
   b.toggle.click();assert.equal(a.panel.hidden,true);assert.equal(b.panel.hidden,false);
   picker.setDisabled(true);assert.equal(b.panel.hidden,true);assert.equal(a.toggle.disabled,true);assert.equal(b.toggle.disabled,true);
@@ -199,3 +200,10 @@ test("the font check skips missing characters and keeps supported faces, includi
   assert.match(css,/\.cg-symbol-mirror \.cg-text-symbol\{[^}]*color:var\(--gold2\)/);
   assert.match(css,/\.cg-symbol-input-wrap \.cg-symbol-colored\{[^}]*caret-color:var\(--text\)/);
 });
+
+ test("recombined and split faces remain gold without coloring ordinary captions",()=>{
+   for(const face of ["٩(๑♡ᵕ♡๑)۶","(♡ˊᵕˋ♡)","(・ω・)","(๑´艸`๑)","(ಠ♡ಠ)"]){
+     assert.deepEqual(cgTextParts("前"+face+"後"),[{text:"前",symbol:false},{text:face,symbol:true},{text:"後",symbol:false}],face);
+   }
+   for(const plain of ["普通文字(中文說明)","(Hello)","(2026)","正常文字……"])assert.deepEqual(cgTextParts(plain),[{text:plain,symbol:false}]);
+ });

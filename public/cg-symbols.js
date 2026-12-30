@@ -255,8 +255,7 @@ function distinctiveGlyph(value){
 }
 const fragments=new Set(symbols);
 for(const symbol of symbols){
-  // These faces are complete expressions, not independently highlighted ornaments.
-  if(additionalFaces.includes(symbol)||retiredFaces.includes(symbol))continue;
+  // Faces and ornaments can be split and recombined. Only distinctive fragments are highlighted.
   const units=symbolGraphemes(symbol);
   for(let start=0;start<units.length;start++){
     if(/^\s+$/u.test(units[start]))continue;
@@ -270,11 +269,37 @@ for(const symbol of symbols){
 const highlightTokens=[...fragments].sort((a,b)=>b.length-a.length);
 const pattern=new RegExp([...highlightTokens.filter(s=>s.length>1).map(escapeRegex),emojiAtom+String.raw`(?:\u200D`+emojiAtom+")*",...highlightTokens.filter(s=>s.length===1).map(escapeRegex)].join("|"),"gu");
 
+// Recognize edited and recombined faces, even when the exact string is not
+// present in the picker. Only known face glyphs are accepted within brackets;
+// normal words, numbers and Chinese/English punctuation remain uncolored.
+const faceGlyphs=new Set([...CG_SYMBOL_GROUPS.find(group=>group.name==="顏文字").symbols,...legacyByCategory[5],...retiredFaces,...CG_SYMBOL_GROUPS.flatMap(group=>group.symbols)].flatMap(value=>Array.from(value)));
+const customFacePattern=/[（(]([^()（）\r\n]{1,64})[)）]/gu;
+function customFaceRanges(source){
+  const ranges=[];
+  for(const match of source.matchAll(customFacePattern)){
+    const inner=match[1],units=symbolGraphemes(inner);
+    if(!Array.from(inner).every(ch=>faceGlyphs.has(ch)||/^[\p{M}\p{Zs}]$/u.test(ch)))continue;
+    if(!units.some(unit=>distinctiveGlyph(unit))&&!/[・･•·_][ωθдД][・･•·_]/u.test(inner))continue;
+    if(/[A-Za-z]{2,}|[0-9]{2,}/u.test(inner))continue;
+    ranges.push([match.index,match.index+match[0].length]);
+  }
+  return ranges;
+}
+
 export function cgTextParts(text){
   const source=String(text??""),parts=[];let last=0;
-  for(const match of source.matchAll(pattern)){
-    if(match.index>last)parts.push({text:source.slice(last,match.index),symbol:false});
-    parts.push({text:match[0],symbol:true});last=match.index+match[0].length;
+  const ranges=[...source.matchAll(pattern)].map(match=>[match.index,match.index+match[0].length]);
+  ranges.push(...customFaceRanges(source));
+  ranges.sort((a,b)=>a[0]-b[0]||b[1]-a[1]);
+  const merged=[];
+  for(const range of ranges){
+    const previous=merged.at(-1);
+    if(previous&&range[0]<previous[1])previous[1]=Math.max(previous[1],range[1]);
+    else merged.push(range);
+  }
+  for(const [start,end] of merged){
+    if(start>last)parts.push({text:source.slice(last,start),symbol:false});
+    parts.push({text:source.slice(start,end),symbol:true});last=end;
   }
   if(last<source.length)parts.push({text:source.slice(last),symbol:false});
   return parts;
@@ -378,6 +403,8 @@ export function attachCGSymbolPickers(form){
     const categories=doc.createElement("div");categories.className="cg-symbol-tabs";categories.setAttribute("role","tablist");categories.setAttribute("aria-label","特殊符號與顏文字分類");
     const grid=doc.createElement("div");grid.className="cg-symbol-grid suggestion-options";grid.id=panel.id+"-options";grid.setAttribute("role","tabpanel");
     let selected=0,faceFilter;
+    // Mouse interaction with the palette must not blur the native editor or reset its scroll.
+    for(const target of [toggle,panel])target.addEventListener("mousedown",event=>{if(doc.activeElement===field)event.preventDefault();});
     const tabs=pickerGroups.map((group,index)=>{
       const tab=doc.createElement("button");tab.type="button";tab.className="cg-symbol-tab";tab.id=panel.id+"-tab-"+index;tab.textContent=group.name;tab.setAttribute("role","tab");tab.setAttribute("aria-controls",grid.id);
       tab.addEventListener("click",()=>selectGroup(index));
@@ -408,8 +435,19 @@ export function attachCGSymbolPickers(form){
           if(field.disabled)return;
           const result=cgSymbolInsertion(field.value,field.selectionStart,field.selectionEnd,symbol,field.maxLength);
           if(!result){status.textContent="已達文字長度上限";return;}
+          const left=field.scrollLeft??0,top=field.scrollTop??0;
+          field.focus({preventScroll:true});
           field.setRangeText(symbol,result.start,result.end,"end");
-          field.dispatchEvent(new win.Event("input",{bubbles:true}));field.focus({preventScroll:true});field.setSelectionRange(result.caret,result.caret);status.textContent="";
+          field.setSelectionRange(result.caret,result.caret);
+          field.scrollLeft=left;field.scrollTop=top;
+          field.dispatchEvent(new win.Event("input",{bubbles:true}));
+          // Input listeners may redraw the overlay; synchronize again after the final caret position.
+          field.scrollLeft=left;field.scrollTop=top;
+          control.refreshColors();status.textContent="";
+          win.requestAnimationFrame?.(()=>{
+            if(field.value!==result.value||field.selectionStart!==result.caret||field.selectionEnd!==result.caret)return;
+            field.scrollLeft=left;field.scrollTop=top;control.refreshColors();
+          });
         });
         grid.append(option);
       }
