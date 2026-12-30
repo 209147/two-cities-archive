@@ -1,5 +1,5 @@
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
-import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261230-cg-fonts";
+import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261231-cg-gold";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {coverGeometry,zoomValue} from "./format.js";
 import {createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261230-photo-overlay";
@@ -240,7 +240,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   $("cgViewerEdit").addEventListener("click",()=>openEditor(entries.find(e=>e.id===viewId)));
   function populateSelect(select,choices){select.replaceChildren();for(const [id,label] of choices){const option=el("option","",label);option.value=id;select.append(option);}}
   const values=()=>({title:form.elements.title.value,description:form.elements.description.value,workId:form.elements.workId.value,category:form.elements.category.value});
-  const write=v=>{form.elements.title.value=v.title||"";form.elements.description.value=v.description||"";form.elements.workId.value=normalizeWorkId(v.workId,works);form.elements.category.value=normalizeCategory(v.category);updateFrameTitle();};
+  const write=v=>{form.elements.title.value=v.title||"";form.elements.description.value=v.description||"";form.elements.workId.value=normalizeWorkId(v.workId,works);form.elements.category.value=normalizeCategory(v.category);symbolPickers.refreshColors();updateFrameTitle();};
   function updateFrameTitle(){
     const title=form.elements.title.value;
     frameTitle.hidden=!title;renderCGSymbolText(frameTitle,title);
