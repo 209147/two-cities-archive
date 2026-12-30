@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import {sceneLocation,groupScenes} from "../public/scenes.js";
 test("scenes normalize and group by location in city order",()=>{
   assert.equal(sceneLocation("京川市 / 雲麓"),"京川市・雲麓");
+  assert.equal(sceneLocation("檳州市白浦"),"檳州市・白浦");
+  assert.equal(sceneLocation("檳州市"),"檳州市");
+  assert.deepEqual(groupScenes([{location:"檳州市望海"},{location:"檳州市 / 望海"}]).map(g=>[g.name,g.entries.length]),[["檳州市・望海",2]]);
   const groups=groupScenes([{location:"青陵市・茗香"},{location:"京川市・雲麓"},{location:"京川市 雲麓"},{location:"臨港市・月灣"}]);
   assert.deepEqual(groups.map(g=>g.name),["京川市・雲麓","臨港市・月灣","青陵市・茗香"]);
   assert.equal(groups[0].entries.length,2);
@@ -107,10 +110,10 @@ test("scene section order follows the faction directory, then geographic distric
     {name:"世鼎場景",affiliation:"世鼎會",location:"京川市・雲麓"},
     {name:"盛方場景",affiliation:"盛方會",location:"臨港市・月灣"},
     {name:"中城場景",affiliation:"世鼎會",location:"京川市・中城區"},
-    {name:"未隸屬場景",location:"蘭洲市"}
+    {name:"未隸屬場景",location:"檳州市"}
   ];
   assert.deepEqual(groupScenes(records,"faction",["盛方會","世鼎會"]).map(g=>g.name),["盛方會","世鼎會","未隸屬"]);
-  assert.deepEqual(groupScenes(records,"region",["京川市・中城區","京川市・雲麓","京川市","臨港市・月灣","臨港市","蘭洲市"]).map(g=>g.name),["京川市・中城區","京川市・雲麓","臨港市・月灣","蘭洲市"]);
+  assert.deepEqual(groupScenes(records,"region",["京川市・中城區","京川市・雲麓","京川市","臨港市・月灣","臨港市","檳州市"]).map(g=>g.name),["京川市・中城區","京川市・雲麓","臨港市・月灣","檳州市"]);
 });
 
 test("a scene appears once in each primary or branch region, with independent ranks",()=>{

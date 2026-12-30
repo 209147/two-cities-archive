@@ -11,7 +11,7 @@ test("arrow shows every suggestion even when a current value is already filled",
   assert.deepEqual(suggestionOptions(["A B","AB"],"",true),["A B","AB"]);
 });
 test("map suggestions include saved cities and districts, grouped by city",()=>{
-  assert.deepEqual(locationSuggestions([{name:"京川市"},{name:"蘭洲市"},{name:"白巷",city:"京川市"},{name:"新區",city:"蘭洲市"}]),["京川市","京川市・白巷","蘭洲市","蘭洲市・新區"]);
+  assert.deepEqual(locationSuggestions([{name:"京川市"},{name:"檳州市"},{name:"白巷",city:"京川市"},{name:"新區",city:"檳州市"}]),["京川市","京川市・白巷","檳州市","檳州市・新區"]);
 });
 test("editor forms use explicit suggestions instead of native datalists",()=>{
   assert.doesNotMatch(source("index.html")+source("industry-branches.js"),/<datalist|createElement\("datalist"\)|setAttribute\("list"/);
@@ -56,7 +56,7 @@ test("scene editor persists branch rows and no redundant preview button",()=>{
 
 test("partial location keywords, including Chinese IME commits, narrow the dropdown",async()=>{
   const {showAllSuggestions}=await import("../public/suggestion-input.js");
-  const values=["京川市・雲麓","蘭洲市・雲港","臨港市・重港區"];
+  const values=["京川市・雲麓","檳州市・雲港","臨港市・重港區"];
   assert.deepEqual(suggestionOptions(values,"雲"),values.slice(0,2));
   assert.equal(showAllSuggestions(values,"雲"),false);
   assert.equal(showAllSuggestions(values,"京川市・雲麓"),true);

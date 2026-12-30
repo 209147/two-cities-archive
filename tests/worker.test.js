@@ -433,7 +433,7 @@ test("scenes accept sixteen photos but reject seventeen without affecting the ch
 });
 
 test("city artwork is public, editor-only to change, independently versioned and removable",async()=>{
-  const env=makeEnv(),city="蘭洲市",body={city,revision:null,image:{...photo,width:1600,height:900},markers:[{name:"南沙",x:26,y:48}]};
+  const env=makeEnv(),city="檳州市",body={city,revision:null,image:{...photo,width:1600,height:900},markers:[{name:"南沙",x:26,y:48}]};
   assert.deepEqual(await (await call(env,"/api/map-art")).json(),{maps:[]});
   assert.equal((await call(env,"/api/map-art","POST",body)).status,401);
   const login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
@@ -1071,4 +1071,40 @@ test("CG image replacement immediately returns a new versioned entry and preserv
    assert.deepEqual(Buffer.from(await imageResponse.arrayBuffer()),Buffer.from(replacement.data,"base64"));
  }
  assert.deepEqual(Buffer.from(await (await call(env,"/api/cg/"+before.id+"/image")).arrayBuffer()),Buffer.from(replacement.data,"base64"));
+});
+
+test("city cleanup preserves records, map markers and photos and only removes an unreferenced old flag",async()=>{
+  for(const scenario of ["complete","missing district","other references"]){
+    const env=makeEnv(),db=env.DB.db;
+    await call(env,"/api/scenes");await call(env,"/api/map-art");
+    const names=["望海","清嶼","帆汀","椰林","華庭","白浦","南沙","錦灣"];
+    const city="檳州市",old="蘭洲市";
+    db.prepare("INSERT INTO map_city_hidden VALUES(?)").run(old);
+    for(const name of [city,...names]){
+      if(scenario==="missing district"&&name==="清嶼")continue;
+      const data={intro:name==="白浦"?"前文\n蘭洲市後文":"原文",details:"原資料",other:"保留"};
+      db.prepare("INSERT INTO map_places VALUES(?,?,?,?)").run(name===city?"":city,name,JSON.stringify(data),"t");
+    }
+    for(const key of [city,"__world_overview__"]){
+      const markers=names.map(name=>({name:key===city?name:JSON.stringify([city,name]),x:1,y:2}));
+      db.prepare("INSERT INTO map_art VALUES(?,?,?,?,?,?,?,?)").run(key,"rev",key,"image/webp","img",10,10,JSON.stringify(markers));
+    }
+    db.prepare("INSERT INTO characters(id,name,city,bio,created_at,updated_at) VALUES('p','測試人物',?,?,'t','t')").run(city,"#[人物](character:abc)蘭洲市後文");
+    db.prepare("INSERT INTO photos VALUES('q','p',0,'image/webp','img')").run();
+    db.prepare("INSERT INTO scenes VALUES('s','場景',?,'t','t')").run(scenario==="other references"?old:"檳州市・白浦");
+    const dataBefore=db.prepare("SELECT * FROM map_art").all();
+    const originalPhotos=db.prepare("SELECT * FROM photos").all();
+    const originalScenes=db.prepare("SELECT * FROM scenes").all();
+    const reloaded={...env,DB:{prepare:env.DB.prepare.bind(env.DB),batch:env.DB.batch.bind(env.DB)}};
+    const res=await call(reloaded,"/api/map-places");assert.equal(res.status,200);
+    const places=await res.json();
+    assert.deepEqual(places.hiddenCities,scenario==="complete"?[]:[old]);
+    const expected=scenario==="missing district"?old:city;
+    assert.equal(db.prepare("SELECT bio FROM characters WHERE id='p'").get().bio,"#[人物](character:abc)"+expected+"後文");
+    assert.deepEqual(JSON.parse(db.prepare("SELECT data FROM map_places WHERE name='白浦'").get().data),{intro:"前文\n"+expected+"後文",details:"原資料",other:"保留"});
+    assert.deepEqual(db.prepare("SELECT * FROM map_art").all(),dataBefore);
+    assert.deepEqual(db.prepare("SELECT * FROM photos").all(),originalPhotos);
+    assert.deepEqual(db.prepare("SELECT * FROM scenes").all(),originalScenes);
+    assert.deepEqual(await (await call(reloaded,"/api/map-places")).json(),places);
+  }
 });

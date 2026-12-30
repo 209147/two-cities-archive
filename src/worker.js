@@ -310,7 +310,46 @@ async function ensureArchive(env){
   await env.DB.prepare("INSERT OR IGNORE INTO industry_region_orders(id,baseline) SELECT 1,json_group_array(id) FROM (SELECT id FROM industry_entries WHERE json_type(data,'$.directoryOrder')='integer' ORDER BY json_extract(data,'$.directoryOrder'),id)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS faction_region_orders (id INTEGER PRIMARY KEY CHECK(id=1), baseline TEXT NOT NULL, groups TEXT NOT NULL DEFAULT '[]')").run();
   await env.DB.prepare("INSERT OR IGNORE INTO faction_region_orders(id,baseline) SELECT 1,json_group_array(id) FROM (SELECT id FROM archive_entries WHERE kind='factions' AND json_type(data,'$.directoryOrder')='integer' ORDER BY json_extract(data,'$.directoryOrder'),id)").run();
+  // One deployment-only data migration, not an editor action or a public API.
+  if(await env.DB.prepare("SELECT 1 FROM map_city_hidden WHERE name='蘭洲市'").first()){
+    await ensureMapArt(env);await ensureSceneTables(env);await ensureTraits(env);await ensureCG(env);
+    await retireOldCity(env.DB);
+  }
   archiveReady.add(env.DB);
+}
+async function retireOldCity(db){
+  // Do not rename or delete any map, district, photo, scene or character. The
+  // only removable row is the obsolete hidden-name flag after both text fixes.
+  const city="檳州市",old="蘭洲市",districts=["望海","清嶼","帆汀","椰林","華庭","白浦","南沙","錦灣"];
+  const names=JSON.stringify(districts);
+  const validMap=`EXISTS (SELECT 1 FROM map_places WHERE city='' AND name='檳州市' AND length(json_extract(data,'$.intro'))>0)
+    AND NOT EXISTS (SELECT 1 FROM map_city_hidden WHERE name='檳州市')
+    AND NOT EXISTS (SELECT 1 FROM json_each(?1) d WHERE NOT EXISTS
+      (SELECT 1 FROM map_places WHERE city='檳州市' AND name=d.value AND length(json_extract(data,'$.intro'))>0 AND length(json_extract(data,'$.details'))>0)
+      OR NOT EXISTS (SELECT 1 FROM map_art a,json_each(a.markers) m WHERE a.city='檳州市' AND a.image_id IS NOT NULL AND a.payload IS NOT NULL AND json_extract(m.value,'$.name')=d.value)
+      OR NOT EXISTS (SELECT 1 FROM map_art a,json_each(a.markers) m WHERE a.city='__world_overview__' AND json_extract(m.value,'$.name')=json_array('檳州市',d.value)))`;
+  const otherFields=[
+    ["map_places","city,name,data"],["map_art","city,markers"],["map_city_order","names"],
+    ["characters","name,role,city,family,faction,age,persona,bio,relations"],["character_traits","appearance,personality"],["character_aliases","alias"],
+    ["archive_entries","data"],["industry_entries","data"],["event_comments","body,author"],
+    ["industry_region_orders","groups"],["faction_region_orders","groups"],["scenes","name,location"],
+    ["scene_affiliations","affiliation"],["scene_descriptions","description"],["scene_main_names","main_name"],
+    ["scene_branches","branches"],["scene_photo_branches","branch_key"],["scene_photo_captions","caption"],
+    ["scene_directory_order","ids"],["cg_entries","title,description"],["cg_classifications","category"]
+  ];
+  const refs=otherFields.map(([table,fields])=>{
+    const values=fields.split(",").map(f=>"coalesce("+f+",'')").join("||' '||");
+    return `NOT EXISTS (SELECT 1 FROM ${table} WHERE (${values}) LIKE '%蘭洲%' OR (${values}) LIKE '%蘭州%')`;
+  }).join(" AND ");
+  const preflight=await db.prepare(`SELECT (SELECT id FROM characters WHERE city=?2 AND instr(bio,?3)>0) AS characterId WHERE ${validMap}
+    AND (SELECT count(*) FROM characters WHERE city=?2 AND instr(bio,?3)>0)=1
+    AND (SELECT count(*) FROM map_places WHERE city=?2 AND name='白浦' AND instr(json_extract(data,'$.intro'),?3)>0)=1`).bind(names,city,old).first();
+  if(!preflight)return;
+  await db.batch([
+    db.prepare("UPDATE map_places SET data=json_set(data,'$.intro',replace(json_extract(data,'$.intro'),?1,?2)) WHERE city=?2 AND name='白浦' AND instr(json_extract(data,'$.intro'),?1)>0 AND EXISTS (SELECT 1 FROM map_city_hidden WHERE name=?1)").bind(old,city),
+    db.prepare("UPDATE characters SET bio=replace(bio,?1,?2) WHERE city=?2 AND id=?3 AND instr(bio,?1)>0 AND EXISTS (SELECT 1 FROM map_city_hidden WHERE name=?1)").bind(old,city,preflight.characterId),
+    db.prepare(`DELETE FROM map_city_hidden WHERE name=?2 AND ${validMap} AND ${refs}`).bind(names,old)
+  ]);
 }
 function archiveText(value,max){
   if(value===undefined||value===null)return "";
@@ -637,6 +676,10 @@ function validBranchKey(key){if(typeof key!=="string"||!key||key.length>1100||/[
 async function ensureScenes(env){
   if(scenesReady.has(env.DB))return;
   await ensureArchive(env);
+  await ensureSceneTables(env);
+}
+async function ensureSceneTables(env){
+  if(scenesReady.has(env.DB))return;
   await env.DB.batch([
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scenes (id TEXT PRIMARY KEY,name TEXT NOT NULL,location TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS scene_photos (id TEXT PRIMARY KEY,scene_id TEXT NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,position INTEGER NOT NULL,mime TEXT NOT NULL,payload TEXT NOT NULL)"),

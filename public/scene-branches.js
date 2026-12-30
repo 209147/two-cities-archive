@@ -1,4 +1,4 @@
-import {sceneLocation} from "./scene-regions.js";
+import {sceneLocation} from "./scene-regions.js?v=20261230-binzhou";
 export const MAIN_SCENE_BRANCH="main", UNASSIGNED_SCENE_BRANCH="unassigned", COMMON_SCENE_BRANCH="common";
 export const sceneBranchKey=b=>b.key||"legacy:"+JSON.stringify([String(b.name||"").trim(),sceneLocation(b.location)]);
 const shortName=(record,b)=>String(b.name||"").trim().replace(new RegExp("^"+String(record.name||"").replace(/[.*+?^$${}()|[\]\\]/g,"\\$&")+"[・．·\\s]+","i"),"");

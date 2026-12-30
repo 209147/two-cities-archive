@@ -217,11 +217,11 @@ test("industry city groups use geographic locations and branches without duplica
     {id:"b",name:"B",location:"月灣",directoryOrder:0},
     {id:"c",name:"C",location:"海外"},
     {id:"d",name:"D",location:"不明"},
-    {id:"e",name:"E",location:"蘭洲市・南沙"}
+    {id:"e",name:"E",location:"檳州市・南沙"}
   ];
-  const places=mapDirectory([{name:"蘭洲市",city:""},{name:"南沙",city:"蘭洲市"}]);
+  const places=mapDirectory([{name:"檳州市",city:""},{name:"南沙",city:"檳州市"}]);
   assert.deepEqual(industryCityGroups(records,places).map(g=>[g.name,g.entries.map(e=>e.id)]),[
-    ["京川市",["a"]],["臨港市",["b","a"]],["蘭洲市",["e"]],["海外",["c"]],["未分類",["d"]]
+    ["京川市",["a"]],["臨港市",["b","a"]],["檳州市",["e"]],["海外",["c"]],["未分類",["d"]]
   ]);
 });
 
@@ -246,14 +246,14 @@ test("industry regional sections are ordered by city and district, and cross-reg
     {id:"a",name:"A",location:"京川市・中城區、臨港市・月灣",branches:[{name:"二店",location:"京川市・東城區"},{name:"三店",location:"京川市・中城區"}],directoryOrder:1,regionBaseline:0,regionOrders:{[central]:1,[moon]:0}},
     {id:"b",name:"B",location:"京川市・中城區",branches:[{name:"月灣館",location:"臨港市・月灣"}],directoryOrder:0,regionBaseline:1,regionOrders:{[central]:0,[moon]:1}},
     {id:"c",name:"C",location:"青陵市・陵央"},
-    {id:"d",name:"D",location:"蘭洲市・南沙"},
+    {id:"d",name:"D",location:"檳州市・南沙"},
     {id:"e",name:"E",location:"京川市"},
     {id:"f",name:"F",location:"海外"},
     {id:"g",name:"G",location:"未知"}
   ];
-  const result=industryRegionGroups(entries,mapDirectory([{name:"蘭洲市",city:""},{name:"南沙",city:"蘭洲市"}]));
+  const result=industryRegionGroups(entries,mapDirectory([{name:"檳州市",city:""},{name:"南沙",city:"檳州市"}]));
   assert.deepEqual(result.map(g=>[g.name,g.entries.map(e=>e.id)]),[
-    ["京川市・中城區",["b","a"]],["京川市・東城區",["a"]],["京川市・未指定地區",["e"]],["臨港市・月灣",["a","b"]],["青陵市・陵央",["c"]],["蘭洲市・南沙",["d"]],["海外",["f"]],["未分類",["g"]]
+    ["京川市・中城區",["b","a"]],["京川市・東城區",["a"]],["京川市・未指定地區",["e"]],["臨港市・月灣",["a","b"]],["青陵市・陵央",["c"]],["檳州市・南沙",["d"]],["海外",["f"]],["未分類",["g"]]
   ]);
 });
 
@@ -347,11 +347,11 @@ test("faction regions follow map city order, duplicate multi-city records once e
     {id:"b",name:"乙",base:"雙城",regionOrders:{[key("京川市")]:0}},
     {id:"c",name:"丙",base:"臨港市、臨港市"},
     {id:"d",name:"丁",base:"海外"},
-    {id:"e",name:"戊",base:"蘭洲市"},
+    {id:"e",name:"戊",base:"檳州市"},
     {id:"f",name:"己",base:""},
   ];
-  const grouped=factionRegionGroups(records,mapDirectory([{name:"蘭洲市",city:""}]));
-  assert.deepEqual(grouped.map(g=>g.name),["京川市","臨港市","青陵市","蘭洲市","海外","未分類"]);
+  const grouped=factionRegionGroups(records,mapDirectory([{name:"檳州市",city:""}]));
+  assert.deepEqual(grouped.map(g=>g.name),["京川市","臨港市","青陵市","檳州市","海外","未分類"]);
   assert.deepEqual(grouped[0].entries.map(e=>e.id),["b","a"]);
   assert.deepEqual(new Set(grouped[1].entries.map(e=>e.id)),new Set(["b","c"]));
   assert.equal(grouped[1].entries.length,2);
