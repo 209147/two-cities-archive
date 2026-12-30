@@ -496,7 +496,9 @@ body :is(textarea:not([readonly]):not([disabled]),input:not([readonly]):not([dis
 .lightbox,.scene-viewer{background:#091016}
 /* Reserve space for the actual visible controls, not a fixed header/footer estimate. */
 .scene-viewer{width:min(1050px,calc(100% - 24px));height:fit-content;min-height:0;max-height:94vh;max-height:min(96dvh,100dvh - 20px);overflow:hidden}
-:is(.scene-viewer,.cg-viewer,.lightbox)[open]{display:flex;flex-direction:column}
+/* Keep the column layout during the discrete display/overlay close transition. */
+:is(.scene-viewer,.cg-viewer,.lightbox){flex-direction:column}
+:is(.scene-viewer,.cg-viewer,.lightbox)[open]{display:flex}
 :is(.scene-viewer,.cg-viewer,.lightbox)>.dialog-header{flex-shrink:0}
 :is(.scene-viewer,.cg-viewer)>.dialog-body{
   display:flex;flex-direction:column;flex:0 1 auto;min-height:0;overflow-y:auto;
