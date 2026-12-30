@@ -14,6 +14,10 @@ database_name = "two-cities-archive"
 database_id = "9fef637b-86ae-4a95-861f-01d3bb1634fe"
 migrations_dir = "migrations"
 
+[[r2_buckets]]
+binding = "ORIGINALS"
+bucket_name = "two-cities-archive-originals"
+
 [observability]
 enabled = false
 

@@ -1,4 +1,4 @@
-import {stageOriginalPhoto,upgradeOriginal,downloadOriginal} from "./original-photos.js?v=20261231-drive-originals";
+import {stageOriginalPhoto,upgradeOriginal,downloadOriginal} from "./original-photos.js?v=20261231-r2-originals";
 import {sceneDisplayGroups,sceneBranchOptions,inferScenePhotoBranch,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH} from "./scene-branches.js?v=20261230-binzhou";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {sceneLocation,sceneRegionNames,SCENE_PHOTO_LIMIT} from "./scene-regions.js?v=20261230-binzhou";

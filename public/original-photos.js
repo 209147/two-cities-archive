@@ -8,7 +8,7 @@ export async function stageOriginalPhoto(api,draft){
   }
   return {originalStageId:draft.originalStageId};
 }
-// Load only the visible original; keep the existing preview if Drive is slow or unavailable.
+// Load only the visible original; keep the existing preview if R2 is slow or unavailable.
 // The caller supplies an identity guard so a delayed image cannot replace the next slide.
 export function upgradeOriginal(image,url,isCurrent,onReady=()=>{},createImage=()=>new Image()){
   if(!url)return;

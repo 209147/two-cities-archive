@@ -1,4 +1,3 @@
-import {handleDriveSetup} from "./drive.js";
 import {ensureOriginals,originalRecord,stageOriginal,serveOriginal} from "./original-photos.js";
 import {characterAffiliations,characterMemberships} from "../public/character-affiliations.js";
 import {inferScenePhotoBranch} from "../public/scene-branches.js";
@@ -668,7 +667,7 @@ async function linkMatchingIndustryScenes(env){
 async function listScenes(env){
   await ensureScenes(env);await linkMatchingIndustryScenes(env);
   const entries=(await env.DB.prepare("SELECT s.id,s.name,CASE WHEN i.id IS NOT NULL THEN COALESCE(json_extract(i.data,'$.location'),'') ELSE s.location END AS location,s.created_at,CASE WHEN i.id IS NOT NULL THEN COALESCE(json_extract(i.data,'$.owner'),'') ELSE COALESCE(a.affiliation,'') END AS affiliation,COALESCE(json_extract(i.data,'$.branches'),b.branches,'[]') AS branches,COALESCE(json_extract(i.data,'$.mainName'),m.main_name,'') AS mainName,COALESCE(d.description,'') AS description,l.industry_id AS industryId,COALESCE(json_extract(i.data,'$.type'),'') AS industryType FROM scenes s LEFT JOIN scene_affiliations a ON a.scene_id=s.id LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN scene_descriptions d ON d.scene_id=s.id LEFT JOIN scene_main_names m ON m.scene_id=s.id LEFT JOIN industry_scene_links l ON l.scene_id=s.id LEFT JOIN industry_entries i ON i.id=l.industry_id ORDER BY s.created_at,s.id").all()).results;
-  const photos=(await env.DB.prepare("SELECT p.id,p.scene_id,p.mime,COALESCE(c.caption,'') AS caption,k.branch_key AS branchKey, o.photo_id IS NOT NULL AS hasOriginal FROM scene_photos p LEFT JOIN scene_photo_captions c ON c.photo_id=p.id LEFT JOIN scene_photo_branches k ON k.photo_id=p.id LEFT JOIN archive_photo_originals o ON o.kind='scene' AND o.photo_id=p.id ORDER BY p.position,p.id").all()).results;
+  const photos=(await env.DB.prepare("SELECT p.id,p.scene_id,p.mime,COALESCE(c.caption,'') AS caption,k.branch_key AS branchKey, o.photo_id IS NOT NULL AS hasOriginal FROM scene_photos p LEFT JOIN scene_photo_captions c ON c.photo_id=p.id LEFT JOIN scene_photo_branches k ON k.photo_id=p.id LEFT JOIN archive_photo_originals o ON o.kind='scene' AND o.photo_id=p.id AND o.file_id LIKE 'r2/%' ORDER BY p.position,p.id").all()).results;
   const orders=(await env.DB.prepare("SELECT dimension,ids FROM scene_directory_order").all()).results;
   const ranks=orders.filter(row=>row.dimension!=="region-groups").map(row=>[row.dimension,new Map(JSON.parse(row.ids).map((id,i)=>[id,i]))]);
   const regionRanks=JSON.parse(orders.find(row=>row.dimension==="region-groups")?.ids||"[]").map(({name,ids})=>[name,new Map(ids.map((id,i)=>[id,i]))]);
@@ -848,7 +847,7 @@ async function ensureCG(env){
   await ensureOriginals(env);
   cgReady.add(env.DB);
 }
-const CG_ENTRY_SELECT="SELECT e.id,e.title,e.description,e.mime,e.updated_at,COALESCE(c.work_id,'') AS workId,COALESCE(c.category,'') AS category,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY,COALESCE(f.zoom,100) AS frameZoom,o.photo_id IS NOT NULL AS hasOriginal FROM cg_entries e LEFT JOIN cg_classifications c ON c.entry_id=e.id LEFT JOIN cg_framing f ON f.entry_id=e.id LEFT JOIN archive_photo_originals o ON o.kind='cg' AND o.photo_id=e.id";
+const CG_ENTRY_SELECT="SELECT e.id,e.title,e.description,e.mime,e.updated_at,COALESCE(c.work_id,'') AS workId,COALESCE(c.category,'') AS category,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY,COALESCE(f.zoom,100) AS frameZoom,o.photo_id IS NOT NULL AS hasOriginal FROM cg_entries e LEFT JOIN cg_classifications c ON c.entry_id=e.id LEFT JOIN cg_framing f ON f.entry_id=e.id LEFT JOIN archive_photo_originals o ON o.kind='cg' AND o.photo_id=e.id AND o.file_id LIKE 'r2/%'";
 function cgEntryResponse({updated_at,hasOriginal,...row}){
   const path="/api/cg/"+row.id+"/image",version="?v="+encodeURIComponent(updated_at);
   return {...row,workId:validCGWork(row.workId)?row.workId:"",url:path+version,...(hasOriginal?{originalUrl:path+"/original"+version}:{}),downloadUrl:path+"/download"+version};
@@ -944,7 +943,7 @@ async function deleteCG(env,id){
 
 async function api(req,env,path){
   const method=req.method;
-  if(path==="/api/drive/setup"||path==="/api/drive/oauth/callback")return handleDriveSetup(req,env,path);
+  if(path.startsWith("/api/drive/"))fail(404,"此設定功能已停用。");
   if(!["GET","HEAD"].includes(method))checkMutation(req);
   if(path==="/api/music"||path.startsWith("/api/music/"))return handleMusicApi(req,env,path,{json,parseJson,fail,validSession,secureHeaders});
   const entryPath=path.match(/^\/api\/(factions|industries|events)(?:\/([0-9a-fA-F-]{36}))?$/);

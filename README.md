@@ -92,3 +92,7 @@ npm test
 - Workers limits: https://developers.cloudflare.com/workers/platform/limits/
 - Secrets: https://developers.cloudflare.com/workers/configuration/secrets/
 - GitHub 歷史資料清理: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository
+
+## 高清原圖（R2）
+
+在 Cloudflare 帳號啟用 R2，建立 Standard 儲存桶 `two-cities-archive-originals`（保持非公開），並部署 `wrangler.toml` 中的 `ORIGINALS` 綁定。新版 Wrangler 可自動建立儲存桶，但帳號仍需已啟用 R2。R2 有免費使用額度，超額可能收費。新場景及 CG 原圖保存原始 JPG、PNG 或 WebP 檔案（最多 30 MB），D1 保存對應識別碼及現有縮圖。舊照片維持原有顯示；只有成功保存 R2 原圖的照片使用高清下載。舊 Google Drive 授權端點已停用，原有檔案及資料庫記錄不會被自動刪除。
