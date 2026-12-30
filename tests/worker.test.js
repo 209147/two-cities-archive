@@ -1117,3 +1117,34 @@ test("R2 original staging is editor-only; scene and CG downloads return exact or
     assert.equal((await call(env,"/api/drive/oauth/callback")).status,404);
   }
 });
+
+test("site-wide original associations retain exact bytes for character, emblem, CG cover and map; scene thumbnails are editor-only derivatives",async()=>{
+  const env=makeEnv(),files=new Map();
+  const raw=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.alloc(1_100_000,13)]);
+  env.ORIGINALS={
+    put:async(key,bytes,options)=>{files.set(key,{bytes:Buffer.from(bytes),httpMetadata:options.httpMetadata});return {size:bytes.byteLength};},
+    get:async key=>{const value=files.get(key);return value?{size:value.bytes.length,body:new Response(value.bytes).body,httpMetadata:value.httpMetadata}:null;}
+  };
+  const login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const stage=async()=>{const r=await worker.fetch(new Request(base+"/api/photo-originals/stage",{method:"POST",headers:{"Origin":base,"Cookie":cookie,"X-Archive-Client":"1","Content-Type":"image/png"},body:raw}),env);assert.equal(r.status,201);return await r.json();};
+  const exact=async url=>{const r=await call(env,url);assert.equal(r.status,200);assert.equal(r.headers.get("content-type"),"image/png");assert.deepEqual(Buffer.from(await r.arrayBuffer()),raw);};
+  const cStage=await (await call(env,"/api/photos/stage","POST",photo,cookie)).json();
+  const char=await call(env,"/api/characters","POST",{character:person,photos:[{...cStage,...await stage()}]},cookie);assert.equal(char.status,201);
+  const character=(await (await call(env,"/api/characters")).json()).characters[0];
+  assert.ok(character.photos[0].originalUrl);await exact(character.photos[0].originalUrl);
+  const faction=await call(env,"/api/factions","POST",{name:"原圖勢力",emblem:{...photo,...await stage()}},cookie);assert.equal(faction.status,201);await exact((await faction.json()).emblemUrl+"/original");
+  const cover=await call(env,"/api/cg/works","POST",{id:"muse",image:photo,...await stage()},cookie);assert.equal(cover.status,200);await exact("/api/cg/works/muse/cover/original");
+  const map=await call(env,"/api/map-art","POST",{city:"示例城市",revision:null,markers:[],image:{...photo,width:1200,height:700,...await stage()}},cookie);assert.equal(map.status,200);await exact((await map.json()).map.src);
+  const sStage=await (await call(env,"/api/scenes/photos/stage","POST",photo,cookie)).json();
+  assert.equal((await call(env,"/api/scenes","POST",{scene:{name:"舊場景",location:"示例"},photos:[sStage]},cookie)).status,201);
+  const old=(await (await call(env,"/api/scenes")).json()).entries[0].photos[0];
+  const body={cover:photo,thumbnail:photo};
+  assert.equal((await call(env,old.url+"/thumb","POST",body)).status,401);
+  assert.equal((await call(env,old.url+"/thumb","POST",body,cookie)).status,200);
+  const updated=(await (await call(env,"/api/scenes")).json()).entries[0].photos[0];
+  for(const url of [updated.coverUrl,updated.thumbnailUrl]){
+    const res=await call(env,url);assert.equal(res.status,200);assert.equal(res.headers.get("cache-control"),"private, max-age=86400");assert.deepEqual(Buffer.from(await res.arrayBuffer()),Buffer.from(photo.data,"base64"));
+  }
+  assert.deepEqual(Buffer.from(await (await call(env,old.url)).arrayBuffer()),Buffer.from(photo.data,"base64"));
+  assert.equal(updated.originalUrl,undefined);
+});

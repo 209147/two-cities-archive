@@ -1,4 +1,4 @@
-import {stageOriginalPhoto,upgradeOriginal,downloadOriginal} from "./original-photos.js?v=20261231-r2-originals";
+import {stageOriginalPhoto,upgradeOriginal,downloadOriginal,displayPhoto} from "./original-photos.js?v=20261231-full-originals";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261231-cg-single-text";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
@@ -338,7 +338,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     if(!editing&&!image){showMessage("請選擇CG照片。",true);return;}
     setBusy(true);showMessage("正在儲存CG…");const data={...values(),...frame,...(editing?{id:editing.id}:{}),...(image?{image:{mime:image.mime,data:image.data}}:{})};
     try{
-      if(image)Object.assign(data,await stageOriginalPhoto(api,image));
+      if(image){Object.assign(data,await stageOriginalPhoto(api,image));data.image=await displayPhoto(image,compressPhoto);}
       const result=await api("/api/cg",{method:"POST",body:data});
       // Finish any earlier list request before applying the canonical saved
       // entry, so a stale response cannot restore the old image.
@@ -396,7 +396,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     if(!canEdit()||workBusy||!editingWork||(!removeCover&&!workImage))return;
     setWorkBusy(true);workMessage("正在儲存封面…");
     try{
-      await api("/api/cg/works",{method:"POST",body:{id:editingWork.id,...(removeCover?{removeCover:true}:{image:{mime:workImage.mime,data:workImage.data}})}});
+      await api("/api/cg/works",{method:"POST",body:{id:editingWork.id,...(removeCover?{removeCover:true}:{image:await displayPhoto(workImage,compressPhoto),...await stageOriginalPhoto(api,workImage)})}});
       workImage=null;workEditor.close();await refresh();status(error?"封面已儲存，但名錄重新載入失敗。":"作品封面已更新。",!!error);
     }catch(e){workMessage(e.message,true);if(e.status===401){workEditor.close();onUnauthorized();}}
     finally{setWorkBusy(false);}

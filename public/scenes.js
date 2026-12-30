@@ -1,4 +1,4 @@
-import {stageOriginalPhoto,upgradeOriginal,downloadOriginal} from "./original-photos.js?v=20261231-r2-originals";
+import {stageOriginalPhoto,upgradeOriginal,downloadOriginal,displayPhoto} from "./original-photos.js?v=20261231-full-originals";
 import {sceneDisplayGroups,sceneBranchOptions,inferScenePhotoBranch,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH} from "./scene-branches.js?v=20261230-binzhou";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {sceneLocation,sceneRegionNames,SCENE_PHOTO_LIMIT} from "./scene-regions.js?v=20261230-binzhou";
@@ -6,7 +6,7 @@ export {sceneLocation};
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261230-binzhou";
 import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261230-binzhou";
+import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261231-full-originals";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261230-photo-overlay";
@@ -36,7 +36,7 @@ export function mountSceneThumbnails(container,photos,onSelect){
     thumb.type="button";thumb.className="scene-thumbnail";
     thumb.setAttribute("aria-label","查看第 "+(i+1)+" 張照片");
     const img=container.ownerDocument.createElement("img");
-    img.src=photo.url;img.alt="";img.draggable=false;img.loading="lazy";
+    img.src=photo.thumbnailUrl||photo.url;img.alt="";img.draggable=false;img.loading="lazy";
     thumb.append(img);thumb.addEventListener("click",()=>onSelect(i));container.append(thumb);
   });
 }
@@ -260,10 +260,10 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
       card.addEventListener("click",event=>{if(!event.target.closest("button,a,input,select,textarea,[role=button]"))openViewer(record,0,regionalGroup?.key);});
     }
     if(photos.length){
-      const img=node("img");img.src=photos[0].url;img.alt=record.name;img.loading="lazy";img.draggable=false;preview.append(img);
+      const img=node("img");img.src=photos[0].coverUrl||photos[0].url;img.alt=record.name;img.loading="lazy";img.draggable=false;preview.append(img);
       if(photos.length>1){
         preview.append(node("span","scene-count",photos.length+" 張照片"));
-        if(!reorder)installCardCarousel(card,preview,photos,{prepareImage(){}});
+        if(!reorder)installCardCarousel(card,preview,photos.map(p=>({...p,url:p.coverUrl||p.url})),{prepareImage(){}});
       }
     }else preview.append(node("span","scene-placeholder","尚無場景照片"));
     const info=node("div","scene-info");info.append(node("h3","",record.name));if(regionalGroup&&record.branches?.length)info.querySelector("h3").append(node("small","scene-card-branch",regionalGroup.name));
@@ -271,9 +271,31 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     card.append(preview,info);
     return card;
   }
+  // Editor-only background generation of small derivatives; never replaces already saved images.
+  let thumbnailBackfillRunning=false;
+  async function backfillThumbnails(){
+    if(thumbnailBackfillRunning||!canEdit()||!Array.isArray(entries))return;
+    thumbnailBackfillRunning=true;
+    try{
+      for(const p of entries.flatMap(e=>e.photos||[])){
+        if(!canEdit()||busy)break;
+        if(p.thumbnailUrl||p.coverUrl)continue;
+        try{
+          const response=await fetch(p.url,{credentials:"same-origin"});
+          if(!response.ok)continue;
+          const source=await response.blob();
+          const cover=await compressPhoto(source,640,220000),thumbnail=await compressPhoto(source,320,110000);
+          await api("/api/scene-photos/"+p.id+"/thumb",{method:"POST",body:{cover,thumbnail}});
+          p.coverUrl="/api/scene-photos/"+p.id+"/thumb/640";
+          p.thumbnailUrl="/api/scene-photos/"+p.id+"/thumb/320";
+        }catch{/* Existing preview remains available. */}
+        await new Promise(resolve=>setTimeout(resolve,250));
+      }
+    }finally{thumbnailBackfillRunning=false;}
+  }
   async function refresh(){
     if(pending)return pending;
-    error="";pending=(async()=>{try{const [data]=await Promise.all([api("/api/scenes"),loadAffiliations().then(names=>{affiliationNames=sceneAffiliationOptions(names);affiliationPicker.refresh();}).catch(()=>{}),loadMapDirectory().catch(()=>{})]);entries=Array.isArray(data.entries)?data.entries.map(e=>e.industryId?{...e,affiliation:String(formatAffiliation(e.affiliation)||"").trim()}:e):[];}catch(e){error=e.message;}finally{pending=null;render();onChange();}})();
+    error="";pending=(async()=>{try{const [data]=await Promise.all([api("/api/scenes"),loadAffiliations().then(names=>{affiliationNames=sceneAffiliationOptions(names);affiliationPicker.refresh();}).catch(()=>{}),loadMapDirectory().catch(()=>{})]);entries=Array.isArray(data.entries)?data.entries.map(e=>e.industryId?{...e,affiliation:String(formatAffiliation(e.affiliation)||"").trim()}:e):[];}catch(e){error=e.message;}finally{pending=null;render();onChange();void backfillThumbnails();}})();
     render();return pending;
   }
   const draftRecord=()=>({name:form.elements.name.value,location:form.elements.location.value,mainName:branchEditor.mainName(),branches:branchEditor.read()});
@@ -329,7 +351,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     try{
       const photos=[];
       for(const p of drafts){
-        const ref=p.id?{id:p.id}:{...await stageOriginalPhoto(api,p),...await api("/api/scenes/photos/stage",{method:"POST",body:{mime:p.mime,data:p.data}})};
+        const ref=p.id?{id:p.id}:{...await stageOriginalPhoto(api,p),...await api("/api/scenes/photos/stage",{method:"POST",body:await displayPhoto(p,compressPhoto)})};
         photos.push({...ref,caption:(p.caption||"").trim(),branchKey:p.branchKey||COMMON_SCENE_BRANCH});
       }
       await api("/api/scenes",{method:"POST",body:{scene,photos}});sceneDraft?.complete();sceneDraft=null;await refresh();editor.close();status("場景已儲存。");

@@ -1,3 +1,4 @@
+import {stageOriginalPhoto} from "./original-photos.js?v=20261231-full-originals";
 import {enhanceSelect} from "./select-menu.js?v=20261228-picker-scroll";
 import {cityMapArt,cityMapMarker,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261229-map-art-fit";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
@@ -134,7 +135,7 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
     const picked=file.files[0];file.value="";if(!picked||busy)return;
     if(markers.length&&!confirm("更換圖片後需要重新標記行政區，確定更換？"))return;
     setBusy(true);say("正在處理地圖圖片…");
-    try{draftImage=await prepareMapImage(picked);source="data:"+draftImage.mime+";base64,"+draftImage.data;markers=[];reset=false;say("圖片已準備完成，請設定標記後儲存。");}
+    try{draftImage={...await prepareMapImage(picked),originalFile:picked};source="data:"+draftImage.mime+";base64,"+draftImage.data;markers=[];reset=false;say("圖片已準備完成，請設定標記後儲存。");}
     catch(e){say(e.message);}finally{setBusy(false);}
   });
   $("mapArtReset").addEventListener("click",()=>{
@@ -149,7 +150,7 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
       if(reset&&JSON.stringify(markers)===JSON.stringify(defaults)){
         await api("/api/map-art",{method:"DELETE",body:{city,revision}});onSaved(city,null);
       }else{
-        const body={city,revision,markers};if(draftImage!==undefined)body.image=draftImage;
+        const body={city,revision,markers};if(draftImage!==undefined)body.image=draftImage?{mime:draftImage.mime,data:draftImage.data,width:draftImage.width,height:draftImage.height,...await stageOriginalPhoto(api,draftImage)}:null;
         const result=await api("/api/map-art",{method:"POST",body});onSaved(city,result.map);
       }
       dialog.close();status(city===OVERVIEW_MAP_KEY?"全地圖及標記已儲存。":"城市地圖及標記已儲存。");

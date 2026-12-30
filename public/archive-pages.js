@@ -1,4 +1,4 @@
-import {stageOriginalPhoto} from "./original-photos.js?v=20261231-r2-originals";
+import {stageOriginalPhoto,displayPhoto} from "./original-photos.js?v=20261231-full-originals";
 import {characterFieldGroups,characterMemberships} from "./character-affiliations.js?v=20261230-affiliations";
 import {sceneDisplayGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH,inferScenePhotoBranch} from "./scene-branches.js?v=20261230-binzhou";
 import {mountEditorTextTabs,mountDisplayTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261229-map-sections";
@@ -6,16 +6,16 @@ import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocat
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261230-binzhou";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261231-r2-originals";
+import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261231-full-originals";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261231-fixed-editor-footer";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261231-full-originals";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261229-leader-name-auto";
 import {resolveIndustryOwner,industryOwnerOptions} from "./industry-ownership.js?v=20261229-industry-ownership";
 
-import {initCGGallery} from "./cg-gallery.js?v=20261231-r2-originals";
+import {initCGGallery} from "./cg-gallery.js?v=20261231-full-originals";
 import {createOrderDragScroll} from "./order-drag-scroll.js?v=20261230-order-scroll";
 
 const PAGE_NAMES={cg:"CG大賞",characters:"人物圖鑑",factions:"勢力圖鑑",industries:"產業圖鑑",scenes:"場景圖鑑",events:"事件紀錄",map:"地圖圖鑑"};
@@ -1131,7 +1131,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     input.addEventListener("change",async()=>{
       const file=input.files?.[0];input.value="";if(!file||busy)return;
       busy=true;$("saveEntry").disabled=true;choose.disabled=remove.disabled=true;formStatus("正在處理徽章…");
-      try{emblemChange=await compressPhoto(file,640,360000);draw();formStatus("徽章已準備完成，請儲存資料。");}
+      try{emblemChange={...await compressPhoto(file,640,360000),originalFile:file};draw();formStatus("徽章已準備完成，請儲存資料。");}
       catch(err){formStatus(err.message,true);}
       finally{busy=false;$("saveEntry").disabled=false;choose.disabled=remove.disabled=false;}
     });
@@ -1237,11 +1237,12 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     const controls=[...entryForm.querySelectorAll("input,textarea,button,select")].filter(el=>!el.disabled);controls.forEach(el=>el.disabled=true);
     try{
       if(pending[kind])await pending[kind];
+      if(kind==="factions"&&emblemChange)body.emblem={mime:emblemChange.mime,data:emblemChange.data,...await stageOriginalPhoto(api,emblemChange)};
       if(kind==="industries"&&!editing&&industryPhotoDrafts.length){
         const photos=[];
         for(const p of industryPhotoDrafts){
           formStatus("正在準備場景照片（"+(photos.length+1)+"/"+industryPhotoDrafts.length+"）…");
-          const ref={...await stageOriginalPhoto(api,p),...await api("/api/scenes/photos/stage",{method:"POST",body:{mime:p.mime,data:p.data}})};
+          const ref={...await stageOriginalPhoto(api,p),...await api("/api/scenes/photos/stage",{method:"POST",body:await displayPhoto(p,compressPhoto)})};
           photos.push({...ref,caption:(p.caption||"").trim(),branchKey:p.branchKey||MAIN_SCENE_BRANCH});
         }
         await ensureIndustryOwnershipData();

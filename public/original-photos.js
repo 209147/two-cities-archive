@@ -33,3 +33,10 @@ export async function downloadOriginal(url,fallbackName="照片",{fetchPhoto=glo
   try{const link=doc.createElement("a");link.href=objectURL;link.download=name;doc.body.append(link);try{link.click();}finally{link.remove();}}
   finally{schedule(()=>urls.revokeObjectURL(objectURL),30000);}
 }
+
+// Display-only derivative. A failed resize must not discard the original; keep an existing safe preview instead.
+export async function displayPhoto(draft,compressPhoto,maxSize=640,maxDataLength=220000){
+  if(!draft?.originalFile)return {mime:draft.mime,data:draft.data};
+  try{return await compressPhoto(draft.originalFile,maxSize,maxDataLength);}
+  catch{return {mime:draft.mime,data:draft.data};}
+}

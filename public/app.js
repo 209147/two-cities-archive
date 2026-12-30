@@ -1,3 +1,4 @@
+import {stageOriginalPhoto,upgradeOriginal,displayPhoto} from "./original-photos.js?v=20261231-full-originals";
 import {characterAffiliations} from "./character-affiliations.js?v=20261230-affiliations";
 import {mountCharacterMultiField,splitCharacterField,formatCharacterField} from "./character-multi-fields.js?v=20261230-character-affiliations";
 import {prepareCharacterPhoto} from "./character-photo.js?v=20261230-photo-compat";
@@ -18,7 +19,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261230-photo-overlay";
 import {createProfileStack} from "./profile-stack.js?v=20261229-profile-history";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261231-r2-originals";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261231-full-originals";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -431,7 +432,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     else if(rect.right>bounds.right)strip.scrollLeft+=rect.right-bounds.right+3;
   }
   function updateLightbox(){
-    const p=state.lightbox[state.lightboxIndex];$("lightboxImage").src=safePhotoUrl(p?.url);
+    const p=state.lightbox[state.lightboxIndex],image=$("lightboxImage");image.src=safePhotoUrl(p?.url);
+    upgradeOriginal(image,p?.originalUrl,()=>state.lightbox[state.lightboxIndex]?.id===p?.id&&$("lightbox").open);
     $("lightboxTitle").textContent="人物照片 "+(state.lightboxIndex+1)+" / "+state.lightbox.length;
     photoNav.setCount(state.lightbox.length);
     selectLightboxThumbnail();
@@ -440,7 +442,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   function openEditor(c=null){
     if(!state.authorized||!mode())return;
     characterDraft?.close();characterDraft=null;
-    state.editing=c?.id||null;state.photos=(c?.photos||[]).filter(p=>p.mime!=="image/gif").map(p=>({id:p.id,url:p.url,mime:p.mime||"image/webp",frameX:frameValue(p.frameX),frameY:frameValue(p.frameY),frameZoom:zoomValue(p.frameZoom)}));state.gifs=characterPersonaPhotos(c||{}).map(p=>({...p}));state.saving=false;
+    state.editing=c?.id||null;state.photos=(c?.photos||[]).filter(p=>p.mime!=="image/gif").map(p=>({id:p.id,url:p.url,originalUrl:p.originalUrl,mime:p.mime||"image/webp",frameX:frameValue(p.frameX),frameY:frameValue(p.frameY),frameZoom:zoomValue(p.frameZoom)}));state.gifs=characterPersonaPhotos(c||{}).map(p=>({...p}));state.saving=false;
     $("editTitle").textContent=c?"編輯人物":"新增人物";characterTextTabs?.reset();
     for(const f of fields)setMentionValue($("editForm").elements[f],c?.[f]||"");
     $("deleteCharacter").hidden=!c;$("photoInput").value="";$("gifInput").value="";formStatus();renderPhotos();renderGif();state.editBaseline=editSignature();
@@ -554,7 +556,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     if(state.uploading||state.saving)return;
     const room=MAX_PHOTOS-state.photos.length;if(!room){formStatus("已達照片上限。",true);return;}
     state.uploading=true;$("saveCharacter").disabled=true;formStatus("正在處理照片…");const errors=[];
-    for(const file of [...files].slice(0,room)){try{state.photos.push(await prepareCharacterPhoto(file));renderPhotos();}catch(e){errors.push(file.name+"："+e.message);}}
+    for(const file of [...files].slice(0,room)){try{state.photos.push({...await prepareCharacterPhoto(file),originalFile:file});renderPhotos();}catch(e){errors.push(file.name+"："+e.message);}}
     if(files.length>room)errors.push("已達 16 張照片上限，部分照片未加入。");
     state.uploading=false;$("saveCharacter").disabled=false;renderPhotos();formStatus(errors.length?errors.join("\n"):"照片已準備完成，請儲存人物。",errors.length>0);
   }
@@ -572,14 +574,16 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
         const frame=p.mime==="image/gif"?{}:{frameX:frameValue(p.frameX),frameY:frameValue(p.frameY),frameZoom:zoomValue(p.frameZoom)};
         if(p.id){photos.push({id:p.id,...frame});continue;}
         formStatus("正在上傳照片 "+(++done)+" / "+total+"…");
-        const result=await api("/api/photos/stage",{method:"POST",body:{data:p.data,mime:p.mime}});
-        photos.push({stageId:result.stageId,...frame});
+        const original=await stageOriginalPhoto(api,p);
+        const preview=await displayPhoto(p,compress);
+        const result=await api("/api/photos/stage",{method:"POST",body:preview});
+        photos.push({stageId:result.stageId,...original,...frame});
       }
       formStatus("正在儲存人物…");
       const result=await api("/api/characters",{method:"POST",body:{character,photos}});
       characterDraft?.complete();characterDraft=null;
       state.editing=result.id;
-      const saved=orderedPhotos.map((p,i)=>{const id=photos[i].id||photos[i].stageId;return {id,url:"/api/photos/"+id,mime:p.mime,...(p.mime==="image/gif"?{}:{frameX:photos[i].frameX,frameY:photos[i].frameY,frameZoom:photos[i].frameZoom})};});
+      const saved=orderedPhotos.map((p,i)=>{const id=photos[i].id||photos[i].stageId;return {id,url:"/api/photos/"+id,...(photos[i].originalStageId||p.originalUrl?{originalUrl:"/api/photos/"+id+"/original"}:{}),mime:p.mime,...(p.mime==="image/gif"?{}:{frameX:photos[i].frameX,frameY:photos[i].frameY,frameZoom:photos[i].frameZoom})};});
       const record={...state.characters.find(c=>c.id===result.id),...character,id:result.id,photos:saved};
       state.characters=[...state.characters.filter(c=>c.id!==record.id),record];
       let message="人物資料已儲存。",warning=false;

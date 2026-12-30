@@ -95,4 +95,6 @@ npm test
 
 ## 高清原圖（R2）
 
-在 Cloudflare 帳號啟用 R2，建立 Standard 儲存桶 `two-cities-archive-originals`（保持非公開），並部署 `wrangler.toml` 中的 `ORIGINALS` 綁定。新版 Wrangler 可自動建立儲存桶，但帳號仍需已啟用 R2。R2 有免費使用額度，超額可能收費。新場景及 CG 原圖保存原始 JPG、PNG 或 WebP 檔案（最多 30 MB），D1 保存對應識別碼及現有縮圖。舊照片維持原有顯示；只有成功保存 R2 原圖的照片使用高清下載。舊 Google Drive 授權端點已停用，原有檔案及資料庫記錄不會被自動刪除。
+在 Cloudflare 帳號啟用 R2，建立 Standard 儲存桶 `two-cities-archive-originals`（保持非公開），並部署 `wrangler.toml` 中的 `ORIGINALS` 綁定。新版 Wrangler 可自動建立儲存桶，但帳號仍需已啟用 R2。R2 有免費使用額度，超額可能收費。新人物、場景、CG、作品封面、徽章與地圖上傳保存原始 JPG、PNG 或 WebP 檔案（最多 30 MB），D1 保存對應識別碼及現有縮圖。舊照片維持原有顯示；只有成功保存 R2 原圖的照片使用高清下載。舊 Google Drive 授權端點已停用，原有檔案及資料庫記錄不會被自動刪除。
+
+場景名錄的 640px 封面與 320px 小縮圖另存於 R2，編輯模式載入場景時逐步背景產生，並保留舊照片與原圖。縮圖尚未完成或 R2 讀取失敗時仍會使用既有顯示圖片。既有 GIF 人素原本即保存原始 GIF，不轉碼。
