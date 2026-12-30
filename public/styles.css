@@ -1560,3 +1560,11 @@ dialog input:not([type="search"]):not([type="password"]):not([id^="suggestion-qu
 dialog textarea::placeholder{color:transparent;opacity:0}
 .markdown-editor[data-empty="true"]::before,.cg-symbol-editor[data-empty="true"]::before{content:none}
 .cover-zoom .cover-help{text-align:left}
+
+/* Quiet legal links stay accessible on the welcome page without taking up its center. */
+.welcome-page{position:relative;padding-bottom:max(36px,env(safe-area-inset-bottom))}
+.welcome-policy-links{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(9px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:5px;font-size:10px;line-height:1.5;color:#84919a;font-weight:400;letter-spacing:0}
+.welcome-policy-links a{color:inherit;font:inherit;text-decoration:none}
+.welcome-policy-links a:focus-visible,.welcome-policy-link:hover a{color:var(--gold2);text-decoration:underline;text-underline-offset:2px}
+.welcome-policy-link.preview-disabled{cursor:pointer}
+.welcome-policy-link.preview-disabled a{pointer-events:none}
