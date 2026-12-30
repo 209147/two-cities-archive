@@ -162,7 +162,8 @@ export const CG_SYMBOL_GROUPS=[
 ];
 // Former palette entries are kept solely as a recognition dictionary for captions already saved.
 // They are not offered unless an existing CG actually uses them.
-const legacySymbols=["(˶ᵔ ᵕ ᵔ˶)","(๑˃̵ᴗ˂̵)","(｡･ω･｡)","(◕‿◕)","(≧▽≦)","( ´ ▽ ` )","(❁´◡`❁)","(ˊᗜˋ*)","٩(ˊᗜˋ*)و","(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧","(๑•̀ㅂ•́)و","ヽ(✿ﾟ▽ﾟ)ノ","(∩˃o˂∩)♡","(*´▽`*)","(っ˘ω˘ς )","(｡•̀ᴗ-)✧","(o´ω`o)","(๑´ㅂ`๑)","♡","♥︎","❥","ღ","ෆ","ʚ♡ɞ","୨୧","꒰♡꒱","₊˚⊹♡","♡‧₊˚","❣︎","❤︎","❦","♡⃛","ᥫ᭡","♡̷̷","♡₊˚","༺♡༻","꒰ა ♡ ໒꒱","──♡──","✧","✦","☆","★","⋆","⟡","✿","❀","❁","⚘","₊˚⊹","⋆｡˚","✧˖°","✩","✪","✫","✬","✭","✮","✯","✰","✵","✶","✷","✸","✹","✺","✻","✼","✽","✾","❃","❋","❊","❈","❇︎","ꕤ","❀˖°","✧･ﾟ:*","｡⋆୨୧˚","☾","☽","☁︎","☀︎","☼","☄︎","☂︎","❄︎","♩","♪","♫","♬","♭","♮","♯","𝄞","☽⋆","☾⋆⁺₊","˚☽˚｡⋆","✩°｡⋆⸜","∞","・｡・","⊹ ࣪ ˖","⊹","⟢","◇","◆","♢","◈","◊","❖","✢","✣","✤","✥","✴︎","❂","༶","༄","࿐","꒰ა ໒꒱","ʚɞ","༺ ༻","『』","「」","【】","〈〉","⋆ ˚｡⋆୨୧˚","──────","═══","┈┈┈","⋯♡⋯","· · ─ ·✶· ─ · ·","꧁༺༻꧂","˚₊‧꒰ა ♡ ໒꒱ ‧₊˚","ฅ^•ﻌ•^ฅ","=^･ω･^=","(ฅ'ω'ฅ)","(=^･^=)","(=｀ω´=)","ฅ( ̳• ·̫ • ̳ฅ)","(=ↀωↀ=)","(ᵔᴥᵔ)","ʕ•ᴥ•ʔ","ʕっ•ᴥ•ʔっ","(ᐢ. .ᐢ)","૮₍ ˶ᵔ ᵕ ᵔ˶ ₎ა","U｡･ｪ･｡U","(•ө•)","(・θ・)","(=①ω①=)","(=^ ◡ ^=)","ฅ(•ㅅ•❀)ฅ","(づ♡ ᵕ ♡)づ","(♡˙︶˙♡)","(⁄ ⁄•⁄ω⁄•⁄ ⁄)","(〃ω〃)","(〃▽〃)","(⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)","(♡°▽°♡)","(｡♥︎‿♥︎｡)","(つ≧▽≦)つ","(っ˘з(˘⌣˘ )","(◍•ᴗ•◍)♡","(˶˃ ᵕ ˂˶)","(ᵕ—ᴗ—)","(｡・//ε//・｡)","(づ￣ ³￣)づ","(,,>﹏<,,)","(｡ŏ_ŏ)","(╥﹏╥)","(ಥ﹏ಥ)","(っ◞‸◟c)","(｡•́︿•̀｡)","(｡•́ - •̀｡)","(つω`｡)","(；ω；)","(T_T)","(๑•́ ₃ •̀๑)","(╯︵╰,)","(ノД`)","(இ﹏இ`｡)","( ; ω ; )","(˘̩̩̩ε˘̩ƪ)","(っ- ‸ - ς)","(つ﹏⊂)","(｀Д´)","(｀へ´)","(╬ Ò﹏Ó)","(ง •̀_•́)ง","(¬_¬)","(¬‿¬)","(눈_눈)","(ー_ー゛)","(￣へ￣)","(￣▽￣;)","(｡•̀⤙•́｡)","(＃`Д´)","(ノಠ益ಠ)ノ","(╯°□°)╯︵ ┻━┻","(＃￣ω￣)","( •̀_•́ )","(⊙_⊙)","(°ロ°)","(・_・;)","(・・?)","(・・)","(ﾟДﾟ;)","Σ(°△°|||)","(๑•ૅㅁ•๑)","(◎_◎;)","(￣□￣)","(－_－) zzZ","(ᴗ˳ᴗ)","(。-ω-)","(∪｡∪)｡｡｡zzz","(×_×)","(=_=)","(๑•﹏•)","(꒪⌓꒪)","☜","☞","☚","☛","☯︎","♠︎","♣︎","♦︎","♧","♤","♔","♕","♚","♛","⚜︎","⚔︎","⚙︎","☘︎","♾︎","⚝","☑︎","✓","✔︎","✕","✖︎","✗","➳","➵","➶","➷","➸","➹","➺","➻","➼","➽","➾","↬","↫","☺","☻","♥","❣","❤","🫶","❇","☁","☀","☄","☂","☔","❄","☃","✴","(｡♥‿♥｡)","☝","✌","✋","☯","♠","♣","♦","⚜","⚔","☠","☕","⚓","⚙","☘","♾","☑","✔","✖"];
+const legacyByCategory=[["♡","♥︎","❥","ღ","ෆ","ʚ♡ɞ","꒰♡꒱","₊˚⊹♡","♡‧₊˚","❣︎","❤︎","♡⃛","ᥫ᭡","♡̷̷","♡₊˚","༺♡༻","꒰ა ♡ ໒꒱","♥","❣","❤"],["୨୧","꒰ა ໒꒱","ʚɞ","⋆ ˚｡⋆୨୧˚","˚₊‧꒰ა ♡ ໒꒱ ‧₊˚"],["✧","✦","☆","★","⋆","⟡","₊˚⊹","⋆｡˚","✧˖°","✩","✪","✫","✬","✭","✮","✯","✰","✵","✶","✷","✸","✹","✺","✻","✧･ﾟ:*","｡⋆୨୧˚"],["❦","✿","❀","❁","⚘","✼","✽","✾","❃","❋","❊","❈","❇︎","ꕤ","❀˖°","☾","☽","☁︎","☀︎","☼","☄︎","☂︎","❄︎","☽⋆","☾⋆⁺₊","˚☽˚｡⋆","✩°｡⋆⸜","❇","☁","☀","☄","☂","❄"],["──♡──","──────","═══","┈┈┈","· · ─ ·✶· ─ · ·"],["(˶ᵔ ᵕ ᵔ˶)","(๑˃̵ᴗ˂̵)","(｡･ω･｡)","(◕‿◕)","(≧▽≦)","( ´ ▽ ` )","(❁´◡`❁)","(ˊᗜˋ*)","٩(ˊᗜˋ*)و","(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧","(๑•̀ㅂ•́)و","ヽ(✿ﾟ▽ﾟ)ノ","(∩˃o˂∩)♡","(*´▽`*)","(っ˘ω˘ς )","(｡•̀ᴗ-)✧","(o´ω`o)","(๑´ㅂ`๑)","ฅ^•ﻌ•^ฅ","=^･ω･^=","(ฅ'ω'ฅ)","(=^･^=)","(=｀ω´=)","ฅ( ̳• ·̫ • ̳ฅ)","(=ↀωↀ=)","(ᵔᴥᵔ)","ʕ•ᴥ•ʔ","ʕっ•ᴥ•ʔっ","(ᐢ. .ᐢ)","૮₍ ˶ᵔ ᵕ ᵔ˶ ₎ა","U｡･ｪ･｡U","(•ө•)","(・θ・)","(=①ω①=)","(=^ ◡ ^=)","ฅ(•ㅅ•❀)ฅ","(づ♡ ᵕ ♡)づ","(♡˙︶˙♡)","(⁄ ⁄•⁄ω⁄•⁄ ⁄)","(〃ω〃)","(〃▽〃)","(⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)","(♡°▽°♡)","(｡♥︎‿♥︎｡)","(つ≧▽≦)つ","(っ˘з(˘⌣˘ )","(◍•ᴗ•◍)♡","(˶˃ ᵕ ˂˶)","(ᵕ—ᴗ—)","(｡・//ε//・｡)","(づ￣ ³￣)づ","(,,>﹏<,,)","(｡ŏ_ŏ)","(╥﹏╥)","(ಥ﹏ಥ)","(っ◞‸◟c)","(｡•́︿•̀｡)","(｡•́ - •̀｡)","(つω`｡)","(；ω；)","(T_T)","(๑•́ ₃ •̀๑)","(╯︵╰,)","(ノД`)","(இ﹏இ`｡)","( ; ω ; )","(˘̩̩̩ε˘̩ƪ)","(っ- ‸ - ς)","(つ﹏⊂)","(｀Д´)","(｀へ´)","(╬ Ò﹏Ó)","(ง •̀_•́)ง","(¬_¬)","(¬‿¬)","(눈_눈)","(ー_ー゛)","(￣へ￣)","(￣▽￣;)","(｡•̀⤙•́｡)","(＃`Д´)","(ノಠ益ಠ)ノ","(╯°□°)╯︵ ┻━┻","(＃￣ω￣)","( •̀_•́ )","(⊙_⊙)","(°ロ°)","(・_・;)","(・・?)","(・・)","(ﾟДﾟ;)","Σ(°△°|||)","(๑•ૅㅁ•๑)","(◎_◎;)","(￣□￣)","(－_－) zzZ","(ᴗ˳ᴗ)","(。-ω-)","(∪｡∪)｡｡｡zzz","(×_×)","(=_=)","(๑•﹏•)","(꒪⌓꒪)","(｡♥‿♥｡)"],["♩","♪","♫","♬","♭","♮","♯","𝄞"],["∞","・｡・","⊹ ࣪ ˖","⊹","⟢","◇","◆","♢","◈","◊","❖","✢","✣","✤","✥","✴︎","❂","༶","༄","࿐","༺ ༻","『』","「」","【】","〈〉","⋯♡⋯","꧁༺༻꧂","☜","☞","☚","☛","☯︎","♠︎","♣︎","♦︎","♧","♤","♔","♕","♚","♛","⚜︎","⚔︎","⚙︎","☘︎","♾︎","⚝","☑︎","✓","✔︎","✕","✖︎","✗","➳","➵","➶","➷","➸","➹","➺","➻","➼","➽","➾","↬","↫","☺","☻","🫶","☔","☃","✴","☝","✌","✋","☯","♠","♣","♦","⚜","⚔","☠","☕","⚓","⚙","☘","♾","☑","✔","✖"]];
+const legacySymbols=legacyByCategory.flat();
 const symbols=[...new Set([...CG_SYMBOL_GROUPS.flatMap(group=>group.symbols),...legacySymbols])].sort((a,b)=>b.length-a.length);
 const isTextOption=value=>typeof value==="string"&&!!value.trim()&&!/[\p{Emoji_Presentation}\uFE0F☺☻☃☝✌☠]/u.test(value);
 const asTextOption=value=>Array.from(value).map((ch,i,chars)=>/\p{Emoji}/u.test(ch)&&/\p{Extended_Pictographic}/u.test(ch)&&chars[i+1]!=="\uFE0E"?ch+"\uFE0E":ch).join("");
@@ -170,6 +171,17 @@ const asTextOption=value=>Array.from(value).map((ch,i,chars)=>/\p{Emoji}/u.test(
 export function collectCGUsedSymbols(entries){
   const captions=(entries||[]).flatMap(entry=>[entry.title,entry.description]).filter(value=>typeof value==="string");
   return [...new Set(symbols.filter(isTextOption).filter(symbol=>captions.some(caption=>caption.includes(symbol))).map(asTextOption))];
+}
+// Merge only previously used text symbols into their matching aesthetic categories.
+export function mergeCGSymbolGroups(entries){
+  const groups=CG_SYMBOL_GROUPS.map(group=>({...group,symbols:[...group.symbols]}));
+  const existing=new Set(groups.flatMap(group=>group.symbols));
+  const categoryBySymbol=new Map(legacyByCategory.flatMap((items,index)=>items.map(symbol=>[asTextOption(symbol),index])));
+  for(const symbol of collectCGUsedSymbols(entries)){
+    if(existing.has(symbol))continue;
+    groups[categoryBySymbol.get(symbol)??groups.length-1].symbols.push(symbol);existing.add(symbol);
+  }
+  return groups;
 }
 const escapeRegex=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
 const emojiAtom=String.raw`\p{Extended_Pictographic}[\uFE0E\uFE0F]?\p{Emoji_Modifier}?`;
@@ -204,8 +216,7 @@ export function cgSymbolInsertion(value,start,end,symbol,maxLength=-1){
 export function attachCGSymbolPickers(form){
   const doc=form.ownerDocument,win=doc.defaultView,controls=[];
   let active=null;
-  const usedGroup={name:"已使用",symbols:[]};
-  const pickerGroups=[usedGroup,...CG_SYMBOL_GROUPS];
+  let pickerGroups=mergeCGSymbolGroups([]);
   const close=({restoreFocus=false}={})=>{
     if(!active)return false;
     const current=active;active=null;current.panel.hidden=true;current.toggle.setAttribute("aria-expanded","false");current.status.textContent="";
@@ -218,7 +229,7 @@ export function attachCGSymbolPickers(form){
     const control={field,toggle,panel,status,wrapper};controls.push(control);
     const categories=doc.createElement("div");categories.className="cg-symbol-tabs";categories.setAttribute("role","tablist");categories.setAttribute("aria-label","特殊符號與顏文字分類");
     const grid=doc.createElement("div");grid.className="cg-symbol-grid suggestion-options";grid.id=panel.id+"-options";grid.setAttribute("role","tabpanel");
-    let selected=1;
+    let selected=0;
     const tabs=pickerGroups.map((group,index)=>{
       const tab=doc.createElement("button");tab.type="button";tab.className="cg-symbol-tab";tab.id=panel.id+"-tab-"+index;tab.textContent=group.name;tab.setAttribute("role","tab");tab.setAttribute("aria-controls",grid.id);
       tab.addEventListener("click",()=>selectGroup(index));
@@ -239,7 +250,6 @@ export function attachCGSymbolPickers(form){
       tabs.forEach((tab,index)=>{tab.setAttribute("aria-selected",String(index===selected));tab.tabIndex=index===selected?0:-1;});
       grid.setAttribute("aria-labelledby",tabs[selected].id);
       grid.replaceChildren();grid.scrollTop=0;status.textContent="";
-      if(!group.symbols.length){const empty=doc.createElement("p");empty.className="cg-symbol-empty";empty.textContent="尚未使用過符號";grid.append(empty);}
       for(const symbol of group.symbols){
         const option=doc.createElement("button");option.type="button";option.className="cg-symbol-option";option.textContent=symbol;option.setAttribute("aria-label","插入 "+symbol);
         option.addEventListener("click",()=>{
@@ -254,7 +264,7 @@ export function attachCGSymbolPickers(form){
       reposition();
     };
     function selectGroup(index){if(index===selected)return;selected=index;renderGroup();}
-    control.refreshUsed=()=>{if(selected===0)renderGroup();};
+    control.refreshUsed=()=>{renderGroup();};
     panel.append(categories,grid,status);renderGroup();
     toggle.addEventListener("click",()=>{
       if(field.disabled)return;
@@ -267,5 +277,5 @@ export function attachCGSymbolPickers(form){
   doc.addEventListener?.("scroll",repositionActive,true);
   form.addEventListener("click",event=>{if(active&&!active.wrapper.contains(event.target))close();});
   form.addEventListener("keydown",event=>{if(event.key==="Escape"&&!event.isComposing&&active){event.preventDefault();event.stopPropagation();close({restoreFocus:true});}});
-  return {close,setUsedEntries(entries){usedGroup.symbols=collectCGUsedSymbols(entries);for(const control of controls)control.refreshUsed();},setDisabled(disabled){if(disabled)close();for(const {toggle} of controls)toggle.disabled=disabled;}};
+  return {close,setUsedEntries(entries){pickerGroups=mergeCGSymbolGroups(entries);for(const control of controls)control.refreshUsed();},setDisabled(disabled){if(disabled)close();for(const {toggle} of controls)toggle.disabled=disabled;}};
 }
