@@ -1554,3 +1554,9 @@ dialog.fixed-profile>.profile-action-footer{display:flex;align-items:center;just
 @media(max-height:500px){dialog.fixed-profile>.profile-action-footer,.viewer-action-footer{padding-block:8px}}
 
 .scene-viewer-footer:has(> #sceneThumbnails[hidden]){display:none}
+
+/* Keep archive data-entry fields visually empty; retain functional search prompts. */
+dialog input:not([type="search"]):not([type="password"]):not([id^="suggestion-query-"])::placeholder,
+dialog textarea::placeholder{color:transparent;opacity:0}
+.markdown-editor[data-empty="true"]::before,.cg-symbol-editor[data-empty="true"]::before{content:none}
+.cover-zoom .cover-help{text-align:left}
