@@ -110,17 +110,25 @@ export const CG_SYMBOL_GROUPS=[
     "name": "顏文字",
     "symbols": [
       "≽^• ˕ • ྀི≼",
-      ">ᴗ<",
-      "𐔌՞ ܸ.ˬ.ܸ՞𐦯",
-      "ᥬᩤ",
       "⸜(｡˃ ᵕ ˂ )⸝♡",
       "𐔌՞. .՞𐦯",
-      "˙𐃷˙"
+      "˙𐃷˙",
+      "(శωశ)",
+      "(๑´ڡ`๑)",
+      "(❛◡❛✿)",
+      "( • ̀ω•́ )",
+      "-`д´-",
+      "｡ﾟ(ﾟ´ω`ﾟ)ﾟ｡",
+      "(｡í _ ì｡)",
+      "(｡ŏ_ŏ)",
+      "(•ө•)",
+      "( ⸝⸝´꒳`⸝⸝)",
+      "(づ♡ ᵕ ♡)づ"
     ]
   }
 ];
 // Retired options are kept for rendering already-saved captions, not offered as choices.
-const retiredSymbols=["────୨ৎ────","── .✦","────۶ৎ────","⋮ ⌗ ┆","﹌﹌﹌﹌﹌﹌﹌﹌","⏔⏔⏔ ꒰ ᧔ෆ᧓ ꒱ ⏔⏔⏔","──── ୨୧ ────","╰┈➤","˖ ݁♬⋆.˚𝄞","𓏲ּ𝄢","▶︎ •၊၊||၊|။||||| 0:10","𝄞","⊹₊˚‧︵‿₊୨ᰔ୧₊‿︵‧˚₊⊹",". ݁₊ ⊹ . ݁ ⟡ ݁ . ⊹ ₊ ݁.","✮ ⋆ ˚｡𖦹 ⋆｡°✩","𓇼 ⋆.˚ 𓆉 𓆝 𓆡⋆.˚ 𓇼","°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･","𓆝 𓆟 𓆞 𓆝 𓆟","°❀⋆.ೃ࿔*:･","𓇼","ꕤ","࣪ ִֶָ☾.","𓍼","⡞⠳⣄⣀⣠⠞⢷ ֹ۪","𖾕𖾝𖽙𖾟","༘⋆","⤷ ゛ ˎˊ˗","ᵗ᷒ᰰ","⋆.˚໑ ݁༝ ۫ ׅ","᭪༊","𓍯𓂃𓏧♡","ᥫ᭡.","ᥫ᭡.ִֶָ𓂃","ᥫ᭡"];
+const retiredSymbols=["────୨ৎ────","── .✦","────۶ৎ────","⋮ ⌗ ┆","﹌﹌﹌﹌﹌﹌﹌﹌","⏔⏔⏔ ꒰ ᧔ෆ᧓ ꒱ ⏔⏔⏔","──── ୨୧ ────","╰┈➤","˖ ݁♬⋆.˚𝄞","𓏲ּ𝄢","▶︎ •၊၊||၊|။||||| 0:10","𝄞","⊹₊˚‧︵‿₊୨ᰔ୧₊‿︵‧˚₊⊹",". ݁₊ ⊹ . ݁ ⟡ ݁ . ⊹ ₊ ݁.","✮ ⋆ ˚｡𖦹 ⋆｡°✩","𓇼 ⋆.˚ 𓆉 𓆝 𓆡⋆.˚ 𓇼","°❀⋆.ೃ࿔*:･°❀⋆.ೃ࿔*:･","𓆝 𓆟 𓆞 𓆝 𓆟","°❀⋆.ೃ࿔*:･","𓇼","ꕤ","࣪ ִֶָ☾.","𓍼","⡞⠳⣄⣀⣠⠞⢷ ֹ۪","𖾕𖾝𖽙𖾟","༘⋆","⤷ ゛ ˎˊ˗","ᵗ᷒ᰰ","⋆.˚໑ ݁༝ ۫ ׅ","᭪༊","𓍯𓂃𓏧♡","ᥫ᭡.","ᥫ᭡.ִֶָ𓂃","ᥫ᭡","ᥬᩤ","𐔌՞ ܸ.ˬ.ܸ՞𐦯",">ᴗ<"];
 // Former palette entries are kept solely as a recognition dictionary for captions already saved.
 // They are not offered unless an existing CG actually uses them.
 const legacyByCategory=[["♡","♥︎","❥","ღ","ෆ","ʚ♡ɞ","꒰♡꒱","₊˚⊹♡","♡‧₊˚","❣︎","❤︎","♡⃛","ᥫ᭡","♡̷̷","♡₊˚","༺♡༻","꒰ა ♡ ໒꒱","♥","❣","❤"],["୨୧","꒰ა ໒꒱","ʚɞ","⋆ ˚｡⋆୨୧˚","˚₊‧꒰ა ♡ ໒꒱ ‧₊˚"],["✧","✦","☆","★","⋆","⟡","₊˚⊹","⋆｡˚","✧˖°","✩","✪","✫","✬","✭","✮","✯","✰","✵","✶","✷","✸","✹","✺","✻","✧･ﾟ:*","｡⋆୨୧˚"],["❦","✿","❀","❁","⚘","✼","✽","✾","❃","❋","❊","❈","❇︎","ꕤ","❀˖°","☾","☽","☁︎","☀︎","☼","☄︎","☂︎","❄︎","☽⋆","☾⋆⁺₊","˚☽˚｡⋆","✩°｡⋆⸜","❇","☁","☀","☄","☂","❄"],["──♡──","──────","═══","┈┈┈","· · ─ ·✶· ─ · ·"],["(˶ᵔ ᵕ ᵔ˶)","(๑˃̵ᴗ˂̵)","(｡･ω･｡)","(◕‿◕)","(≧▽≦)","( ´ ▽ ` )","(❁´◡`❁)","(ˊᗜˋ*)","٩(ˊᗜˋ*)و","(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧","(๑•̀ㅂ•́)و","ヽ(✿ﾟ▽ﾟ)ノ","(∩˃o˂∩)♡","(*´▽`*)","(っ˘ω˘ς )","(｡•̀ᴗ-)✧","(o´ω`o)","(๑´ㅂ`๑)","ฅ^•ﻌ•^ฅ","=^･ω･^=","(ฅ'ω'ฅ)","(=^･^=)","(=｀ω´=)","ฅ( ̳• ·̫ • ̳ฅ)","(=ↀωↀ=)","(ᵔᴥᵔ)","ʕ•ᴥ•ʔ","ʕっ•ᴥ•ʔっ","(ᐢ. .ᐢ)","૮₍ ˶ᵔ ᵕ ᵔ˶ ₎ა","U｡･ｪ･｡U","(•ө•)","(・θ・)","(=①ω①=)","(=^ ◡ ^=)","ฅ(•ㅅ•❀)ฅ","(づ♡ ᵕ ♡)づ","(♡˙︶˙♡)","(⁄ ⁄•⁄ω⁄•⁄ ⁄)","(〃ω〃)","(〃▽〃)","(⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)","(♡°▽°♡)","(｡♥︎‿♥︎｡)","(つ≧▽≦)つ","(っ˘з(˘⌣˘ )","(◍•ᴗ•◍)♡","(˶˃ ᵕ ˂˶)","(ᵕ—ᴗ—)","(｡・//ε//・｡)","(づ￣ ³￣)づ","(,,>﹏<,,)","(｡ŏ_ŏ)","(╥﹏╥)","(ಥ﹏ಥ)","(っ◞‸◟c)","(｡•́︿•̀｡)","(｡•́ - •̀｡)","(つω`｡)","(；ω；)","(T_T)","(๑•́ ₃ •̀๑)","(╯︵╰,)","(ノД`)","(இ﹏இ`｡)","( ; ω ; )","(˘̩̩̩ε˘̩ƪ)","(っ- ‸ - ς)","(つ﹏⊂)","(｀Д´)","(｀へ´)","(╬ Ò﹏Ó)","(ง •̀_•́)ง","(¬_¬)","(¬‿¬)","(눈_눈)","(ー_ー゛)","(￣へ￣)","(￣▽￣;)","(｡•̀⤙•́｡)","(＃`Д´)","(ノಠ益ಠ)ノ","(╯°□°)╯︵ ┻━┻","(＃￣ω￣)","( •̀_•́ )","(⊙_⊙)","(°ロ°)","(・_・;)","(・・?)","(・・)","(ﾟДﾟ;)","Σ(°△°|||)","(๑•ૅㅁ•๑)","(◎_◎;)","(￣□￣)","(－_－) zzZ","(ᴗ˳ᴗ)","(。-ω-)","(∪｡∪)｡｡｡zzz","(×_×)","(=_=)","(๑•﹏•)","(꒪⌓꒪)","(｡♥‿♥｡)"],["♩","♪","♫","♬","♭","♮","♯","𝄞"],["∞","・｡・","⊹ ࣪ ˖","⊹","⟢","◇","◆","♢","◈","◊","❖","✢","✣","✤","✥","✴︎","❂","༶","༄","࿐","༺ ༻","『』","「」","【】","〈〉","⋯♡⋯","꧁༺༻꧂","☜","☞","☚","☛","☯︎","♠︎","♣︎","♦︎","♧","♤","♔","♕","♚","♛","⚜︎","⚔︎","⚙︎","☘︎","♾︎","⚝","☑︎","✓","✔︎","✕","✖︎","✗","➳","➵","➶","➷","➸","➹","➺","➻","➼","➽","➾","↬","↫","☺","☻","🫶","☔","☃","✴","☝","✌","✋","☯","♠","♣","♦","⚜","⚔","☠","☕","⚓","⚙","☘","♾","☑","✔","✖"]];
@@ -154,7 +162,30 @@ export function mergeCGSymbolGroups(entries){
 }
 const escapeRegex=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
 const emojiAtom=String.raw`\p{Extended_Pictographic}[\uFE0E\uFE0F]?\p{Emoji_Modifier}?`;
-const pattern=new RegExp([...symbols.filter(s=>s.length>1).map(escapeRegex),emojiAtom+String.raw`(?:\u200D`+emojiAtom+")*",...symbols.filter(s=>s.length===1).map(escapeRegex)].join("|"),"gu");
+// A caption may use only part of an aesthetic ornament (for example a left
+// half before the title and a right half after it). Match those fragments
+// as well, while ordinary letters, punctuation and ellipses remain plain.
+const fragmentSegmenter=typeof Intl.Segmenter==="function"?new Intl.Segmenter("zh",{granularity:"grapheme"}):null;
+function symbolGraphemes(value){return fragmentSegmenter?[...fragmentSegmenter.segment(value)].map(part=>part.segment):Array.from(value);}
+function distinctiveGlyph(value){
+  if(/^[\x00-\x7F\s…⋯・。．，、！？：；（）「」『』【】〈〉《》—–－]+$/u.test(value))return false;
+  if(/^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{M}]+$/u.test(value)&&!/[\u02b0-\u02ff\u1d00-\u1dff]/u.test(value))return false;
+  return true;
+}
+const fragments=new Set(symbols);
+for(const symbol of symbols){
+  const units=symbolGraphemes(symbol);
+  for(let start=0;start<units.length;start++){
+    if(/^\s+$/u.test(units[start]))continue;
+    let hasDecoration=false,fragment="";
+    for(let end=start;end<units.length;end++){
+      fragment+=units[end];hasDecoration||=distinctiveGlyph(units[end]);
+      if(hasDecoration&&!/^\s+$/u.test(units[end]))fragments.add(fragment);
+    }
+  }
+}
+const highlightTokens=[...fragments].sort((a,b)=>b.length-a.length);
+const pattern=new RegExp([...highlightTokens.filter(s=>s.length>1).map(escapeRegex),emojiAtom+String.raw`(?:\u200D`+emojiAtom+")*",...highlightTokens.filter(s=>s.length===1).map(escapeRegex)].join("|"),"gu");
 
 export function cgTextParts(text){
   const source=String(text??""),parts=[];let last=0;
@@ -165,7 +196,7 @@ export function cgTextParts(text){
   if(last<source.length)parts.push({text:source.slice(last),symbol:false});
   return parts;
 }
-// Punctuation remains ordinary text, with the same font as the surrounding caption.
+// Unrelated punctuation remains ordinary caption text; decorations use the existing warm-gold span.
 export function renderCGSymbolText(target,text){
   const doc=target.ownerDocument;
   target.replaceChildren(...cgTextParts(text).map(part=>{

@@ -134,3 +134,24 @@ test("manually removed symbols are not returned by used-caption merging",()=>{
  for(const symbol of deleted)assert.ok(!options.includes(symbol),symbol);
  assert.equal(cgTextParts(deleted.join(" ")).map(p=>p.text).join(""),deleted.join(" "));
 });
+
+test("the ten requested kaomoji are always available exactly as provided",()=>{
+ const requested=["(శωశ)","(๑´ڡ`๑)","(❛◡❛✿)","( • ̀ω•́ )","-`д´-","｡ﾟ(ﾟ´ω`ﾟ)ﾟ｡","(｡í _ ì｡)","(｡ŏ_ŏ)","(•ө•)","( ⸝⸝´꒳`⸝⸝)"];
+ const faces=mergeCGSymbolGroups([]).find(group=>group.name==="顏文字").symbols;
+ for(const symbol of requested){assert.equal(faces.filter(value=>value===symbol).length,1);assert.deepEqual(cgTextParts("前"+symbol+"後"),[{text:"前",symbol:false},{text:symbol,symbol:true},{text:"後",symbol:false}]);}
+});
+
+test("the three selected faces are retired but hugging heart kaomoji stays available",()=>{
+ const removed=["ᥬᩤ","𐔌՞ ܸ.ˬ.ܸ՞𐦯",">ᴗ<"];
+ const groups=mergeCGSymbolGroups([{title:removed.join(" "),description:"(づ♡ ᵕ ♡)づ"}]);
+ const options=groups.flatMap(group=>group.symbols);for(const face of removed){assert.ok(!options.includes(face),face);}
+ assert.ok(groups.find(group=>group.name==="顏文字").symbols.includes("(づ♡ ᵕ ♡)づ"));
+ assert.ok(CG_SYMBOL_GROUPS.find(group=>group.name==="顏文字").symbols.includes("(づ♡ ᵕ ♡)づ"));
+});
+
+test("split aesthetic ornaments retain their warm-gold symbol parts without changing title punctuation",()=>{
+ const left="˚.⋆꒰১",right="໒꒱⋆.˚",title="妳的禮物是......";
+ assert.deepEqual(cgTextParts(left+title+right),[{text:left,symbol:true},{text:title,symbol:false},{text:right,symbol:true}]);
+ assert.deepEqual(cgTextParts("✮ ⋆ ˚雪夜｡𖦹"),[{text:"✮ ⋆ ˚",symbol:true},{text:"雪夜",symbol:false},{text:"｡𖦹",symbol:true}]);
+ assert.deepEqual(cgTextParts("正常的英文 abc、標點......、中文……"),[{text:"正常的英文 abc、標點......、中文……",symbol:false}]);
+});
