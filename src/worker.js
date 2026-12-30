@@ -1,3 +1,4 @@
+import {handleDriveSetup} from "./drive.js";
 import {characterAffiliations,characterMemberships} from "../public/character-affiliations.js";
 import {inferScenePhotoBranch} from "../public/scene-branches.js";
 import {sceneRegionNames,SCENE_PHOTO_LIMIT} from "../public/scene-regions.js";
@@ -931,6 +932,7 @@ async function deleteCG(env,id){
 
 async function api(req,env,path){
   const method=req.method;
+  if(path==="/api/drive/setup"||path==="/api/drive/oauth/callback")return handleDriveSetup(req,env,path);
   if(!["GET","HEAD"].includes(method))checkMutation(req);
   if(path==="/api/music"||path.startsWith("/api/music/"))return handleMusicApi(req,env,path,{json,parseJson,fail,validSession,secureHeaders});
   const entryPath=path.match(/^\/api\/(factions|industries|events)(?:\/([0-9a-fA-F-]{36}))?$/);
