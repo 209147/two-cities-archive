@@ -1,5 +1,5 @@
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
-import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261231-cg-gold";
+import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261231-cg-stable-scroll";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {coverGeometry,zoomValue} from "./format.js";
 import {createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261230-photo-overlay";
