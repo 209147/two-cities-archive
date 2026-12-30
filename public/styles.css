@@ -1124,7 +1124,12 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 }
 .cg-viewer-image img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;display:block}
 .cg-viewer-description{font-family:"Noto Serif TC","PMingLiU",serif;white-space:pre-wrap;overflow-wrap:anywhere;text-align:center;margin:var(--caption-gap) 0 0;font-size:18px;font-weight:700;line-height:1.65}
-@media(max-width:580px){.cg-viewer-description{font-size:16px}}
+@media(max-width:580px){
+  .cg-viewer .dialog-header h2{font-size:15px}
+  .cg-viewer .scene-viewer-heading{padding-bottom:10px}
+  .cg-viewer .scene-viewer-heading .entry-name{font-size:18px;line-height:1.4;letter-spacing:.03em}
+  .cg-viewer-description{font-size:14px;line-height:1.55}
+}
 .cg-viewer .scene-viewer-controls,.scene-viewer-footer{margin-top:clamp(10px,1.5dvh,16px)}
 .cg-edit-preview[hidden],.cg-viewer-description[hidden]{display:none}
 @media(max-width:700px){

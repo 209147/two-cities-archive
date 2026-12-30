@@ -37,6 +37,16 @@ test("CG viewer keeps a fixed gallery header, with CG title in the body and bold
   assert.match(css,/\.cg-viewer-description\{[^}]*font-size:18px;font-weight:700/);
 });
 
+test("small screens use compact type only inside the CG viewer",()=>{
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  const mobile=css.split("@media(max-width:580px){").slice(1)
+    .map(block=>block.split(/\n\}|@media/)[0]).find(block=>block.includes(".cg-viewer .scene-viewer-heading .entry-name"));
+  assert.ok(mobile);
+  assert.match(mobile,/\.cg-viewer \.scene-viewer-heading \.entry-name\{[^}]*font-size:18px/);
+  assert.match(mobile,/\.cg-viewer-description\{[^}]*font-size:14px/);
+  assert.doesNotMatch(mobile,/nowrap|ellipsis|line-clamp/);
+});
+
 test("CG cover editors remain separate buttons inside the unified tile and hover matches archive cards",()=>{
  const source=readFileSync(new URL("../public/cg-gallery.js",import.meta.url),"utf8");
  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
