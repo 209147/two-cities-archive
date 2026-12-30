@@ -1568,3 +1568,10 @@ dialog textarea::placeholder{color:transparent;opacity:0}
 .welcome-policy-links a:focus-visible,.welcome-policy-link:hover a{color:var(--gold2);text-decoration:underline;text-underline-offset:2px}
 .welcome-policy-link.preview-disabled{cursor:pointer}
 .welcome-policy-link.preview-disabled a{pointer-events:none}
+
+/* Compact, readable legal-document typography; do not inherit archive Markdown whitespace. */
+main.container>article.group-panel>.dialog-body.rich-text{white-space:normal;line-height:1.7;overflow-wrap:break-word}
+main.container>article.group-panel>.dialog-body.rich-text h2{font-size:18px;line-height:1.45;margin:20px 0 7px}
+main.container>article.group-panel>.dialog-body.rich-text h2:first-child{margin-top:0}
+main.container>article.group-panel>.dialog-body.rich-text p{margin:0 0 10px;line-height:1.7}
+main.container>article.group-panel>.dialog-body.rich-text p:last-child{margin-bottom:0}
