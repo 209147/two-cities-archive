@@ -155,3 +155,8 @@ test("split aesthetic ornaments retain their warm-gold symbol parts without chan
  assert.deepEqual(cgTextParts("✮ ⋆ ˚雪夜｡𖦹"),[{text:"✮ ⋆ ˚",symbol:true},{text:"雪夜",symbol:false},{text:"｡𖦹",symbol:true}]);
  assert.deepEqual(cgTextParts("正常的英文 abc、標點......、中文……"),[{text:"正常的英文 abc、標點......、中文……",symbol:false}]);
 });
+
+test("three additional user kaomoji stay exact and highlighted",()=>{
+ const faces=mergeCGSymbolGroups([]).find(group=>group.name==="顏文字").symbols;
+ for(const symbol of ["♡(ӦｖӦ｡)","(҂ `з´ )","ଘ(੭ˊᵕˋ)੭"]){assert.equal(faces.filter(value=>value===symbol).length,1);assert.deepEqual(cgTextParts("前"+symbol+"後"),[{text:"前",symbol:false},{text:symbol,symbol:true},{text:"後",symbol:false}]);}
+});
