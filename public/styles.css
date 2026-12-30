@@ -1239,9 +1239,9 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .cg-symbol-input-wrap-multiline .cg-symbol-toggle.button{top:7px;transform:none}
 .cg-symbol-toggle[aria-expanded=true]{border-color:var(--gold);background:rgba(190,158,92,.12)}
 .cg-symbol-field{position:relative}
-.cg-symbol-picker{position:absolute;z-index:12;left:0;right:0;top:var(--floating-top,calc(100% + 5px));padding:10px;background:var(--field);border:1px solid var(--border);border-radius:6px;max-height:var(--floating-max-height,290px);overflow:hidden;overscroll-behavior:contain;box-shadow:0 10px 28px #0008;display:flex;flex-direction:column;gap:8px}
+.cg-symbol-picker{position:absolute;z-index:12;left:0;right:0;top:calc(100% + 5px);padding:10px;background:var(--field);border:1px solid var(--border);border-radius:6px;max-height:min(290px,42dvh);overflow:hidden;overscroll-behavior:contain;box-shadow:0 10px 28px #0008;display:flex;flex-direction:column;gap:8px}
 .cg-symbol-picker[hidden]{display:none}
-.cg-symbol-picker[data-side=above]{transform:translateY(-100%)}
+#cgEditor>.dialog-header{z-index:20}
 /* Match the character/profile text tab style, including the shared field and selected warm-gold outline. */
 .cg-symbol-tabs{display:flex;flex-wrap:wrap;gap:4px;flex:0 0 auto;padding:4px;border:1px solid var(--border);border-radius:7px;background:var(--field)}
 .cg-symbol-tab{flex:1 1 calc((100% - 20px)/6);min-width:0;min-height:38px;padding:5px 3px;border:1px solid transparent;border-radius:5px;color:var(--muted);background:transparent;font-family:inherit;font-size:13px;line-height:1.35;white-space:nowrap;transition:background .18s,color .18s,border-color .18s}
@@ -1257,6 +1257,13 @@ dialog.archive-editor-dialog[open]::backdrop{opacity:1}
 .cg-symbol-option:hover,.cg-symbol-option:focus-visible{border-color:var(--gold);background:#2b3c46;color:#f0dfc0}
 .cg-symbol-status{color:var(--red);font-size:12px;margin:5px 0 0}.cg-symbol-status:empty{display:none}
 .cg-symbol-field input,.cg-symbol-field textarea{font-family:system-ui,-apple-system,"Microsoft JhengHei","PingFang TC","Noto Sans Symbols 2","Segoe UI Symbol",sans-serif}
+.cg-symbol-input-wrap .cg-symbol-colored{-webkit-text-fill-color:transparent;caret-color:var(--text)}
+.cg-symbol-mirror{position:absolute;pointer-events:none;overflow:hidden;white-space:pre;box-sizing:border-box;z-index:1;border:0;user-select:none}
+.cg-symbol-mirror[data-multiline=true]{white-space:pre-wrap;overflow-wrap:break-word;word-break:normal}
+.cg-symbol-mirror .cg-text-symbol{font:inherit;letter-spacing:inherit;line-height:inherit;overflow-wrap:inherit;color:var(--gold2)}
+.cg-symbol-picker .cg-symbol-option,.cg-symbol-mirror .cg-text-symbol,.cg-text-symbol{-webkit-text-fill-color:currentColor;font-variant-emoji:text}
+.cg-symbol-picker .cg-symbol-option{color:var(--gold2)}
+.cg-symbol-input-wrap .cg-symbol-toggle{z-index:2}
 @media(max-width:580px){.cg-symbol-option{min-height:35px}}
 
 /* Adaptive archive layout. Keep the original desktop reading width, but let
