@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {wrapPhotoIndex,createWheelPager,fitPhotoStage,downloadPhoto} from "../public/photo-viewer.js";
+import {wrapPhotoIndex,createWheelPager,fitPhotoStage,downloadPhoto,photoEdge,installPhotoNavigation} from "../public/photo-viewer.js";
 
 test("photo navigation wraps in both directions",()=>{
   assert.equal(wrapPhotoIndex(0,-1,3),2);
@@ -43,14 +43,26 @@ test("character lightbox mounts clickable thumbnails, tracks active selection, a
   assert.match(js,/mountLightboxThumbnails\(\);updateLightbox\(\)/);
 });
 
-test("photo viewer reserves fixed left and right navigation columns and a viewport-sized image stage",async()=>{
+test("all three viewers overlay controls without reserving width or cropping photos",async()=>{
   const {readFileSync}=await import("node:fs");
-  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(css,/\.lightbox-body\{display:grid;grid-template-columns:30px minmax\(0,1fr\) 30px;grid-template-rows:minmax\(0,1fr\)/);
-  assert.match(css,/\.lightbox-body img\{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:scale-down\}/);
-  assert.match(css,/\.lightbox-body\{[^}]*height:82dvh;flex:0 1 auto;min-height:0/);
+  const read=name=>readFileSync(new URL("../public/"+name,import.meta.url),"utf8");
+  const css=read("styles.css"),html=read("index.html");
+  for(const [name,id,source] of [["lightbox-body","lightboxImage","app.js"],["scene-viewer-image","sceneViewerImage","scenes.js"],["cg-viewer-image","cgViewerImage","cg-gallery.js"]]){
+    assert.ok(html.includes('class="'+name+' photo-stage"'));
+    assert.ok(read(source).includes('installPhotoNavigation($("'+id+'")'));
+  }
+  assert.match(css,/\.photo-stage img\{[^}]*width:var\(--photo-width\);[^}]*object-fit:contain;touch-action:pan-y pinch-zoom/);
+  assert.match(css,/\.photo-stage \.photo-nav\{[^}]*position:absolute;[^}]*opacity:0;pointer-events:none/);
+  assert.match(css,/\.photo-stage \.photo-nav:focus-visible\{opacity:1;pointer-events:auto/);
   assert.match(css,/\.lightbox-thumbnails\{flex-shrink:0/);
-  assert.doesNotMatch(css,/94dvh - (?:158|145)px/);
+  assert.doesNotMatch(css,/--viewer-rails|--viewer-gap/);
+});
+
+test("hover targets the outer fifth of the rendered image, not the surrounding space",()=>{
+  for(const [x,side] of [[99,""],[100,"prev"],[140,"prev"],[141,""],[200,""],[259,""],[260,"next"],[300,"next"],[301,""]]){
+    assert.equal(photoEdge(x,100,200),side);
+  }
+  assert.equal(photoEdge(100,100,0),"");
 });
 
 test("photo stages track each image's intrinsic aspect ratio, including cached images and error recovery",()=>{
@@ -87,17 +99,46 @@ test("photo downloads use only a transient link after a button activation and pr
   assert.ok(!cg.includes('$("cgDownload").href'));
 });
 
-test("CG and scene descriptions share a small gap and image rail widths adapt to the arrow spacing",async()=>{
+test("CG and scene descriptions share a small gap and use the full image width",async()=>{
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.ok(css.includes("--caption-gap:clamp(6px,1dvh,10px)"));
-  assert.ok(css.includes("--viewer-rails:calc(60px + 2 * var(--viewer-gap))"));
   for(const selector of [".scene-viewer-image",".cg-viewer-image"]){
     const rule=css.split(selector+"{")[1].split("}")[0];
-    assert.ok(rule.includes("calc((100cqw - var(--viewer-rails)) * var(--photo-height-ratio,"));
-    assert.ok(rule.includes("gap:var(--viewer-gap)"));
+    assert.ok(rule.includes("calc(100cqw * var(--photo-height-ratio,"));
   }
   for(const selector of [".scene-viewer-caption-slot",".cg-viewer-description"]){
     assert.ok(css.split(selector+"{")[1].split("}")[0].includes("margin:var(--caption-gap) 0 0"));
   }
+});
+
+test("touch navigation ignores vertical and cancelled gestures, and resets on close or a single photo",t=>{
+  const prev=new EventTarget(),next=new EventTarget(),dialog=new EventTarget();
+  const listeners={};
+  const stage={addEventListener:(type,fn)=>listeners[type]=fn,
+    dataset:{},closest:()=>dialog,querySelectorAll:()=>[prev,next]
+  };
+  const image=Object.assign(new EventTarget(),{parentElement:stage,complete:false});
+  const steps=[];
+  t.mock.method(globalThis,"setTimeout",()=>1);
+  t.mock.method(globalThis,"clearTimeout",()=>{});
+  globalThis.matchMedia=()=>({matches:false});
+  t.after(()=>delete globalThis.matchMedia);
+  const nav=installPhotoNavigation(image,step=>steps.push(step));
+  const pointer=(type,x,y)=>listeners[type]({
+    target:image,
+    pointerType:"touch",isPrimary:true,pointerId:1,clientX:x,clientY:y
+  });
+  const gesture=(x,y)=>{pointer("pointerdown",100,100);pointer("pointerup",x,y);};
+  nav.setCount(2);
+  gesture(101,100);assert.equal(stage.dataset.arrows,"both");
+  next.dispatchEvent(new Event("click"));
+  gesture(103,190);assert.deepEqual(steps,[1]);
+  gesture(20,103);assert.deepEqual(steps,[1,1]);assert.equal(stage.dataset.arrows,"");
+  pointer("pointerdown",100,100);pointer("pointercancel",100,100);pointer("pointerup",200,100);
+  assert.deepEqual(steps,[1,1]);
+  nav.setCount(1);assert.ok(prev.hidden&&next.hidden);
+  gesture(200,100);assert.deepEqual(steps,[1,1]);
+  nav.setCount(2);gesture(100,100);dialog.dispatchEvent(new Event("close"));
+  assert.equal(stage.dataset.arrows,"");
 });

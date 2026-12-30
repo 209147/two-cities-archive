@@ -1,8 +1,5 @@
-import {wrapPhotoIndex} from "./photo-viewer.js?v=20261226-photo-loop";
-
-export function swipePhotoStep(dx,dy){
-  return Math.abs(dx)>=36&&Math.abs(dx)>Math.abs(dy)*1.25?(dx<0?1:-1):0;
-}
+import {wrapPhotoIndex,swipePhotoStep} from "./photo-viewer.js?v=20261230-photo-overlay";
+export {swipePhotoStep};
 
 // A card has its own position and only starts a timer on mouse hover.
 export function createCardCarousel({count,display,active=()=>true,canAdvance=()=>true,schedule=setInterval,cancel=clearInterval,interval=2000,firstDelay=1000}){

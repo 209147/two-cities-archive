@@ -12,13 +12,13 @@ import {installArchiveContextMenu} from "./context-menu.js?v=20261227-context-lo
 import {handleArchiveEscape} from "./archive-escape.js?v=20261227-escape-layout";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {hasArchiveValue,showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {installCardCarousel} from "./card-carousel.js?v=20261228-carousel-2000";
+import {installCardCarousel} from "./card-carousel.js?v=20261230-photo-overlay";
 import {initScrollButtons} from "./back-to-top.js?v=20261230-scroll-fade";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
-import {wrapPhotoIndex,createWheelPager} from "./photo-viewer.js?v=20261230-cg-flow";
+import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261230-photo-overlay";
 import {createProfileStack} from "./profile-stack.js?v=20261229-profile-history";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261230-scene-png";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261230-photo-overlay";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -398,6 +398,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
 
   }
   const photoWheel=createWheelPager(stepLightbox);
+  const photoNav=installPhotoNavigation($("lightboxImage"),stepLightbox);
   function mountLightboxThumbnails(){
     const strip=$("lightboxThumbnails");strip.replaceChildren();strip.hidden=state.lightbox.length<2;
     if(strip.hidden)return;
@@ -410,7 +411,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     });
   }
   function openLightbox(photos,i){
-    if(!photos.length)return;state.lightbox=photos;state.lightboxIndex=i;photoWheel.reset();
+    if(!photos.length)return;state.lightbox=photos;state.lightboxIndex=i;photoWheel.reset();photoNav.reset();
     mountLightboxThumbnails();updateLightbox();archiveModalScroll.open($("lightbox"));$("lightbox").scrollTop=0;selectLightboxThumbnail();
   }
   function stepLightbox(step){if(state.lightbox.length<2)return;state.lightboxIndex=wrapPhotoIndex(state.lightboxIndex,step,state.lightbox.length);updateLightbox();}
@@ -425,7 +426,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   function updateLightbox(){
     const p=state.lightbox[state.lightboxIndex];$("lightboxImage").src=safePhotoUrl(p?.url);
     $("lightboxTitle").textContent="人物照片 "+(state.lightboxIndex+1)+" / "+state.lightbox.length;
-    $("prevPhoto").disabled=$("nextPhoto").disabled=state.lightbox.length<2;
+    photoNav.setCount(state.lightbox.length);
     selectLightboxThumbnail();
   }
   let characterDraft=null,characterTextTabs;
@@ -669,12 +670,9 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     dialog.addEventListener("click",e=>{if(outsideDown&&outside(e))requestClose(dialog);outsideDown=false;});
     dialog.addEventListener("cancel",e=>{e.preventDefault();if(!archivePages.cancelOrder(dialog))requestClose(dialog);});
   }
-  $("prevPhoto").addEventListener("click",()=>stepLightbox(-1));
-  $("nextPhoto").addEventListener("click",()=>stepLightbox(1));
   $("lightbox").addEventListener("close",()=>{if(!$("lightbox").open){$("lightboxThumbnails").replaceChildren();$("lightboxThumbnails").hidden=true;}});
   $("lightbox").addEventListener("wheel",event=>photoWheel.handle(event),{passive:false});
   document.addEventListener("wheel",event=>archiveModalScroll.wheel(event,{photoDialog:$("lightbox"),photoWheel:e=>photoWheel.handle(e)}),{passive:false});
-  $("lightbox").addEventListener("keydown",event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();stepLightbox(event.key==="ArrowLeft"?-1:1);}});
   const archivePages=initArchivePages({api,compressPhoto:compress,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,openProfile:(dialog,render,options)=>profileStack.open(dialog,render,options),backProfile:()=>profileStack.back(),activeProfiles:()=>profileStack.active(),renderCharacterCard:card,cancelCharacterOrder:()=>{if(characterOrderDraft){closeCharacterOrder();render();}},renderCharacters:render,resetCharacterSearch:()=>{characterTransition.cancel();characterGrouping="all";collapsedCharacterGroups.clear();searchCollapsedCharacterGroups.clear();$("search").value="";syncSearchIndicator();setSearchOpen(false,false);render();},onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["eventCommentsDialog","entryEditor","entryDetail","entryDetail2"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   attachSuggestedInput($("editForm").elements.family,()=>archivePages.characterSuggestions("family"),{label:labels.family});
   for(const field of ["city","faction"])mountCharacterMultiField($("editForm").elements[field],field,{configureInput:input=>attachSuggestedInput(input,()=>archivePages.characterSuggestions(field),{label:labels[field]})});

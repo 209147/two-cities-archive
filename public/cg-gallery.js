@@ -2,7 +2,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261230-cg-extra-kaomoji";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {coverGeometry,zoomValue} from "./format.js";
-import {createWheelPager,fitPhotoStage,downloadPhoto} from "./photo-viewer.js?v=20261230-cg-flow";
+import {createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261230-photo-overlay";
 
 const $=id=>document.getElementById(id);
 const el=(tag,cls="",text)=>{const node=document.createElement(tag);node.className=cls;if(text!==undefined)node.textContent=text;return node;};
@@ -67,7 +67,7 @@ async function readCGPhoto(file,compressPhoto){
 export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel}){
   const root=$("cgPanel"),editor=$("cgEditor"),viewer=$("cgViewer"),form=$("cgForm"),input=$("cgInput"),preview=$("cgPreview"),save=$("cgSave"),remove=$("cgDelete");
   const workEditor=$("cgWorkEditor"),workForm=$("cgWorkForm"),workInput=$("cgWorkInput"),workPreview=$("cgWorkPreview"),workSave=$("cgWorkSave"),workRemove=$("cgWorkRemove");
-  fitPhotoStage($("cgViewerImage"));
+  const photoNav=installPhotoNavigation($("cgViewerImage"),step);
   $("cgDownload").addEventListener("click",()=>downloadPhoto(entries.find(entry=>entry.id===viewId)?.downloadUrl));
   const symbolPickers=attachCGSymbolPickers(form);
   const frameEditor=$("cgFrameEditor"),framePreview=$("cgFramePreview"),frameTitle=$("cgFrameTitle");
@@ -229,16 +229,14 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     $("cgViewerDescription").scrollTop=0;renderCGSymbolText($("cgViewerDescription"),entry.description||"");$("cgViewerDescription").hidden=!entry.description;
     $("cgDownload").disabled=!entry.downloadUrl;$("cgViewerEdit").hidden=!canEdit();
     const i=viewList.indexOf(viewId);$("cgViewerCount").textContent=i>=0?(i+1)+" / "+viewList.length:"";
-    $("cgPrev").disabled=$("cgNext").disabled=viewList.length<2;
+    photoNav.setCount(viewList.length);
   }
   const pager=createWheelPager(step);
   function openViewer(id){
-    pager.reset();viewId=id;viewList=filtered().map(e=>e.id);renderViewer();if(!viewer.open){openEditorAtTop(viewer);viewer.querySelector(".dialog-body").scrollTop=0;}
+    pager.reset();photoNav.reset();viewId=id;viewList=filtered().map(e=>e.id);renderViewer();if(!viewer.open){openEditorAtTop(viewer);viewer.querySelector(".dialog-body").scrollTop=0;}
   }
   function step(n){const items=viewList.filter(id=>entries.some(e=>e.id===id));if(items.length<2)return;viewList=items;viewId=items[(items.indexOf(viewId)+n+items.length)%items.length];renderViewer();}
-  $("cgPrev").addEventListener("click",()=>step(-1));$("cgNext").addEventListener("click",()=>step(1));
   viewer.addEventListener("wheel",e=>{if(viewer.open&&!editor.open&&viewList.length>1&&shouldPageCGPhoto(e,viewer))pager.handle(e);},{passive:false});
-  viewer.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();step(e.key==="ArrowLeft"?-1:1);}});
   $("cgViewerEdit").addEventListener("click",()=>openEditor(entries.find(e=>e.id===viewId)));
   function populateSelect(select,choices){select.replaceChildren();for(const [id,label] of choices){const option=el("option","",label);option.value=id;select.append(option);}}
   const values=()=>({title:form.elements.title.value,description:form.elements.description.value,workId:form.elements.workId.value,category:form.elements.category.value});

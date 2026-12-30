@@ -105,7 +105,7 @@ test("CG and scene captions use the same serif family as titles while keeping th
    assert.ok(rule.includes('font-family:"Noto Serif TC","PMingLiU",serif'));
    assert.ok(rule.includes("font-size:18px;font-weight:700"));
  }
- assert.match(css,/\.cg-viewer-image img\{[^}]*object-fit:contain/);
+ assert.match(css,/\.photo-stage img\{[^}]*object-fit:contain/);
 });
 
 
