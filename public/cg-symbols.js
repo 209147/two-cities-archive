@@ -3,10 +3,8 @@ import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker"
 // Curated Unicode symbols: editable plain text, no external library or image dependency.
 export const CG_SYMBOL_GROUPS=[
   {
-    "name": "開心・微笑",
+    "name": "開心",
     "symbols": [
-      "☺",
-      "☻",
       "(˶ᵔ ᵕ ᵔ˶)",
       "(๑˃̵ᴗ˂̵)",
       "(｡･ω･｡)",
@@ -31,7 +29,7 @@ export const CG_SYMBOL_GROUPS=[
     "name": "愛心",
     "symbols": [
       "♡",
-      "♥",
+      "♥︎",
       "❥",
       "ღ",
       "ෆ",
@@ -40,15 +38,13 @@ export const CG_SYMBOL_GROUPS=[
       "꒰♡꒱",
       "₊˚⊹♡",
       "♡‧₊˚",
-      "❣",
-      "❤",
+      "❣︎",
+      "❤︎",
       "❦",
       "♡⃛",
       "ᥫ᭡",
-      "🫶",
       "♡̷̷",
       "♡₊˚",
-      "♥︎",
       "༺♡༻",
       "꒰ა ♡ ໒꒱",
       "──♡──"
@@ -93,7 +89,7 @@ export const CG_SYMBOL_GROUPS=[
       "❋",
       "❊",
       "❈",
-      "❇",
+      "❇︎",
       "ꕤ",
       "❀˖°",
       "✧･ﾟ:*",
@@ -101,18 +97,16 @@ export const CG_SYMBOL_GROUPS=[
     ]
   },
   {
-    "name": "月亮・天空・音樂",
+    "name": "天空・音樂",
     "symbols": [
       "☾",
       "☽",
-      "☁",
-      "☀",
+      "☁︎",
+      "☀︎",
       "☼",
-      "☄",
-      "☂",
-      "☔",
-      "❄",
-      "☃",
+      "☄︎",
+      "☂︎",
+      "❄︎",
       "♩",
       "♪",
       "♫",
@@ -123,14 +117,12 @@ export const CG_SYMBOL_GROUPS=[
       "𝄞",
       "☽⋆",
       "☾⋆⁺₊",
-      "☁︎",
-      "☀︎",
       "˚☽˚｡⋆",
       "✩°｡⋆⸜"
     ]
   },
   {
-    "name": "裝飾・分隔線",
+    "name": "裝飾",
     "symbols": [
       "∞",
       "・｡・",
@@ -147,7 +139,7 @@ export const CG_SYMBOL_GROUPS=[
       "✣",
       "✤",
       "✥",
-      "✴",
+      "✴︎",
       "❂",
       "༶",
       "༄",
@@ -171,7 +163,7 @@ export const CG_SYMBOL_GROUPS=[
     ]
   },
   {
-    "name": "可愛・動物",
+    "name": "動物",
     "symbols": [
       "ฅ^•ﻌ•^ฅ",
       "=^･ω･^=",
@@ -203,7 +195,7 @@ export const CG_SYMBOL_GROUPS=[
       "(〃▽〃)",
       "(⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)",
       "(♡°▽°♡)",
-      "(｡♥‿♥｡)",
+      "(｡♥︎‿♥︎｡)",
       "(つ≧▽≦)つ",
       "(っ˘з(˘⌣˘ )",
       "(◍•ᴗ•◍)♡",
@@ -258,7 +250,7 @@ export const CG_SYMBOL_GROUPS=[
     ]
   },
   {
-    "name": "驚訝・困惑・疲倦",
+    "name": "驚訝・疲倦",
     "symbols": [
       "(⊙_⊙)",
       "(°ロ°)",
@@ -281,40 +273,33 @@ export const CG_SYMBOL_GROUPS=[
     ]
   },
   {
-    "name": "手勢・其他",
+    "name": "其他符號",
     "symbols": [
       "☜",
       "☞",
       "☚",
       "☛",
-      "☝",
-      "✌",
-      "✋",
-      "☻",
-      "☯",
-      "♠",
-      "♣",
-      "♦",
+      "☯︎",
+      "♠︎",
+      "♣︎",
+      "♦︎",
       "♧",
       "♤",
       "♔",
       "♕",
       "♚",
       "♛",
-      "⚜",
-      "⚔",
-      "☠",
-      "☕",
-      "⚓",
-      "⚙",
-      "☘",
-      "♾",
+      "⚜︎",
+      "⚔︎",
+      "⚙︎",
+      "☘︎",
+      "♾︎",
       "⚝",
-      "☑",
+      "☑︎",
       "✓",
-      "✔",
+      "✔︎",
       "✕",
-      "✖",
+      "✖︎",
       "✗",
       "➳",
       "➵",
@@ -332,7 +317,9 @@ export const CG_SYMBOL_GROUPS=[
     ]
   }
 ];
-const symbols=[...new Set(CG_SYMBOL_GROUPS.flatMap(group=>group.symbols))].sort((a,b)=>b.length-a.length);
+// Preserve highlighting for symbols saved before the text-only palette update.
+const legacySymbols=["☺","☻","♥","❣","❤","🫶","❇","☁","☀","☄","☂","☔","❄","☃","✴","(｡♥‿♥｡)","☝","✌","✋","☻","☯","♠","♣","♦","⚜","⚔","☠","☕","⚓","⚙","☘","♾","☑","✔","✖"];
+const symbols=[...new Set([...CG_SYMBOL_GROUPS.flatMap(group=>group.symbols),...legacySymbols])].sort((a,b)=>b.length-a.length);
 const escapeRegex=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
 const emojiAtom=String.raw`\p{Extended_Pictographic}[\uFE0E\uFE0F]?\p{Emoji_Modifier}?`;
 const pattern=new RegExp([...symbols.filter(s=>s.length>1).map(escapeRegex),emojiAtom+String.raw`(?:\u200D`+emojiAtom+")*",...symbols.filter(s=>s.length===1).map(escapeRegex)].join("|"),"gu");
@@ -376,15 +363,28 @@ export function attachCGSymbolPickers(form){
     if(!field||!toggle||!panel)continue;
     const status=doc.createElement("p");status.className="cg-symbol-status";status.setAttribute("role","status");
     const control={field,toggle,panel,status,wrapper};controls.push(control);
-    const category=doc.createElement("select");category.className="cg-symbol-category";category.setAttribute("aria-label","特殊符號與顏文字分類");
-    for(const [index,group] of CG_SYMBOL_GROUPS.entries()){
-      const option=doc.createElement("option");option.value=String(index);option.textContent=group.name;category.append(option);
-    }
-    category.value="0";
-    const grid=doc.createElement("div");grid.className="cg-symbol-grid suggestion-options";
+    const categories=doc.createElement("div");categories.className="cg-symbol-tabs";categories.setAttribute("role","tablist");categories.setAttribute("aria-label","特殊符號與顏文字分類");
+    const grid=doc.createElement("div");grid.className="cg-symbol-grid suggestion-options";grid.id=panel.id+"-options";grid.setAttribute("role","tabpanel");
+    let selected=0;
+    const tabs=CG_SYMBOL_GROUPS.map((group,index)=>{
+      const tab=doc.createElement("button");tab.type="button";tab.className="cg-symbol-tab";tab.id=panel.id+"-tab-"+index;tab.textContent=group.name;tab.setAttribute("role","tab");tab.setAttribute("aria-controls",grid.id);
+      tab.addEventListener("click",()=>selectGroup(index));
+      tab.addEventListener("keydown",event=>{
+        let next;
+        if(event.key==="ArrowRight")next=(index+1)%tabs.length;
+        else if(event.key==="ArrowLeft")next=(index-1+tabs.length)%tabs.length;
+        else if(event.key==="Home")next=0;
+        else if(event.key==="End")next=tabs.length-1;
+        else return;
+        event.preventDefault();selectGroup(next);tabs[next].focus({preventScroll:true});tabs[next].scrollIntoView?.({block:"nearest",inline:"nearest"});
+      });
+      categories.append(tab);return tab;
+    });
     const reposition=()=>{if(active===control&&panel.offsetParent)positionFloatingMenu(panel,field,290);};
     const renderGroup=()=>{
-      const group=CG_SYMBOL_GROUPS[Number(category.value)]||CG_SYMBOL_GROUPS[0];
+      const group=CG_SYMBOL_GROUPS[selected];
+      tabs.forEach((tab,index)=>{tab.setAttribute("aria-selected",String(index===selected));tab.tabIndex=index===selected?0:-1;});
+      grid.setAttribute("aria-labelledby",tabs[selected].id);
       grid.replaceChildren();grid.scrollTop=0;status.textContent="";
       for(const symbol of group.symbols){
         const option=doc.createElement("button");option.type="button";option.className="cg-symbol-option";option.textContent=symbol;option.setAttribute("aria-label","插入 "+symbol);
@@ -399,7 +399,8 @@ export function attachCGSymbolPickers(form){
       }
       reposition();
     };
-    panel.append(category,grid,status);renderGroup();category.addEventListener("change",renderGroup);
+    function selectGroup(index){if(index===selected)return;selected=index;renderGroup();}
+    panel.append(categories,grid,status);renderGroup();
     toggle.addEventListener("click",()=>{
       if(field.disabled)return;
       if(active===control){close();return;}
