@@ -1,5 +1,3 @@
-import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
-
 // Keep these faces recognizable in older captions without offering them for insertion.
 const retiredFaces=[
   "(੭*ˊ꒳\u200bˋ)੭♡",
@@ -333,6 +331,36 @@ export function createFaceFilter(field){
   }catch{return ()=>true;}
 }
 
+// Keep the real native input for editing, selection, IME, drafts and submission.
+ // A non-interactive text mirror paints just the known symbols in warm gold.
+function attachCGFieldColors(field){
+  const doc=field.ownerDocument,win=doc.defaultView,wrap=field.parentElement;
+  if(!wrap?.classList.contains("cg-symbol-input-wrap"))return ()=>{};
+  const mirror=doc.createElement("div");mirror.className="cg-symbol-mirror";
+  mirror.setAttribute("aria-hidden","true");mirror.hidden=true;wrap.append(mirror);
+  const multiline=field.tagName==="TEXTAREA";mirror.dataset.multiline=String(multiline);
+  let composing=false;
+  function syncScroll(){mirror.scrollTop=field.scrollTop;mirror.scrollLeft=field.scrollLeft;}
+  function refresh(){
+    const decorated=!composing&&cgTextParts(field.value).some(part=>part.symbol);
+    field.classList.toggle("cg-symbol-colored",decorated);mirror.hidden=!decorated;
+    if(!decorated)return;
+    const style=win.getComputedStyle(field);
+    for(const key of ["fontFamily","fontSize","fontStyle","fontWeight","lineHeight","letterSpacing","wordSpacing","textAlign","textIndent","paddingTop","paddingRight","paddingBottom","paddingLeft","direction","tabSize"])mirror.style[key]=style[key];
+    mirror.style.color=style.color==="rgba(0, 0, 0, 0)"?"var(--text)":style.color;
+    mirror.style.left=field.clientLeft+"px";mirror.style.top=field.clientTop+"px";
+    mirror.style.width=field.clientWidth+"px";mirror.style.height=field.clientHeight+"px";
+    renderCGSymbolText(mirror,field.value);
+    if(multiline&&field.value.endsWith("\n"))mirror.append(doc.createTextNode("\u200b"));
+    syncScroll();
+  }
+  field.addEventListener("input",refresh);field.addEventListener("scroll",syncScroll);
+  field.addEventListener("compositionstart",()=>{composing=true;refresh();});
+  field.addEventListener("compositionend",()=>{composing=false;refresh();});
+  if(win.ResizeObserver){const observer=new win.ResizeObserver(refresh);observer.observe(field);}
+  win.addEventListener("resize",refresh);refresh();return refresh;
+}
+
 export function attachCGSymbolPickers(form){
   const doc=form.ownerDocument,win=doc.defaultView,controls=[];
   let active=null;
@@ -346,7 +374,7 @@ export function attachCGSymbolPickers(form){
     const field=wrapper.querySelector("input,textarea"),toggle=wrapper.querySelector(".cg-symbol-toggle"),panel=wrapper.querySelector(".cg-symbol-picker");
     if(!field||!toggle||!panel)continue;
     const status=doc.createElement("p");status.className="cg-symbol-status";status.setAttribute("role","status");
-    const control={field,toggle,panel,status,wrapper};controls.push(control);
+    const control={field,toggle,panel,status,wrapper,refreshColors:attachCGFieldColors(field)};controls.push(control);
     const categories=doc.createElement("div");categories.className="cg-symbol-tabs";categories.setAttribute("role","tablist");categories.setAttribute("aria-label","特殊符號與顏文字分類");
     const grid=doc.createElement("div");grid.className="cg-symbol-grid suggestion-options";grid.id=panel.id+"-options";grid.setAttribute("role","tabpanel");
     let selected=0,faceFilter;
@@ -364,7 +392,7 @@ export function attachCGSymbolPickers(form){
       });
       categories.append(tab);return tab;
     });
-    const reposition=()=>{if(active===control&&panel.offsetParent)positionFloatingMenu(panel,field,290);};
+    const reveal=()=>{if(active===control&&panel.offsetParent)panel.scrollIntoView?.({block:"nearest",inline:"nearest"});};
     const renderGroup=()=>{
       const group=pickerGroups[selected];
       tabs.forEach((tab,index)=>{tab.setAttribute("aria-selected",String(index===selected));tab.tabIndex=index===selected?0:-1;});
@@ -385,7 +413,7 @@ export function attachCGSymbolPickers(form){
         });
         grid.append(option);
       }
-      reposition();
+      reveal();
     };
     function selectGroup(index){if(index===selected)return;selected=index;renderGroup();}
     control.refreshUsed=()=>{renderGroup();};
@@ -393,13 +421,13 @@ export function attachCGSymbolPickers(form){
     toggle.addEventListener("click",()=>{
       if(field.disabled)return;
       if(active===control){close();return;}
-      close();active=control;panel.hidden=false;toggle.setAttribute("aria-expanded","true");reposition();
+      close();active=control;panel.hidden=false;toggle.setAttribute("aria-expanded","true");reveal();
     });
   }
-  const repositionActive=()=>{if(!active?.panel.offsetParent)return;const bounds=active.field.getBoundingClientRect(), dialog=active.field.closest("dialog"), clip=dialog?.getBoundingClientRect(), header=dialog?.querySelector(".dialog-header")?.getBoundingClientRect();if(bounds.bottom<=Math.max(0,clip?.top??0,header?.bottom??0)||bounds.top>=Math.min(win.innerHeight,clip?.bottom??win.innerHeight)){close();return;}positionFloatingMenu(active.panel,active.field,290);};
+  const repositionActive=()=>{if(!active?.panel.offsetParent)return;const bounds=active.field.getBoundingClientRect(), dialog=active.field.closest("dialog"), clip=dialog?.getBoundingClientRect(), header=dialog?.querySelector(".dialog-header")?.getBoundingClientRect();if(bounds.bottom<=Math.max(0,clip?.top??0,header?.bottom??0)||bounds.top>=Math.min(win.innerHeight,clip?.bottom??win.innerHeight)){close();return;}};
   win.addEventListener?.("resize",repositionActive);
   doc.addEventListener?.("scroll",repositionActive,true);
   form.addEventListener("click",event=>{if(active&&!active.wrapper.contains(event.target))close();});
   form.addEventListener("keydown",event=>{if(event.key==="Escape"&&!event.isComposing&&active){event.preventDefault();event.stopPropagation();close({restoreFocus:true});}});
-  return {close,setUsedEntries(entries){pickerGroups=mergeCGSymbolGroups(entries);for(const control of controls)control.refreshUsed();},setDisabled(disabled){if(disabled)close();for(const {toggle} of controls)toggle.disabled=disabled;}};
+  return {close,refreshColors(){for(const control of controls)control.refreshColors();},setUsedEntries(entries){pickerGroups=mergeCGSymbolGroups(entries);for(const control of controls)control.refreshUsed();},setDisabled(disabled){if(disabled)close();for(const {toggle} of controls)toggle.disabled=disabled;}};
 }

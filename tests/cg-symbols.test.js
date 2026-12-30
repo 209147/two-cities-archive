@@ -89,7 +89,9 @@ test("symbol buttons are positioned inside both input boxes, with space reserved
 
 test("CG dropdown floats instead of expanding the editor and offers tabbed categories",()=>{
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(css,/\.cg-symbol-picker\{position:absolute/);
+  assert.match(css,/\.cg-symbol-picker\{position:absolute[^}]*top:calc\(100% \+ 5px\)[^}]*max-height:min\(290px,42dvh\)/);
+  assert.doesNotMatch(css,/\.cg-symbol-picker\[data-side=above\]/);
+  assert.match(css,/\.cg-symbol-picker \.cg-symbol-grid\{[^}]*overflow:auto/);
   assert.match(css,/\.cg-symbol-picker\[hidden\]\{display:none\}/);
   assert.equal(CG_SYMBOL_GROUPS.length,6);
   assert.ok(new Set(CG_SYMBOL_GROUPS.flatMap(group=>group.symbols)).size>=80);
@@ -190,4 +192,10 @@ test("the font check skips missing characters and keeps supported faces, includi
   assert.equal(supported("( ;ᯅ; )"),false);
   assert.equal(supported("(〃∀〃)"),true);
   assert.equal(createFaceFilter({ownerDocument:{}})("(〃∀〃)"),true);
+});
+
+ test("warm-gold editor mirror preserves native editable values",()=>{
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(css,/\.cg-symbol-mirror \.cg-text-symbol\{[^}]*color:var\(--gold2\)/);
+  assert.match(css,/\.cg-symbol-input-wrap \.cg-symbol-colored\{[^}]*caret-color:var\(--text\)/);
 });
