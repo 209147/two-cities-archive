@@ -309,6 +309,16 @@ input::selection,textarea::selection{background:transparent;color:#a7a7a6}
 .order-panel .order-card[aria-pressed=true],.order-panel .order-card.is-drop-target{outline:2px solid var(--gold);outline-offset:2px;border-color:var(--gold2);background:var(--surface2)}
 .order-panel .order-card.is-dragging{opacity:.45}
 .order-panel .order-card img{pointer-events:none;-webkit-user-drag:none}
+/* A card is already a keyboard/tap accessible button; this pointer-only
+   handle avoids nested buttons while providing a dedicated touch drag target. */
+.order-touch-handle{display:none;position:absolute;z-index:4;top:6px;right:6px;width:38px;height:38px;place-items:center;border:1px solid #9b9488;border-radius:5px;background:#1c1c1ce6;color:var(--gold2);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.order-touch-handle::before{content:"";width:12px;height:18px;background:radial-gradient(circle,currentColor 1.5px,transparent 2px) 0 0/6px 6px;pointer-events:none}
+.order-card.is-dragging>.order-touch-handle{cursor:grabbing}
+.order-card:disabled>.order-touch-handle{visibility:hidden}
+@media(max-width:700px),(pointer:coarse),(hover:none){
+  .order-card>.order-touch-handle{display:grid}
+  .order-card:is(.faction-card,.timeline-card){padding-inline-end:48px}
+}
 .order-panel .order-card .card-info h3,.order-panel .order-card .faction-name,.order-panel .order-card .timeline-title{color:var(--text);font-size:24px;font-family:"Noto Serif TC","PMingLiU",serif;margin:5px 0 8px;line-height:1.28}
 .order-panel>.form-status{padding:0 14px 12px;margin:0}
 .order-panel>.form-status:empty{display:none}
@@ -1209,6 +1219,10 @@ dialog.dialog[open][data-dialog-closing="true"]::backdrop{opacity:0}
 .cg-card-meta{width:100%;background:var(--surface2);padding:0 8px 9px;white-space:normal}
 .cg-card img:only-child{flex:none}
 .order-panel .cg-card.order-card{height:auto}
+/* Match the normal CG gallery's column count, gap and available card width. */
+.order-panel.cg-order-panel{margin:0;border:0;background:transparent}
+.cg-order-panel>.order-toolbar{margin-bottom:14px}
+@media(max-width:700px){.cg-order-panel>.order-toolbar{margin-bottom:8px}}
 .cg-editor-classification{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .cg-editor-classification select{width:100%;min-width:0}
 #cgWorkPreview[hidden]{display:none}

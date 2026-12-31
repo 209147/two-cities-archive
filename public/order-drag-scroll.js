@@ -53,5 +53,45 @@ export function createOrderDragScroll(panel,{win=panel.ownerDocument.defaultView
     stop();active=true;
     doc.addEventListener("dragover",move,true);doc.addEventListener("dragend",stop,true);doc.addEventListener("drop",stop,true);doc.addEventListener("dragleave",leave,true);win.addEventListener("blur",stop);
   }
-  return {start,stop};
+  return {start,stop,update:(x,y)=>move({clientX:x,clientY:y})};
+}
+
+// Dedicated pointer-captured handle for touch sorting. It leaves the rest of
+// the card available for normal page scrolling and tap-to-select.
+export function attachOrderTouchHandle(card,{canStart=()=>true,onStart=()=>{},onMove=()=>{},onDrop=()=>{},onCancel=()=>{}}={}){
+  const handle=card.ownerDocument.createElement("span");
+  handle.className="order-touch-handle";
+  handle.setAttribute("aria-hidden","true");
+  handle.draggable=false;
+  card.append(handle);
+  let pointer=null;
+  function finish(commit,event){
+    if(!pointer||(event&&event.pointerId!==pointer.id))return;
+    const previous=pointer;
+    pointer=null;
+    if(handle.hasPointerCapture(previous.id))handle.releasePointerCapture(previous.id);
+    if(!previous.active)return;
+    if(commit&&event&&canStart())onDrop(event.clientX,event.clientY);
+    else onCancel();
+  }
+  handle.addEventListener("pointerdown",e=>{
+    if(pointer||!e.isPrimary||e.button!==0||!canStart())return;
+    e.preventDefault();e.stopPropagation();
+    pointer={id:e.pointerId,x:e.clientX,y:e.clientY,active:false};
+    try{handle.setPointerCapture(e.pointerId);}catch{pointer=null;}
+  });
+  handle.addEventListener("pointermove",e=>{
+    if(!pointer||e.pointerId!==pointer.id)return;
+    if(!canStart()){finish(false,e);return;}
+    if(!pointer.active&&Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)<5)return;
+    e.preventDefault();e.stopPropagation();
+    if(!pointer.active){pointer.active=true;onStart();}
+    onMove(e.clientX,e.clientY);
+  });
+  handle.addEventListener("pointerup",e=>{if(pointer&&e.pointerId===pointer.id){e.preventDefault();e.stopPropagation();finish(true,e);}});
+  handle.addEventListener("pointercancel",e=>finish(false,e));
+  handle.addEventListener("lostpointercapture",e=>finish(false,e));
+  // Don't trigger the parent button's click or native HTML drag operation.
+  for(const type of ["click","dragstart","contextmenu"])handle.addEventListener(type,e=>{e.preventDefault();e.stopPropagation();});
+  return handle;
 }

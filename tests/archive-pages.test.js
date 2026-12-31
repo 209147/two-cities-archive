@@ -519,3 +519,27 @@ test("all selection indicators share the character directory width without clipp
     if(!selector.startsWith(".archive-tabs"))assert.ok(rule.includes("flex:0 0 var(--archive-mark-width)"),selector);
   }
 });
+
+test("CG sorting reuses the regular gallery grid and does not inset the cards",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
+  const gallery=readFileSync(new URL("../public/cg-gallery.js",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(source,/kind==="cg"\?"cg-grid order-card-grid"/);
+  assert.match(source,/kind==="cg"\?" cg-order-panel":""/);
+  assert.match(gallery,/grid=el\("div","cg-grid"\)/);
+  assert.match(css,/\.cg-grid\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\);gap:14px/);
+  assert.match(css,/@media\(max-width:700px\)\{\s*\.cg-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\);gap:8px/);
+  assert.match(css,/\.order-panel\.cg-order-panel\{margin:0;border:0;background:transparent\}/);
+});
+
+test("all record sorting modes use a dedicated touch handle and existing group-aware movement",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(source,/attachOrderTouchHandle\(card,\{/);
+  assert.match(source,/onMove:\(x,y\)=>\{dragScroll\.update\(x,y\);highlightDragTarget\(x,y\);\}/);
+  assert.match(source,/clearDrag\(\);if\(destination&&from>=0\)move\(from,destination\.to,destination\.index\)/);
+  assert.match(css,/\.order-touch-handle\{[^}]*touch-action:none/);
+  assert.match(css,/@media\(max-width:700px\),\(pointer:coarse\),\(hover:none\)\{\s*\.order-card>\.order-touch-handle\{display:grid\}/);
+});

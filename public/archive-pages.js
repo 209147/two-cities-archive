@@ -16,7 +16,7 @@ import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=202612
 import {resolveIndustryOwner,industryOwnerOptions} from "./industry-ownership.js?v=20261229-industry-ownership";
 
 import {initCGGallery} from "./cg-gallery.js?v=20270101-cg-fade";
-import {createOrderDragScroll} from "./order-drag-scroll.js?v=20261230-order-scroll";
+import {createOrderDragScroll,attachOrderTouchHandle} from "./order-drag-scroll.js?v=20270101-touch-order";
 
 const PAGE_NAMES={cg:"CG大賞",characters:"人物圖鑑",factions:"勢力圖鑑",industries:"產業圖鑑",scenes:"場景圖鑑",events:"事件紀錄",map:"地圖圖鑑"};
 const ITEM_NAMES={cg:"CG",factions:"勢力",industries:"產業",scenes:"場景",events:"事件"};
@@ -541,9 +541,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     return eventsForCharacter(list.events,character,characters(),targets());
   }
   function orderPanel(title,items,onSave,onCancel,{kind="characters",groups=null,sharedGroups=false,hideOwner=!!groups,hideLocation=false,renderItem=null,viewLabel=""}={}){
-    const gridClass=kind==="characters"?"cards order-card-grid":kind==="scenes"?"scene-grid order-card-grid":kind==="events"?"event-timeline order-card-grid":"faction-grid order-card-grid";
+    const gridClass=kind==="characters"?"cards order-card-grid":kind==="scenes"?"scene-grid order-card-grid":kind==="cg"?"cg-grid order-card-grid":kind==="events"?"event-timeline order-card-grid":"faction-grid order-card-grid";
     if(viewLabel)title+=" · "+viewLabel;
-    const panel=node("section","group-panel order-panel"),heading=node("h3","",title),rows=node("div",groups?"industry-order-groups":gridClass),actions=node("div","order-actions"),message=node("p","form-status"),toolbar=node("div","order-toolbar"),intro=node("div","order-intro");
+    const panel=node("section","group-panel order-panel"+(kind==="cg"?" cg-order-panel":"")),heading=node("h3","",title),rows=node("div",groups?"industry-order-groups":gridClass),actions=node("div","order-actions"),message=node("p","form-status"),toolbar=node("div","order-toolbar"),intro=node("div","order-intro");
     let saving=false,dragId=null,selectedId=null,dragGroup=null,selectedGroup=null,draft=[...items];
     const groupIds=new Map(groups?.flatMap((group,i)=>group.entries.map(item=>[item.id,i]))||[]);
     const groupOf=item=>groupIds.get(item.id);
@@ -563,14 +563,18 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     const cancel=btn("取消","button button-outline",()=>{if(!saving){clearDrag();onCancel();}});
     orderCancel.set(panel,()=>{if(!saving){clearDrag();onCancel();}});
     const label=item=>kind==="events"?item.title:item.name;
-    const dragScroll=createOrderDragScroll(panel,{onScroll:(x,y)=>{
-      if(!dragId||saving)return;
+    function dragTargetAt(x,y){
+      if(!dragId||saving||!canEdit())return null;
       const target=panel.ownerDocument.elementFromPoint(x,y)?.closest(".order-card");
-      const item=target&&rows.contains(target)?draft.find(e=>String(e.id)===target.dataset.orderId):null;
-      const index=Number(target?.dataset.orderGroup);
+      const to=target&&rows.contains(target)?draft.findIndex(e=>String(e.id)===target.dataset.orderId):-1;
+      const index=Number(target?.dataset.orderGroup),item=draft[to];
+      return item&&item.id!==dragId&&canMoveTo(dragId,item,index,dragGroup)?{target,to,index}:null;
+    }
+    function highlightDragTarget(x,y){
       rows.querySelectorAll(".is-drop-target").forEach(c=>c.classList.remove("is-drop-target"));
-      if(item&&item.id!==dragId&&canMoveTo(dragId,item,index,dragGroup))target.classList.add("is-drop-target");
-    }});
+      dragTargetAt(x,y)?.target.classList.add("is-drop-target");
+    }
+    const dragScroll=createOrderDragScroll(panel,{onScroll:highlightDragTarget});
     const clearDrag=()=>{dragScroll.stop();dragId=null;dragGroup=null;rows.querySelectorAll(".is-dragging,.is-drop-target").forEach(c=>c.classList.remove("is-dragging","is-drop-target"));};
     function move(from,to,index){
       if(saving)return;
@@ -588,12 +592,25 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         card.setAttribute("aria-label","移動 "+label(item));card.setAttribute("aria-pressed",String(selectedId===item.id&&(!sharedGroups||selectedGroup===index)));
         card.title="拖曳調整順序，或點擊後選擇目標卡片";
         card.querySelectorAll("img").forEach(img=>img.draggable=false);
-        card.addEventListener("dragstart",e=>{
-          if(saving){e.preventDefault();return;}
+        function beginCardDrag(){
           dragId=item.id;dragGroup=index;selectedId=null;selectedGroup=null;
           rows.querySelectorAll("[aria-pressed=true]").forEach(c=>c.setAttribute("aria-pressed","false"));
-          e.dataTransfer.setData("text/plain",item.id);e.dataTransfer.effectAllowed="move";
           card.classList.add("is-dragging");dragScroll.start();
+        }
+        attachOrderTouchHandle(card,{
+          canStart:()=>!saving&&!orderBusy&&canEdit()&&card.isConnected&&draft.length>1,
+          onStart:beginCardDrag,
+          onMove:(x,y)=>{dragScroll.update(x,y);highlightDragTarget(x,y);},
+          onDrop:(x,y)=>{
+            const destination=dragTargetAt(x,y),from=draft.findIndex(e=>e.id===dragId);
+            clearDrag();if(destination&&from>=0)move(from,destination.to,destination.index);
+          },
+          onCancel:clearDrag
+        });
+        card.addEventListener("dragstart",e=>{
+          if(saving||!canEdit()||e.target.closest?.(".order-touch-handle")){e.preventDefault();return;}
+          beginCardDrag();
+          e.dataTransfer.setData("text/plain",item.id);e.dataTransfer.effectAllowed="move";
         });
         card.addEventListener("dragend",clearDrag);
         card.addEventListener("dragover",e=>{
