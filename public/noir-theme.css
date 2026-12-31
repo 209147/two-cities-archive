@@ -166,7 +166,9 @@ dialog:is(.scene-viewer,.cg-viewer){
 }
 
 /* Quiet navigation with left-edge selection marks. */
-:root{--archive-mark-offset:-3px}
+/* Match the full 2px mark from the character directory. A negative offset
+   clips the mark on tightly fitted category buttons (especially mobile CG). */
+:root{--archive-mark-width:2px;--archive-mark-offset:0px}
 :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist){
   border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;
   padding:1px 0 5px;gap:5px;align-items:stretch;
@@ -181,7 +183,7 @@ dialog:is(.scene-viewer,.cg-viewer){
   min-height:48px;height:auto;padding:10px 11px;transition:color .25s ease;
 }
 :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button::after{
-  content:"";width:2px;height:1em;flex:0 0 2px;order:-1;align-self:center;position:relative;left:var(--archive-mark-offset);
+  content:"";width:var(--archive-mark-width);height:1em;flex:0 0 var(--archive-mark-width);order:-1;align-self:center;position:relative;left:var(--archive-mark-offset);
   background:#b0a799;
   opacity:0;transform:scaleY(.5);transition:opacity .3s ease,transform .3s ease;
 }
@@ -196,7 +198,7 @@ dialog:is(.scene-viewer,.cg-viewer){
 .archive-menu .archive-tabs{gap:2px;padding:6px;background:transparent}
 .archive-menu .archive-tabs button{border:0!important;color:#a6a5a2;background:transparent!important;isolation:isolate;transition:color .4s ease-in-out}
 .archive-menu .archive-tabs button:hover,.archive-menu .archive-tabs button[aria-selected=true]{background:transparent!important;color:#dcd5c9}
-.archive-menu .archive-tabs button[aria-selected=true]::before{width:2px;left:var(--archive-mark-offset);background:#b0a799;top:50%;bottom:auto;height:1em;transform:translateY(-50%)}
+.archive-menu .archive-tabs button[aria-selected=true]::before{width:var(--archive-mark-width);left:var(--archive-mark-offset);background:#b0a799;top:50%;bottom:auto;height:1em;transform:translateY(-50%)}
 .archive-menu .archive-tabs button::after,.archive-menu .archive-tabs button[aria-selected=true]::after{display:none}
 @media(prefers-reduced-motion:reduce){.archive-menu .archive-tabs button{transition:none}}
 .archive-menu .archive-tabs button .archive-tab-icon{
@@ -219,7 +221,7 @@ dialog:is(.scene-viewer,.cg-viewer){
   font-weight:500;color:#a3a29f;
 }
 :is(.cg-symbol-tabs,.map-area-grid)>button::before{
-  content:"";height:1em;flex:0 0 2px;background:#b0a799;position:relative;left:var(--archive-mark-offset);opacity:0;
+  content:"";width:var(--archive-mark-width);height:1em;flex:0 0 var(--archive-mark-width);background:#b0a799;position:relative;left:var(--archive-mark-offset);opacity:0;
 }
 :is(.cg-symbol-tabs,.map-area-grid)>button:is([aria-selected=true],[aria-pressed=true]){
   background:transparent;border-color:transparent;color:#ded6c9;font-weight:500;
@@ -253,7 +255,7 @@ dialog:is(.fixed-profile,.fixed-editor) :is(.editor-text-tabs,.archive-display-t
   font-size:14px;font-weight:500;line-height:1.4;transition:color .25s;
 }
 :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist>button::before{
-  content:"";width:2px;height:1em;flex:0 0 2px;position:relative;left:var(--archive-mark-offset);
+  content:"";width:var(--archive-mark-width);height:1em;flex:0 0 var(--archive-mark-width);position:relative;left:var(--archive-mark-offset);
   background:#b0a799;opacity:0;transform:scaleY(.5);transition:opacity .3s ease,transform .3s ease;
 }
 :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist>button[aria-selected=true]{

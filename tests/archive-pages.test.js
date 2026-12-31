@@ -501,3 +501,21 @@ test("selection marks track text size while the top navigation stays frameless",
   assert.match(css,/\.archive-tabs button\[aria-selected=true\]::before\{[^}]*height:1em/);
   assert.match(css,/#archiveShell \.archive-navigation :is\(\.archive-events-button,\.archive-menu-toggle\)::before\{content:none;display:none\}/);
 });
+
+test("all selection indicators share the character directory width without clipping",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const css=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  assert.match(css,/--archive-mark-width:2px;--archive-mark-offset:0px/);
+  for(const selector of [
+    ".industry-branch-tablist)>button::after",
+    ".map-area-grid)>button::before",
+    ".editor-text-tablist>button::before",
+    ".archive-tabs button[aria-selected=true]::before"
+  ]){
+    const rule=css.slice(css.indexOf(selector)).split("}")[0];
+    assert.ok(rule.includes("width:var(--archive-mark-width)"),selector);
+    assert.ok(rule.includes("height:1em"),selector);
+    assert.ok(rule.includes("left:var(--archive-mark-offset)"),selector);
+    if(!selector.startsWith(".archive-tabs"))assert.ok(rule.includes("flex:0 0 var(--archive-mark-width)"),selector);
+  }
+});
