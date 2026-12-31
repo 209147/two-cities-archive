@@ -1,7 +1,8 @@
-import {preparePhotoUpload,makeOriginalDraft,releaseOriginalDraft} from "./original-photos.js?v=20261231-steady-photos";
+import {preparePhotoUpload,makeOriginalDraft,releaseOriginalDraft} from "./original-photos.js?v=20261231-stable-dialog";
 import {enhanceSelect} from "./select-menu.js?v=20261228-picker-scroll";
 import {cityMapArt,cityMapMarker,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261229-map-art-fit";
-import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
+import {closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
+import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 export const OVERVIEW_MAP_KEY="__world_overview__";
 export const overviewMarkerKey=(city,name)=>JSON.stringify([city,name]);
 const builtinArtwork=city=>city===OVERVIEW_MAP_KEY?OVERVIEW_MAP_ART:cityMapArt(city);
@@ -153,7 +154,7 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
         const body={city,revision,markers};if(draftImage!==undefined)body.image=draftImage?await preparePhotoUpload(api,draftImage,async()=>draftImage.derivative??=await prepareMapImage(draftImage.originalFile),say):null;
         say("正在確認儲存地圖…");const result=await api("/api/map-art",{method:"POST",body});onSaved(city,result.map);
       }
-      dialog.close();status(city===OVERVIEW_MAP_KEY?"全地圖及標記已儲存。":"城市地圖及標記已儲存。");
+      await closeDialog(dialog);status(city===OVERVIEW_MAP_KEY?"全地圖及標記已儲存。":"城市地圖及標記已儲存。");
     }catch(e){say(e.message);}finally{setBusy(false);}
   });
   dialog.addEventListener("close",()=>{if(!dialog.open){releaseOriginalDraft(draftImage);draftImage=undefined;source=null;markers=[];drag=null;img.removeAttribute("src");layer.replaceChildren();}});

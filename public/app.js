@@ -1,4 +1,4 @@
-import {makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,uploadWithProgress,stagePhotoBatch,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,preloadFullPhoto} from "./original-photos.js?v=20261231-steady-photos";
+import {makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,uploadWithProgress,stagePhotoBatch,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,preloadFullPhoto} from "./original-photos.js?v=20261231-stable-dialog";
 import {characterAffiliations} from "./character-affiliations.js?v=20261230-affiliations";
 import {mountCharacterMultiField,splitCharacterField,formatCharacterField} from "./character-multi-fields.js?v=20261230-character-affiliations";
 import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-mention-style";
@@ -10,15 +10,15 @@ import {initMusicPlayer} from "./music-player.js?v=20261228-play-ripple";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {installArchiveContextMenu} from "./context-menu.js?v=20261227-context-lock";
 import {handleArchiveEscape} from "./archive-escape.js?v=20261227-escape-layout";
-import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
+import {archiveModalScroll,closeDialog,isDialogClosing} from "./modal-scroll.js?v=20261231-stable-dialog";
 import {hasArchiveValue,showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {installCardCarousel} from "./card-carousel.js?v=20261230-photo-overlay";
+import {installCardCarousel} from "./card-carousel.js?v=20261231-stable-dialog";
 import {initScrollButtons} from "./back-to-top.js?v=20261230-scroll-fade";
-import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
-import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261230-photo-overlay";
-import {createProfileStack} from "./profile-stack.js?v=20261229-profile-history";
+import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
+import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261231-stable-dialog";
+import {createProfileStack} from "./profile-stack.js?v=20261231-stable-dialog";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261231-steady-photos";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261231-stable-dialog";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -590,7 +590,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
           const body=dialog.querySelector(".dialog-body"),scroll=body.scrollTop;renderCharacterDetail(updated,dialog);body.scrollTop=scroll;
         }
       }
-      $("editDialog").close();state.editing=null;state.editBaseline=null;
+      await closeDialog($("editDialog"));state.editing=null;state.editBaseline=null;
       status(message,warning);
     }
     catch(e){formStatus(e.message,true);if(e.status===401){$("editDialog").close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}}
@@ -599,7 +599,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   async function remove(){
     if(!state.editing||state.saving||!confirm("確定刪除此人物及所有照片？此操作無法復原。"))return;
     state.saving=true;$("saveCharacter").disabled=$("deleteCharacter").disabled=true;
-    try{const id=state.editing;await api("/api/characters/"+encodeURIComponent(id),{method:"DELETE"});characterDraft?.complete();characterDraft=null;state.characters=state.characters.filter(c=>c.id!==id);status("人物已刪除。");try{await refresh();}catch{updateStats();render();archivePages.render();}$("editDialog").close();for(const dialog of [$("detailDialog"),$("detailDialog2")])if(dialog.open&&dialog.dataset.profileId===id)dialog.close();state.editing=null;state.editBaseline=null;}
+    try{const id=state.editing;await api("/api/characters/"+encodeURIComponent(id),{method:"DELETE"});characterDraft?.complete();characterDraft=null;state.characters=state.characters.filter(c=>c.id!==id);status("人物已刪除。");try{await refresh();}catch{updateStats();render();archivePages.render();}await closeDialog($("editDialog"));for(const dialog of [$("detailDialog"),$("detailDialog2")])if(dialog.open&&dialog.dataset.profileId===id)dialog.close();state.editing=null;state.editBaseline=null;}
     catch(e){formStatus(e.message,true);}
     finally{state.saving=false;$("saveCharacter").disabled=$("deleteCharacter").disabled=false;}
   }
@@ -644,7 +644,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   $("zoomIn").addEventListener("click",()=>adjustZoom(10));
   $("coverPreview").addEventListener("wheel",e=>{if(state.frameDraft){e.preventDefault();adjustZoom(e.deltaY<0?5:-5);}}, {passive:false});
   $("centerCover").addEventListener("click",()=>{if(state.frameDraft){state.frameDraft.frameX=50;state.frameDraft.frameY=50;state.frameDraft.frameZoom=100;updateCoverPreview();}});
-  $("applyCover").addEventListener("click",()=>{const frame=state.frameDraft;if(frame){frame.photo.frameX=frame.frameX;frame.photo.frameY=frame.frameY;frame.photo.frameZoom=frame.frameZoom;renderPhotos();} $("coverDialog").close();});
+  $("applyCover").addEventListener("click",()=>{const frame=state.frameDraft;if(frame){frame.photo.frameX=frame.frameX;frame.photo.frameY=frame.frameY;frame.photo.frameZoom=frame.frameZoom;renderPhotos();} void closeDialog($("coverDialog"));});
   $("coverDialog").addEventListener("close",()=>{state.frameDraft=null;state.frameDrag=null;$("coverPreview").classList.remove("dragging");$("coverPreviewImage").removeAttribute("src");});
   $("editDialog").addEventListener("close",()=>{if(!$("editDialog").open){characterDraft?.close();characterDraft=null;state.photos.forEach(releaseOriginalDraft);}});
   $("editForm").addEventListener("submit",save);$("deleteCharacter").addEventListener("click",remove);
@@ -652,7 +652,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     return JSON.stringify([fields.map(f=>getMentionValue($("editForm").elements[f])),state.photos.map(p=>[p.id||"new",frameValue(p.frameX),frameValue(p.frameY),zoomValue(p.frameZoom)]),state.gifs.map(p=>p.id||p.data||"new")]);
   }
   function requestClose(dialog){
-    if(!dialog.open||!archivePages.mayClose(dialog.id))return;
+    if(!dialog.open||isDialogClosing(dialog)||!archivePages.mayClose(dialog.id))return;
     if(dialog.id==="editDialog"){
       if(state.uploading||state.saving)return;
       if(editSignature()!==state.editBaseline&&!confirm("尚有未正式儲存的修改，確定離開？文字草稿將保留，照片變更不會保留。"))return;
@@ -663,10 +663,10 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     }
     if(dialog.id==="entryEditor"){archivePages.cancelModalEditor();return;}
     if(dialog.id==="editDialog"){
-      characterDraft?.close();characterDraft=null;dialog.close();state.editing=null;state.editBaseline=null;
+      characterDraft?.close();characterDraft=null;void closeDialog(dialog);state.editing=null;state.editBaseline=null;
       return;
     }
-    if(!profileStack.close(dialog))dialog.close();
+    if(!profileStack.close(dialog))void closeDialog(dialog);
   }
   document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>requestClose($(b.dataset.close))));
   for(const dialog of document.querySelectorAll("dialog")){
@@ -679,9 +679,9 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     if(dialog.classList.contains("fixed-editor"))dialog.addEventListener("close",()=>{if(!dialog.open){const body=dialog.querySelector(".editor-scroll");if(body)body.scrollTop=0;}});
   }
   $("lightbox").addEventListener("close",()=>{if(!$("lightbox").open){clearFullPhoto($("lightboxImage"));$("lightboxThumbnails").replaceChildren();$("lightboxThumbnails").hidden=true;}});
-  $("lightbox").addEventListener("wheel",event=>photoWheel.handle(event),{passive:false});
+  $("lightbox").addEventListener("wheel",event=>{if(!isDialogClosing($("lightbox")))photoWheel.handle(event);},{passive:false});
   document.addEventListener("wheel",event=>{
-    const dialog=archiveModalScroll.active(),body=dialog?.classList.contains("fixed-editor")?dialog.querySelector(".editor-scroll"):dialog?.matches(".fixed-profile,.scene-viewer,.cg-viewer")?dialog.querySelector(".dialog-body"):null;
+    const dialog=archiveModalScroll.active();if(isDialogClosing(dialog)){event.preventDefault();return;}const body=dialog?.classList.contains("fixed-editor")?dialog.querySelector(".editor-scroll"):dialog?.matches(".fixed-profile,.scene-viewer,.cg-viewer")?dialog.querySelector(".dialog-body"):null;
     // Wheel over the fixed header/footer or backdrop still scrolls the active editor.
     // Fields and other scrollable descendants inside the body retain native scrolling.
     if(body&&!event.defaultPrevented&&!event.ctrlKey&&!event.metaKey&&!body.contains(event.target)&&!event.target.closest?.(".form-status")&&event.deltaY){

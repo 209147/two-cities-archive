@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {createModalScrollRouter} from "../public/modal-scroll.js";
+import {createModalScrollRouter,closeDialog,isDialogClosing} from "../public/modal-scroll.js";
 function dialog(){return {open:false,scrollTop:0,clientHeight:500,showModal(){this.open=true;},contains(target){return target?.parent===this;}};}
 function wheel(target,deltaY=100,extra={}){return {target,deltaY,deltaMode:0,defaultPrevented:false,preventDefault(){this.defaultPrevented=true;},...extra};}
 test("backdrop wheels scroll only the latest modal and restore the lower modal on close",()=>{
@@ -22,4 +22,30 @@ test("photo backdrop wheel invokes pager without scrolling lower profile",()=>{
   router.open(a);router.open(photo);
   const e=wheel({});router.wheel(e,{photoDialog:photo,photoWheel:event=>{count++;event.preventDefault();}});
   assert.equal(count,1);assert.equal(a.scrollTop,0);assert.equal(photo.scrollTop,0);assert.equal(e.defaultPrevented,true);
+});
+
+function animatedDialog(reduced=false){
+  const listeners=new Map(),props=new Map(),timers=new Map();
+  let sequence=0,closed=0;
+  const win={matchMedia:()=>({matches:reduced}),setTimeout(fn){timers.set(++sequence,fn);return sequence;},clearTimeout(id){timers.delete(id);}};
+  const d={open:true,dataset:{},ownerDocument:{defaultView:win},style:{setProperty:(k,v)=>props.set(k,v),removeProperty:k=>props.delete(k)},
+    getBoundingClientRect:()=>({width:1100,height:910}),addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name),
+    close(){closed++;this.open=false;},showModal(){this.open=true;},
+    fire(event){listeners.get("transitionend")?.({target:this,propertyName:"opacity",pseudoElement:"",...event});}};
+  return {d,props,timers,get closed(){return closed;}};
+}
+test("fade-out retains the original open layout and geometry until native close",async()=>{
+  const f=animatedDialog();let after=0;
+  const promise=closeDialog(f.d,()=>after++);
+  assert.equal(f.d.open,true);assert.equal(f.closed,0);assert.equal(f.d.dataset.dialogClosing,"true");
+  assert.equal(f.props.get("--dialog-close-width"),"1100px");assert.equal(f.props.get("--dialog-close-height"),"910px");
+  assert.equal(isDialogClosing(f.d),true);assert.equal(closeDialog(f.d),promise);
+  f.d.fire({propertyName:"height"});f.d.fire({pseudoElement:"::backdrop"});assert.equal(f.d.open,true);
+  f.d.fire({});assert.equal(await promise,true);assert.equal(f.closed,1);assert.equal(after,1);assert.equal(f.d.open,false);
+  assert.equal(f.props.size,0);assert.equal(f.d.dataset.dialogClosing,undefined);assert.equal(f.timers.size,0);
+});
+test("a reopened modal cancels an older close and reduced motion closes immediately",async()=>{
+  const f=animatedDialog(),router=createModalScrollRouter(),promise=closeDialog(f.d);
+  router.open(f.d);assert.equal(await promise,false);assert.equal(f.d.open,true);assert.equal(f.closed,0);assert.equal(f.timers.size,0);
+  const instant=animatedDialog(true);assert.equal(await closeDialog(instant.d),true);assert.equal(instant.closed,1);
 });

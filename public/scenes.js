@@ -1,4 +1,4 @@
-import {makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,stagePhotoBatch,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,preloadFullPhoto,downloadOriginal} from "./original-photos.js?v=20261231-steady-photos";
+import {makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,stagePhotoBatch,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,preloadFullPhoto,downloadOriginal} from "./original-photos.js?v=20261231-stable-dialog";
 import {sceneDisplayGroups,sceneBranchOptions,inferScenePhotoBranch,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH} from "./scene-branches.js?v=20261230-binzhou";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {sceneLocation,sceneRegionNames,SCENE_PHOTO_LIMIT} from "./scene-regions.js?v=20261230-binzhou";
@@ -6,11 +6,11 @@ export {sceneLocation};
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261230-binzhou";
 import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261231-steady-photos";
-import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
-import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
-import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261230-photo-overlay";
-import {installCardCarousel} from "./card-carousel.js?v=20261230-photo-overlay";
+import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261231-stable-dialog";
+import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
+import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
+import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261231-stable-dialog";
+import {installCardCarousel} from "./card-carousel.js?v=20261231-stable-dialog";
 const SCENE_CAPTION_LIMIT=500;
 const $=id=>document.getElementById(id);
 function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;}
@@ -349,13 +349,13 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
       const refs=await stagePhotoBatch(api,drafts,"/api/scenes/photos/stage",compressPhoto,formStatus);
       const photos=refs.map((ref,i)=>({...ref,caption:(drafts[i].caption||"").trim(),branchKey:drafts[i].branchKey||COMMON_SCENE_BRANCH}));
       formStatus("正在儲存場景…");
-      await api("/api/scenes",{method:"POST",body:{scene,photos}});sceneDraft?.complete();sceneDraft=null;await refresh();editor.close();status("場景已儲存。");
+      await api("/api/scenes",{method:"POST",body:{scene,photos}});sceneDraft?.complete();sceneDraft=null;await refresh();await closeDialog(editor);status("場景已儲存。");
     }catch(e){handleError(e);}finally{lock(false);renderDrafts();}
   });
   $("deleteScene").addEventListener("click",async()=>{
     if(busy||!editing||!canEdit()||!confirm("確定刪除此場景及全部照片？"))return;
     lock(true);formStatus("正在刪除…");
-    try{await api("/api/scenes/"+editing.id,{method:"DELETE"});sceneDraft?.complete();sceneDraft=null;await refresh();editor.close();status("場景已刪除。");}
+    try{await api("/api/scenes/"+editing.id,{method:"DELETE"});sceneDraft?.complete();sceneDraft=null;await refresh();await closeDialog(editor);status("場景已刪除。");}
     catch(e){handleError(e);}finally{lock(false);renderDrafts();}
   });
   editor.addEventListener("close",()=>{if(!editor.open){sceneDraft?.close();sceneDraft=null;drafts.forEach(releaseOriginalDraft);drafts=[];editing=null;editingIndustryId=null;}});
@@ -428,7 +428,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     if(!canEdit()||busy||!viewRecord)return;
     const record=viewRecord,key=viewGroup?.key;if(!backProfile())viewer.close();openEditor(record,null,key);
   });
-  viewer.addEventListener("wheel",e=>{if(e.target.closest?.("#sceneViewerCaptionSlot"))return;if(e.target.closest?.("#sceneThumbnails")&&(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)))return;if(viewGroup?.photos?.length>1&&shouldPageScenePhoto(e,viewer.querySelector(".dialog-body")||viewer))pager.handle(e);},{passive:false});
+  viewer.addEventListener("wheel",e=>{if(viewer.dataset.dialogClosing||e.target.closest?.("#sceneViewerCaptionSlot"))return;if(e.target.closest?.("#sceneThumbnails")&&(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)))return;if(viewGroup?.photos?.length>1&&shouldPageScenePhoto(e,viewer.querySelector(".dialog-body")||viewer))pager.handle(e);},{passive:false});
   const forIndustry=id=>(entries||[]).find(scene=>scene.industryId===id);
   async function load(){if(entries===null||error)await refresh();return !error&&entries!==null;}
   async function openIndustryEditor(industry){

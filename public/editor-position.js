@@ -1,4 +1,4 @@
-import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
+import {archiveModalScroll} from "./modal-scroll.js?v=20261231-stable-dialog";
 // Dialogs retain their scroll position between opens. Reset after native
 // autofocus so each new editing session starts at the first fields.
 export function openEditorAtTop(dialog,{win=globalThis.window}={}){
@@ -7,7 +7,18 @@ export function openEditorAtTop(dialog,{win=globalThis.window}={}){
     const x=win.scrollX,y=win.scrollY;
     dialog.addEventListener("close",()=>{if(!dialog.open)win.scrollTo({left:x,top:y,behavior:"instant"});},{once:true});
   }
+  // Re-measure each editor session, so a previous record cannot set its size.
+  const stable=dialog.classList.contains?.("fixed-editor")&&dialog.querySelector('input[type="file"]')&&dialog.dataset;
+  if(dialog.dataset)delete dialog.dataset.stableEditorSize;
+  dialog.style?.removeProperty("--editor-session-height");
   archiveModalScroll.open(dialog);
+  if(stable){
+    const height=dialog.getBoundingClientRect().height;
+    if(height>0){
+      dialog.style.setProperty("--editor-session-height",height+"px");
+      dialog.dataset.stableEditorSize="true";
+    }
+  }
   dialog.querySelector(".dialog-header button")?.focus({preventScroll:true});
   dialog.scrollTop=0;
 }

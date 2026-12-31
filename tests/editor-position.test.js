@@ -49,3 +49,14 @@ test("every record editor restores the list position after closing",()=>{
     assert.deepEqual(actions.at(-1),{left:12,top:830,behavior:"instant"});
   }finally{if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow;}
 });
+
+test("an image editor locks its measured session height without growing when a preview or progress appears",()=>{
+  const styles=new Map();let height=620;
+  const dialog={open:false,scrollTop:0,dataset:{},classList:{add(){},contains:key=>key==="fixed-editor"},
+    style:{setProperty:(k,v)=>styles.set(k,v),removeProperty:k=>styles.delete(k)},
+    querySelector:selector=>selector==='input[type="file"]'?{}:null,showModal(){this.open=true;},getBoundingClientRect:()=>({height})};
+  openEditorAtTop(dialog,{win:null});
+  assert.equal(dialog.dataset.stableEditorSize,"true");assert.equal(styles.get("--editor-session-height"),"620px");
+  height=910;assert.equal(styles.get("--editor-session-height"),"620px");
+  dialog.open=false;openEditorAtTop(dialog,{win:null});assert.equal(styles.get("--editor-session-height"),"910px");
+});

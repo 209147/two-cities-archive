@@ -1,9 +1,10 @@
-import {preparePhotoUpload,makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,downloadOriginal,displayPhoto,preloadFullPhoto} from "./original-photos.js?v=20261231-steady-photos";
-import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
+import {preparePhotoUpload,makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,downloadOriginal,displayPhoto,preloadFullPhoto} from "./original-photos.js?v=20261231-stable-dialog";
+import {closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
+import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261231-cg-single-text";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {coverGeometry,zoomValue} from "./format.js";
-import {createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261230-photo-overlay";
+import {createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261231-stable-dialog";
 
 const $=id=>document.getElementById(id);
 const el=(tag,cls="",text)=>{const node=document.createElement(tag);node.className=cls;if(text!==undefined)node.textContent=text;return node;};
@@ -251,7 +252,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     pager.reset();photoNav.reset();if(!viewer.open)clearViewerImage();viewId=id;viewList=filtered().map(e=>e.id);renderViewer();if(!viewer.open){openEditorAtTop(viewer);viewer.querySelector(".dialog-body").scrollTop=0;}
   }
   function step(n){const items=viewList.filter(id=>entries.some(e=>e.id===id));if(items.length<2)return;viewList=items;viewId=items[(items.indexOf(viewId)+n+items.length)%items.length];renderViewer();}
-  viewer.addEventListener("wheel",e=>{if(viewer.open&&!editor.open&&viewList.length>1&&shouldPageCGPhoto(e,viewer))pager.handle(e);},{passive:false});
+  viewer.addEventListener("wheel",e=>{if(viewer.open&&!viewer.dataset.dialogClosing&&!editor.open&&viewList.length>1&&shouldPageCGPhoto(e,viewer))pager.handle(e);},{passive:false});
   $("cgViewerEdit").addEventListener("click",()=>openEditor(entries.find(e=>e.id===viewId)));
   function populateSelect(select,choices){select.replaceChildren();for(const [id,label] of choices){const option=el("option","",label);option.value=id;select.append(option);}}
   const values=()=>({title:form.elements.title.value,description:form.elements.description.value,workId:form.elements.workId.value,category:form.elements.category.value});
@@ -332,7 +333,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
         entries=entries.some(e=>e.id===saved.id)?entries.map(e=>e.id===saved.id?saved:e):[...entries,saved];symbolPickers.setUsedEntries(entries);
         loaded=true;error="";
       }
-      draft?.complete();draft=null;baseline=JSON.stringify(values());image=null;editor.close();
+      draft?.complete();draft=null;baseline=JSON.stringify(values());await closeDialog(editor);
       if(!data.id){selectedWork=data.workId;selectedCategory="all";clearSearch();}
       if(result.entry){
         if(viewer.open){viewList=filtered().map(e=>e.id);if(viewList.includes(result.id))viewId=result.id;else viewer.close();}
@@ -351,7 +352,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     setBusy(true);showMessage("正在刪除CG…");
     try{
       const id=editing.id;await api("/api/cg/"+id,{method:"DELETE"});
-      entries=entries.filter(e=>e.id!==id);symbolPickers.setUsedEntries(entries);draft?.complete();draft=null;editor.close();if(viewer.open&&viewId===id)viewer.close();render();status("CG已刪除。");
+      entries=entries.filter(e=>e.id!==id);symbolPickers.setUsedEntries(entries);draft?.complete();draft=null;await closeDialog(editor);if(viewer.open&&viewId===id)viewer.close();render();status("CG已刪除。");
     }catch(e){showMessage(e.message,true);if(e.status===401){editor.close();onUnauthorized();}}
     finally{setBusy(false);}
   });
@@ -382,7 +383,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
       const body={id:editingWork.id};
       if(removeCover)body.removeCover=true;else{const {originalStageId,...preview}=await preparePhotoUpload(api,workImage,()=>displayPhoto(workImage,compressPhoto),workMessage);Object.assign(body,{image:preview,originalStageId});}
       workMessage("正在確認儲存封面…");await api("/api/cg/works",{method:"POST",body});
-      releaseOriginalDraft(workImage);workImage=null;workEditor.close();await refresh();status(error?"封面已儲存，但名錄重新載入失敗。":"作品封面已更新。",!!error);
+      await closeDialog(workEditor);releaseOriginalDraft(workImage);workImage=null;await refresh();status(error?"封面已儲存，但名錄重新載入失敗。":"作品封面已更新。",!!error);
     }catch(e){workMessage(e.message,true);if(e.status===401){workEditor.close();onUnauthorized();}}
     finally{setWorkBusy(false);}
   }

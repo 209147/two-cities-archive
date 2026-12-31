@@ -80,7 +80,7 @@ export function installPhotoNavigation(image,step){
   }
 
   stage.addEventListener("pointermove",event=>{
-    if(!enabled||event.pointerType!=="mouse")return;
+    if(dialog.dataset?.dialogClosing||!enabled||event.pointerType!=="mouse")return;
     const rect=image.getBoundingClientRect();
     const side=event.target===prev?"prev":event.target===next?"next":
       event.clientY>=rect.top&&event.clientY<=rect.bottom?photoEdge(event.clientX,rect.left,rect.width):"";
@@ -90,14 +90,14 @@ export function installPhotoNavigation(image,step){
     if(event.pointerType==="mouse")show();
   });
   stage.addEventListener("pointerdown",event=>{
-    if(!enabled||event.pointerType==="mouse")return;
+    if(dialog.dataset?.dialogClosing||!enabled||event.pointerType==="mouse")return;
     if(!event.isPrimary){gesture=null;return;}
     if(event.target===image)gesture={id:event.pointerId,x:event.clientX,y:event.clientY};
     else if(event.target===prev||event.target===next)show("both");
   });
   stage.addEventListener("pointercancel",()=>{gesture=null;});
   stage.addEventListener("pointerup",event=>{
-    if(!gesture||gesture.id!==event.pointerId)return;
+    if(dialog.dataset?.dialogClosing||!gesture||gesture.id!==event.pointerId)return;
     const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
     gesture=null;
     const direction=swipePhotoStep(dx,dy);
@@ -106,13 +106,13 @@ export function installPhotoNavigation(image,step){
   });
   for(const [button,direction] of [[prev,-1],[next,1]]){
     button.addEventListener("click",()=>{
-      if(!enabled)return;
+      if(dialog.dataset?.dialogClosing||!enabled)return;
       if(stage.dataset.arrows==="both")show("both");
       step(direction);
     });
   }
   dialog.addEventListener("keydown",event=>{
-    if(!enabled||!["ArrowLeft","ArrowRight"].includes(event.key))return;
+    if(dialog.dataset?.dialogClosing||!enabled||!["ArrowLeft","ArrowRight"].includes(event.key))return;
     event.preventDefault();
     step(event.key==="ArrowLeft"?-1:1);
   });

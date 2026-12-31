@@ -1,4 +1,4 @@
-import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
+import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
 
 // Keep only one reading dialog open. Histories contain render callbacks and
 // small view-state snapshots, never hidden dialogs or cloned DOM trees.
@@ -101,7 +101,7 @@ export function createProfileStack({limit=20,canClose=()=>true}={}){
   function close(dialog){
     active();
     if(current?.dialog!==dialog)return false;
-    const target=origin;clear();dialog.close();target?.focus?.({preventScroll:true});return true;
+    const target=origin;clear();void closeDialog(dialog,()=>target?.focus?.({preventScroll:true}));return true;
   }
   return {active,open,back,close};
 }

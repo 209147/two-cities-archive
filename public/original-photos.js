@@ -141,16 +141,16 @@ export async function showFullPhoto(image,photo,onReady=()=>{},load=getDecodedPh
     // No blank frame, size reset or opacity animation for cached switches.
     viewerStatus(image,"pending",true);
     token.timer=setTimeout(()=>{
-      if(viewerTokens.get(image)===token)viewerStatus(image,"switching",true);
+      if(viewerTokens.get(image)===token&&!image.closest?.("dialog")?.dataset.dialogClosing)viewerStatus(image,"switching",true);
     },180);
   }
   try{
     if(token.displayed!==url||image.getAttribute("src")!==url){
       await load(url,"high");
-      if(viewerTokens.get(image)!==token)return false;
+      if(viewerTokens.get(image)!==token||image.closest?.("dialog")?.dataset.dialogClosing)return false;
       image.src=url;
       await image.decode();
-      if(viewerTokens.get(image)!==token)return false;
+      if(viewerTokens.get(image)!==token||image.closest?.("dialog")?.dataset.dialogClosing)return false;
       if(!image.naturalWidth)throw Error("圖片載入失敗");
     }
     clearTimeout(token.timer);

@@ -151,7 +151,7 @@ test("CG wheel paging works over photos and preserves vertical reading outside i
  const js=readFileSync(new URL("../public/cg-gallery.js",import.meta.url),"utf8");
  assert.match(js,/const pager=createWheelPager\(step\)/);
  assert.match(js,/function openViewer\(id\)\{\s*pager.reset\(\)/);
- assert.match(js,/viewer.addEventListener\("wheel",e=>\{if\(viewer.open&&!editor.open&&viewList.length>1&&shouldPageCGPhoto\(e,viewer\)\)pager.handle\(e\);\},\{passive:false\}\)/);
+ assert.match(js,/viewer.addEventListener\("wheel",e=>\{if\(viewer.open&&!viewer.dataset.dialogClosing&&!editor.open&&viewList.length>1&&shouldPageCGPhoto\(e,viewer\)\)pager.handle\(e\);\},\{passive:false\}\)/);
 });
 
 test("CG editor uses the newly saved entry to rerender the grid and viewer before the follow-up list fetch",()=>{
