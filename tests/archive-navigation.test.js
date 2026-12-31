@@ -134,3 +134,11 @@ test("failed logout reports the error and preserves the signed-in action for ret
   assert.equal(button.textContent,"登出");assert.equal(button.disabled,false);
   assert.deepEqual(calls,["登出","連線失敗"]);
 });
+
+test("welcome background covers the changing mobile viewport without a taller body",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const css=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  assert.match(css,/body:has\(#welcome:not\(\[hidden\]\)\)\{min-height:0\}/);
+  assert.match(css,/\.welcome-page\{[^}]*min-height:100vh;min-height:100dvh/);
+  assert.match(css,/\.welcome-page::before\{[^}]*inset:0/);
+});
