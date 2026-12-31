@@ -375,7 +375,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   const nameOf=(kind,record)=>kind==="events"?record.title:record.name;
   const targets=()=>[...characters(),...["factions","industries","events"].flatMap(kind=>(list[kind]||[]).map(record=>archiveMentionTarget(kind,record)))];
   const display=value=>decodeMentions(value||"",targets()).text;
-  const profileRecords=new WeakMap(),profileComments=new WeakMap();
+  const profileRecords=new WeakMap(),profileComments=new WeakMap(),timelineComments=new Map();
   const commentsDialog=$("eventCommentsDialog");let commentPopup=null;
   const profileDialogs=()=>[$("entryDetail"),$("entryDetail2")];
   function preview(value){
@@ -759,6 +759,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(expanded?.kind===kind&&list[kind]&&!list[kind].some(e=>e.id===expanded.id))clearExpanded();
     $("recordHeading").textContent=kind==="events"?"事件時間線":label+"名錄";
     $("recordSearch").placeholder=kind==="factions"?"搜尋勢力名稱或關鍵字":kind==="industries"?"搜尋產業、品牌、集團或所在地":"搜尋事件、時間、涉及人物或地點";
+    timelineComments.clear();
     root.replaceChildren();
     if(directoryDrafts[kind]){$("recordCount").textContent="共 "+list[kind].length+" 筆"+label;root.append(directoryDrafts[kind]);return;}
     if(errors[kind]){
@@ -808,7 +809,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       const timeline=node("div","event-timeline");
       for(const entry of orderArchiveEntries(kind,entries)){
         const article=node("article","timeline-item"),card=archiveCard(kind,entry,()=>showEntry(kind,entry));
-        article.append(card);timeline.append(article);
+        article.append(card);
+        if(canEdit())attachCommentButton(article,entry);
+        timeline.append(article);
       }
       root.append(timeline);
     }
@@ -1030,11 +1033,19 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(commentPopup){commentPopup.field=null;commentPopup.busy=false;commentPopup=null;}
   }
   function commentContextValid(context){
-    return canEdit()&&context.owner.open&&profileComments.get(context.owner)===context;
+    if(!canEdit()||!context.button.isConnected)return false;
+    return context.owner?context.owner.open&&profileComments.get(context.owner)===context:
+      timelineComments.get(context.record.id)===context;
   }
   function setCommentCount(context,comments){
     const label=eventCommentLabel(comments);
-    context.label.textContent=label;context.button.setAttribute("aria-label",label);
+    const id=context.record.id;
+    const targets=[timelineComments.get(id),...profileDialogs().map(dialog=>profileComments.get(dialog))];
+    for(const target of targets){
+      if(target?.record.id!==id)continue;
+      target.label.textContent=label;
+      target.button.setAttribute("aria-label",label+"｜"+target.record.title);
+    }
   }
   async function refreshCommentCount(context){
     if(!commentContextValid(context)||context.checking||commentPopup===context)return;
@@ -1045,16 +1056,22 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     }catch(e){if(e.status===401&&commentContextValid(context))onUnauthorized();}
     finally{context.checking=false;}
   }
-  function attachCommentButton(heading,record,owner){
+  function attachCommentButton(container,record,owner=null){
     const context={record,owner,busy:false,field:null,checking:false};
     const button=btn("","button button-outline event-comment-button",()=>openEventComments(context));
     const icon=node("span","event-comment-icon"),label=node("span","event-comment-count","留言版");
     icon.setAttribute("aria-hidden","true");
     button.append(icon,label);
-    button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","eventCommentsDialog");button.setAttribute("aria-label","留言版");
-    Object.assign(context,{button,label});profileComments.set(owner,context);heading.append(button);
-    // openProfile renders before showModal; wait until the profile is visible.
-    queueMicrotask(()=>refreshCommentCount(context));
+    button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","eventCommentsDialog");button.setAttribute("aria-label","留言版｜"+record.title);
+    Object.assign(context,{button,label});container.append(button);
+    if(owner){
+      profileComments.set(owner,context);
+      // openProfile renders before showModal; wait until the profile is visible.
+      queueMicrotask(()=>refreshCommentCount(context));
+    }else{
+      // A timeline can have many events. Load comments only for the selected event.
+      timelineComments.set(record.id,context);
+    }
   }
   function openEventComments(context){
     if(!commentContextValid(context))return;
@@ -1069,7 +1086,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     appendComments(root,context);
   }
   commentsDialog.addEventListener("close",()=>{
-    if(!commentsDialog.open&&commentPopup){const context=commentPopup;commentPopup=null;context.field=null;context.busy=false;refreshCommentCount(context);}
+    if(!commentsDialog.open&&commentPopup){const context=commentPopup;commentPopup=null;context.field=null;context.busy=false;if(context.owner)refreshCommentCount(context);}
   });
   function refreshOpenCommentCounts(){
     if(document.hidden||!canEdit())return;

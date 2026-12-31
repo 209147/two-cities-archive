@@ -265,9 +265,12 @@ test("industry regional sections are ordered by city and district, and cross-reg
 test("event timeline cards open the shared profile dialog instead of an inline disclosure",async()=>{
   const {readFileSync}=await import("node:fs");
   const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
-  assert.match(source,/card=archiveCard\(kind,entry,\(\)=>showEntry\(kind,entry\)\);\s*article.append\(card\);timeline.append\(article\);/);
+  assert.match(source,/card=archiveCard\(kind,entry,\(\)=>showEntry\(kind,entry\)\);\s*article.append\(card\);\s*if\(canEdit\(\)\)attachCommentButton\(article,entry\);\s*timeline.append\(article\);/);
   assert.match(source,/if\(onClick\)\{card.addEventListener\("click",onClick\);card.setAttribute\("aria-haspopup","dialog"\);\}/);
   assert.match(source,/attachCommentButton\(heading,record,dialog\)/);
+  assert.match(source,/Object.assign\(context,\{button,label\}\);container.append\(button\)/);
+  assert.match(source,/timelineComments.set\(record.id,context\)/);
+  assert.match(source,/timelineComments.clear\(\);\s*root.replaceChildren\(\)/);
 });
 
 test("event comment button displays the total without read receipts or a zero count",async()=>{
