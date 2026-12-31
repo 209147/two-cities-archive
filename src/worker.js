@@ -286,7 +286,7 @@ async function stagePhoto(req,env){
 }
 async function getPhoto(env,id,original=false){
   if(!UUID.test(id))fail(404,"圖片不存在。");
-  const p=await env.DB.prepare("SELECT mime,payload FROM photos WHERE id=?").bind(id).first();
+  const p=await env.DB.prepare(original?"SELECT id FROM photos WHERE id=?":"SELECT mime,payload FROM photos WHERE id=?").bind(id).first();
   if(!p)fail(404,"圖片不存在。");
   if(original)return linkedOriginal(env,"character",id,"人物照片");
   const raw=atob(p.payload),bytes=new Uint8Array(raw.length);
@@ -374,9 +374,10 @@ async function listEntries(env,kind){
   const rows=(await env.DB.prepare(`SELECT id,data,created_at,updated_at FROM ${archiveTable(kind)} WHERE kind=? ORDER BY created_at,id`).bind(kind).all()).results||[];
   let entries=rows.map(r=>({...JSON.parse(r.data),id:r.id,created_at:r.created_at,updated_at:r.updated_at}));
   if(kind==="factions"){
-    const emblems=(await env.DB.prepare("SELECT id,faction_id FROM faction_emblems").all()).results||[];
-    const urls=new Map(emblems.map(e=>[e.faction_id,"/api/faction-emblems/"+e.id]));
-    entries=entries.map(e=>({...e,emblemUrl:urls.get(e.id)||null}));
+    await ensureOriginals(env);
+    const emblems=(await env.DB.prepare("SELECT e.id,e.faction_id,o.photo_id IS NOT NULL AS hasOriginal FROM faction_emblems e LEFT JOIN archive_photo_originals o ON o.kind='emblem' AND o.photo_id=e.id AND o.file_id LIKE 'r2/%'").all()).results||[];
+    const urls=new Map(emblems.map(e=>[e.faction_id,{emblemUrl:"/api/faction-emblems/"+e.id,...(e.hasOriginal?{emblemOriginalUrl:"/api/faction-emblems/"+e.id+"/original"}:{})}]));
+    entries=entries.map(e=>({...e,...(urls.get(e.id)||{emblemUrl:null})}));
   }
   if(!["industries","factions"].includes(kind))return entries;
   const regionTable=kind==="factions"?"faction_region_orders":"industry_region_orders";
@@ -409,7 +410,7 @@ async function saveEntry(req,env,kind){
     if(!emblem||emblem.id||emblem.mime!=="image/webp"||typeof emblem.data!=="string"||emblem.data.length>360000)fail(400,"徽章須為 270 KB 以內的 WebP 圖片。");
     const image=validatePhoto(emblem),original=await stagedOriginal(env,emblem.originalStageId);
     await env.DB.batch([entryStatement,env.DB.prepare("INSERT INTO faction_emblems(id,faction_id,mime,payload) VALUES(?,?,?,?) ON CONFLICT(faction_id) DO UPDATE SET id=excluded.id,mime=excluded.mime,payload=excluded.payload").bind(image.id,id,image.mime,image.data),...(original?[bindOriginal(env.DB,"emblem",image.id,original)]:[])]);
-    return json({id,emblemUrl:"/api/faction-emblems/"+image.id},body.id?200:201);
+    return json({id,emblemUrl:"/api/faction-emblems/"+image.id,...(original?{emblemOriginalUrl:"/api/faction-emblems/"+image.id+"/original"}:{})},body.id?200:201);
   }
   if(kind==="industries"&&!body.id&&Object.hasOwn(body,"sceneDraft")){
     const draft=body.sceneDraft;
@@ -861,7 +862,7 @@ async function getSceneThumbnail(env,id,size){
 async function getScenePhoto(env,id,download,original=false){
   if(!UUID.test(id))fail(404,"照片不存在。");
   await ensureScenes(env);
-  const p=await env.DB.prepare("SELECT p.mime,p.payload,p.position,s.name FROM scene_photos p JOIN scenes s ON s.id=p.scene_id WHERE p.id=?").bind(id).first();
+  const p=await env.DB.prepare(original?"SELECT p.position,s.name FROM scene_photos p JOIN scenes s ON s.id=p.scene_id WHERE p.id=?":"SELECT p.mime,p.payload,p.position,s.name FROM scene_photos p JOIN scenes s ON s.id=p.scene_id WHERE p.id=?").bind(id).first();
   if(!p)fail(404,"照片不存在。");
   if(original||download){const saved=await originalRecord(env,"scene",id);if(saved)return serveOriginal(env,saved,p.name+"-"+(p.position+1),download,{fail,secureHeaders});if(original)fail(404,"尚未保存高清原圖。");}
   const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[p.mime];
@@ -938,7 +939,7 @@ async function saveCGWorkCover(req,env){
 }
 async function getCGImage(env,id,download,original=false){
   await ensureCG(env);
-  const row=await env.DB.prepare("SELECT title,mime,payload FROM cg_entries WHERE id=?").bind(id).first();
+  const row=await env.DB.prepare(original?"SELECT title FROM cg_entries WHERE id=?":"SELECT title,mime,payload FROM cg_entries WHERE id=?").bind(id).first();
   if(!row)fail(404,"CG不存在。");
   if(original||download){const saved=await originalRecord(env,"cg",id);if(saved)return serveOriginal(env,saved,row.title||"CG",download,{fail,secureHeaders});if(original)fail(404,"尚未保存高清原圖。");}
   const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp"})[row.mime],name=(row.title||"CG")+"."+ext;
@@ -1065,7 +1066,7 @@ async function api(req,env,path){
   const emblemPath=path.match(/^\/api\/faction-emblems\/([0-9a-fA-F-]{36})(\/original)?$/);
   if(emblemPath&&method==="GET"){
     await ensureArchive(env);
-    const emblem=await env.DB.prepare("SELECT mime,payload FROM faction_emblems WHERE id=?").bind(emblemPath[1]).first();
+    const emblem=await env.DB.prepare(emblemPath[2]?"SELECT id FROM faction_emblems WHERE id=?":"SELECT mime,payload FROM faction_emblems WHERE id=?").bind(emblemPath[1]).first();
     if(!emblem)fail(404,"徽章不存在。");
     if(emblemPath[2])return linkedOriginal(env,"emblem",emblemPath[1],"勢力徽章");
     return new Response(Uint8Array.from(atob(emblem.payload),c=>c.charCodeAt(0)),{headers:secureHeaders({"Content-Type":emblem.mime,"Content-Disposition":"inline"})});

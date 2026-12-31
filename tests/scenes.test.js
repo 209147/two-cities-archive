@@ -239,20 +239,22 @@ test("horizontal photo galleries stay scrollable even with hidden scrollbar chro
 });
 
 
-test("scene upload assigns the captured tab for regular and compressed photos and shares the total limit",async()=>{
+test("scene upload immediately previews original files, preserves category and shares the total limit",async()=>{
   const {readScenePhotoFiles}=await import("../public/scenes.js");
-  const old=globalThis.FileReader;
-  globalThis.FileReader=class {readAsDataURL(){this.result="data:image/png;base64,one";this.onload();}};
+  const {releaseOriginalDraft}=await import("../public/original-photos.js");
+  const file=(type,size)=>new Blob([new Uint8Array(size)],{type});
+  const drafts=[{branchKey:"main",data:"existing"}],errors=[];
   try{
-    const drafts=[{branchKey:"main",data:"existing"}],errors=[];
-    await readScenePhotoFiles([{type:"image/png",size:12},{type:"image/jpeg",size:2000000}],drafts,async()=>({mime:"image/webp",data:"compressed",branchKey:"wrong"}),errors,"bay");
-    await readScenePhotoFiles([{type:"image/png",size:12}],drafts,async()=>{},errors,"common");
+    const large=file("image/jpeg",2000000);
+    await readScenePhotoFiles([file("image/png",12),large],drafts,async()=>{throw Error("No resize while picking");},errors,"bay");
+    await readScenePhotoFiles([file("image/png",12)],drafts,async()=>{},errors,"common");
+    assert.equal(drafts[2].originalFile,large);assert.match(drafts[2].previewUrl,/^blob:/);
     assert.deepEqual(drafts.map(p=>p.branchKey),["main","bay","bay","common"]);
     assert.deepEqual(errors,[]);
-    await readScenePhotoFiles(Array(20).fill({type:"image/png",size:12}),drafts,async()=>{},errors,"capital");
+    await readScenePhotoFiles(Array(20).fill(file("image/png",12)),drafts,async()=>{},errors,"capital");
     assert.equal(drafts.length,16);
     assert.match(errors[0],/最多 16 張/);
-  }finally{if(old===undefined)delete globalThis.FileReader;else globalThis.FileReader=old;}
+  }finally{drafts.forEach(releaseOriginalDraft);}
 });
 
 test("scene draft sorting and removal operate only on the selected category",async()=>{

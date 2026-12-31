@@ -1,4 +1,4 @@
-import {stageOriginalPhoto} from "./original-photos.js?v=20261231-full-originals";
+import {preparePhotoUpload,makeOriginalDraft,releaseOriginalDraft} from "./original-photos.js?v=20261231-image-speed";
 import {enhanceSelect} from "./select-menu.js?v=20261228-picker-scroll";
 import {cityMapArt,cityMapMarker,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261229-map-art-fit";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
@@ -55,7 +55,7 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
   const $=id=>document.getElementById(id),dialog=$("mapArtEditor"),file=$("mapArtFile"),select=$("mapArtRegion"),stage=$("mapArtStage"),img=$("mapArtPreview"),layer=$("mapArtMarkers"),message=$("mapArtStatus");
   const regionMenu=enhanceSelect(select);
   let city="",regions=[],regionLabels=new Map(),markerLabels=new Map(),existing=null,markers=[],draftImage=undefined,source=null,baseline="",busy=false,drag=null,reset=false;
-  const signature=()=>JSON.stringify([draftImage===undefined?"keep":draftImage===null?"reset":draftImage.data,markers,reset]);
+  const signature=()=>JSON.stringify([draftImage===undefined?"keep":draftImage===null?"reset":draftImage.previewUrl,markers,reset]);
   const say=text=>{message.textContent=text;};
   const exists=name=>markers.some(m=>m.name===name);
   const selected=()=>select.value;
@@ -135,12 +135,12 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
     const picked=file.files[0];file.value="";if(!picked||busy)return;
     if(markers.length&&!confirm("更換圖片後需要重新標記行政區，確定更換？"))return;
     setBusy(true);say("正在處理地圖圖片…");
-    try{draftImage={...await prepareMapImage(picked),originalFile:picked};source="data:"+draftImage.mime+";base64,"+draftImage.data;markers=[];reset=false;say("圖片已準備完成，請設定標記後儲存。");}
+    try{const next=makeOriginalDraft(picked);releaseOriginalDraft(draftImage);draftImage=next;source=draftImage.previewUrl;markers=[];reset=false;say("圖片已準備完成，請設定標記後儲存。");}
     catch(e){say(e.message);}finally{setBusy(false);}
   });
   $("mapArtReset").addEventListener("click",()=>{
     if(busy||builtinArtwork(city)||!confirm("確定移除地圖與標記？城市與行政區介紹不會刪除。"))return;
-    draftImage=null;reset=true;source=builtinArtwork(city)?.src||null;markers=defaultCityMarkers(city).filter(p=>regions.includes(p.name));redraw();say("請按儲存套用變更。");
+    releaseOriginalDraft(draftImage);draftImage=null;reset=true;source=builtinArtwork(city)?.src||null;markers=defaultCityMarkers(city).filter(p=>regions.includes(p.name));redraw();say("請按儲存套用變更。");
   });
   $("mapArtForm").addEventListener("submit",async e=>{
     e.preventDefault();if(busy||!canEdit()||(!source&&!reset))return;
@@ -150,12 +150,12 @@ export function initMapArtEditor({api,canEdit,status,onSaved}){
       if(reset&&JSON.stringify(markers)===JSON.stringify(defaults)){
         await api("/api/map-art",{method:"DELETE",body:{city,revision}});onSaved(city,null);
       }else{
-        const body={city,revision,markers};if(draftImage!==undefined)body.image=draftImage?{mime:draftImage.mime,data:draftImage.data,width:draftImage.width,height:draftImage.height,...await stageOriginalPhoto(api,draftImage)}:null;
-        const result=await api("/api/map-art",{method:"POST",body});onSaved(city,result.map);
+        const body={city,revision,markers};if(draftImage!==undefined)body.image=draftImage?await preparePhotoUpload(api,draftImage,async()=>draftImage.derivative??=await prepareMapImage(draftImage.originalFile),say):null;
+        say("正在確認儲存地圖…");const result=await api("/api/map-art",{method:"POST",body});onSaved(city,result.map);
       }
       dialog.close();status(city===OVERVIEW_MAP_KEY?"全地圖及標記已儲存。":"城市地圖及標記已儲存。");
     }catch(e){say(e.message);}finally{setBusy(false);}
   });
-  dialog.addEventListener("close",()=>{if(!dialog.open){draftImage=undefined;source=null;markers=[];drag=null;img.removeAttribute("src");layer.replaceChildren();}});
+  dialog.addEventListener("close",()=>{if(!dialog.open){releaseOriginalDraft(draftImage);draftImage=undefined;source=null;markers=[];drag=null;img.removeAttribute("src");layer.replaceChildren();}});
   return {open,mayClose};
 }

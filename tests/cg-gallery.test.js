@@ -163,10 +163,9 @@ test("CG editor uses the newly saved entry to rerender the grid and viewer befor
  assert.ok(saved.includes("if(viewer.open){viewList=filtered().map(e=>e.id);"));
  assert.ok(js.includes('img.src=entry.url'));
  assert.ok(js.includes("updateViewerImage(entry)"));
- assert.ok(js.includes("const url=new URL(entry.url,location.href).href"));
- assert.ok(js.includes("viewerImage.src=url"));
- assert.ok(js.includes("revision!==viewerImageRevision"));
- assert.ok(js.includes("upgradeOriginal(viewerImage,entry.originalUrl"));
+ assert.ok(js.includes("const url=entry.originalUrl||entry.url"));
+ assert.ok(js.includes("showFullPhoto(viewerImage,entry"));
+ assert.ok(js.includes("clearFullPhoto(viewerImage)"));
 });
 
 test("a cover opens with a smooth downward scroll below the sticky header, respecting reduced motion",()=>{

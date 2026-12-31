@@ -1,4 +1,4 @@
-import {stageOriginalPhoto,displayPhoto} from "./original-photos.js?v=20261231-full-originals";
+import {preparePhotoUpload,stagePhotoBatch,releaseOriginalDraft,makeOriginalDraft,draftPhotoSource,displayPhoto,showFullPhoto,clearFullPhoto} from "./original-photos.js?v=20261231-image-speed";
 import {characterFieldGroups,characterMemberships} from "./character-affiliations.js?v=20261230-affiliations";
 import {sceneDisplayGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH,inferScenePhotoBranch} from "./scene-branches.js?v=20261230-binzhou";
 import {mountEditorTextTabs,mountDisplayTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20261229-map-sections";
@@ -6,16 +6,16 @@ import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocat
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261230-binzhou";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261231-full-originals";
+import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261231-image-speed";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261231-full-originals";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20261231-image-speed";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261229-leader-name-auto";
 import {resolveIndustryOwner,industryOwnerOptions} from "./industry-ownership.js?v=20261229-industry-ownership";
 
-import {initCGGallery} from "./cg-gallery.js?v=20261231-full-originals";
+import {initCGGallery} from "./cg-gallery.js?v=20261231-image-speed";
 import {createOrderDragScroll} from "./order-drag-scroll.js?v=20261230-order-scroll";
 
 const PAGE_NAMES={cg:"CG大賞",characters:"人物圖鑑",factions:"勢力圖鑑",industries:"產業圖鑑",scenes:"場景圖鑑",events:"事件紀錄",map:"地圖圖鑑"};
@@ -355,9 +355,8 @@ function openEmblemPreview(record,thumbnail){
   const dialog=$("factionEmblemDialog"),host=$("factionEmblemViewer");
   $("factionEmblemTitle").textContent=record.name+"｜徽章";
   const img=node("img");img.alt=record.name+"的徽章";img.draggable=false;
-  const preferredSource=thumbnail?.dataset.emblemReady==="true"?(thumbnail.currentSrc||thumbnail.src):null;
-  setEmblemArtwork(img,url,{preferredSource,onError:()=>{if(host.contains(img))host.replaceChildren(node("p","empty","無法載入徽章。"));}});
   host.replaceChildren(img);
+  void showFullPhoto(img,{url,originalUrl:record.emblemOriginalUrl});
   if(!dialog.open)archiveModalScroll.open(dialog);
 }
 function emblemTrigger(record,img,cls){
@@ -383,6 +382,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     for(const ref of [...refs].reverse())if(targets().some(c=>c.id===ref.id&&(c.kind||"character")===(ref.kind||"character")))text=text.slice(0,ref.start)+text.slice(ref.start+1);
     return text;
   }
+  $("factionEmblemDialog").addEventListener("close",()=>{const host=$("factionEmblemViewer"),image=host.querySelector("img");if(image&&!$("factionEmblemDialog").open){clearFullPhoto(image);host.replaceChildren();}});
   const tabs=[...document.querySelectorAll("[data-tab]")],entryForm=$("entryForm"),entryDialog=$("entryEditor");
   const industryGrouping=$("industryGrouping"),factionGrouping=$("factionGrouping"),industryTransition=createGroupTransition($("recordList")),factionTransition=createGroupTransition($("recordList"));
   const recordSearch=$("recordSearch"),recordControls=recordSearch.parentElement,recordHeading=$("recordHeading");
@@ -1120,10 +1120,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     const field=node("section","faction-emblem-editor"),label=node("span","faction-emblem-label","家徽／會徽（選填）"),row=node("div","faction-emblem-row"),preview=node("div","faction-emblem-preview"),tools=node("div","faction-emblem-tools"),input=node("input");
     input.type="file";input.accept="image/png,image/jpeg,image/webp";input.hidden=true;
     const choose=btn("選擇徽章","button button-outline",()=>input.click());
-    const remove=btn("移除徽章","button button-outline",()=>{emblemChange=null;draw();formStatus("徽章將於儲存後移除。");});
+    const remove=btn("移除徽章","button button-outline",()=>{releaseOriginalDraft(emblemChange);emblemChange=null;draw();formStatus("徽章將於儲存後移除。");});
     function draw(){
       preview.replaceChildren();
-      const url=emblemChange===undefined?factionEmblemUrl(record):emblemChange?"data:image/webp;base64,"+emblemChange.data:null;
+      const url=emblemChange===undefined?factionEmblemUrl(record):emblemChange?draftPhotoSource(emblemChange):null;
       preview.hidden=!url;remove.hidden=!url;
       if(url){const img=node("img");img.src=url;img.alt="徽章預覽";preview.append(img);}
       choose.textContent=url?"更換徽章":"選擇徽章";
@@ -1131,7 +1131,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     input.addEventListener("change",async()=>{
       const file=input.files?.[0];input.value="";if(!file||busy)return;
       busy=true;$("saveEntry").disabled=true;choose.disabled=remove.disabled=true;formStatus("正在處理徽章…");
-      try{emblemChange={...await compressPhoto(file,640,360000),originalFile:file};draw();formStatus("徽章已準備完成，請儲存資料。");}
+      try{const next=makeOriginalDraft(file);releaseOriginalDraft(emblemChange);emblemChange=next;draw();formStatus("徽章已準備完成，請儲存資料。");}
       catch(err){formStatus(err.message,true);}
       finally{busy=false;$("saveEntry").disabled=false;choose.disabled=remove.disabled=false;}
     });
@@ -1143,7 +1143,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(kind==="industries"){fields.mainName=branchEditor?.mainName()||"";fields.branches=JSON.stringify(branchEditor?.read()||[]);}
     return fields;
   }
-  function signature(){return JSON.stringify([editorValues(editingKind),editingKind==="factions"&&emblemChange!==undefined,editingKind==="industries"?industryPhotoDrafts.map(p=>[p.data,p.caption||"",p.branchKey]):null]);}
+  function signature(){return JSON.stringify([editorValues(editingKind),editingKind==="factions"&&emblemChange!==undefined,editingKind==="industries"?industryPhotoDrafts.map(p=>[p.previewUrl||p.data,p.caption||"",p.branchKey]):null]);}
   let entryDraft=null;
   function openEditor(kind,record=null){
     if(!canEdit()||busy)return;
@@ -1154,7 +1154,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     const root=$("entryFields"),save=$("saveEntry"),deleteButton=$("deleteEntry"),entryStatus=$("entryStatus"),bottomActions=deleteButton.parentElement;
     // Restore the shared controls before clearing a previous industry editor.
     bottomActions.prepend(save);bottomActions.after(entryStatus);bottomActions.style.justifyContent="";bottomActions.hidden=false;
-    root.replaceChildren();branchEditor=null;emblemChange=undefined;industryPhotoDrafts=[];
+    root.replaceChildren();branchEditor=null;releaseOriginalDraft(emblemChange);emblemChange=undefined;industryPhotoDrafts.forEach(releaseOriginalDraft);industryPhotoDrafts=[];
     $("entryEditorTitle").textContent=(record?"編輯":"新增")+ITEM_NAMES[kind];
     $("saveEntry").textContent="儲存";$("deleteEntry").textContent="刪除"+ITEM_NAMES[kind];$("deleteEntry").hidden=!record;
     const basic=node("div","form-grid"+(kind==="factions"?" faction-editor-grid":""));root.append(basic);
@@ -1237,14 +1237,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     const controls=[...entryForm.querySelectorAll("input,textarea,button,select")].filter(el=>!el.disabled);controls.forEach(el=>el.disabled=true);
     try{
       if(pending[kind])await pending[kind];
-      if(kind==="factions"&&emblemChange)body.emblem={mime:emblemChange.mime,data:emblemChange.data,...await stageOriginalPhoto(api,emblemChange)};
+      if(kind==="factions"&&emblemChange){body.emblem=await preparePhotoUpload(api,emblemChange,()=>displayPhoto(emblemChange,compressPhoto,640,360000),formStatus);formStatus("正在確認儲存徽章…");}
       if(kind==="industries"&&!editing&&industryPhotoDrafts.length){
-        const photos=[];
-        for(const p of industryPhotoDrafts){
-          formStatus("正在準備場景照片（"+(photos.length+1)+"/"+industryPhotoDrafts.length+"）…");
-          const ref={...await stageOriginalPhoto(api,p),...await api("/api/scenes/photos/stage",{method:"POST",body:await displayPhoto(p,compressPhoto)})};
-          photos.push({...ref,caption:(p.caption||"").trim(),branchKey:p.branchKey||MAIN_SCENE_BRANCH});
-        }
+        const refs=await stagePhotoBatch(api,industryPhotoDrafts,"/api/scenes/photos/stage",compressPhoto,formStatus);
+        const photos=refs.map((ref,i)=>({...ref,caption:(industryPhotoDrafts[i].caption||"").trim(),branchKey:industryPhotoDrafts[i].branchKey||MAIN_SCENE_BRANCH}));
         await ensureIndustryOwnershipData();
         const affiliation=display(body.owner).trim();
         body.sceneDraft={scene:{location:sceneLocation(display(body.location)),mainName:body.mainName,affiliation,branches:body.branches.map(b=>({...b,location:sceneLocation(display(b.location))}))},photos};
@@ -1253,7 +1249,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       const result=await api("/api/"+kind,{method:"POST",body});
       entryDraft?.complete();entryDraft=null;
       const {emblem,sceneDraft,...textBody}=body;
-      const record={...editing,...textBody,...(Object.hasOwn(result,"emblemUrl")?{emblemUrl:result.emblemUrl}:{}),id:result.id,created_at:editing?.created_at||new Date().toISOString()};
+      const record={...editing,...textBody,...(Object.hasOwn(result,"emblemUrl")?{emblemUrl:result.emblemUrl,emblemOriginalUrl:result.emblemOriginalUrl}:{}),id:result.id,created_at:editing?.created_at||new Date().toISOString()};
       const creating=!editing;
       list[kind]=[...(list[kind]||[]).filter(e=>e.id!==record.id),record];
       status(ITEM_NAMES[kind]+"資料已儲存。");
@@ -1292,7 +1288,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     catch(err){formStatus(err.message,true);if(err.status===401)onUnauthorized();}
     finally{busy=false;}
   });
-  entryDialog.addEventListener("close",()=>{if(!entryDialog.open){entryDraft?.close();entryDraft=null;editing=null;editingKind=null;baseline="";industryPhotoDrafts=[];}});
+  entryDialog.addEventListener("close",()=>{if(!entryDialog.open){entryDraft?.close();entryDraft=null;editing=null;editingKind=null;baseline="";releaseOriginalDraft(emblemChange);industryPhotoDrafts.forEach(releaseOriginalDraft);industryPhotoDrafts=[];}});
   for(const dialog of profileDialogs())dialog.addEventListener("close",()=>{if(!dialog.open){profileRecords.delete(dialog);retireCommentProfile(dialog);}});
   recordSearch.addEventListener("input",()=>{syncSearchIndicator();render();});
   function cancelPageAction(){

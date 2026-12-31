@@ -1579,3 +1579,14 @@ main.container>article.group-panel>.dialog-body.rich-text h2{font-size:18px;line
 main.container>article.group-panel>.dialog-body.rich-text h2:first-child{margin-top:0}
 main.container>article.group-panel>.dialog-body.rich-text p{margin:0 0 10px;line-height:1.7}
 main.container>article.group-panel>.dialog-body.rich-text p:last-child{margin-bottom:0}
+
+/* Large photos are revealed only after the selected source is fully decoded. */
+.faction-emblem-viewer{position:relative}
+.photo-load-status{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:9px;padding:16px;text-align:center;pointer-events:none;color:var(--gold2);font-size:13px;z-index:1}
+.photo-load-status[hidden]{display:none}
+[data-photo-state="loading"]>.photo-load-status::before{content:"";width:15px;height:15px;border-radius:50%;border:1px solid #dfc69b44;border-top-color:var(--gold2);animation:photoLoadSpin .85s linear infinite}
+[data-photo-state="ready"]>img{animation:photoReveal .18s ease-out both}
+.photo-stage .photo-nav{z-index:2}
+@keyframes photoLoadSpin{to{transform:rotate(360deg)}}
+@keyframes photoReveal{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){[data-photo-state="ready"]>img,[data-photo-state="loading"]>.photo-load-status::before{animation:none}}

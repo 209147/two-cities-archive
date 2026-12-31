@@ -1,4 +1,4 @@
-import {stageOriginalPhoto,upgradeOriginal,downloadOriginal,displayPhoto} from "./original-photos.js?v=20261231-full-originals";
+import {preparePhotoUpload,makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,downloadOriginal,displayPhoto,preloadFullPhoto} from "./original-photos.js?v=20261231-image-speed";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261231-cg-single-text";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
@@ -57,19 +57,13 @@ export function revealCGWork(panel,win=window){
 }
 
 async function readCGPhoto(file,compressPhoto){
-  if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("僅支援 JPG、PNG、WebP。");
-  if(file.size>30_000_000)throw Error("原圖請小於 30 MB。");
-  if(file.size>1_080_000)return {...await compressPhoto(file),originalFile:file};
-  const data=await new Promise((resolve,reject)=>{
-    const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(Error("讀取照片失敗。"));reader.readAsDataURL(file);
-  });
-  return {mime:file.type,data,originalFile:file};
+  return makeOriginalDraft(file);
 }
 export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel}){
   const root=$("cgPanel"),editor=$("cgEditor"),viewer=$("cgViewer"),form=$("cgForm"),input=$("cgInput"),preview=$("cgPreview"),save=$("cgSave"),remove=$("cgDelete");
   const workEditor=$("cgWorkEditor"),workForm=$("cgWorkForm"),workInput=$("cgWorkInput"),workPreview=$("cgWorkPreview"),workSave=$("cgWorkSave"),workRemove=$("cgWorkRemove");
   const viewerImage=$("cgViewerImage"),photoNav=installPhotoNavigation(viewerImage,step);
-  let viewerImageUrl="",viewerImageRevision=0;
+  let viewerImageUrl="";
   $("cgDownload").addEventListener("click",async()=>{const entry=entries.find(entry=>entry.id===viewId);if(!entry?.originalUrl){downloadPhoto(entries.find(entry=>entry.id===viewId)?.downloadUrl);return;}const button=$("cgDownload");button.disabled=true;try{await downloadOriginal(entry.downloadUrl,entry.title||"CG");}catch(e){status(e.message,true);}finally{button.disabled=!entries.find(e=>e.id===viewId)?.downloadUrl;}});
   const symbolPickers=attachCGSymbolPickers(form);
   const frameEditor=$("cgFrameEditor"),framePreview=$("cgFramePreview"),frameTitle=$("cgFrameTitle");
@@ -119,6 +113,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   }
   function card(entry,reorder=false){
     const card=button("","cg-card",reorder?null:()=>openViewer(entry.id));
+    if(!reorder)card.addEventListener("pointerenter",()=>preloadFullPhoto(entry));
     const visual=el("span","cg-card-photo");
     const img=el("img");img.loading="lazy";img.decoding="async";img.alt=entry.title||"CG";img.draggable=false;img.src=entry.url;applyCGFrame(img,entry);visual.append(img);
     if(entry.title){const title=el("span","cg-card-title");renderCGSymbolText(title,entry.title);visual.append(title);}
@@ -231,27 +226,13 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     return false;
   }
   function clearViewerImage(){
-    ++viewerImageRevision;viewerImageUrl="";
-    viewerImage.style.visibility="hidden";viewerImage.onload=null;viewerImage.onerror=null;
-    viewerImage.removeAttribute("src");
+    viewerImageUrl="";clearFullPhoto(viewerImage);
   }
   function updateViewerImage(entry){
-    const url=new URL(entry.url,location.href).href;
+    const url=entry.originalUrl||entry.url;
     viewerImage.alt=entry.title||"CG照片";
     if(viewerImageUrl===url)return;
-    clearViewerImage();viewerImageUrl=url;const revision=viewerImageRevision;
-    const show=()=>{
-      if(revision!==viewerImageRevision||viewerImageUrl!==url||viewerImage.currentSrc!==url||!viewerImage.complete||!viewerImage.naturalWidth)return;
-      viewerImage.style.visibility="";
-    };
-    viewerImage.onload=show;
-    viewerImage.onerror=()=>{
-      if(revision!==viewerImageRevision||viewerImageUrl!==url||viewerImage.src!==url||!viewerImage.complete||viewerImage.naturalWidth)return;
-      viewerImage.alt="照片載入失敗";viewerImage.style.visibility="";
-    };
-    viewerImage.src=url;
-    if(viewerImage.complete)show();
-    upgradeOriginal(viewerImage,entry.originalUrl,()=>revision===viewerImageRevision&&viewerImageUrl===url,()=>{viewerImage.style.visibility="";});
+    viewerImageUrl=url;void showFullPhoto(viewerImage,entry,()=>preloadNearbyPhotos(viewList.map(id=>entries.find(e=>e.id===id)),viewList.indexOf(viewId)));
   }
   viewer.addEventListener("close",()=>{if(!viewer.open){clearViewerImage();viewId=null;viewList=[];}});
   function renderViewer(){
@@ -307,7 +288,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   });
   framePreview.addEventListener("wheel",e=>{if(!busy&&!frameEditor.hidden){e.preventDefault();adjustFrameZoom(e.deltaY<0?5:-5);}}, {passive:false});
   function updatePreview(){
-    const source=image?"data:"+image.mime+";base64,"+image.data:editing?.url;
+    const source=image?draftPhotoSource(image):editing?.url;
     frameEditor.hidden=!source;if(source)preview.src=source;else preview.removeAttribute("src");updateFrame();
     $("cgUploadLabel").textContent=source?"更換照片":"選擇照片";
   }
@@ -324,11 +305,11 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     draft=bindTextDraft({form,key:draftKey("cg",entry?.id||null),read:values,write});openEditorAtTop(editor);
   }
   function mayClose(){return !busy&&(!image&&JSON.stringify(values())===baseline&&JSON.stringify(frame)===frameBaseline||confirm("尚有未正式儲存的CG修改，確定離開？文字草稿會保留。"));}
-  editor.addEventListener("close",()=>{if(!editor.open){symbolPickers.close();draft?.close();draft=null;editing=null;image=null;frame=normalizeCGFrame();frameDrag=null;framePreview.classList.remove("dragging");input.value="";updatePreview();}});
+  editor.addEventListener("close",()=>{if(!editor.open){symbolPickers.close();draft?.close();draft=null;editing=null;releaseOriginalDraft(image);image=null;frame=normalizeCGFrame();frameDrag=null;framePreview.classList.remove("dragging");input.value="";updatePreview();}});
   input.addEventListener("change",async()=>{
     const file=input.files?.[0];input.value="";if(!file||busy||!canEdit())return;
     setBusy(true);showMessage("正在處理照片…");
-    try{image=await readCGPhoto(file,compressPhoto);resetFrame();updatePreview();showMessage();}
+    try{const next=await readCGPhoto(file,compressPhoto);releaseOriginalDraft(image);image=next;resetFrame();updatePreview();showMessage();}
     catch(e){showMessage(e.message,true);}finally{setBusy(false);}
   });
   form.addEventListener("submit",async e=>{
@@ -336,9 +317,9 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     if(!normalizeWorkId(form.elements.workId.value,works)){showMessage("請選擇所屬作品。",true);return;}
     if(!normalizeCategory(form.elements.category.value)){showMessage("請選擇CG類別。",true);return;}
     if(!editing&&!image){showMessage("請選擇CG照片。",true);return;}
-    setBusy(true);showMessage("正在儲存CG…");const data={...values(),...frame,...(editing?{id:editing.id}:{}),...(image?{image:{mime:image.mime,data:image.data}}:{})};
+    setBusy(true);showMessage("正在儲存CG…");const data={...values(),...frame,...(editing?{id:editing.id}:{}),};
     try{
-      if(image){Object.assign(data,await stageOriginalPhoto(api,image));data.image=await displayPhoto(image,compressPhoto);}
+      if(image){const {originalStageId,...preview}=await preparePhotoUpload(api,image,()=>displayPhoto(image,compressPhoto),showMessage);data.originalStageId=originalStageId;data.image=preview;showMessage("正在確認儲存CG…");}
       const result=await api("/api/cg",{method:"POST",body:data});
       // Finish any earlier list request before applying the canonical saved
       // entry, so a stale response cannot restore the old image.
@@ -374,7 +355,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   });
   function workMessage(text="",isError=false){$("cgWorkStatus").textContent=text;$("cgWorkStatus").classList.toggle("error",isError);}
   function updateWorkPreview(){
-    const source=workImage?"data:"+workImage.mime+";base64,"+workImage.data:editingWork?.coverUrl;
+    const source=workImage?draftPhotoSource(workImage):editingWork?.coverUrl;
     workPreview.hidden=!source;if(source)workPreview.src=source;else workPreview.removeAttribute("src");
     $("cgWorkUploadLabel").textContent=source?"更換封面":"選擇封面";workRemove.hidden=!editingWork?.coverUrl;
     workSave.disabled=workBusy||!workImage;
@@ -385,19 +366,21 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     editingWork=work;workImage=null;workInput.value="";$("cgWorkEditorTitle").textContent="編輯"+work.title+"封面";workMessage();updateWorkPreview();openEditorAtTop(workEditor);
   }
   function mayCloseWork(){return !workBusy&&(!workImage||confirm("尚未儲存封面，確定離開？"));}
-  workEditor.addEventListener("close",()=>{editingWork=null;workImage=null;workInput.value="";updateWorkPreview();});
+  workEditor.addEventListener("close",()=>{editingWork=null;releaseOriginalDraft(workImage);workImage=null;workInput.value="";updateWorkPreview();});
   workInput.addEventListener("change",async()=>{
     const file=workInput.files?.[0];workInput.value="";if(!file||workBusy||!canEdit())return;
     setWorkBusy(true);workMessage("正在處理封面…");
-    try{workImage=await readCGPhoto(file,compressPhoto);updateWorkPreview();workMessage();}
+    try{const next=await readCGPhoto(file,compressPhoto);releaseOriginalDraft(workImage);workImage=next;updateWorkPreview();workMessage();}
     catch(e){workMessage(e.message,true);}finally{setWorkBusy(false);}
   });
   async function saveWorkCover(removeCover=false){
     if(!canEdit()||workBusy||!editingWork||(!removeCover&&!workImage))return;
     setWorkBusy(true);workMessage("正在儲存封面…");
     try{
-      await api("/api/cg/works",{method:"POST",body:{id:editingWork.id,...(removeCover?{removeCover:true}:{image:await displayPhoto(workImage,compressPhoto),...await stageOriginalPhoto(api,workImage)})}});
-      workImage=null;workEditor.close();await refresh();status(error?"封面已儲存，但名錄重新載入失敗。":"作品封面已更新。",!!error);
+      const body={id:editingWork.id};
+      if(removeCover)body.removeCover=true;else{const {originalStageId,...preview}=await preparePhotoUpload(api,workImage,()=>displayPhoto(workImage,compressPhoto),workMessage);Object.assign(body,{image:preview,originalStageId});}
+      workMessage("正在確認儲存封面…");await api("/api/cg/works",{method:"POST",body});
+      releaseOriginalDraft(workImage);workImage=null;workEditor.close();await refresh();status(error?"封面已儲存，但名錄重新載入失敗。":"作品封面已更新。",!!error);
     }catch(e){workMessage(e.message,true);if(e.status===401){workEditor.close();onUnauthorized();}}
     finally{setWorkBusy(false);}
   }

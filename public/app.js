@@ -1,7 +1,6 @@
-import {stageOriginalPhoto,upgradeOriginal,displayPhoto} from "./original-photos.js?v=20261231-full-originals";
+import {makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,uploadWithProgress,stagePhotoBatch,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,preloadFullPhoto} from "./original-photos.js?v=20261231-image-speed";
 import {characterAffiliations} from "./character-affiliations.js?v=20261230-affiliations";
 import {mountCharacterMultiField,splitCharacterField,formatCharacterField} from "./character-multi-fields.js?v=20261230-character-affiliations";
-import {prepareCharacterPhoto} from "./character-photo.js?v=20261230-photo-compat";
 import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-mention-style";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {mountEditorTextTabs,mountDisplayTextTabs,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20261229-map-sections";
@@ -19,7 +18,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261230-photo-overlay";
 import {createProfileStack} from "./profile-stack.js?v=20261229-profile-history";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261231-full-originals";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261231-image-speed";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -74,6 +73,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     const method=options.method||"GET";
     const headers={"Accept":"application/json"};
     if(method!=="GET"){headers["X-Archive-Client"]="1";if(options.rawBody)headers["Content-Type"]=options.rawBody.type;else if(options.body)headers["Content-Type"]="application/json";}
+    if(options.rawBody&&options.onProgress)return uploadWithProgress(path,{method,headers,body:options.rawBody,onProgress:options.onProgress});
     const response=await fetch(path,{method,headers,credentials:"same-origin",cache:"no-store",body:options.rawBody??(options.body?JSON.stringify(options.body):undefined)});
     let data;
     try{data=await response.json();}catch{throw new Error("無法連接資料庫，請確認網站已完成部署。");}
@@ -123,7 +123,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     const pos=frameValue(photo?.frameX)+"% "+frameValue(photo?.frameY)+"%";
     img.style.objectPosition=pos;img.style.transformOrigin=pos;img.style.transform="scale("+(zoomValue(photo?.frameZoom)/100)+")";
   }
-  function photoSource(p){return p?.data?"data:"+(p.mime||"image/webp")+";base64,"+p.data:safePhotoUrl(p?.url);}
+  function photoSource(p){return p?.previewUrl|| (p?.data?draftPhotoSource(p):safePhotoUrl(p?.url));}
   function groupTitle(name,count,collapse){
     const title=el(collapse?"button":"div","group-title"+(collapse?" industry-group-heading character-group-heading":"")),label=el("span","",name);
     label.append(document.createTextNode(" "),el("small","",count+" 位人物"));title.append(label);
@@ -398,7 +398,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     if(c.photos?.length){
       const block=el("section","section-block"),gallery=el("div","gallery");
       block.append(el("h3","","人物照片 · "+c.photos.length+" 張"),gallery);
-      c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";if(p.mime!=="image/gif")applyFrame(img,p);b.append(img);gallery.append(b);});root.append(block);
+      c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";if(p.mime!=="image/gif")applyFrame(img,p);b.append(img);gallery.append(b);b.addEventListener("pointerenter",()=>preloadFullPhoto(p));});root.append(block);
     }
     mountDisplayTextTabs(root,CHARACTER_TEXT_TABS,c,richText);
     root.append(el("footer","archive-profile-footer","— End of record. —"));
@@ -415,7 +415,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       thumb.setAttribute("aria-label","查看第 "+(i+1)+" 張照片");
       const img=el("img");img.src=safePhotoUrl(photo.url);img.alt="";img.loading="lazy";img.draggable=false;
       if(photo.mime==="image/gif")thumb.classList.add("gif-thumbnail");
-      thumb.append(img);strip.append(thumb);
+      thumb.addEventListener("pointerenter",()=>preloadFullPhoto(photo));thumb.append(img);strip.append(thumb);
     });
   }
   function openLightbox(photos,i){
@@ -432,8 +432,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     else if(rect.right>bounds.right)strip.scrollLeft+=rect.right-bounds.right+3;
   }
   function updateLightbox(){
-    const p=state.lightbox[state.lightboxIndex],image=$("lightboxImage");image.src=safePhotoUrl(p?.url);
-    upgradeOriginal(image,p?.originalUrl,()=>state.lightbox[state.lightboxIndex]?.id===p?.id&&$("lightbox").open);
+    const p=state.lightbox[state.lightboxIndex],image=$("lightboxImage");
+    void showFullPhoto(image,p,()=>preloadNearbyPhotos(state.lightbox,state.lightboxIndex));
     $("lightboxTitle").textContent="人物照片 "+(state.lightboxIndex+1)+" / "+state.lightbox.length;
     photoNav.setCount(state.lightbox.length);
     selectLightboxThumbnail();
@@ -459,7 +459,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       const adjust=button(i===0?"封面 · 調整取景":"調整取景","cover-label cover-adjust"+(i===0?"":" photo-adjust-secondary"),()=>openCoverEditor(p,i));
       adjust.setAttribute("aria-label","調整第 "+(i+1)+" 張照片取景");tile.append(adjust);
       const tools=el("div","photo-tools");
-      tools.append(button("移除","",()=>{state.photos.splice(i,1);renderPhotos();}));tile.append(tools);list.append(tile);
+      tools.append(button("移除","",()=>{releaseOriginalDraft(p);state.photos.splice(i,1);renderPhotos();}));tile.append(tools);list.append(tile);
       attachPhotoSort({list,tile,preview:crop,index:i,records:state.photos,render:renderPhotos,canSort:()=>!state.saving&&!state.uploading});
     });
   }
@@ -556,7 +556,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     if(state.uploading||state.saving)return;
     const room=MAX_PHOTOS-state.photos.length;if(!room){formStatus("已達照片上限。",true);return;}
     state.uploading=true;$("saveCharacter").disabled=true;formStatus("正在處理照片…");const errors=[];
-    for(const file of [...files].slice(0,room)){try{state.photos.push({...await prepareCharacterPhoto(file),originalFile:file});renderPhotos();}catch(e){errors.push(file.name+"："+e.message);}}
+    for(const file of [...files].slice(0,room)){try{state.photos.push(makeOriginalDraft(file));renderPhotos();}catch(e){errors.push(file.name+"："+e.message);}}
     if(files.length>room)errors.push("已達 16 張照片上限，部分照片未加入。");
     state.uploading=false;$("saveCharacter").disabled=false;renderPhotos();formStatus(errors.length?errors.join("\n"):"照片已準備完成，請儲存人物。",errors.length>0);
   }
@@ -569,16 +569,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     if(state.editing)character.id=state.editing;
     try{
       const orderedPhotos=[...state.photos,...state.gifs];
-      const photos=[];const total=orderedPhotos.filter(p=>!p.id).length;let done=0;
-      for(const p of orderedPhotos){
-        const frame=p.mime==="image/gif"?{}:{frameX:frameValue(p.frameX),frameY:frameValue(p.frameY),frameZoom:zoomValue(p.frameZoom)};
-        if(p.id){photos.push({id:p.id,...frame});continue;}
-        formStatus("正在上傳照片 "+(++done)+" / "+total+"…");
-        const original=await stageOriginalPhoto(api,p);
-        const preview=await displayPhoto(p,compress);
-        const result=await api("/api/photos/stage",{method:"POST",body:preview});
-        photos.push({stageId:result.stageId,...original,...frame});
-      }
+      const refs=await stagePhotoBatch(api,orderedPhotos,"/api/photos/stage",compress,formStatus);
+      const photos=refs.map((ref,i)=>{const p=orderedPhotos[i];return {...ref,...(p.mime==="image/gif"?{}:{frameX:frameValue(p.frameX),frameY:frameValue(p.frameY),frameZoom:zoomValue(p.frameZoom)})};});
       formStatus("正在儲存人物…");
       const result=await api("/api/characters",{method:"POST",body:{character,photos}});
       characterDraft?.complete();characterDraft=null;
@@ -651,7 +643,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   $("centerCover").addEventListener("click",()=>{if(state.frameDraft){state.frameDraft.frameX=50;state.frameDraft.frameY=50;state.frameDraft.frameZoom=100;updateCoverPreview();}});
   $("applyCover").addEventListener("click",()=>{const frame=state.frameDraft;if(frame){frame.photo.frameX=frame.frameX;frame.photo.frameY=frame.frameY;frame.photo.frameZoom=frame.frameZoom;renderPhotos();} $("coverDialog").close();});
   $("coverDialog").addEventListener("close",()=>{state.frameDraft=null;state.frameDrag=null;$("coverPreview").classList.remove("dragging");$("coverPreviewImage").removeAttribute("src");});
-  $("editDialog").addEventListener("close",()=>{if(!$("editDialog").open){characterDraft?.close();characterDraft=null;}});
+  $("editDialog").addEventListener("close",()=>{if(!$("editDialog").open){characterDraft?.close();characterDraft=null;state.photos.forEach(releaseOriginalDraft);}});
   $("editForm").addEventListener("submit",save);$("deleteCharacter").addEventListener("click",remove);
   function editSignature(){
     return JSON.stringify([fields.map(f=>getMentionValue($("editForm").elements[f])),state.photos.map(p=>[p.id||"new",frameValue(p.frameX),frameValue(p.frameY),zoomValue(p.frameZoom)]),state.gifs.map(p=>p.id||p.data||"new")]);
@@ -683,7 +675,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     // Scroll positions belong to the editable body, not the fixed action bar.
     if(dialog.classList.contains("fixed-editor"))dialog.addEventListener("close",()=>{if(!dialog.open){const body=dialog.querySelector(".editor-scroll");if(body)body.scrollTop=0;}});
   }
-  $("lightbox").addEventListener("close",()=>{if(!$("lightbox").open){$("lightboxThumbnails").replaceChildren();$("lightboxThumbnails").hidden=true;}});
+  $("lightbox").addEventListener("close",()=>{if(!$("lightbox").open){clearFullPhoto($("lightboxImage"));$("lightboxThumbnails").replaceChildren();$("lightboxThumbnails").hidden=true;}});
   $("lightbox").addEventListener("wheel",event=>photoWheel.handle(event),{passive:false});
   document.addEventListener("wheel",event=>{
     const dialog=archiveModalScroll.active(),body=dialog?.classList.contains("fixed-editor")?dialog.querySelector(".editor-scroll"):dialog?.matches(".fixed-profile,.scene-viewer,.cg-viewer")?dialog.querySelector(".dialog-body"):null;

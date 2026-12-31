@@ -1,4 +1,4 @@
-import {stageOriginalPhoto,upgradeOriginal,downloadOriginal,displayPhoto} from "./original-photos.js?v=20261231-full-originals";
+import {makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,stagePhotoBatch,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,preloadFullPhoto,downloadOriginal} from "./original-photos.js?v=20261231-image-speed";
 import {sceneDisplayGroups,sceneBranchOptions,inferScenePhotoBranch,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH} from "./scene-branches.js?v=20261230-binzhou";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {sceneLocation,sceneRegionNames,SCENE_PHOTO_LIMIT} from "./scene-regions.js?v=20261230-binzhou";
@@ -6,7 +6,7 @@ export {sceneLocation};
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261230-binzhou";
 import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261231-full-originals";
+import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261231-image-speed";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261230-photo-overlay";
@@ -37,7 +37,7 @@ export function mountSceneThumbnails(container,photos,onSelect){
     thumb.setAttribute("aria-label","查看第 "+(i+1)+" 張照片");
     const img=container.ownerDocument.createElement("img");
     img.src=photo.thumbnailUrl||photo.url;img.alt="";img.draggable=false;img.loading="lazy";
-    thumb.append(img);thumb.addEventListener("click",()=>onSelect(i));container.append(thumb);
+    thumb.append(img);thumb.addEventListener("pointerenter",()=>preloadFullPhoto(photo));thumb.addEventListener("click",()=>onSelect(i));container.append(thumb);
   });
 }
 export function selectSceneThumbnail(container,index){
@@ -91,9 +91,9 @@ export function renderScenePhotoDrafts(list,count,drafts,busy,renderDrafts,canSo
     const slots=drafts.flatMap((p,i)=>matches(p)?[i]:[]);
     count.textContent=visible.length+" 張｜共 "+drafts.length+" / "+SCENE_PHOTO_LIMIT+" 張";
     visible.forEach((p,i)=>{
-      const item=node("div","scene-draft"),img=node("img");img.src=p.url||"data:"+p.mime+";base64,"+p.data;img.alt="場景照片 "+(i+1);
+      const item=node("div","scene-draft"),img=node("img");img.src=draftPhotoSource(p);img.alt="場景照片 "+(i+1);
       const actions=node("div","scene-draft-actions");
-      const remove=button("移除","button button-outline",()=>{drafts.splice(drafts.indexOf(p),1);renderDrafts();});remove.disabled=busy;
+      const remove=button("移除","button button-outline",()=>{releaseOriginalDraft(p);drafts.splice(drafts.indexOf(p),1);renderDrafts();});remove.disabled=busy;
       const captionLabel=node("label","scene-caption-label","圖片說明"),caption=node("textarea","scene-caption-input");
       caption.rows=2;caption.maxLength=SCENE_CAPTION_LIMIT;caption.placeholder="描述這張場景照片";caption.value=p.caption||"";caption.disabled=busy;
       caption.setAttribute("aria-label","第 "+(i+1)+" 張圖片說明");caption.addEventListener("input",()=>{p.caption=caption.value;});
@@ -115,11 +115,7 @@ export async function readScenePhotoFiles(files,drafts,compressPhoto,errors=[],b
     const room=Math.max(0,SCENE_PHOTO_LIMIT-drafts.length);
     for(const file of files.slice(0,room)){
       try{
-        if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("僅支援 JPG、PNG、WebP。");
-        if(file.size<=1080000){
-          const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(Error("讀取照片失敗。"));reader.readAsDataURL(file);});
-          drafts.push({mime:file.type,data,branchKey,originalFile:file});
-        }else drafts.push({...await compressPhoto(file),branchKey,originalFile:file});
+        drafts.push({...makeOriginalDraft(file),branchKey});
       }catch(e){errors.push(file.name+"："+e.message);}
     }
     if(files.length>room)errors.push("每個場景最多 "+SCENE_PHOTO_LIMIT+" 張照片。");
@@ -180,7 +176,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   const branchEditor=createIndustryBranchEditor({container:$("sceneBranches"),form,locations:sceneLocations,photoTabs:true});
   const affiliationPicker=attachSuggestedInput(form.elements.affiliation,()=>[...affiliationNames,...(entries||[]).map(e=>e.affiliation)],{label:"隸屬"});
   const collapsedGroups=new Set(),searchCollapsedGroups=new Set();let previousQuery="";
-  const signature=()=>JSON.stringify([form.elements.name.value,form.elements.location.value,form.elements.affiliation.value,form.elements.description.value,branchEditor.mainName(),branchEditor.read(),drafts.map(p=>[p.id||p.data,p.caption||"",p.branchKey??""])]);
+  const signature=()=>JSON.stringify([form.elements.name.value,form.elements.location.value,form.elements.affiliation.value,form.elements.description.value,branchEditor.mainName(),branchEditor.read(),drafts.map(p=>[p.id||p.previewUrl||p.data,p.caption||"",p.branchKey??""])]);
   const formStatus=(msg)=>{$("sceneStatus").textContent=msg;};
   const lock=value=>{busy=value;[...form.querySelectorAll("button,input,textarea,select")].forEach(el=>el.disabled=value);if(!value)branchEditor.sync();};
   function handleError(e){formStatus(e.message);if(e.status===401){editor.close();onUnauthorized();}}
@@ -284,6 +280,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
           const response=await fetch(p.url,{credentials:"same-origin"});
           if(!response.ok)continue;
           const source=await response.blob();
+          if(busy)break;
           const cover=await compressPhoto(source,640,220000),thumbnail=await compressPhoto(source,320,110000);
           await api("/api/scene-photos/"+p.id+"/thumb",{method:"POST",body:{cover,thumbnail}});
           p.coverUrl="/api/scene-photos/"+p.id+"/thumb/640";
@@ -349,11 +346,9 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     if(editingIndustryId)scene.industryId=editingIndustryId;
     lock(true);formStatus("正在儲存場景…");
     try{
-      const photos=[];
-      for(const p of drafts){
-        const ref=p.id?{id:p.id}:{...await stageOriginalPhoto(api,p),...await api("/api/scenes/photos/stage",{method:"POST",body:await displayPhoto(p,compressPhoto)})};
-        photos.push({...ref,caption:(p.caption||"").trim(),branchKey:p.branchKey||COMMON_SCENE_BRANCH});
-      }
+      const refs=await stagePhotoBatch(api,drafts,"/api/scenes/photos/stage",compressPhoto,formStatus);
+      const photos=refs.map((ref,i)=>({...ref,caption:(drafts[i].caption||"").trim(),branchKey:drafts[i].branchKey||COMMON_SCENE_BRANCH}));
+      formStatus("正在儲存場景…");
       await api("/api/scenes",{method:"POST",body:{scene,photos}});sceneDraft?.complete();sceneDraft=null;await refresh();editor.close();status("場景已儲存。");
     }catch(e){handleError(e);}finally{lock(false);renderDrafts();}
   });
@@ -363,12 +358,10 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     try{await api("/api/scenes/"+editing.id,{method:"DELETE"});sceneDraft?.complete();sceneDraft=null;await refresh();editor.close();status("場景已刪除。");}
     catch(e){handleError(e);}finally{lock(false);renderDrafts();}
   });
-  editor.addEventListener("close",()=>{if(!editor.open){sceneDraft?.close();sceneDraft=null;drafts=[];editing=null;editingIndustryId=null;}});
+  editor.addEventListener("close",()=>{if(!editor.open){sceneDraft?.close();sceneDraft=null;drafts.forEach(releaseOriginalDraft);drafts=[];editing=null;editingIndustryId=null;}});
   const pager=createWheelPager(step);
-  let viewerRevision=0;
-  viewer.addEventListener("close",()=>{++viewerRevision;});
+  viewer.addEventListener("close",()=>{if(!viewer.open)clearFullPhoto($("sceneViewerImage"));});
   function updateViewer(){
-    const revision=++viewerRevision;
     const photos=viewGroup?.photos||[],p=photos[index];
     photoNav.setCount(photos.length);
     const description=String(p?.caption||"").trim(),captionSlot=$("sceneViewerCaptionSlot");
@@ -379,10 +372,10 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     $("sceneDownload").hidden=!p;
     const controls=$("sceneViewerControls");if(controls)controls.hidden=!p&&!canEdit();
     if(!p){
-      image.removeAttribute("src");$("sceneViewerCaption").hidden=true;return;
+      clearFullPhoto(image);$("sceneViewerCaption").hidden=true;return;
     }
-    image.src=p.url;image.alt=viewRecord.name+" "+(index+1);
-    upgradeOriginal(image,p.originalUrl,()=>revision===viewerRevision&&viewGroup?.photos?.[index]?.id===p.id);
+    image.alt=viewRecord.name+" "+(index+1);
+    void showFullPhoto(image,p,()=>preloadNearbyPhotos(photos,index));
     const caption=$("sceneViewerCaption");
     caption.textContent=description;caption.hidden=!description;
     $("sceneViewerCount").textContent=(index+1)+" / "+photos.length;
