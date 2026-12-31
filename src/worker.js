@@ -384,6 +384,10 @@ function archiveEntry(kind,body){
   if(kind==="factions"&&!data.name)fail(400,"勢力名稱不得空白。");
   if(kind==="industries"){
     if(!data.name)fail(400,"產業名稱不得空白。");
+    // Optional patch: older editors and records without branches must not erase saved prose.
+    if(Object.hasOwn(body,"branchIntro")&&(!Object.hasOwn(body,"branches")||body.branches?.length)){
+      data.branchIntro=archiveText(body.branchIntro,24000);
+    }
     if(Object.hasOwn(body,"mainName")){data.mainName=archiveText(body.mainName,120);if(/[\r\n\x00-\x1f]/.test(data.mainName))fail(400,"本館名稱格式不正確。");}
     // Older clients omit this optional property; json_patch preserves prior branches.
     if(Object.hasOwn(body,"branches")){

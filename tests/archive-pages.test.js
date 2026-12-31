@@ -295,9 +295,11 @@ test("archive detail edit controls stay in the fixed profile footer, with inline
   const body=source.slice(source.indexOf("function renderEntry("),source.indexOf("function retireCommentProfile("));
   for(const content of [
     "mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.factions,record,richText)",
-    'section(root,"詳細介紹",record.intro)',
+    "if(branches.length){",
     "mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.events,record,richText)"
   ])assert.ok(body.includes('appendEditActions();\n      '+content),content);
+  assert.match(body,/mountDisplayTextTabs\(root,ARCHIVE_TEXT_TABS.industries,/);
+  assert.match(body,/else section\(root,"詳細介紹",record.intro\);\s*appendIndustrySceneSection\(root,record\);/);
   assert.equal((body.match(/appendEditActions\(\);/g)||[]).length,3);
   assert.match(body,/footer=dialog\?\.querySelector\("\.profile-action-footer"\)/);
   assert.match(body,/function appendEditActions\(\)\{\s*if\(canEdit\(\)\)/);

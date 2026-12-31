@@ -484,6 +484,24 @@ test("industry branches preserve legacy location and intro, validate rows, and c
   assert.equal((await read()).intro,body.intro);
 });
 
+test("industry branch introductions persist across legacy saves and branch removal",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const body={name:"新產業",intro:"原有介紹",branches:[{name:"分部",location:"臨港市"}],branchIntro:"## 分部介紹\n第一行"};
+  const save=data=>call(env,"/api/industries","POST",data,cookie);
+  const created=await save(body);assert.equal(created.status,201);
+  const {id}=await created.json();
+  const read=async()=>((await (await call(env,"/api/industries")).json()).entries).find(e=>e.id===id);
+  assert.equal((await read()).branchIntro,body.branchIntro);
+  assert.equal((await save({id,name:body.name,intro:body.intro})).status,200);
+  assert.equal((await save({...body,id,branches:[],branchIntro:""})).status,200);
+  assert.equal((await read()).branchIntro,body.branchIntro);
+  assert.equal((await save({...body,id,branchIntro:"字".repeat(24001)})).status,400);
+  assert.equal((await save({...body,id,branchIntro:"修改"})).status,200);
+  assert.equal((await read()).branchIntro,"修改");assert.equal((await read()).intro,body.intro);
+  assert.equal((await save({...body,id,branchIntro:""})).status,200);
+  assert.equal((await read()).branchIntro,"");
+});
+
 test("character sorting keeps independent group ranks and ignores legacy persona order",async()=>{
   const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
   const gif={mime:"image/gif",data:btoa("GIF89a000000000000")};

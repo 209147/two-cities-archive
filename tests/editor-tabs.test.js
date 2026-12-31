@@ -41,6 +41,19 @@ for(const [kind,definitions] of Object.entries({characters:CHARACTER_TEXT_TABS,.
     assert.equal(buttons[0].type,"button");
   });
 }
+test("industry introductions toggle with branch presence without losing draft text",()=>{
+  const form=fixture(ARCHIVE_TEXT_TABS.industries),tabs=mountEditorTextTabs(form,ARCHIVE_TEXT_TABS.industries);
+  const section=form.childNodes[1],list=section.childNodes[0];
+  tabs.setTabbed(false);
+  assert.equal(list.hidden,true);assert.equal(section.childNodes[1].textContent,"詳細介紹");
+  tabs.setTabbed(true);assert.equal(list.hidden,false);
+  assert.equal(list.childNodes[1].textContent,"分部介紹");
+  list.childNodes[1].listeners.click();form.elements.branchIntro.value="分部草稿";
+  tabs.setTabbed(false);assert.equal(section.childNodes[3].hidden,true);
+  assert.equal(section.childNodes[2].hidden,false);
+  tabs.setTabbed(true);assert.equal(form.elements.branchIntro.value,"分部草稿");
+  assert.equal(section.childNodes[1].hidden,true);
+});
 test("short forms remain unchanged",()=>{
   const form=fixture([]);mountEditorTextTabs(form,undefined).reset();assert.equal(form.childNodes.length,1);
 });
@@ -59,7 +72,7 @@ for(const [kind,definitions] of Object.entries({characters:CHARACTER_TEXT_TABS,.
   test(kind+" read tabs hide empty sections and leave basic data intact",()=>{
     const root=fixture([]),doc=root.ownerDocument,basics=root.childNodes[0],rich=value=>{const node=doc.createElement("div");node.textContent=value;return node;};
     assert.equal(mountDisplayTextTabs(root,definitions,{},rich),null);
-    const [one,two,three]=definitions;
+    const [one,two,three]=definitions.length===2?[["empty","空白欄位"],...definitions]:definitions;
     let section=mountDisplayTextTabs(root,definitions,{[one[0]]:"  ",[two[0]]:"原本的 Markdown"},rich);
     assert.equal(section.childNodes[0].tagName,"h3");assert.equal(section.childNodes[0].textContent,two[1]);assert.equal(section.childNodes[1].textContent,"原本的 Markdown");section.remove();
     section=mountDisplayTextTabs(root,definitions,{[one[0]]:"", [two[0]]:"## 第一段",[three[0]]:"#人物"},rich);
