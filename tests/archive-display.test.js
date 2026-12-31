@@ -47,5 +47,5 @@ test("character editor groups fields and keeps save and delete in the fixed foot
   assert.ok(ordered.every((n,i)=>n>=0&&(!i||n>ordered[i-1])));
   assert.match(form,/<div class="editor-scroll">/);
   assert.match(css,/dialog\.fixed-editor \.editor-footer\{flex:0 0 auto/);
-  assert.match(css,/@media\(max-width:480px\)\{#editForm \.character-edit-multiple \.form-grid\{grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(css,/dialog\.fixed-editor :is\(\.form-grid,\.entry-form-grid,\.cg-editor-classification\)\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 });

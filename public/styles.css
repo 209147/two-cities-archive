@@ -977,11 +977,9 @@ dialog.dialog[open][data-dialog-closing="true"]::backdrop{opacity:0}
 .map-hotspot.map-overview-label.map-custom-label{font-size:clamp(6px,1.06cqw,14px);min-height:0;padding:2px 5px;border-radius:3px;letter-spacing:0}
 .map-static-city-label{font-size:clamp(11px,2.2cqw,30px)}
 
-/* Give mobile location pickers enough room for the complete selected city and district. */
+/* Pair the branch name and location; move only the remove action below on small screens. */
 @media(max-width:700px){
-  #entryFields>.form-grid>:has(input[name="owner"]),
-  #entryFields>.form-grid>:has(input[name="location"]){grid-column:1/-1;min-width:0}
-  .industry-branch-row{grid-template-columns:minmax(0,1fr);align-items:stretch}
+  .industry-branch-row{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
   .industry-branch-row>:is(label,.suggested-field){min-width:0}
   .industry-branch-row>button{grid-column:1/-1;justify-self:end}
 }
@@ -1015,7 +1013,7 @@ dialog.dialog[open][data-dialog-closing="true"]::backdrop{opacity:0}
 .industry-branch-tablist button{flex:0 0 auto;min-width:90px;max-width:200px;padding-inline:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .industry-main-row{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
 .industry-branch-row[hidden],.industry-branch-inherited[hidden]{display:none!important}
-@media(max-width:580px){.industry-main-row{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.industry-main-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Inline block Markdown: the hidden source textarea retains the original text. */
 .markdown-editor{width:100%;border:1px solid #475963;border-radius:5px;background:var(--field);color:var(--text);padding:10px 12px;box-sizing:border-box;outline:none;min-height:75px;height:calc(var(--editor-rows,4)*1.7em + 22px);overflow:auto;resize:vertical;font-family:inherit;font-size:14px;font-weight:500;line-height:1.7;letter-spacing:normal;white-space:pre-wrap;overflow-wrap:anywhere;position:relative;cursor:text;margin-top:6px}
@@ -1111,7 +1109,7 @@ dialog.dialog[open][data-dialog-closing="true"]::backdrop{opacity:0}
 #editForm .character-edit-heading{margin:0 0 12px;color:var(--gold2);font-size:14px;font-weight:650;letter-spacing:.04em}
 #editForm .character-edit-section .form-grid{align-items:start}
 #editForm .character-edit-multiple .form-grid{align-content:start}
-@media(max-width:480px){#editForm .character-edit-multiple .form-grid{grid-template-columns:minmax(0,1fr)}}
+
 
 /* City order cards and the character editor's destructive action. */
 #editForm .character-delete-actions{justify-content:flex-end}
@@ -1475,7 +1473,6 @@ body:has(#archiveShell:not([hidden])) .footer{padding-bottom:calc(72px + env(saf
 @media(max-width:500px){
 
   .adminbar .action-row .button{font-size:12px;padding-inline:8px}
-  .scene-field-grid,.entry-form-grid,.cg-editor-classification,#editForm .form-grid,.faction-editor-grid{grid-template-columns:minmax(0,1fr)}
   .scene-drafts,.photo-list{grid-template-columns:repeat(2,minmax(0,1fr))}
   .scene-card .scene-info{padding:9px}
   .scene-card .scene-info h3{font-size:16px}
@@ -1595,3 +1592,24 @@ main.container>article.group-panel>.dialog-body.rich-text p:last-child{margin-bo
 .photo-stage .photo-nav{z-index:2}
 @keyframes photoLoadSpin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){:is([data-photo-state="loading"],[data-photo-state="switching"])>.photo-load-status::before{animation:none}}
+
+/* Mobile editors keep the desktop field pairings. Long-form text, image
+   uploads, and the full-width location/base rows retain their original space. */
+@media(max-width:580px){
+  dialog.fixed-editor :is(.form-grid,.entry-form-grid,.cg-editor-classification){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  dialog.fixed-editor :is(.form-grid,.entry-form-grid,.cg-editor-classification,.industry-branch-row)>*{min-width:0;max-width:100%}
+  dialog.fixed-editor :is(.form-grid,.industry-branch-row) label{overflow-wrap:anywhere}
+  dialog.fixed-editor :is(.form-grid,.industry-branch-row) .suggestion-input:not(.suggestion-chip-field):has(.suggestion-toggle:not([hidden])) :is(input,textarea,.markdown-editor){padding-right:62px;padding-left:8px}
+  dialog.fixed-editor :is(.form-grid,.industry-branch-row) .suggestion-toggle{right:2px;width:28px}
+  dialog.fixed-editor :is(.form-grid,.industry-branch-row) .suggestion-keyboard{right:31px;width:28px;font-size:16px}
+  dialog.fixed-editor .character-multi-row{gap:3px}
+  dialog.fixed-editor .character-multi-remove.button{width:24px}
+  dialog.fixed-editor .industry-branch-row{gap:8px;padding:9px}
+  dialog.fixed-editor .cg-editor-classification select{padding-inline:8px 20px}
+}
+/* On unusually narrow screens, only picker-heavy pairs need wider rows. */
+@media(max-width:340px){
+  #editForm .character-edit-section:has(input[name="city"]) .form-grid,
+  #entryFields>.form-grid:has(input[name="owner"]),
+  dialog.fixed-editor .industry-branch-row{grid-template-columns:minmax(0,1fr)}
+}
