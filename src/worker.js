@@ -1175,7 +1175,7 @@ export default {
       const response=await env.ASSETS.fetch(req);
       const headers=new Headers(response.headers);
       for(const [k,v] of Object.entries(secureHeaders()))headers.set(k,v);
-      headers.set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com/css2; font-src 'self' https://fonts.gstatic.com/s/notosanstc/; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+      headers.set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com/css2; font-src 'self' https://fonts.gstatic.com/s/notosanstc/ https://fonts.gstatic.com/s/notoseriftc/; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
       return new Response(response.body,{status:response.status,headers});
     }catch(error){
       if(error instanceof HTTPError)return json({error:error.message},error.status);
