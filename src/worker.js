@@ -517,6 +517,11 @@ async function saveArchiveOrder(req,env,kind){
   }
   return json({ok:true});
 }
+async function listEventCommentCounts(env){
+  await ensureArchive(env);
+  const rows=(await env.DB.prepare("SELECT e.id AS event_id, COUNT(c.id) AS count FROM archive_entries e LEFT JOIN event_comments c ON c.event_id=e.id WHERE e.kind='events' GROUP BY e.id").all()).results||[];
+  return json({counts:Object.fromEntries(rows.map(row=>[row.event_id,Number(row.count)]))});
+}
 async function listComments(env,id){
   await ensureArchive(env);await existingEntry(env,"events",id);
   const rows=(await env.DB.prepare("SELECT id,author,body,created_at FROM event_comments WHERE event_id=? ORDER BY created_at,id").bind(id).all()).results||[];
@@ -1139,6 +1144,7 @@ async function api(req,env,path){
   if(path==="/api/map-cities/order"&&method==="POST")return saveMapCityOrder(req,env);
   if(path==="/api/map-cities"&&method==="POST")return createMapCity(req,env);
   if(path==="/api/map-cities"&&["PUT","DELETE"].includes(method))return changeMapCity(req,env,method==="DELETE");
+  if(path==="/api/events/comment-counts"&&method==="GET")return listEventCommentCounts(env);
   if(commentPath&&!commentPath[2]&&method==="GET")return listComments(env,commentPath[1]);
   const orderPath=path.match(/^\/api\/(factions|industries|events)\/order$/);
   if(orderPath&&method==="POST")return saveArchiveOrder(req,env,orderPath[1]);

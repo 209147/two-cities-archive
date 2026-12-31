@@ -283,8 +283,8 @@ export function tagArchiveChoices(value,candidates){
   }).join("");
 }
 export function eventCommentLabel(comments){
-  const count=Array.isArray(comments)?comments.length:0;
-  return count?"留言版 ("+count+")":"留言版";
+  const count=Array.isArray(comments)?comments.length:comments;
+  return Number.isSafeInteger(count)&&count>0?"留言版("+count+")":"留言版";
 }
 const $=id=>document.getElementById(id);
 const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
@@ -377,6 +377,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   const display=value=>decodeMentions(value||"",targets()).text;
   const profileRecords=new WeakMap(),profileComments=new WeakMap(),timelineComments=new Map();
   const commentsDialog=$("eventCommentsDialog");let commentPopup=null;
+  const commentCounts=new Map(),commentCountRevisions=new Map();
+  let commentCountPending=false,lastCommentCountCheck=0;
   const profileDialogs=()=>[$("entryDetail"),$("entryDetail2")];
   function preview(value){
     const decoded=decodeMentions(value||"",targets()),refs=findMentions(decoded.text,targets(),decoded.refs);
@@ -814,6 +816,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         timeline.append(article);
       }
       root.append(timeline);
+      refreshOpenCommentCounts();
     }
   }
   function section(root,title,value){
@@ -1037,9 +1040,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     return context.owner?context.owner.open&&profileComments.get(context.owner)===context:
       timelineComments.get(context.record.id)===context;
   }
-  function setCommentCount(context,comments){
-    const label=eventCommentLabel(comments);
-    const id=context.record.id;
+  function updateCommentCount(id,count){
+    commentCounts.set(id,count);
+    const label=eventCommentLabel(count);
     const targets=[timelineComments.get(id),...profileDialogs().map(dialog=>profileComments.get(dialog))];
     for(const target of targets){
       if(target?.record.id!==id)continue;
@@ -1047,29 +1050,28 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       target.button.setAttribute("aria-label",label+"｜"+target.record.title);
     }
   }
-  async function refreshCommentCount(context){
-    if(!commentContextValid(context)||context.checking||commentPopup===context)return;
-    context.checking=true;
-    try{
-      const data=await api("/api/events/"+context.record.id+"/comments");
-      if(commentContextValid(context)&&commentPopup!==context)setCommentCount(context,data.comments||[]);
-    }catch(e){if(e.status===401&&commentContextValid(context))onUnauthorized();}
-    finally{context.checking=false;}
+  function invalidateCommentCount(id){
+    commentCountRevisions.set(id,(commentCountRevisions.get(id)||0)+1);
+  }
+  function setCommentCount(context,comments){
+    const id=context.record.id;
+    invalidateCommentCount(id);
+    updateCommentCount(id,comments.length);
   }
   function attachCommentButton(container,record,owner=null){
-    const context={record,owner,busy:false,field:null,checking:false};
+    const context={record,owner,busy:false,field:null};
     const button=btn("","button button-outline event-comment-button",()=>openEventComments(context));
-    const icon=node("span","event-comment-icon"),label=node("span","event-comment-count","留言版");
+    const initialLabel=eventCommentLabel(commentCounts.get(record.id));
+    const icon=node("span","event-comment-icon"),label=node("span","event-comment-count",initialLabel);
     icon.setAttribute("aria-hidden","true");
     button.append(icon,label);
-    button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","eventCommentsDialog");button.setAttribute("aria-label","留言版｜"+record.title);
+    button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","eventCommentsDialog");button.setAttribute("aria-label",initialLabel+"｜"+record.title);
     Object.assign(context,{button,label});container.append(button);
     if(owner){
       profileComments.set(owner,context);
       // openProfile renders before showModal; wait until the profile is visible.
-      queueMicrotask(()=>refreshCommentCount(context));
+      queueMicrotask(refreshOpenCommentCounts);
     }else{
-      // A timeline can have many events. Load comments only for the selected event.
       timelineComments.set(record.id,context);
     }
   }
@@ -1079,6 +1081,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       if(!mayClose("eventCommentsDialog"))return;
       closeEventComments();
     }
+    invalidateCommentCount(context.record.id);
     commentPopup=context;context.field=null;context.busy=false;context.openToken=Symbol();
     $("eventCommentsTitle").textContent="留言版｜"+context.record.title;
     const root=$("eventCommentsContent");root.replaceChildren();
@@ -1086,13 +1089,28 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     appendComments(root,context);
   }
   commentsDialog.addEventListener("close",()=>{
-    if(!commentsDialog.open&&commentPopup){const context=commentPopup;commentPopup=null;context.field=null;context.busy=false;if(context.owner)refreshCommentCount(context);}
+    if(!commentsDialog.open&&commentPopup){const context=commentPopup;commentPopup=null;context.field=null;context.busy=false;refreshOpenCommentCounts({force:true});}
   });
-  function refreshOpenCommentCounts(){
-    if(document.hidden||!canEdit())return;
-    for(const dialog of profileDialogs()){const context=profileComments.get(dialog);if(context)refreshCommentCount(context);}
+  async function refreshOpenCommentCounts({force=false}={}){
+    if(document.hidden||!canEdit()||commentCountPending)return;
+    const visibleTimeline=active==="events"&&[...timelineComments.values()].some(commentContextValid);
+    const visibleProfile=profileDialogs().some(dialog=>{const context=profileComments.get(dialog);return context&&commentContextValid(context);});
+    if(!visibleTimeline&&!visibleProfile)return;
+    if(!force&&Date.now()-lastCommentCountCheck<2000)return;
+    lastCommentCountCheck=Date.now();commentCountPending=true;
+    const revisions=new Map(commentCountRevisions);
+    try{
+      const data=await api("/api/events/comment-counts");
+      if(!canEdit())return;
+      for(const [id,count] of Object.entries(data.counts||{})){
+        // Older count requests must not overwrite a freshly opened or edited thread.
+        if(commentPopup?.record.id===id||revisions.get(id)!==commentCountRevisions.get(id))continue;
+        if(Number.isSafeInteger(count)&&count>=0)updateCommentCount(id,count);
+      }
+    }catch(e){if(e.status===401&&canEdit())onUnauthorized();}
+    finally{commentCountPending=false;}
   }
-  window.setInterval(refreshOpenCommentCounts,20000);
+  window.setInterval(refreshOpenCommentCounts,10000);
   document.addEventListener("visibilitychange",refreshOpenCommentCounts);
   window.addEventListener("focus",refreshOpenCommentCounts);
   async function appendComments(root,context){

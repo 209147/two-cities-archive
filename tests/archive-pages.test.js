@@ -276,10 +276,13 @@ test("event timeline cards open the shared profile dialog instead of an inline d
 test("event comment button displays the total without read receipts or a zero count",async()=>{
   const {eventCommentLabel}=await import("../public/archive-pages.js");
   assert.equal(eventCommentLabel([]),"留言版");
-  assert.equal(eventCommentLabel([{id:"a"}]),"留言版 (1)");
-  assert.equal(eventCommentLabel([{id:"a"},{id:"b"}]),"留言版 (2)");
-  assert.equal(eventCommentLabel(Array.from({length:12},(_,i)=>({id:i}))),"留言版 (12)");
+  assert.equal(eventCommentLabel([{id:"a"}]),"留言版(1)");
+  assert.equal(eventCommentLabel([{id:"a"},{id:"b"}]),"留言版(2)");
+  assert.equal(eventCommentLabel(Array.from({length:12},(_,i)=>({id:i}))),"留言版(12)");
   assert.equal(eventCommentLabel(undefined),"留言版");
+  assert.equal(eventCommentLabel(0),"留言版");
+  assert.equal(eventCommentLabel(3),"留言版(3)");
+  assert.equal(eventCommentLabel(-1),"留言版");
 });
 test("event comment popup is a separate native dialog and shares the modal scroll router",async()=>{
   const {readFileSync}=await import("node:fs");

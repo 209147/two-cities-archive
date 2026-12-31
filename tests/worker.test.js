@@ -236,6 +236,10 @@ test("event comments readable and writable only by editors, scoped to an event",
   const create=async title=>(await (await call(env,"/api/events","POST",{title,time:"2026-12-26"},cookie)).json()).id;
   const one=await create("第一件"),two=await create("第二件");
   const endpoint=id=>"/api/events/"+id+"/comments";
+  const countEndpoint="/api/events/comment-counts";
+  const counts=async()=>(await (await call(env,countEndpoint,"GET",undefined,cookie)).json()).counts;
+  assert.equal((await call(env,countEndpoint)).status,401);
+  assert.deepEqual(await counts(),{[one]:0,[two]:0});
   assert.equal((await call(env,endpoint(one))).status,401);
   assert.equal((await call(env,endpoint(one),"POST",{body:"未授權"})).status,401);
   assert.equal((await call(env,endpoint(one),"POST",{body:"跨站"},cookie,"https://evil.example")).status,403);
@@ -244,6 +248,7 @@ test("event comments readable and writable only by editors, scoped to an event",
   assert.equal(result.status,201);const commentId=(await result.json()).id;
   const comments=async id=>(await (await call(env,endpoint(id),"GET",undefined,cookie)).json()).comments;
   assert.equal((await comments(one))[0].body,"**留言**");assert.equal((await comments(two)).length,0);
+  assert.deepEqual(await counts(),{[one]:1,[two]:0});
   assert.equal((await call(env,endpoint(one)+"/"+commentId,"DELETE")).status,401);
   await call(env,endpoint(two)+"/"+commentId,"DELETE",undefined,cookie);
   assert.equal((await comments(one)).length,1);
@@ -251,9 +256,13 @@ test("event comments readable and writable only by editors, scoped to an event",
   assert.equal(anonymous.status,201);
   assert.equal((await comments(two))[0].author,"編輯者");
   assert.equal((await comments(two))[0].body,"不填姓名");
+  assert.deepEqual(await counts(),{[one]:1,[two]:1});
+  assert.equal((await call(env,endpoint(one)+"/"+commentId,"DELETE",undefined,cookie)).status,200);
+  assert.deepEqual(await counts(),{[one]:0,[two]:1});
   assert.equal((await call(env,"/api/events/"+two,"DELETE",undefined,cookie)).status,200);
   assert.equal((await call(env,"/api/events/"+one,"DELETE",undefined,cookie)).status,200);
   assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS count FROM event_comments").get().count,0);
+  assert.deepEqual(await counts(),{});
   assert.equal((await call(env,endpoint(one),"GET",undefined,cookie)).status,404);
 });
 
