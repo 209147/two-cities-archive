@@ -8,7 +8,7 @@ import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261231-photo-quality";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20270101-map-fade";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20270101-profile-actions";
 import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
 import {compareNames} from "./format.js";
@@ -980,7 +980,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         });
         memberHeading.append(reorder);
       }
-      appendEditActions();
       mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.factions,record,richText);
     }else if(kind==="industries"){
       const branches=industryBranches(record);
@@ -997,7 +996,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         siteGroup("分部",branches);
         basics.hidden=false;
       }
-      appendEditActions();
       if(branches.length){
         mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.industries,{
           intro:record.intro?.trim()||"尚未設定",branchIntro:record.branchIntro?.trim()||"尚未設定"
@@ -1016,10 +1014,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       }).join("");
       related.append(richText(relatedText));
       }
-      appendEditActions();
       mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.events,record,richText);
     }
     root.append(node("footer","archive-profile-footer","— End of record. —"));
+    appendEditActions();
   }
   function retireCommentProfile(dialog){
     const context=profileComments.get(dialog);
@@ -1160,9 +1158,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(entryDialog.open)return;
     entryDraft?.close();entryDraft=null;
     editing=record;editingKind=kind;busy=false;formStatus();
-    const root=$("entryFields"),save=$("saveEntry"),deleteButton=$("deleteEntry"),entryStatus=$("entryStatus"),bottomActions=deleteButton.parentElement;
-    // Restore the shared controls before clearing a previous industry editor.
-    bottomActions.prepend(save);bottomActions.after(entryStatus);bottomActions.style.justifyContent="";bottomActions.hidden=false;
+    const root=$("entryFields");
+    // Keep the shared submit button and upload status in the fixed form footer.
     root.replaceChildren();branchEditor=null;releaseOriginalDraft(emblemChange);emblemChange=undefined;industryPhotoDrafts.forEach(releaseOriginalDraft);industryPhotoDrafts=[];
     $("entryEditorTitle").textContent=(record?"編輯":"新增")+ITEM_NAMES[kind];
     $("saveEntry").textContent="儲存";$("deleteEntry").textContent="刪除"+ITEM_NAMES[kind];$("deleteEntry").hidden=!record;
@@ -1210,8 +1207,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       const branchHost=node("div");
       basic.after(branchHost);
       branchEditor=createIndustryBranchEditor({container:branchHost,form:entryForm,branches:industryBranches(record),mainName:record?.mainName||"",locations:()=>locationSuggestions(map.directory()),photoTabs:true,includeCommon:false});
-      const saveActions=node("div","form-actions");saveActions.append(save);root.append(saveActions,entryStatus);
-      bottomActions.style.justifyContent="flex-end";bottomActions.hidden=!record;
       if(!record?.id)appendIndustrySceneSection(root,record);
     }
     entryTextTabs=mountEditorTextTabs(entryForm,ARCHIVE_TEXT_TABS[kind]);

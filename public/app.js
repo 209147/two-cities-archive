@@ -18,7 +18,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261231-stable-dialog";
 import {createProfileStack} from "./profile-stack.js?v=20261231-stable-dialog";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-branch-intro";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-profile-actions";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";

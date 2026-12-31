@@ -84,15 +84,40 @@ input,textarea,select,.markdown-editor,.search,.suggestion-input,.archive-select
 
 @media(max-width:580px){.welcome-inner h1{font-size:clamp(38px,11.3vw,54px);letter-spacing:.1em;padding-left:.1em}}
 
+/* Profile actions sit at the right edge. Keep record removal apart from save/cancel. */
+dialog.fixed-profile>.profile-action-footer,
+dialog.fixed-editor .editor-footer-actions,
+.industry-scene-actions,.inline-entry-main>.form-actions{justify-content:flex-end}
+dialog.fixed-editor .editor-footer-actions>:is(.button-danger,#mapArtReset){
+  margin-inline-start:0;margin-inline-end:auto;
+}
+.map-detail-actions{margin-top:14px}
+.scene-card .scene-card-edit{align-self:flex-end;margin-inline-start:auto}
+.viewer-action-footer :is(#sceneViewerEdit,#cgViewerEdit){order:1}
+@media(max-width:360px){
+  dialog.fixed-editor .editor-footer-actions>.button{padding-inline:7px;font-size:12px}
+}
+
+/* Match the long-record window size even on an empty chapter.
+   Only the body scrolls. Image viewers keep CG's content-driven height. */
+dialog.fixed-profile{
+  height:90vh;
+  height:min(94dvh,100dvh - 24px);
+}
+dialog:is(.scene-viewer,.cg-viewer){
+  width:min(1100px,calc(100% - 24px));
+  height:fit-content;
+}
+
 /* Floating menus stay translucent, including the nested navigation list. */
 :is(.archive-menu,.archive-select-menu,.suggestion-menu,.mention-menu){
   background:#1b1c1ef2;
 }
 @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
   :is(.archive-menu,.archive-select-menu,.suggestion-menu,.mention-menu){
-    background:#1b1c1eb3;
-    -webkit-backdrop-filter:blur(18px) saturate(.85);
-    backdrop-filter:blur(18px) saturate(.85);
+    background:linear-gradient(125deg,#ffffff14,transparent 62%),#20212373;
+    -webkit-backdrop-filter:blur(16px) saturate(1.15) brightness(1.12);
+    backdrop-filter:blur(16px) saturate(1.15) brightness(1.12);
   }
   /* Avoid trapping the menu inside the top bar's own backdrop. */
   #archiveShell .topbar:has(.archive-menu:not([hidden])){
@@ -143,7 +168,11 @@ input,textarea,select,.markdown-editor,.search,.suggestion-input,.archive-select
 .archive-menu .archive-tabs button[aria-selected=true]::before{width:2px;left:var(--archive-mark-offset);background:#b0a799;top:12px;bottom:12px}
 .archive-menu .archive-tabs button::after,.archive-menu .archive-tabs button[aria-selected=true]::after{display:none}
 @media(prefers-reduced-motion:reduce){.archive-menu .archive-tabs button{transition:none}}
-.archive-menu .archive-tabs button .archive-tab-icon{border:0;background:transparent}
+.archive-menu .archive-tabs button .archive-tab-icon{
+  border:0;background:transparent;
+  transition:background-color .35s ease-in-out,color .35s ease-in-out;
+}
+@media(prefers-reduced-motion:reduce){.archive-menu .archive-tabs button .archive-tab-icon{transition:none}}
 #archiveShell .archive-navigation :is(.archive-events-button,.archive-menu-toggle){
   position:relative;isolation:isolate;border:0!important;background:transparent!important;
   box-shadow:none;color:#b2b0ad;transition:color .4s ease-in-out,text-shadow .4s ease-in-out;
@@ -172,6 +201,14 @@ input,textarea,select,.markdown-editor,.search,.suggestion-input,.archive-select
   position:sticky;top:calc(var(--archive-sticky-header,0px) + 8px);z-index:2;
   width:100%;min-width:0;overflow:visible;margin:0;padding:0;
   border:0;border-radius:0;box-shadow:none;background:var(--surface);
+}
+/* Use translucent glass rather than the opaque fallback on sticky chapter rows. */
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
+  :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist{
+    background:linear-gradient(115deg,#ffffff12,transparent 78%),#24252673;
+    -webkit-backdrop-filter:blur(12px) saturate(1.1);
+    backdrop-filter:blur(12px) saturate(1.1);
+  }
 }
 dialog:is(.fixed-profile,.fixed-editor) :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist{top:0}
 :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist>button{

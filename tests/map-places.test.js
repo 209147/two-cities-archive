@@ -118,9 +118,11 @@ test("city profile returns when no district is selected and offers city editing"
   const {readFileSync}=await import("node:fs");
   const source=readFileSync(new URL("../public/map-places.js",import.meta.url),"utf8");
   const render=source.slice(source.indexOf("  function render(){"),source.indexOf("  function placeDetail("));
-  assert.ok(render.indexOf("panel.append(map)")<render.indexOf("panel.append(areas)"));
+  assert.ok(render.indexOf("mapContent.append(map)")<render.indexOf("mapContent.append(areas)"));
   assert.match(render,/const detailPlace=place\|\|current;/);
-  assert.match(render,/if\(detailPlace\)panel.append\(placeDetail\(detailPlace,!detailPlace.city\)\)/);
+  assert.match(render,/if\(detailPlace\)mapContent.append\(placeDetail\(detailPlace,!detailPlace.city\)\)/);
+  assert.ok(source.indexOf('content.append(el("footer","archive-profile-footer"')<source.indexOf('detail.append(detailActions)'));
+  assert.match(source,/if\(remove\)actions.prepend\(remove\);\s*actions.append\(cancel\);/);
   assert.match(source,/城市介紹/);
   assert.match(source,/button\("刪除城市","button button-danger"/);
   assert.match(source,/api\("\/api\/map-cities",\{method:"DELETE"/);

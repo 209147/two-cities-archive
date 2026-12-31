@@ -281,7 +281,9 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     actions.classList.add("editor-footer-actions");
     actions.querySelector('button[type="submit"]').textContent="儲存";
     const cancel=button("取消","button button-outline",()=>placeDialog.querySelector(".dialog-header [data-close]").click());
-    actions.insertBefore(cancel,actions.children[1]||null);
+    const remove=actions.querySelector(".button-danger");
+    if(remove)actions.prepend(remove);
+    actions.append(cancel);
     for(const child of [...form.childNodes])if(child!==actions&&child!==message)scroll.append(child);
     footer.append(message,actions);form.append(scroll,footer);
     placeBody.replaceChildren(form);openEditorAtTop(placeDialog);
@@ -505,7 +507,6 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     if(canEdit()&&loaded){
       nav.append(button("＋ 新增城市","button button-gold",beginCityEdit));
       if(current)nav.append(button("＋ 新增區域","button button-outline",()=>beginEdit()));
-      if(artLoaded)nav.append(button(!current||currentArt?"編輯地圖":"上傳地圖","button button-gold",()=>{if(mayLeave()){const name=current?current.name:OVERVIEW_MAP_KEY;render();artEditor.open(name,directory(),artRecords.get(name));}}));
     }
     if(error){const warning=el("div","notice",error);warning.append(button("重新載入","button button-outline",refresh));mapContent.append(warning);}
 
@@ -515,6 +516,11 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     if(!current||currentArt)mapImage(map,places,current);
     else map.append(el("div","map-unmapped","尚未配置 "+current.name+" 的地圖"));
     mapContent.append(map);
+    if(canEdit()&&loaded&&artLoaded){
+      const actions=el("div","map-detail-actions");
+      actions.append(button(!current||currentArt?"編輯地圖":"上傳地圖","button button-gold",()=>{if(mayLeave()){const name=current?current.name:OVERVIEW_MAP_KEY;render();artEditor.open(name,directory(),artRecords.get(name));}}));
+      mapContent.append(actions);
+    }
     const unmapped=mapUnmappedDistricts(places,current,currentArt);
     if(unmapped.length){
       const areas=el("section","map-area-selector group-panel"),heading=el("div","group-title");
@@ -536,13 +542,14 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     const detailActions=el("div","map-detail-actions"),content=el("div","map-place-content");
     if(canEdit()&&loaded)detailActions.append(button("編輯"+(place.city?"區域":"城市"),"button button-gold",()=>isCityProfile?beginCityProfileEdit(place):beginEdit(place)));
     if(isCityProfile)content.id="mapCityDetailContent";
-    if(detailActions.childElementCount)heading.append(detailActions);detail.append(heading,content);
+    detail.append(heading,content);
     for(const [label,value] of [[place.city?"區域介紹":"城市介紹",place.intro],["地理環境／重要地標",place.details]]){
       if(!isCityProfile&&!showArchiveField(value,canEdit()))continue;
       const section=el("section","section-block");section.append(el("h3","",label),richText(value||"尚未設定"));content.append(section);
     }
     appendMapBusinessRelations(content,place,directory(),data(),openRecord);
     content.append(el("footer","archive-profile-footer","— End of record. —"));
+    if(detailActions.childElementCount)detail.append(detailActions);
     return detail;
   }
   function cancelAction(){

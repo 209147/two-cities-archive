@@ -43,7 +43,7 @@ test("character editor groups fields and keeps save and delete in the fixed foot
   for(const [id,names] of [["characterBasicsHeading",["name","age","family","persona"]],["characterIdentityHeading",["role","alias"]],["characterAffiliationHeading",["city","faction"]]]){
     assert.deepEqual([...group(id).matchAll(/name="([^"]+)"/g)].map(m=>m[1]),names);
   }
-  const ordered=['name="relations"','id="photoList"','id="gifList"','<footer class="editor-footer">','id="saveCharacter"','id="deleteCharacter"'].map(token=>form.indexOf(token));
+  const ordered=['name="relations"','id="photoList"','id="gifList"','<footer class="editor-footer">','id="deleteCharacter"','id="saveCharacter"'].map(token=>form.indexOf(token));
   assert.ok(ordered.every((n,i)=>n>=0&&(!i||n>ordered[i-1])));
   assert.match(form,/<div class="editor-scroll">/);
   assert.match(css,/dialog\.fixed-editor \.editor-footer\{flex:0 0 auto/);

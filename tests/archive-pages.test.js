@@ -297,10 +297,11 @@ test("archive detail edit controls stay in the fixed profile footer, with inline
     "mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.factions,record,richText)",
     "if(branches.length){",
     "mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.events,record,richText)"
-  ])assert.ok(body.includes('appendEditActions();\n      '+content),content);
+  ])assert.ok(body.includes(content),content);
   assert.match(body,/mountDisplayTextTabs\(root,ARCHIVE_TEXT_TABS.industries,/);
   assert.match(body,/else section\(root,"詳細介紹",record.intro\);\s*appendIndustrySceneSection\(root,record\);/);
-  assert.equal((body.match(/appendEditActions\(\);/g)||[]).length,3);
+  assert.equal((body.match(/appendEditActions\(\);/g)||[]).length,1);
+  assert.ok(body.indexOf('archive-profile-footer')<body.indexOf('appendEditActions();'));
   assert.match(body,/footer=dialog\?\.querySelector\("\.profile-action-footer"\)/);
   assert.match(body,/function appendEditActions\(\)\{\s*if\(canEdit\(\)\)/);
   assert.match(body,/if\(footer\)\{footer\.append\(edit\);footer\.hidden=false;\}/);
@@ -340,7 +341,7 @@ test("all directory grouping controls share the same fixed cell dimensions and m
   assert.match(scenes,/node\("div","archive-group-switch scene-grouping"\)/);
   const map=readFileSync(new URL("../public/map-places.js",import.meta.url),"utf8");
   assert.match(map,/el\("div","archive-group-switch map-city-grouping"\)/);
-  assert.match(map,/nav.append\(cityTabs\);\s*if\(canEdit\(\)&&loaded\)/);
+  assert.match(map,/nav.append\(cityTabs\);[\s\S]*?if\(canEdit\(\)&&loaded\)/);
   assert.match(css,/\.map-city-grouping button\{flex:0 0 var\(--group-button-width\);width:var\(--group-button-width\)\}/);
   assert.match(css,/\.archive-group-switch\{--group-button-width:84px;[^}]*grid-auto-columns:var\(--group-button-width\)/);
   assert.match(css,/\.archive-group-switch button\{[^}]*width:100%;height:38px/);
@@ -456,4 +457,16 @@ test("persona view distinguishes PNG personae from regular PNG photos",async()=>
   const {characterPersonaPhotos}=await import("../public/archive-pages.js");
   const png={mime:"image/png",persona:true}, gif={mime:"image/gif"}, ordinary={mime:"image/png"};
   assert.deepEqual(characterPersonaPhotos({photos:[ordinary,png,gif]}),[png,gif]);
+});
+
+test("industry creation and editing keep save and progress in the shared footer, below the scrollable gallery",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const read=file=>readFileSync(new URL("../public/"+file,import.meta.url),"utf8");
+  const form=read("index.html").match(/<form id="entryForm"[\s\S]*?<\/form>/)[0];
+  const footer=form.slice(form.indexOf('<footer class="editor-footer">'));
+  assert.match(footer,/id="entryStatus"[\s\S]*id="deleteEntry"[\s\S]*id="saveEntry" type="submit"[\s\S]*>取消</);
+  const js=read("archive-pages.js");
+  const editor=js.slice(js.indexOf("function openEditor(kind"),js.indexOf("function mayClose(id)"));
+  assert.match(editor,/if\(!record\?\.id\)appendIndustrySceneSection\(root,record\)/);
+  assert.doesNotMatch(editor,/bottomActions|saveActions|\bentryStatus\b|\.append\(save\)/);
 });
