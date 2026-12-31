@@ -491,3 +491,13 @@ test("industry creation and editing keep save and progress in the shared footer,
   assert.match(editor,/if\(!record\?\.id\)appendIndustrySceneSection\(root,record\)/);
   assert.doesNotMatch(editor,/bottomActions|saveActions|\bentryStatus\b|\.append\(save\)/);
 });
+
+test("selection marks track text size while the top navigation stays frameless",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const css=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  assert.match(css,/\.industry-branch-tablist\)>button::after\{[^}]*height:1em/);
+  assert.match(css,/\.map-area-grid\)>button::before\{[^}]*height:1em/);
+  assert.match(css,/\.editor-text-tablist>button::before\{[^}]*height:1em/);
+  assert.match(css,/\.archive-tabs button\[aria-selected=true\]::before\{[^}]*height:1em/);
+  assert.match(css,/#archiveShell \.archive-navigation :is\(\.archive-events-button,\.archive-menu-toggle\)::before\{content:none;display:none\}/);
+});
