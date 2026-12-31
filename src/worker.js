@@ -928,9 +928,14 @@ function cgEntryResponse({updated_at,hasOriginal,...row}){
 async function listCG(env){
   await ensureCG(env);
   const {results}=await env.DB.prepare(CG_ENTRY_SELECT+" ORDER BY e.position,e.created_at,e.id").all();
-  const covers=await env.DB.prepare("SELECT work_id,updated_at FROM cg_work_covers").all();
-  const coverMap=new Map((covers.results||[]).map(row=>[row.work_id,row.updated_at]));
-  const works=CG_WORKS.map(work=>({...work,coverUrl:coverMap.has(work.id)?"/api/cg/works/"+work.id+"/cover?v="+encodeURIComponent(coverMap.get(work.id)):null}));
+  const covers=await env.DB.prepare("SELECT c.work_id,c.updated_at,o.photo_id IS NOT NULL AS hasOriginal FROM cg_work_covers c LEFT JOIN archive_photo_originals o ON o.kind='cover' AND o.photo_id=c.work_id AND o.file_id LIKE 'r2/%'").all();
+  const coverMap=new Map((covers.results||[]).map(row=>[row.work_id,row]));
+  const works=CG_WORKS.map(work=>{
+    const cover=coverMap.get(work.id);
+    if(!cover)return {...work,coverUrl:null};
+    const path="/api/cg/works/"+work.id+"/cover",version="?v="+encodeURIComponent(cover.updated_at);
+    return {...work,coverUrl:path+version,...(cover.hasOriginal?{coverOriginalUrl:path+"/original"+version}:{})};
+  });
   return json({works,entries:(results||[]).map(cgEntryResponse)});
 }
 async function getCGWorkCover(env,id,original=false){

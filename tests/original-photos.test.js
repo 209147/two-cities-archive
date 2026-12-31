@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {stageOriginalPhoto,showFullPhoto,clearFullPhoto,downloadOriginal,makeOriginalDraft,releaseOriginalDraft,stagePhotoBatch,uploadWithProgress} from "../public/original-photos.js";
+import {setDisplayImage,characterOriginal,displayPhoto,stageOriginalPhoto,showFullPhoto,clearFullPhoto,downloadOriginal,makeOriginalDraft,releaseOriginalDraft,stagePhotoBatch,uploadWithProgress} from "../public/original-photos.js";
 test("original file is sent unchanged once and stage is reused on retry",async()=>{
   let count=0;const originalFile=new Blob(["original"],{type:"image/png"}),draft={originalFile};
   const api=async(path,opts)=>{count++;assert.equal(path,"/api/photo-originals/stage");assert.equal(opts.rawBody,originalFile);return {originalStageId:"test-id"};};
@@ -86,4 +86,36 @@ test("downloads original file format and bytes without canvas conversion",async(
   const blob=new Blob(["original"],{type:"image/jpeg"});let actual,link;
   await downloadOriginal("/download","scene",{fetchPhoto:async()=>new Response(blob,{headers:{"Content-Disposition":"attachment; filename*=UTF-8''scene.jpg"}}),doc:{createElement:()=>link={click(){},remove(){}},body:{append(){}}},urls:{createObjectURL:b=>{actual=b;return "blob:test";},revokeObjectURL(){}},schedule:f=>f()});
   assert.equal(link.download,"scene.jpg");assert.equal(await actual.text(),"original");assert.equal(actual.type,"image/jpeg");
+});
+
+test("character detail selects only a matching original; legacy and persona photos keep their own source",()=>{
+  const url="/api/photos/"+crypto.randomUUID(),originalUrl=url+"/original";
+  const photo={url,originalUrl,frameX:38,frameY:61,frameZoom:140};
+  assert.equal(characterOriginal(photo),originalUrl);
+  assert.equal(characterOriginal({url}),"");
+  assert.equal(characterOriginal({...photo,persona:true}),"");
+  assert.equal(characterOriginal({...photo,originalUrl:"https://example.org/other"}),"");
+  assert.equal(characterOriginal({...photo,originalUrl:"/api/photos/"+crypto.randomUUID()+"/original"}),"");
+  assert.deepEqual([photo.frameX,photo.frameY,photo.frameZoom],[38,61,140]);
+});
+
+test("inline originals fall back once, and a reused editor never picks up a previous preview",()=>{
+  const image=Object.assign(new EventTarget(),{getAttribute(){return this.src;},removeAttribute(){delete this.src;}});
+  setDisplayImage(image,"/preview","/original");
+  assert.equal(image.src,"/original");
+  image.dispatchEvent(new Event("error"));assert.equal(image.src,"/preview");
+  image.dispatchEvent(new Event("error"));assert.equal(image.src,"/preview");
+  setDisplayImage(image,"/previous","/old");
+  setDisplayImage(image,"blob:new");
+  image.dispatchEvent(new Event("error"));assert.equal(image.src,"blob:new");
+  setDisplayImage(image,null);assert.equal(image.src,undefined);
+});
+
+test("high-resolution directory preview is separate from the byte-for-byte original",async()=>{
+  const originalFile=new File(["raw"],"photo.png",{type:"image/png"}),draft={originalFile};
+  const preview=await displayPhoto(draft,async(file,side,limit)=>{
+    assert.equal(file,originalFile);assert.equal(side,1280);assert.ok(limit<1450000);
+    return {mime:"image/webp",data:"preview"};
+  });
+  assert.equal(preview.data,"preview");assert.equal(await draft.originalFile.text(),"raw");
 });

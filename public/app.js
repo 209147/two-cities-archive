@@ -1,4 +1,4 @@
-import {makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,uploadWithProgress,stagePhotoBatch,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,preloadFullPhoto} from "./original-photos.js?v=20261231-stable-dialog";
+import {characterOriginal,setDisplayImage,makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,uploadWithProgress,stagePhotoBatch,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,preloadFullPhoto} from "./original-photos.js?v=20261231-photo-quality";
 import {characterAffiliations} from "./character-affiliations.js?v=20261230-affiliations";
 import {mountCharacterMultiField,splitCharacterField,formatCharacterField} from "./character-multi-fields.js?v=20261230-character-affiliations";
 import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-mention-style";
@@ -18,7 +18,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261231-stable-dialog";
 import {createProfileStack} from "./profile-stack.js?v=20261231-stable-dialog";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20261231-persona-png";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20261231-photo-quality";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -356,7 +356,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     const top=el("div","detail-top"),info=el("div");
     const first=safePhotoUrl(c.photos?.[0]?.url);
     if(first){
-      const b=button("","detail-image-button",()=>openLightbox(c.photos,0)),img=el("img","detail-image");img.alt=c.name;img.src=first;applyFrame(img,c.photos[0]);b.append(img);top.append(b);
+      const b=button("","detail-image-button",()=>openLightbox(c.photos,0)),img=el("img","detail-image");img.alt=c.name;setDisplayImage(img,first,characterOriginal(c.photos[0]));applyFrame(img,c.photos[0]);b.append(img);top.append(b);
     }else top.append(portrait(c));
     const editable=mode()&&state.authorized;
     const title=el("h3","detail-name",c.name);
@@ -478,7 +478,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     state.frameDraft={photo,frameX:frameValue(photo.frameX),frameY:frameValue(photo.frameY),frameZoom:zoomValue(photo.frameZoom)};
     state.frameDrag=null;
     $("coverDialogTitle").textContent=index===0?"調整封面取景":"調整第 "+(index+1)+" 張照片取景";
-    $("coverPreviewImage").src=photoSource(photo);updateCoverPreview();
+    setDisplayImage($("coverPreviewImage"),photoSource(photo),characterOriginal(photo));updateCoverPreview();
     archiveModalScroll.open($("coverDialog"));
   }
   function startCoverDrag(e){
@@ -548,14 +548,14 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   async function compress(file,maxSize=1600,maxDataLength=1_440_000){
     if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("僅支援 JPG、PNG、WebP。");
     if(file.size>30_000_000)throw new Error("原圖請小於 30 MB。");
-    const img=await loadImage(file);let max=maxSize,quality=.85;
+    const img=await loadImage(file);let max=maxSize,quality=.92;
     for(let attempt=0;attempt<9;attempt++){
       const scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement("canvas");
       canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
-      const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const ctx=canvas.getContext("2d");ctx.imageSmoothingQuality="high";ctx.drawImage(img,0,0,canvas.width,canvas.height);
       const data=canvas.toDataURL("image/webp",quality);
       if(data.startsWith("data:image/webp;base64,")&&data.length<maxDataLength)return {mime:"image/webp",data:data.split(",")[1]};
-      max=Math.floor(max*.82);quality=Math.max(.5,quality-.06);
+      if(quality>.86)quality=.86;else max=Math.floor(max*.82);
     }
     throw new Error("無法壓縮此圖片，請換一張較小的圖片。");
   }

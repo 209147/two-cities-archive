@@ -1134,6 +1134,14 @@ test("site-wide original associations retain exact bytes for character, emblem, 
   assert.ok(character.photos[0].originalUrl);await exact(character.photos[0].originalUrl);
   const faction=await call(env,"/api/factions","POST",{name:"原圖勢力",emblem:{...photo,...await stage()}},cookie);assert.equal(faction.status,201);await exact((await faction.json()).emblemUrl+"/original");
   const cover=await call(env,"/api/cg/works","POST",{id:"muse",image:photo,...await stage()},cookie);assert.equal(cover.status,200);await exact("/api/cg/works/muse/cover/original");
+  assert.equal((await call(env,"/api/cg/works","POST",{id:"kiss",image:photo},cookie)).status,200);
+  const [work,legacy,empty]=(await (await call(env,"/api/cg")).json()).works;
+  assert.equal(work.coverOriginalUrl,work.coverUrl.replace("/cover?","/cover/original?"));
+  await exact(work.coverOriginalUrl);
+  assert.deepEqual(Buffer.from(await (await call(env,work.coverUrl)).arrayBuffer()),Buffer.from(photo.data,"base64"));
+  assert.equal(legacy.coverOriginalUrl,undefined);assert.equal(empty.coverUrl,null);
+  assert.equal((await call(env,"/api/cg/works","POST",{id:"muse",image:photo},cookie)).status,200);
+  assert.equal((await (await call(env,"/api/cg")).json()).works[0].coverOriginalUrl,undefined);
   const map=await call(env,"/api/map-art","POST",{city:"示例城市",revision:null,markers:[],image:{...photo,width:1200,height:700,...await stage()}},cookie);assert.equal(map.status,200);await exact((await map.json()).map.src);
   const sStage=await (await call(env,"/api/scenes/photos/stage","POST",photo,cookie)).json();
   assert.equal((await call(env,"/api/scenes","POST",{scene:{name:"舊場景",location:"示例"},photos:[sStage]},cookie)).status,201);

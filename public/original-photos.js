@@ -14,6 +14,30 @@ export function draftPhotoSource(draft){
   return draft?.previewUrl||(draft?.data?"data:"+draft.mime+";base64,"+draft.data:draft?.url||"");
 }
 
+// Large inline images use their stored original. Keep a single preview fallback
+// for old records and failed R2 requests, including reused editor image nodes.
+export function characterOriginal(photo){
+  const path=photo?.url;
+  if(!/^\/api\/photos\/[0-9a-f-]{36}$/i.test(path)||photo.originalUrl!==path+"/original"||photo.persona||photo.mime==="image/gif")return "";
+  return photo.originalUrl;
+}
+const previewFallbacks=new WeakMap();
+export function setDisplayImage(image,preview,original){
+  const previous=previewFallbacks.get(image);
+  if(previous)image.removeEventListener("error",previous);
+  previewFallbacks.delete(image);
+  if(!preview&&!original){image.removeAttribute("src");return;}
+  if(original&&preview&&original!==preview){
+    const fallback=()=>{
+      previewFallbacks.delete(image);
+      if(image.getAttribute("src")===original)image.src=preview;
+    };
+    previewFallbacks.set(image,fallback);
+    image.addEventListener("error",fallback,{once:true});
+  }
+  image.src=original||preview;
+}
+
 // Use the same authenticated endpoint, with real network upload progress.
 export function uploadWithProgress(path,{method,headers,body,onProgress},createRequest=()=>new XMLHttpRequest()){
   return new Promise((resolve,reject)=>{
@@ -195,7 +219,7 @@ export async function downloadOriginal(url,fallbackName="照片",{fetchPhoto=glo
 
 // Compute the directory derivative only once; keep the original File untouched.
 const previews=new WeakMap();
-export async function displayPhoto(draft,compressPhoto,maxSize=640,maxDataLength=220000){
+export async function displayPhoto(draft,compressPhoto,maxSize=1280,maxDataLength=720000){
   if(!draft?.originalFile)return {mime:draft.mime,data:draft.data};
   if(previews.has(draft))return previews.get(draft);
   const pending=(async()=>{try{return await compressPhoto(draft.originalFile,maxSize,maxDataLength);}

@@ -1,4 +1,4 @@
-import {preparePhotoUpload,makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,downloadOriginal,displayPhoto,preloadFullPhoto} from "./original-photos.js?v=20261231-stable-dialog";
+import {setDisplayImage,preparePhotoUpload,makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,downloadOriginal,displayPhoto,preloadFullPhoto} from "./original-photos.js?v=20261231-photo-quality";
 import {closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
 import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261231-cg-single-text";
@@ -127,7 +127,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     tile.setAttribute("aria-label",work.title+" "+items.length+" 張CG");tile.setAttribute("aria-expanded","false");tile.setAttribute("aria-controls",expanded.id);
     wrap.dataset.workId=work.id;
     const visual=el("div","cg-work-cover");
-    if(work.coverUrl){const img=el("img");img.loading="lazy";img.decoding="async";img.alt="";img.draggable=false;img.src=work.coverUrl;visual.append(img);}
+    if(work.coverUrl){const img=el("img");img.loading="lazy";img.decoding="async";img.alt="";img.draggable=false;setDisplayImage(img,work.coverUrl,work.coverOriginalUrl);visual.append(img);}
     else {visual.classList.add("cg-work-placeholder");visual.append(el("span","cg-work-placeholder-title",work.title));}
     const labels=el("div","cg-work-label");labels.append(el("span","cg-work-title",work.title),el("span","cg-work-count",items.length+" 張CG"));
     tile.append(visual,labels);wrap.append(tile);
@@ -292,7 +292,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   framePreview.addEventListener("wheel",e=>{if(!busy&&!frameEditor.hidden){e.preventDefault();adjustFrameZoom(e.deltaY<0?5:-5);}}, {passive:false});
   function updatePreview(){
     const source=image?draftPhotoSource(image):editing?.url;
-    frameEditor.hidden=!source;if(source)preview.src=source;else preview.removeAttribute("src");updateFrame();
+    frameEditor.hidden=!source;setDisplayImage(preview,source,image?null:editing?.originalUrl);updateFrame();
     $("cgUploadLabel").textContent=source?"更換照片":"選擇照片";
   }
   function setBusy(value){busy=value;symbolPickers.setDisabled(value);save.disabled=value;remove.disabled=value;input.disabled=value;for(const key of ["title","description","workId","category"])form.elements[key].disabled=value;for(const [id] of frameControls)$(id).disabled=value;updateFrame();}
@@ -359,7 +359,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   function workMessage(text="",isError=false){$("cgWorkStatus").textContent=text;$("cgWorkStatus").classList.toggle("error",isError);}
   function updateWorkPreview(){
     const source=workImage?draftPhotoSource(workImage):editingWork?.coverUrl;
-    workPreview.hidden=!source;if(source)workPreview.src=source;else workPreview.removeAttribute("src");
+    workPreview.hidden=!source;setDisplayImage(workPreview,source,workImage?null:editingWork?.coverOriginalUrl);
     $("cgWorkUploadLabel").textContent=source?"更換封面":"選擇封面";workRemove.hidden=!editingWork?.coverUrl;
     workSave.disabled=workBusy||!workImage;
   }

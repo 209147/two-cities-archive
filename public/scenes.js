@@ -1,4 +1,4 @@
-import {makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,stagePhotoBatch,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,preloadFullPhoto,downloadOriginal} from "./original-photos.js?v=20261231-stable-dialog";
+import {makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,stagePhotoBatch,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,preloadFullPhoto,downloadOriginal} from "./original-photos.js?v=20261231-photo-quality";
 import {sceneDisplayGroups,sceneBranchOptions,inferScenePhotoBranch,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH} from "./scene-branches.js?v=20261230-binzhou";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {sceneLocation,sceneRegionNames,SCENE_PHOTO_LIMIT} from "./scene-regions.js?v=20261230-binzhou";
@@ -26,6 +26,11 @@ export function groupScenes(entries,dimension="region",groupOrder=dimension==="r
     return ranks.has(city)?ranks.get(city)+0.5:groupOrder.length;
   };
   return [...groups].sort(([a],[b])=>rank(a)-rank(b)||a.localeCompare(b,"zh-Hant")).map(([name,entries])=>({name,entries:entries.sort((a,b)=>(dimension==="region"?(a.regionOrders?.[name]??Infinity)-(b.regionOrders?.[name]??Infinity):0)||(a.groupOrders?.[dimension]??Infinity)-(b.groupOrders?.[dimension]??Infinity))}));
+}
+// The optional 640px cover is sufficient for ordinary screens. On high-DPI
+// displays the main preview may contain more pixels, without loading originals.
+export function sceneCardSource(photo,density=globalThis.devicePixelRatio){
+  return density>1?photo.url:(photo.coverUrl||photo.url);
 }
 // Build once per opened scene so changing photos preserves keyboard focus.
 export function mountSceneThumbnails(container,photos,onSelect){
@@ -256,10 +261,10 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
       card.addEventListener("click",event=>{if(!event.target.closest("button,a,input,select,textarea,[role=button]"))openViewer(record,0,regionalGroup?.key);});
     }
     if(photos.length){
-      const img=node("img");img.src=photos[0].coverUrl||photos[0].url;img.alt=record.name;img.loading="lazy";img.draggable=false;preview.append(img);
+      const img=node("img");img.src=sceneCardSource(photos[0]);img.alt=record.name;img.loading="lazy";img.draggable=false;preview.append(img);
       if(photos.length>1){
         preview.append(node("span","scene-count",photos.length+" 張照片"));
-        if(!reorder)installCardCarousel(card,preview,photos.map(p=>({...p,url:p.coverUrl||p.url})),{prepareImage(){}});
+        if(!reorder)installCardCarousel(card,preview,photos.map(p=>({...p,url:sceneCardSource(p)})),{prepareImage(){}});
       }
     }else preview.append(node("span","scene-placeholder","尚無場景照片"));
     const info=node("div","scene-info");info.append(node("h3","",record.name));if(regionalGroup&&record.branches?.length)info.querySelector("h3").append(node("small","scene-card-branch",regionalGroup.name));
@@ -277,7 +282,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
         if(!canEdit()||busy)break;
         if(p.thumbnailUrl||p.coverUrl)continue;
         try{
-          const response=await fetch(p.url,{credentials:"same-origin"});
+          const response=await fetch(p.originalUrl||p.url,{credentials:"same-origin"});
           if(!response.ok)continue;
           const source=await response.blob();
           if(busy)break;

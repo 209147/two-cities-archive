@@ -301,3 +301,11 @@ test("scene PNG download keeps existing PNG bytes without conversion and reports
   });
   await assert.rejects(downloadScenePNG("/missing","場景",{fetchPhoto:async()=>({ok:false})}),/無法取得場景照片/);
 });
+
+test("scene cards use the higher density preview, not the original, on high DPI screens",async()=>{
+  const {sceneCardSource}=await import("../public/scenes.js");
+  const photo={url:"/preview",coverUrl:"/thumb/640",originalUrl:"/original"};
+  assert.equal(sceneCardSource(photo,1),photo.coverUrl);
+  assert.equal(sceneCardSource(photo,3),photo.url);
+  assert.equal(sceneCardSource({url:photo.url},1),photo.url);
+});
