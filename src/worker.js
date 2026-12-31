@@ -199,13 +199,15 @@ async function listCharacters(env){
   await ensureCharacterOrder(env);
   const results=await env.DB.batch([
     env.DB.prepare("SELECT c.*,COALESCE(t.appearance,'') AS appearance,COALESCE(t.personality,'') AS personality,COALESCE(a.alias,'') AS alias FROM characters c LEFT JOIN character_traits t ON t.character_id=c.id LEFT JOIN character_aliases a ON a.character_id=c.id ORDER BY c.created_at ASC,c.id ASC"),
-    env.DB.prepare("SELECT p.id,p.character_id,p.position,p.mime,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY,COALESCE(z.zoom,100) AS frameZoom,o.photo_id IS NOT NULL AS hasOriginal FROM photos p LEFT JOIN photo_framing f ON f.photo_id=p.id LEFT JOIN photo_zoom z ON z.photo_id=p.id LEFT JOIN archive_photo_originals o ON o.kind='character' AND o.photo_id=p.id AND o.file_id LIKE 'r2/%' ORDER BY p.position ASC")
+    env.DB.prepare("SELECT p.id,p.character_id,p.position,p.mime,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY,COALESCE(z.zoom,100) AS frameZoom,o.photo_id IS NOT NULL AS hasOriginal FROM photos p LEFT JOIN photo_framing f ON f.photo_id=p.id LEFT JOIN photo_zoom z ON z.photo_id=p.id LEFT JOIN archive_photo_originals o ON o.kind='character' AND o.photo_id=p.id AND o.file_id LIKE 'r2/%' ORDER BY p.position ASC"),
+    env.DB.prepare("SELECT ids FROM character_directory_order WHERE id=1"),
+    env.DB.prepare("SELECT dimension,ids FROM character_group_order")
   ]);
   const entries=results[0].results||[],photos=results[1].results||[],map=new Map();
   for(const p of photos){if(!map.has(p.character_id))map.set(p.character_id,[]);map.get(p.character_id).push({id:p.id,url:"/api/photos/"+p.id,...(p.hasOriginal?{originalUrl:"/api/photos/"+p.id+"/original"}:{}),mime:p.mime,frameX:p.frameX,frameY:p.frameY,frameZoom:p.frameZoom});}
-  const orderRow=await env.DB.prepare("SELECT ids FROM character_directory_order WHERE id=1").first();
+  const orderRow=results[2].results?.[0];
   const order=new Map((orderRow?JSON.parse(orderRow.ids):[]).map((id,index)=>[id,index]));
-  const groupRows=(await env.DB.prepare("SELECT dimension,ids FROM character_group_order").all()).results||[];
+  const groupRows=results[3].results||[];
   const groups=groupRows.map(row=>[row.dimension,new Map(JSON.parse(row.ids).map((id,index)=>[id,index]))]);
   return entries.map(r=>({...r,directoryOrder:order.get(r.id),groupOrders:Object.fromEntries(groups.filter(([,ranks])=>ranks.has(r.id)).map(([dimension,ranks])=>[dimension,ranks.get(r.id)])),photos:map.get(r.id)||[]}));
 }

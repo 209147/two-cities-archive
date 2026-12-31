@@ -138,7 +138,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     const wrap=el("div","portrait");
     const url=safePhotoUrl(c.photos?.[0]?.url);
     if(url){
-      const img=el("img");img.src=url;img.alt=c.name;img.loading="lazy";applyFrame(img,c.photos[0]);img.addEventListener("error",()=>{img.remove();wrap.prepend(placeholder());});wrap.append(img);
+      const img=el("img");img.loading="lazy";img.decoding="async";img.alt=c.name;img.src=url;applyFrame(img,c.photos[0]);img.addEventListener("error",()=>{img.remove();wrap.prepend(placeholder());});wrap.append(img);
     }else wrap.append(placeholder());
     if(c.photos?.length>1)wrap.append(el("span","photo-number",c.photos.length+" 張照片"));
     return wrap;
@@ -150,7 +150,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     const personaPhotos=persona?characterPersonaPhotos(c):[];
     if(persona){
       const photo=personaPhotos[0],url=safePhotoUrl(photo?.url);
-      if(url){const img=el("img");img.src=url;img.alt=c.name+" 人素 1";img.loading="lazy";picture.append(img);}
+      if(url){const img=el("img");img.loading="lazy";img.alt=c.name+" 人素 1";img.src=url;picture.append(img);}
       if(!reorder&&url){
         const photos=personaPhotos.map(p=>({...p,url:safePhotoUrl(p.url)})).filter(p=>p.url);
         installCardCarousel(b,picture,photos,{prepareImage:()=>{}});
@@ -199,10 +199,12 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     for(const button of $("characterGrouping").querySelectorAll("[data-character-group]"))button.setAttribute("aria-pressed",String(button.dataset.characterGroup===characterGrouping));
     if(characterOrderDraft){$("resultCount").textContent="共 "+available.length+" 位人物";return;}
     const query=$("search").value.trim().toLowerCase();
-    const filtered=available.filter(c=>{
-      const haystack=fields.map(f=>decodeMentions(c[f]||"",mentionTargets()).text).join(" ").toLowerCase();
-      return !query||query.split(/\s+/).every(term=>haystack.includes(term));
-    });
+    // No text decoding or relationship lookup is needed for an unfiltered directory.
+    const terms=query?query.split(/\s+/):[],targets=query?mentionTargets():[];
+    const filtered=terms.length?available.filter(c=>{
+      const haystack=fields.map(f=>decodeMentions(c[f]||"",targets).text).join(" ").toLowerCase();
+      return terms.every(term=>haystack.includes(term));
+    }):available;
     if(lastCharacterQuery!==query){searchCollapsedCharacterGroups.clear();lastCharacterQuery=query;}
     const groups=characterDirectoryGroups(filtered,characterGrouping,archivePages.characterGroupOrder());
     $("resultCount").textContent="共 "+filtered.length+" 位人物"+(characterGrouping==="persona"?" · "+filtered.reduce((sum,c)=>sum+characterPersonaPhotos(c).length,0)+" 張人素":"");
@@ -219,14 +221,14 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
         render();$(id+"-toggle")?.focus({preventScroll:true});
       }}:null));
       if(grouped){grid.id=id;grid.hidden=closed;}
-      for(const person of group.entries){
+      if(!closed)for(const person of group.entries){
         grid.append(card(person,{persona:characterGrouping==="persona"}));
       }
       panel.append(grid);root.append(panel);
     }
   }
-  async function refresh(){
-    const data=await api("/api/characters");
+  async function refresh(dataPromise=api("/api/characters")){
+    const data=await dataPromise;
     state.characters=Array.isArray(data.characters)?data.characters:[];state.loading=false;updateStats();render();archivePages.render();archivePages.refreshMembers();
   }
   const mentionTargets=()=>archivePages.targets();
@@ -718,7 +720,11 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     }
   ]));
   window.addEventListener("hashchange",()=>syncMode());
-  (async()=>{try{await syncMode();await Promise.all([...["factions","industries","events"].map(kind=>archivePages.refresh(kind)),archivePages.refreshMap()]);await refresh();}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
+  (async()=>{try{await syncMode();
+    // Start the character request first, in parallel with the cross-reference
+    // directories. Commit once all are ready so links and group order are correct.
+    const [data]=await Promise.all([api("/api/characters"),...["factions","industries","events"].map(kind=>archivePages.refresh(kind)),archivePages.refreshMap()]);
+    await refresh(Promise.resolve(data));}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();
 
 
