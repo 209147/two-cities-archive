@@ -63,6 +63,12 @@ test("all three viewers overlay controls without reserving width or cropping pho
   assert.doesNotMatch(css,/--viewer-rails|--viewer-gap/);
 });
 
+test("desktop arrows stay clickable even if the pointer jumps directly to a faded button",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(css,/@media \(hover:hover\) and \(pointer:fine\)\{\s*\.photo-stage \.photo-nav:not\(\[hidden\]\)\{pointer-events:auto\}\s*\.photo-stage \.photo-nav:hover\{opacity:1\}/);
+});
+
 test("hover targets the outer fifth of the rendered image, not the surrounding space",()=>{
   for(const [x,side] of [[99,""],[100,"prev"],[140,"prev"],[141,""],[200,""],[259,""],[260,"next"],[300,"next"],[301,""]]){
     assert.equal(photoEdge(x,100,200),side);
