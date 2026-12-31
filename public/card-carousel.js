@@ -28,7 +28,7 @@ export function createCardCarousel({count,display,active=()=>true,canAdvance=()=
 }
 
 export function installCardCarousel(card,portrait,photos,{prepareImage,excludeGif=false,win=window,doc=document}){
-  if(excludeGif)photos=photos.filter(photo=>photo.mime!=="image/gif");
+  if(excludeGif)photos=photos.filter(photo=>photo.mime!=="image/gif"&&photo.persona!==true);
   if(photos.length<2)return;
   let overlay=null,revision=0,gesture=null,suppressClick=false,loading=false,hovering=false,prepared=null;
   portrait.classList.add("card-carousel");
@@ -41,7 +41,7 @@ export function installCardCarousel(card,portrait,photos,{prepareImage,excludeGi
     if(index===0)return null;
     if(prepared?.index===index)return prepared;
     const img=doc.createElement("img");
-    img.className="card-carousel-image"+(photos[index].mime==="image/gif"?" is-gif":"");img.alt="";img.setAttribute("aria-hidden","true");img.draggable=false;
+    img.className="card-carousel-image"+((photos[index].mime==="image/gif"||photos[index].persona===true)?" is-gif":"");img.alt="";img.setAttribute("aria-hidden","true");img.draggable=false;
     prepareImage(img,photos[index]);
     const ready=new Promise(resolve=>{
       img.addEventListener("load",()=>resolve(true),{once:true});

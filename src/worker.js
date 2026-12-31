@@ -118,6 +118,12 @@ function validatePhoto(photo,{allowOriginal=false}={}){
   return {id:crypto.randomUUID(),mime:photo.mime,data:photo.data};
 }
 // A safely repeatable, additive schema upgrade for already-deployed D1 archives.
+const personaReady=new WeakSet();
+async function ensurePersonaPhotos(env){
+  if(personaReady.has(env.DB))return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS photo_personas (photo_id TEXT PRIMARY KEY REFERENCES photos(id) ON DELETE CASCADE)").run();
+  personaReady.add(env.DB);
+}
 const framingReady=new WeakSet();
 async function ensureFraming(env){
   if(!framingReady.has(env.DB)){
@@ -168,11 +174,12 @@ async function ensureCharacterOrder(env){
 }
 async function saveCharacterOrder(req,env){
   await ensureCharacterOrder(env);
+  await ensurePersonaPhotos(env);
   const body=await parseJson(req),ids=body?.ids;
   if(!Array.isArray(ids)||ids.length>10000||ids.some(id=>typeof id!=="string"||!UUID.test(id))||new Set(ids).size!==ids.length)fail(400,"排序資料不正確。");
   const dimension=body.dimension??"all";
   if(!["all","faction","family","city","persona"].includes(dimension))fail(400,"排序分類不正確。");
-  const current=(await env.DB.prepare(dimension==="persona"?"SELECT DISTINCT character_id AS id FROM photos WHERE mime='image/gif'":"SELECT id FROM characters").all()).results||[];
+  const current=(await env.DB.prepare(dimension==="persona"?"SELECT DISTINCT p.character_id AS id FROM photos p LEFT JOIN photo_personas pp ON pp.photo_id=p.id WHERE p.mime='image/gif' OR pp.photo_id IS NOT NULL":"SELECT id FROM characters").all()).results||[];
   const known=new Set(current.map(c=>c.id));
   if(ids.length!==known.size||ids.some(id=>!known.has(id)))fail(409,"人物名錄已有變動，請重新載入。");
   if(dimension==="all")await env.DB.prepare("INSERT INTO character_directory_order(id,ids) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET ids=excluded.ids").bind(JSON.stringify(ids)).run();
@@ -193,18 +200,19 @@ async function linkedOriginal(env,kind,id,name,download=false){
   return serveOriginal(env,record,name,download,{fail,secureHeaders});
 }
 async function listCharacters(env){
+  await ensurePersonaPhotos(env);
   await ensureOriginals(env);
   await ensureFraming(env);
   await ensureTraits(env);
   await ensureCharacterOrder(env);
   const results=await env.DB.batch([
     env.DB.prepare("SELECT c.*,COALESCE(t.appearance,'') AS appearance,COALESCE(t.personality,'') AS personality,COALESCE(a.alias,'') AS alias FROM characters c LEFT JOIN character_traits t ON t.character_id=c.id LEFT JOIN character_aliases a ON a.character_id=c.id ORDER BY c.created_at ASC,c.id ASC"),
-    env.DB.prepare("SELECT p.id,p.character_id,p.position,p.mime,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY,COALESCE(z.zoom,100) AS frameZoom,o.photo_id IS NOT NULL AS hasOriginal FROM photos p LEFT JOIN photo_framing f ON f.photo_id=p.id LEFT JOIN photo_zoom z ON z.photo_id=p.id LEFT JOIN archive_photo_originals o ON o.kind='character' AND o.photo_id=p.id AND o.file_id LIKE 'r2/%' ORDER BY p.position ASC"),
+    env.DB.prepare("SELECT p.id,p.character_id,p.position,p.mime,(p.mime='image/gif' OR pp.photo_id IS NOT NULL) AS isPersona,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY,COALESCE(z.zoom,100) AS frameZoom,o.photo_id IS NOT NULL AS hasOriginal FROM photos p LEFT JOIN photo_personas pp ON pp.photo_id=p.id LEFT JOIN photo_framing f ON f.photo_id=p.id LEFT JOIN photo_zoom z ON z.photo_id=p.id LEFT JOIN archive_photo_originals o ON o.kind='character' AND o.photo_id=p.id AND o.file_id LIKE 'r2/%' ORDER BY p.position ASC"),
     env.DB.prepare("SELECT ids FROM character_directory_order WHERE id=1"),
     env.DB.prepare("SELECT dimension,ids FROM character_group_order")
   ]);
   const entries=results[0].results||[],photos=results[1].results||[],map=new Map();
-  for(const p of photos){if(!map.has(p.character_id))map.set(p.character_id,[]);map.get(p.character_id).push({id:p.id,url:"/api/photos/"+p.id,...(p.hasOriginal?{originalUrl:"/api/photos/"+p.id+"/original"}:{}),mime:p.mime,frameX:p.frameX,frameY:p.frameY,frameZoom:p.frameZoom});}
+  for(const p of photos){if(!map.has(p.character_id))map.set(p.character_id,[]);map.get(p.character_id).push({id:p.id,url:"/api/photos/"+p.id,...(p.hasOriginal?{originalUrl:"/api/photos/"+p.id+"/original"}:{}),mime:p.mime,...(p.isPersona?{persona:true}:{}),frameX:p.frameX,frameY:p.frameY,frameZoom:p.frameZoom});}
   const orderRow=results[2].results?.[0];
   const order=new Map((orderRow?JSON.parse(orderRow.ids):[]).map((id,index)=>[id,index]));
   const groupRows=results[3].results||[];
@@ -212,14 +220,15 @@ async function listCharacters(env){
   return entries.map(r=>({...r,directoryOrder:order.get(r.id),groupOrders:Object.fromEntries(groups.filter(([,ranks])=>ranks.has(r.id)).map(([dimension,ranks])=>[dimension,ranks.get(r.id)])),photos:map.get(r.id)||[]}));
 }
 async function saveCharacter(req,env){
+  await ensurePersonaPhotos(env);
   const body=await parseJson(req);
   const data=cleanFields(body?.character);
   const photos=body?.photos;
-  if(!Array.isArray(photos)||photos.length>LIMIT+GIF_LIMIT)fail(400,"每位人物最多 16 張一般照片與 2 張 GIF。");
+  if(!Array.isArray(photos)||photos.length>LIMIT+GIF_LIMIT)fail(400,"每位人物最多 16 張一般照片與 2 張人素照片。");
   const parsed=photos.map(p=>{
     if(!p||typeof p!=="object")fail(400,"圖片資料格式不正確。");
     const frame=cleanFrame(p);
-    if(typeof p.stageId==="string"&&UUID.test(p.stageId))return {id:p.stageId,staged:true,frame,originalStageId:p.originalStageId};
+    if(typeof p.stageId==="string"&&UUID.test(p.stageId))return {id:p.stageId,staged:true,frame,persona:p.persona===true,originalStageId:p.originalStageId};
     if(typeof p.id==="string"&&UUID.test(p.id))return {id:p.id,frame};
     fail(400,"圖片識別碼不正確。");
   });
@@ -232,22 +241,30 @@ async function saveCharacter(req,env){
     const row=await env.DB.prepare("SELECT id FROM characters WHERE id=?").bind(id).first();
     if(!row)fail(404,"人物不存在。");
   }
-  const old=await env.DB.prepare("SELECT id,mime FROM photos WHERE character_id=?").bind(id).all();
+  const old=await env.DB.prepare("SELECT p.id,p.mime,pp.photo_id IS NOT NULL AS isPersona FROM photos p LEFT JOIN photo_personas pp ON pp.photo_id=p.id WHERE p.character_id=?").bind(id).all();
   const oldIds=new Set((old.results||[]).map(p=>p.id));
   const mimeById=new Map((old.results||[]).map(p=>[p.id,p.mime]));
+  const personaIds=new Set((old.results||[]).filter(p=>p.isPersona||p.mime==="image/gif").map(p=>p.id));
   if(parsed.some(p=>!p.staged&&!oldIds.has(p.id)))fail(400,"圖片並不屬於此人物。");
   const staged=parsed.filter(p=>p.staged);
   const originals=staged.map(p=>p.originalStageId).filter(x=>x!==undefined);
   if(new Set(originals).size!==originals.length)fail(400,"原圖不可重複。");
   for(const original of originals)await stagedOriginal(env,original);
   if(staged.length){
-    const available=await env.DB.prepare("SELECT id,mime FROM staged_photos WHERE id IN ("+staged.map(()=>"?").join(",")+")").bind(...staged.map(p=>p.id)).all();
+    const available=await env.DB.prepare("SELECT id,mime,length(payload)/4*3 - CASE WHEN substr(payload,-2)='==' THEN 2 WHEN substr(payload,-1)='=' THEN 1 ELSE 0 END AS bytes FROM staged_photos WHERE id IN ("+staged.map(()=>"?").join(",")+")").bind(...staged.map(p=>p.id)).all();
     if((available.results||[]).length!==staged.length)fail(400,"暫存圖片已失效，請重新儲存。");
-    for(const p of available.results||[])mimeById.set(p.id,p.mime);
+    for(const p of available.results||[]){
+      mimeById.set(p.id,p.mime);
+      const ref=staged.find(item=>item.id===p.id);
+      if(p.mime==="image/gif"||ref.persona){
+        if(!["image/gif","image/png"].includes(p.mime)||p.bytes>MAX_GIF_BYTES||ref.originalStageId)fail(400,"人素照片須為 100KB 以內的 GIF 或 PNG。");
+        personaIds.add(p.id);
+      }
+    }
   }
-  const gifCount=parsed.filter(p=>mimeById.get(p.id)==="image/gif").length;
-  if(gifCount>GIF_LIMIT||parsed.length-gifCount>LIMIT)fail(400,"每位人物最多 16 張一般照片與 2 張 GIF。");
-  parsed.sort((a,b)=>Number(mimeById.get(a.id)==="image/gif")-Number(mimeById.get(b.id)==="image/gif"));
+  const gifCount=parsed.filter(p=>personaIds.has(p.id)).length;
+  if(gifCount>GIF_LIMIT||parsed.length-gifCount>LIMIT)fail(400,"每位人物最多 16 張一般照片與 2 張人素照片。");
+  parsed.sort((a,b)=>Number(personaIds.has(a.id))-Number(personaIds.has(b.id)));
   await ensureFraming(env);
   await ensureTraits(env);
   const keys=Object.keys(FIELDS).filter(key=>!EXTRA_CHARACTER_FIELDS.includes(key)),values=keys.map(key=>data[key]);
@@ -268,9 +285,10 @@ async function saveCharacter(req,env){
       stmts.push(env.DB.prepare("INSERT INTO photos(id,character_id,position,mime,payload) SELECT id,?,?,mime,payload FROM staged_photos WHERE id=?").bind(id,pos,p.id));
       stmts.push(env.DB.prepare("DELETE FROM staged_photos WHERE id=?").bind(p.id));
       if(p.originalStageId)stmts.push(bindOriginal(env.DB,"character",p.id,p.originalStageId));
+      if(personaIds.has(p.id)&&mimeById.get(p.id)==="image/png")stmts.push(env.DB.prepare("INSERT INTO photo_personas(photo_id) VALUES(?)").bind(p.id));
     }else stmts.push(env.DB.prepare("UPDATE photos SET position=? WHERE id=? AND character_id=?").bind(pos,p.id,id));
-    if(p.frame?.x!==undefined&&mimeById.get(p.id)!=="image/gif")stmts.push(env.DB.prepare("INSERT INTO photo_framing(photo_id,x,y) VALUES(?,?,?) ON CONFLICT(photo_id) DO UPDATE SET x=excluded.x,y=excluded.y").bind(p.id,p.frame.x,p.frame.y));
-    if(p.frame?.zoom!==undefined&&mimeById.get(p.id)!=="image/gif")stmts.push(env.DB.prepare("INSERT INTO photo_zoom(photo_id,zoom) VALUES(?,?) ON CONFLICT(photo_id) DO UPDATE SET zoom=excluded.zoom").bind(p.id,p.frame.zoom));
+    if(p.frame?.x!==undefined&&!personaIds.has(p.id))stmts.push(env.DB.prepare("INSERT INTO photo_framing(photo_id,x,y) VALUES(?,?,?) ON CONFLICT(photo_id) DO UPDATE SET x=excluded.x,y=excluded.y").bind(p.id,p.frame.x,p.frame.y));
+    if(p.frame?.zoom!==undefined&&!personaIds.has(p.id))stmts.push(env.DB.prepare("INSERT INTO photo_zoom(photo_id,zoom) VALUES(?,?) ON CONFLICT(photo_id) DO UPDATE SET zoom=excluded.zoom").bind(p.id,p.frame.zoom));
   });
   await env.DB.batch(stmts);
   return json({id},existing?200:201);

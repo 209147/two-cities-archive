@@ -444,3 +444,9 @@ test("industry details keep owner above aligned main hall and branch locations, 
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.match(css,/\.industry-location-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 });
+
+test("persona view distinguishes PNG personae from regular PNG photos",async()=>{
+  const {characterPersonaPhotos}=await import("../public/archive-pages.js");
+  const png={mime:"image/png",persona:true}, gif={mime:"image/gif"}, ordinary={mime:"image/png"};
+  assert.deepEqual(characterPersonaPhotos({photos:[ordinary,png,gif]}),[png,gif]);
+});

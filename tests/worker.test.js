@@ -1170,3 +1170,23 @@ test("matched-original restore checks editor, preview and exact source hashes, n
   assert.equal((await (await request()).json()).status,"already");assert.equal(files.size,1);
   assert.equal((await request(cookie,previewHash,"0".repeat(64))).status,409);assert.equal(files.size,1);
 });
+
+test("PNG persona retains exact bytes, is distinct from regular PNG and survives editing and sorting",async()=>{
+  const env=makeEnv(), login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD});
+  const cookie=login.headers.get("set-cookie").split(";")[0];
+  const png={mime:"image/png",data:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNgYAAAAAMAASsJTYQAAAAASUVORK5CYII="};
+  const stage=async p=>{const r=await call(env,"/api/photos/stage","POST",p,cookie);assert.equal(r.status,201);return r.json();};
+  const regular=await stage(png), persona=await stage(png),gif=await stage({mime:"image/gif",data:btoa("GIF89a000000000000")});
+  const create=await call(env,"/api/characters","POST",{character:person,photos:[{...persona,persona:true},regular,gif]},cookie);
+  assert.equal(create.status,201);const id=(await create.json()).id;
+  const get=async()=> (await (await call(env,"/api/characters")).json()).characters[0];
+  let entry=await get();assert.deepEqual(entry.photos.map(p=>[p.mime,p.persona===true]),[["image/png",false],["image/png",true],["image/gif",true]]);
+  const image=await call(env,entry.photos[1].url);assert.equal(image.headers.get("content-type"),"image/png");assert.equal(Buffer.from(await image.arrayBuffer()).toString("base64"),png.data);
+  assert.equal((await call(env,"/api/characters/order","POST",{dimension:"persona",ids:[id]},cookie)).status,200);
+  const third=await stage(png);
+  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id},photos:[...entry.photos.map(p=>({id:p.id})),{...third,persona:true}]},cookie)).status,400);
+  const tooLarge=await stage({mime:"image/png",data:btoa("\x89PNG\r\n\x1a\n"+"x".repeat(102400))});
+  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id},photos:[{...tooLarge,persona:true}]},cookie)).status,400);
+  assert.equal((await call(env,"/api/characters","POST",{character:{...person,id},photos:entry.photos.map(p=>({id:p.id}))},cookie)).status,200);
+  entry=await get();assert.equal(entry.photos[1].persona,true);
+});

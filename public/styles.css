@@ -1422,7 +1422,7 @@ body:has(#archiveShell:not([hidden])) .footer{padding-bottom:calc(72px + env(saf
   .scene-card .scene-info{flex-wrap:wrap}
   .scene-card .scene-info h3{min-width:min(100%,5em)}
   .scene-card-edit{margin-left:auto}
-  .map-nav .map-city-grouping{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,78px),1fr))}
+  .map-nav .map-city-grouping{width:100%;min-width:0;display:grid;grid-auto-flow:row;grid-auto-columns:minmax(0,1fr);grid-template-columns:repeat(auto-fit,minmax(min(100%,78px),1fr))}
   .map-city-grouping button{width:100%;height:auto;min-height:38px}
   .inline-editor-header,.industry-scene-heading,.industry-scene-actions{flex-wrap:wrap}
   .archive-display-tablist button{min-width:68px}
