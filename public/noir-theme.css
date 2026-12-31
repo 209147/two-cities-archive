@@ -141,6 +141,13 @@ input,textarea,select,.markdown-editor,.search,.suggestion-input,.archive-select
 #archiveShell .archive-navigation :is(.archive-events-button,.archive-menu-toggle):is(:hover,:focus-visible)::before{opacity:1}
 @media(prefers-reduced-motion:reduce){#archiveShell .archive-navigation :is(.archive-events-button,.archive-menu-toggle),#archiveShell .archive-navigation :is(.archive-events-button,.archive-menu-toggle)::before{transition:none}}
 
+/* Desktop body copy only. Keep the serif display faces and mobile font stack. */
+@media(min-width:761px) and (pointer:fine){
+  body,.archive-tabs button,.cg-symbol-field input,.cg-symbol-field textarea,.cg-symbol-editor{
+    font-family:"Noto Sans TC","Source Han Sans TC",system-ui,-apple-system,"Microsoft JhengHei","PingFang TC",sans-serif;
+  }
+}
+
 /* Vertical tick index: reading and long-form editor chapters. */
 :is(.editor-text-tabs,.archive-display-text-tabs){
   display:grid;grid-template-columns:minmax(110px,155px) minmax(0,1fr);
@@ -220,6 +227,27 @@ dialog:is(.fixed-profile,.fixed-editor) .editor-text-tablist{top:8px}
   :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist>button{font-size:11px;gap:4px}
   :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist>button[aria-selected=true]::before{width:10px;flex-basis:10px}
 }
+/* Character profiles use the dialog's full reading width and one scroll area. */
+:is(#detailDialog,#detailDialog2) .archive-display-text-tabs{display:block}
+:is(#detailDialog,#detailDialog2) .archive-display-tablist{
+  flex-direction:row;gap:2px;max-height:none;overflow:visible;
+  top:0;padding:0;background:var(--surface);border-bottom:1px solid #74726d66;
+}
+:is(#detailDialog,#detailDialog2) .archive-display-tablist>button{
+  flex:1 1 0;width:auto;justify-content:center;padding:8px 0;
+  text-align:center;white-space:nowrap;min-height:44px;
+}
+:is(#detailDialog,#detailDialog2) .archive-display-tablist>button::before{
+  position:absolute;bottom:-1px;left:50%;transform:translateX(-50%);
+  width:0;background:transparent;
+}
+:is(#detailDialog,#detailDialog2) .archive-display-tablist>button[aria-selected=true]::before{
+  width:60%;background:#aea598;
+}
+:is(#detailDialog,#detailDialog2) .archive-display-text-panel{
+  height:auto;overflow:visible;padding:14px 0 0;border-left:0;
+}
+
 @media(prefers-reduced-motion:reduce){
   :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button,
   :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button::before,
