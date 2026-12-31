@@ -52,7 +52,7 @@ body:has(#archiveShell:not([hidden]))::after{
 .card,.faction-card,.timeline-card,.scene-card,.map-board,.inline-entry{background:linear-gradient(145deg,#2a2a2a,#1a1c1f);border-color:#6b696564}
 .card{padding:0!important;overflow:hidden;text-align:left}
 .card .portrait{border-radius:0;border:0;background:#1c1c1c}
-.card-info{padding:13px 14px 16px!important;border-top:1px solid #968e7f52;background:linear-gradient(145deg,#292929,#202020)}
+.card-info{text-align:center;padding:13px 14px 16px!important;border-top:1px solid #968e7f52;background:linear-gradient(145deg,#292929,#202020)}
 .card-role{color:#ada69b;font-size:12px;letter-spacing:.06em}
 .card-name{font-size:24px;color:#e4e2de;letter-spacing:.09em;margin-block:5px}
 .portrait:has(>.placeholder){background:radial-gradient(ellipse at center,#3a3a3a 0%,#272727 54%,#1c1c1c 100%)}
