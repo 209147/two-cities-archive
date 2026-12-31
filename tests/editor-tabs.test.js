@@ -47,7 +47,7 @@ test("industry introductions toggle with branch presence without losing draft te
   tabs.setTabbed(false);
   assert.equal(list.hidden,true);assert.equal(section.childNodes[1].textContent,"詳細介紹");
   tabs.setTabbed(true);assert.equal(list.hidden,false);
-  assert.equal(list.childNodes[1].textContent,"分部介紹");
+  assert.equal(list.childNodes[1].textContent,"據點內容");
   list.childNodes[1].listeners.click();form.elements.branchIntro.value="分部草稿";
   tabs.setTabbed(false);assert.equal(section.childNodes[3].hidden,true);
   assert.equal(section.childNodes[2].hidden,false);

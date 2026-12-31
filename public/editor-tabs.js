@@ -2,7 +2,7 @@
 // the existing save flow continue to read every value, including inactive tabs.
 export const CHARACTER_TEXT_TABS=[["appearance","人物外貌"],["personality","人物個性"],["bio","人物經歷"],["relations","人物關係"]];
 export const ARCHIVE_TEXT_TABS={
-  industries:[["intro","詳細介紹"],["branchIntro","分部介紹"]],
+  industries:[["intro","詳細介紹"],["branchIntro","據點內容"]],
   factions:[["intro","勢力介紹"],["history","勢力經歷"],["structure","勢力架構"],["outposts","勢力據點"]],
   events:[["background","事件背景"],["details","詳細內容"],["otherRelated","其他相關"]]
 };

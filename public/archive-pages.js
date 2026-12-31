@@ -1,7 +1,7 @@
 import {preparePhotoUpload,stagePhotoBatch,releaseOriginalDraft,makeOriginalDraft,draftPhotoSource,displayPhoto,showFullPhoto,clearFullPhoto} from "./original-photos.js?v=20261231-photo-quality";
 import {characterFieldGroups,characterMemberships} from "./character-affiliations.js?v=20261230-affiliations";
 import {sceneDisplayGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH,inferScenePhotoBranch} from "./scene-branches.js?v=20261230-binzhou";
-import {mountEditorTextTabs,mountDisplayTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20270101-branch-intro";
+import {mountEditorTextTabs,mountDisplayTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20270101-site-content";
 import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261230-binzhou";
@@ -30,7 +30,7 @@ const FACTION_FIELDS=[
 const INDUSTRY_FIELDS=[
   ["name","產業／品牌名稱",120,"text",true],["type","產業類型",120,"text"],
   ["owner","所屬集團／勢力",240,"text"],["location","所在地",400,"text"],
-  ["intro","詳細介紹",24000,"textarea"],["branchIntro","分部介紹",24000,"textarea"]
+  ["intro","詳細介紹",24000,"textarea"],["branchIntro","據點內容",24000,"textarea"]
 ];
 const EVENT_FIELDS=[
   ["title","事件名稱",240,"text",true],["time","發生時間",240,"text",true],
