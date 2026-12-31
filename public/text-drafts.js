@@ -21,13 +21,14 @@ export function createTextDraftStore(storage=browserStorage()){
       try{if(!storage)return false;storage.setItem(key,JSON.stringify({base,fields,updatedAt:Date.now()}));return true;}catch{return false;}
     },
     remove(key){
-      try{if(!storage)return false;storage.removeItem(key);return true;}catch{return false;}
+      try{if(!storage)return false;storage.removeItem(key);return storage.getItem(key)===null;}catch{return false;}
     }
   };
 }
 export function bindTextDraft({form,key,read,write,store=createTextDraftStore(),ask=message=>window.confirm(message),win=window}){
-  const original=read(),base=JSON.stringify(original);
-  let active=true,lastSaved=null;
+  const original={...read()};
+  let base=JSON.stringify(original);
+  let active=true,restoring=false,lastSaved=null;
   const doc=form.ownerDocument;
   const bar=doc.createElement("div");bar.className="text-draft-bar";
   const message=doc.createElement("span");message.setAttribute("role","status");message.textContent=store.available===false?"此瀏覽器無法自動儲存草稿。":"文字草稿自動儲存於此裝置";
@@ -44,7 +45,7 @@ export function bindTextDraft({form,key,read,write,store=createTextDraftStore(),
     }else if(!store.remove(key))show("無法移除舊草稿，請確認瀏覽器儲存空間。",true);
   }else if(previous)store.remove(key);
   function flush(){
-    if(!active)return true;
+    if(!active||restoring)return true;
     const fields=read(),value=JSON.stringify(fields);
     if(value===base){
       if(lastSaved===null)return true;
@@ -65,9 +66,26 @@ export function bindTextDraft({form,key,read,write,store=createTextDraftStore(),
   function close(){flush();detach();}
   function complete(){detach();return store.remove(key);}
   discard.addEventListener("click",()=>{
-    if(!active||!ask("確定捨棄文字草稿，恢復原本的文字？照片變更不受影響。"))return;
-    if(!store.remove(key)){show("無法清除本機草稿。",true);return;}
-    write(original);lastSaved=null;show("文字草稿已捨棄");
+    if(!active||restoring||!ask("確定捨棄文字草稿，恢復原本的文字？照片與排序會保留。"))return;
+    // Rebuilding a branch, picker or caption can synchronously emit input
+    // and change events. Do not save a partially restored form.
+    restoring=true;
+    try{
+      write({...original},{discard:true});
+      for(const input of form.querySelectorAll?.(".suggestion-chip-input")||[])input.value="";
+      // A photo can have been removed since opening. Use the restored form
+      // as the baseline so that closing it cannot re-create a discarded draft.
+      const reset=read();
+      if(Object.keys(original).some(name=>name!=="photoCaptions"&&original[name]!==reset[name])){
+        show("部分欄位未還原，草稿尚未捨棄。",true);return;
+      }
+      base=JSON.stringify(reset);
+      if(!store.remove(key)){show("文字已還原，但無法清除本機草稿，請再試一次。",true);return;}
+      lastSaved=null;
+      show("文字已還原，草稿已捨棄");
+    }catch{
+      show("無法完整還原文字，草稿尚未捨棄。",true);
+    }finally{restoring=false;}
   });
   form.addEventListener("input",flush);form.addEventListener("change",flush);win.addEventListener("pagehide",flush);
   return {flush,close,complete};

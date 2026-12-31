@@ -6,8 +6,8 @@ export {sceneLocation};
 import {showTabStart} from "./editor-tabs.js?v=20270101-profile-top";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-linked-scenes";
 import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20270101-linked-scenes";
-import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20270101-linked-scenes";
+import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
+import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20270101-draft-reset";
 import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261231-stable-dialog";
@@ -347,25 +347,28 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     const readCaptions=()=>JSON.stringify(Object.fromEntries(drafts.filter(p=>p.id).map(p=>[p.id,{caption:p.caption||"",branchKey:p.branchKey}]).sort(([a],[b])=>a.localeCompare(b))));
     sceneDraft=bindTextDraft({form,key:draftKey("scenes",record?.id||(industry?"industry-"+industry.id:null)),
       read:()=>({name:form.elements.name.value,location:form.elements.location.value,affiliation:form.elements.affiliation.value,description:form.elements.description.value,mainName:branchEditor.mainName(),branches:JSON.stringify(branchEditor.read()),photoCaptions:readCaptions(),sharedEdits:editingIndustryId?JSON.stringify(changedIndustryFields()):""}),
-      write:values=>{
+      write:(values,{discard=false}={})=>{
         form.elements.name.value=values.name;
         form.elements.description.value=values.description||"";
         if(editingIndustryId){
+          // A draft contains only deliberate changes to the linked industry.
+          // Clearing the draft must also undo the changes no longer present.
+          let changes={},saved=new Map();
           try{
-            const changes=JSON.parse(values.sharedEdits||"{}");
-            if(changes.location)form.elements.location.value=values.location;
-            if(changes.affiliation)form.elements.affiliation.value=values.affiliation;
-            if(changes.branchLocations?.length){
-              const saved=new Map(JSON.parse(values.branches).map(b=>[b.key,b.location]));
-              branchEditor.write(linkedBranches.map(b=>changes.branchLocations.includes(b.key)&&saved.has(b.key)?{...b,location:saved.get(b.key)}:b));
-              branchEditor.selectKey(initialBranchKey);
-            }
-          }catch{}
+            changes=JSON.parse(values.sharedEdits||"{}")||{};
+            saved=new Map(JSON.parse(values.branches||"[]").map(b=>[b.key,b.location]));
+          }catch{changes={};}
+          form.elements.location.value=changes.location?values.location:linkedLocation;
+          form.elements.affiliation.value=changes.affiliation?values.affiliation:linkedAffiliation;
+          const keys=Array.isArray(changes.branchLocations)?changes.branchLocations:[];
+          branchEditor.write(linkedBranches.map(b=>keys.includes(b.key)&&saved.has(b.key)?{...b,location:saved.get(b.key)}:b));
+          branchEditor.selectKey(initialBranchKey);
         }else{
           form.elements.location.value=values.location;form.elements.affiliation.value=values.affiliation||"";
           branchEditor.setMainName(values.mainName??source?.mainName??"");
           try{branchEditor.write(JSON.parse(values.branches||"[]"));}catch{}
         }
+        if(discard)for(const p of drafts)if(!p.id)p.caption="";
         try{const captions=JSON.parse(values.photoCaptions||"{}");for(const p of drafts)if(p.id&&typeof captions[p.id]==="string")p.caption=captions[p.id].slice(0,SCENE_CAPTION_LIMIT);else if(p.id&&captions[p.id]?.caption!==undefined){p.caption=captions[p.id].caption.slice(0,SCENE_CAPTION_LIMIT);p.branchKey=captions[p.id].branchKey;}}catch{}
         renderDrafts();
       }});
