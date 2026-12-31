@@ -1047,7 +1047,8 @@ dialog.dialog[open][data-dialog-closing="true"]::backdrop{opacity:0}
 .inline-event .comment-form .markdown-editor{min-height:90px;max-height:120px}
 @media(max-width:580px){.editor-text-panel .markdown-editor{min-height:140px}}
 
-/* Recognized archive mentions keep their existing gold link appearance while remaining editable. */
+/* Match the weight of marked names in rendered Markdown and the live editor. */
+.rich-text .character-mention,.markdown-editor-mention{font-weight:700}
 .markdown-editor-mention{color:var(--mention);text-decoration:underline;text-decoration-color:var(--mention-underline);text-underline-offset:3px}
 
 /* Read-only profile content follows the same tab treatment as its editor. */
