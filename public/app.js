@@ -18,7 +18,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261231-stable-dialog";
 import {createProfileStack} from "./profile-stack.js?v=20261231-stable-dialog";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20261231-photo-quality";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20261231-persona-order";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -176,8 +176,11 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   function closeCharacterOrder(){
     characterOrderDraft?.remove();characterOrderDraft=null;$("characters").hidden=false;
   }
+  function canOrderCharacters(){
+    return mode()&&state.authorized&&characterGrouping!=="persona"&&state.characters.length>0&&!characterOrderDraft;
+  }
   function openCharacterOrder(){
-    if(!mode()||!state.authorized||!state.characters.length||characterOrderDraft)return;
+    if(!canOrderCharacters())return;
     characterTransition.cancel();
     $("search").value="";syncSearchIndicator();setSearchOpen(false);
     const dimension=characterGrouping,items=orderCharactersByDimension(state.characters,dimension);
@@ -185,7 +188,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     const groups=["faction","family","city"].includes(dimension)?characterDirectoryGroups(state.characters,dimension,archivePages.characterGroupOrder()):null;
     characterOrderDraft=archivePages.orderPanel("調整人物名錄順序",items,async ids=>{
       await api("/api/characters/order",{method:"POST",body:{ids,dimension}});closeCharacterOrder();await refresh();status("人物名錄順序已儲存。");
-    },()=>{closeCharacterOrder();render();$("characterOrderButton").focus({preventScroll:true});},{groups,sharedGroups:["city","faction"].includes(dimension),characterPersona:dimension==="persona",viewLabel:{all:"全部人物",faction:"勢力",family:"家族",city:"城市",persona:"人素"}[dimension]});
+    },()=>{closeCharacterOrder();render();$("characterOrderButton").focus({preventScroll:true});},{groups,sharedGroups:["city","faction"].includes(dimension),viewLabel:{all:"全部人物",faction:"勢力",family:"家族",city:"城市"}[dimension]});
     $("characters").before(characterOrderDraft);render();characterOrderDraft.focus({preventScroll:true});
   }
   function render(){
@@ -193,7 +196,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     const allowed=mode()&&state.authorized;
     if(!allowed&&characterOrderDraft)closeCharacterOrder();
     const available=characterGrouping==="persona"?state.characters.filter(characterPersonaPhoto):state.characters;
-    $("characterOrderButton").hidden=!allowed||!available.length||!!characterOrderDraft;
+    $("characterOrderButton").hidden=!canOrderCharacters();
     $("characters").hidden=!!characterOrderDraft;
     $("characterGrouping").hidden=!!characterOrderDraft;
     for(const button of $("characterGrouping").querySelectorAll("[data-character-group]"))button.setAttribute("aria-pressed",String(button.dataset.characterGroup===characterGrouping));

@@ -166,20 +166,20 @@ async function ensureCharacterOrder(env){
   if(characterOrderReady.has(env.DB))return;
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS character_directory_order (id INTEGER PRIMARY KEY CHECK(id=1), ids TEXT NOT NULL)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS character_group_order (dimension TEXT PRIMARY KEY, ids TEXT NOT NULL)").run();
-  // Snapshot legacy ordering once; subsequent views are independent, even if the legacy order changes.
-  for(const dimension of ["faction","family","city","persona"]){
+  // Only independent views need their own order. Persona follows the directory.
+  for(const dimension of ["faction","family","city"]){
     await env.DB.prepare("INSERT OR IGNORE INTO character_group_order(dimension,ids) VALUES(?,COALESCE((SELECT ids FROM character_directory_order WHERE id=1),'[]'))").bind(dimension).run();
   }
   characterOrderReady.add(env.DB);
 }
 async function saveCharacterOrder(req,env){
   await ensureCharacterOrder(env);
-  await ensurePersonaPhotos(env);
   const body=await parseJson(req),ids=body?.ids;
   if(!Array.isArray(ids)||ids.length>10000||ids.some(id=>typeof id!=="string"||!UUID.test(id))||new Set(ids).size!==ids.length)fail(400,"排序資料不正確。");
   const dimension=body.dimension??"all";
-  if(!["all","faction","family","city","persona"].includes(dimension))fail(400,"排序分類不正確。");
-  const current=(await env.DB.prepare(dimension==="persona"?"SELECT DISTINCT p.character_id AS id FROM photos p LEFT JOIN photo_personas pp ON pp.photo_id=p.id WHERE p.mime='image/gif' OR pp.photo_id IS NOT NULL":"SELECT id FROM characters").all()).results||[];
+  if(dimension==="persona")fail(400,"人素依照全部人物的順序顯示，請調整全部人物排序。");
+  if(!["all","faction","family","city"].includes(dimension))fail(400,"排序分類不正確。");
+  const current=(await env.DB.prepare("SELECT id FROM characters").all()).results||[];
   const known=new Set(current.map(c=>c.id));
   if(ids.length!==known.size||ids.some(id=>!known.has(id)))fail(409,"人物名錄已有變動，請重新載入。");
   if(dimension==="all")await env.DB.prepare("INSERT INTO character_directory_order(id,ids) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET ids=excluded.ids").bind(JSON.stringify(ids)).run();
@@ -209,7 +209,7 @@ async function listCharacters(env){
     env.DB.prepare("SELECT c.*,COALESCE(t.appearance,'') AS appearance,COALESCE(t.personality,'') AS personality,COALESCE(a.alias,'') AS alias FROM characters c LEFT JOIN character_traits t ON t.character_id=c.id LEFT JOIN character_aliases a ON a.character_id=c.id ORDER BY c.created_at ASC,c.id ASC"),
     env.DB.prepare("SELECT p.id,p.character_id,p.position,p.mime,(p.mime='image/gif' OR pp.photo_id IS NOT NULL) AS isPersona,COALESCE(f.x,50) AS frameX,COALESCE(f.y,50) AS frameY,COALESCE(z.zoom,100) AS frameZoom,o.photo_id IS NOT NULL AS hasOriginal FROM photos p LEFT JOIN photo_personas pp ON pp.photo_id=p.id LEFT JOIN photo_framing f ON f.photo_id=p.id LEFT JOIN photo_zoom z ON z.photo_id=p.id LEFT JOIN archive_photo_originals o ON o.kind='character' AND o.photo_id=p.id AND o.file_id LIKE 'r2/%' ORDER BY p.position ASC"),
     env.DB.prepare("SELECT ids FROM character_directory_order WHERE id=1"),
-    env.DB.prepare("SELECT dimension,ids FROM character_group_order")
+    env.DB.prepare("SELECT dimension,ids FROM character_group_order WHERE dimension IN ('faction','family','city')")
   ]);
   const entries=results[0].results||[],photos=results[1].results||[],map=new Map();
   for(const p of photos){if(!map.has(p.character_id))map.set(p.character_id,[]);map.get(p.character_id).push({id:p.id,url:"/api/photos/"+p.id,...(p.hasOriginal?{originalUrl:"/api/photos/"+p.id+"/original"}:{}),mime:p.mime,...(p.isPersona?{persona:true}:{}),frameX:p.frameX,frameY:p.frameY,frameZoom:p.frameZoom});}

@@ -475,7 +475,7 @@ test("industry branches preserve legacy location and intro, validate rows, and c
   assert.equal((await read()).intro,body.intro);
 });
 
-test("character sorting scopes persist independently, including legacy initialization and persona-only order",async()=>{
+test("character sorting keeps independent group ranks and ignores legacy persona order",async()=>{
   const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
   const gif={mime:"image/gif",data:btoa("GIF89a000000000000")};
   const create=async(name,withGif)=>{
@@ -492,14 +492,21 @@ test("character sorting scopes persist independently, including legacy initializ
   let records=await get();assert.equal(records.find(e=>e.id===b).groupOrders.faction,0);
   assert.equal((await reorder("faction",[a,b,c])).status,200);
   assert.equal((await reorder("all",[c,a,b])).status,200);
-  assert.equal((await reorder("persona",[a,b,c])).status,409);
-  assert.equal((await reorder("persona",[a,b])).status,200);
+  const legacy=JSON.stringify([b,a]);
+  env.DB.db.prepare("INSERT INTO character_group_order(dimension,ids) VALUES('persona',?)").run(legacy);
+  assert.equal((await reorder("persona",[a,b])).status,400);
+  assert.equal(env.DB.db.prepare("SELECT ids FROM character_group_order WHERE dimension='persona'").get().ids,legacy);
   assert.equal((await reorder("region",[a,b,c])).status,400);
   records=await get();
   const byId=id=>records.find(e=>e.id===id);
   assert.equal(byId(a).directoryOrder,1);assert.equal(byId(a).groupOrders.faction,0);
   assert.equal(byId(a).groupOrders.family,2);assert.equal(byId(a).groupOrders.city,2);
-  assert.equal(byId(a).groupOrders.persona,0);assert.equal(byId(c).groupOrders.persona,undefined);
+  assert.ok(records.every(e=>!Object.hasOwn(e.groupOrders,"persona")));
+  const {characterDirectoryGroups}=await import("../public/archive-pages.js");
+  const personas=entries=>characterDirectoryGroups(entries,"persona")[0].entries.map(e=>e.id);
+  assert.deepEqual(personas(records),[a,b]);
+  assert.equal((await reorder("all",[b,c,a])).status,200);
+  assert.deepEqual(personas(await get()),[b,a]);
 });
 test("regional industry sorting stores separate ranks for each region without changing owner order",async()=>{
   const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
@@ -1190,7 +1197,7 @@ test("PNG persona retains exact bytes, is distinct from regular PNG and survives
   const get=async()=> (await (await call(env,"/api/characters")).json()).characters[0];
   let entry=await get();assert.deepEqual(entry.photos.map(p=>[p.mime,p.persona===true]),[["image/png",false],["image/png",true],["image/gif",true]]);
   const image=await call(env,entry.photos[1].url);assert.equal(image.headers.get("content-type"),"image/png");assert.equal(Buffer.from(await image.arrayBuffer()).toString("base64"),png.data);
-  assert.equal((await call(env,"/api/characters/order","POST",{dimension:"persona",ids:[id]},cookie)).status,200);
+  assert.equal((await call(env,"/api/characters/order","POST",{dimension:"all",ids:[id]},cookie)).status,200);
   const third=await stage(png);
   assert.equal((await call(env,"/api/characters","POST",{character:{...person,id},photos:[...entry.photos.map(p=>({id:p.id})),{...third,persona:true}]},cookie)).status,400);
   const tooLarge=await stage({mime:"image/png",data:btoa("\x89PNG\r\n\x1a\n"+"x".repeat(102400))});

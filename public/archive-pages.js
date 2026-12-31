@@ -90,9 +90,9 @@ export const characterPersonaPhoto=record=>characterPersonaPhotos(record)[0];
 const orderRank=value=>Number.isInteger(value)&&value>=0?value:Infinity;
 export function orderCharactersByDimension(entries,dimension){
   if(dimension==="all")return orderCharacters(entries);
-  const records=dimension==="persona"?entries.filter(characterPersonaPhoto):entries;
+  if(dimension==="persona")return orderCharacters(entries.filter(characterPersonaPhoto));
   const rank=entry=>orderRank(entry.groupOrders===undefined?entry.directoryOrder:entry.groupOrders[dimension]);
-  return [...records].sort((a,b)=>rank(a)-rank(b)||compareNames(a.name,b.name));
+  return [...entries].sort((a,b)=>rank(a)-rank(b)||compareNames(a.name,b.name));
 }
 export function characterDirectoryGroups(entries,dimension,orders={}){
   const sorted=orderCharactersByDimension(entries,dimension);
@@ -537,7 +537,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(!list.events)throw Error(errors.events||"無法載入事件");
     return eventsForCharacter(list.events,character,characters(),targets());
   }
-  function orderPanel(title,items,onSave,onCancel,{kind="characters",groups=null,sharedGroups=false,characterPersona=false,hideOwner=!!groups,hideLocation=false,renderItem=null,viewLabel=""}={}){
+  function orderPanel(title,items,onSave,onCancel,{kind="characters",groups=null,sharedGroups=false,hideOwner=!!groups,hideLocation=false,renderItem=null,viewLabel=""}={}){
     const gridClass=kind==="characters"?"cards order-card-grid":kind==="scenes"?"scene-grid order-card-grid":kind==="events"?"event-timeline order-card-grid":"faction-grid order-card-grid";
     if(viewLabel)title+=" · "+viewLabel;
     const panel=node("section","group-panel order-panel"),heading=node("h3","",title),rows=node("div",groups?"industry-order-groups":gridClass),actions=node("div","order-actions"),message=node("p","form-status"),toolbar=node("div","order-toolbar"),intro=node("div","order-intro");
@@ -580,7 +580,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     function draw(focusId,focusGroup){
       rows.replaceChildren();
       const renderCard=(item,i,target,index)=>{
-        const card=renderItem?renderItem(item):kind==="characters"?renderCharacterCard(item,{reorder:true,persona:characterPersona}):archiveCard(kind,item,undefined,{hideOwner,hideLocation:hideLocation&&groups?.[groupOf(item)]?.name!=="未分類"});
+        const card=renderItem?renderItem(item):kind==="characters"?renderCharacterCard(item,{reorder:true}):archiveCard(kind,item,undefined,{hideOwner,hideLocation:hideLocation&&groups?.[groupOf(item)]?.name!=="未分類"});
         card.classList.add("order-card");card.dataset.orderId=item.id;card.dataset.orderGroup=String(index);card.draggable=!saving;card.disabled=saving;
         card.setAttribute("aria-label","移動 "+label(item));card.setAttribute("aria-pressed",String(selectedId===item.id&&(!sharedGroups||selectedGroup===index)));
         card.title="拖曳調整順序，或點擊後選擇目標卡片";

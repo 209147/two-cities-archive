@@ -225,18 +225,23 @@ test("industry city groups use geographic locations and branches without duplica
   ]);
 });
 
-test("character category sorting is independent and persona view includes only uploaded GIFs",async()=>{
+test("persona follows the default directory, ignoring old persona ranks, while other groups remain independent",async()=>{
   const {orderCharactersByDimension,characterDirectoryGroups}=await import("../public/archive-pages.js");
   const records=[
     {id:"a",name:"A",city:"京川市",faction:"甲會",family:"甲家",directoryOrder:0,groupOrders:{faction:1,family:0,city:1,persona:1},photos:[{mime:"image/gif"}]},
-    {id:"b",name:"B",city:"京川市",faction:"甲會",family:"甲家",directoryOrder:1,groupOrders:{faction:0,family:1,city:0,persona:0},photos:[{mime:"image/gif"}]},
-    {id:"c",name:"C",city:"京川市",faction:"甲會",family:"甲家",directoryOrder:2,groupOrders:{},photos:[{mime:"image/webp"}]}
+    {id:"b",name:"B",city:"京川市",faction:"甲會",family:"甲家",directoryOrder:1,groupOrders:{faction:0,family:1,city:0,persona:0},photos:[{mime:"image/png",persona:true}]},
+    {id:"c",name:"C",city:"京川市",faction:"甲會",family:"甲家",directoryOrder:2,groupOrders:{},photos:[{mime:"image/png"}]}
   ];
   const ids=dimension=>orderCharactersByDimension(records,dimension).map(e=>e.id);
   assert.deepEqual(ids("all"),["a","b","c"]);assert.deepEqual(ids("faction"),["b","a","c"]);
   assert.deepEqual(ids("family"),["a","b","c"]);assert.deepEqual(ids("city"),["b","a","c"]);
+  assert.deepEqual(ids("persona"),["a","b"]);
+  assert.deepEqual(characterDirectoryGroups(records,"persona")[0].entries.map(e=>e.id),["a","b"]);
+  records[0].directoryOrder=2;records[2].directoryOrder=0;
   assert.deepEqual(ids("persona"),["b","a"]);
-  assert.deepEqual(characterDirectoryGroups(records,"persona")[0].entries.map(e=>e.id),["b","a"]);
+  assert.deepEqual(ids("family"),["a","b","c"]);
+  delete records[0].directoryOrder;delete records[1].directoryOrder;
+  assert.deepEqual(ids("persona"),["a","b"]);
 });
 test("industry regional sections are ordered by city and district, and cross-region ranks are independent",async()=>{
   const {industryRegionGroups}=await import("../public/archive-pages.js");
