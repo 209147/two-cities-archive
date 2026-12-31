@@ -41,6 +41,9 @@ test("character lightbox mounts clickable thumbnails, tracks active selection, a
   assert.match(js,/state.lightboxIndex=i;updateLightbox\(\)/);
   assert.match(js,/thumb.setAttribute\("aria-pressed",String\(i===state.lightboxIndex\)\)/);
   assert.match(js,/mountLightboxThumbnails\(\);updateLightbox\(\)/);
+  assert.match(html,/<button type="button" id="lightboxDownload" class="button button-gold" disabled>下載照片<\/button>/);
+  assert.ok(js.includes('downloadPhoto(visiblePhotoUrl+"/download")'));
+  assert.ok(js.includes('showFullPhoto(image,p,()=>{\n      visiblePhotoUrl=safePhotoUrl(p.url);'));
 });
 
 test("all three viewers overlay controls without reserving width or cropping photos",async()=>{

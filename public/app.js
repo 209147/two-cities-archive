@@ -15,7 +15,7 @@ import {hasArchiveValue,showArchiveField} from "./archive-display.js?v=20261227-
 import {installCardCarousel} from "./card-carousel.js?v=20261231-persona-png";
 import {initScrollButtons} from "./back-to-top.js?v=20261230-scroll-fade";
 import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
-import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261231-stable-dialog";
+import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261231-stable-dialog";
 import {createProfileStack} from "./profile-stack.js?v=20261231-stable-dialog";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20261231-persona-order";
@@ -412,6 +412,9 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   }
   const photoWheel=createWheelPager(stepLightbox);
   const photoNav=installPhotoNavigation($("lightboxImage"),stepLightbox);
+  const lightboxDownload=$("lightboxDownload");
+  let visiblePhotoUrl="";
+  lightboxDownload.addEventListener("click",()=>{if(visiblePhotoUrl)downloadPhoto(visiblePhotoUrl+"/download");});
   function mountLightboxThumbnails(){
     const strip=$("lightboxThumbnails");strip.replaceChildren();strip.hidden=state.lightbox.length<2;
     if(strip.hidden)return;
@@ -424,7 +427,9 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     });
   }
   function openLightbox(photos,i){
-    if(!photos.length)return;clearFullPhoto($("lightboxImage"));state.lightbox=photos;state.lightboxIndex=i;photoWheel.reset();photoNav.reset();
+    if(!photos.length)return;
+    visiblePhotoUrl="";lightboxDownload.disabled=true;
+    clearFullPhoto($("lightboxImage"));state.lightbox=photos;state.lightboxIndex=i;photoWheel.reset();photoNav.reset();
     mountLightboxThumbnails();updateLightbox();archiveModalScroll.open($("lightbox"));$("lightbox").scrollTop=0;selectLightboxThumbnail();
   }
   function stepLightbox(step){if(state.lightbox.length<2)return;state.lightboxIndex=wrapPhotoIndex(state.lightboxIndex,step,state.lightbox.length);updateLightbox();}
@@ -443,7 +448,11 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       selectLightboxThumbnail();
     };
     if(!$("lightbox").open||image.style.visibility==="hidden")renderDetails();
-    void showFullPhoto(image,p,()=>{renderDetails();preloadNearbyPhotos(state.lightbox,state.lightboxIndex);});
+    void showFullPhoto(image,p,()=>{
+      visiblePhotoUrl=safePhotoUrl(p.url);
+      lightboxDownload.disabled=!visiblePhotoUrl;
+      renderDetails();preloadNearbyPhotos(state.lightbox,state.lightboxIndex);
+    });
     photoNav.setCount(state.lightbox.length);
   }
   let characterDraft=null,characterTextTabs;

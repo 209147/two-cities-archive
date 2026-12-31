@@ -304,14 +304,29 @@ async function stagePhoto(req,env){
   ]);
   return json({stageId:p.id},201);
 }
-async function getPhoto(env,id,original=false){
+async function getPhoto(env,id,original=false,download=false){
   if(!UUID.test(id))fail(404,"圖片不存在。");
+  let name;
+  if(download){
+    const info=await env.DB.prepare("SELECT c.name,p.position FROM photos p JOIN characters c ON c.id=p.character_id WHERE p.id=?").bind(id).first();
+    if(!info)fail(404,"圖片不存在。");
+    name=(info.name||"人物照片").replace(/[\x00-\x1f\x7f\\/:*?"<>|]/g,"_")+"-"+(info.position+1);
+    await ensureOriginals(env);
+    const saved=await originalRecord(env,"character",id);
+    if(saved)return serveOriginal(env,saved,name,true,{fail,secureHeaders});
+  }
   const p=await env.DB.prepare(original?"SELECT id FROM photos WHERE id=?":"SELECT mime,payload FROM photos WHERE id=?").bind(id).first();
   if(!p)fail(404,"圖片不存在。");
   if(original)return linkedOriginal(env,"character",id,"人物照片");
   const raw=atob(p.payload),bytes=new Uint8Array(raw.length);
   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
-  return new Response(bytes,{headers:secureHeaders({"Content-Type":p.mime,"Content-Disposition":"inline","Cache-Control":"private, max-age=300"})});
+  const headers={"Content-Type":p.mime,"Content-Disposition":"inline","Cache-Control":"private, max-age=300"};
+  if(download){
+    const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}[p.mime];
+    headers["Content-Disposition"]="attachment; filename*=UTF-8''"+encodeURIComponent(name+"."+ext).replace(/'/g,"%27");
+    headers["Cache-Control"]="private, no-store, max-age=0";
+  }
+  return new Response(bytes,{headers:secureHeaders(headers)});
 }
 // Additive tables: existing characters, photos and their IDs are untouched.
 const archiveReady=new WeakSet();
@@ -1096,8 +1111,8 @@ async function api(req,env,path){
     if(emblemPath[2])return linkedOriginal(env,"emblem",emblemPath[1],"勢力徽章");
     return new Response(Uint8Array.from(atob(emblem.payload),c=>c.charCodeAt(0)),{headers:secureHeaders({"Content-Type":emblem.mime,"Content-Disposition":"inline"})});
   }
-  const characterPhoto=path.match(/^\/api\/photos\/([0-9a-fA-F-]{36})(\/original)?$/);
-  if(characterPhoto&&method==="GET")return getPhoto(env,characterPhoto[1],!!characterPhoto[2]);
+  const characterPhoto=path.match(/^\/api\/photos\/([0-9a-fA-F-]{36})(\/(?:original|download))?$/);
+  if(characterPhoto&&method==="GET")return getPhoto(env,characterPhoto[1],characterPhoto[2]==="/original",characterPhoto[2]==="/download");
   if(path==="/api/session"&&method==="GET")return json({authorized:await validSession(req,env)});
   if(path==="/api/login"&&method==="POST")return login(req,env);
   if(path==="/api/logout"&&method==="POST")return json({authorized:false},200,{"Set-Cookie":sessionCookie(req,"",0)});

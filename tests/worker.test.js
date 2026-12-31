@@ -107,6 +107,15 @@ test("GIFs retain original bytes and occupy the last two slots; a third or dupli
   const list=await (await call(env,"/api/characters")).json(),entry=list.characters[0];
   assert.equal(entry.photos[0].mime,"image/webp");assert.equal(entry.photos[1].mime,"image/gif");
   const response=await call(env,entry.photos[1].url);assert.equal(response.headers.get("content-type"),"image/gif");assert.deepEqual(new Uint8Array(await response.arrayBuffer()),Uint8Array.from(atob(gif.data),c=>c.charCodeAt(0)));
+  for(const [index,source,extension] of [[0,photo,"webp"],[1,gif,"gif"]]){
+    const download=await call(env,entry.photos[index].url+"/download");
+    assert.equal(download.status,200);
+    assert.equal(download.headers.get("content-type"),source.mime);
+    assert.equal(decodeURIComponent(download.headers.get("content-disposition")),"attachment; filename*=UTF-8''測試人物-"+(index+1)+"."+extension);
+    assert.match(download.headers.get("cache-control"),/no-store/);
+    assert.deepEqual(Buffer.from(await download.arrayBuffer()),Buffer.from(source.data,"base64"));
+  }
+  assert.equal((await call(env,"/api/photos/"+crypto.randomUUID()+"/download")).status,404);
   const second=await (await call(env,"/api/photos/stage","POST",gif,cookie)).json();
   const third=await (await call(env,"/api/photos/stage","POST",gif,cookie)).json();
   const a={id:entry.photos[1].id},normal={id:entry.photos[0].id};
@@ -1139,6 +1148,12 @@ test("site-wide original associations retain exact bytes for character, emblem, 
   const char=await call(env,"/api/characters","POST",{character:person,photos:[{...cStage,...await stage()}]},cookie);assert.equal(char.status,201);
   const character=(await (await call(env,"/api/characters")).json()).characters[0];
   assert.ok(character.photos[0].originalUrl);await exact(character.photos[0].originalUrl);
+  const downloaded=await call(env,character.photos[0].url+"/download");
+  assert.equal(downloaded.status,200);
+  assert.equal(downloaded.headers.get("content-type"),"image/png");
+  assert.equal(decodeURIComponent(downloaded.headers.get("content-disposition")),"attachment; filename*=UTF-8''測試人物-1.png");
+  assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()),raw);
+  assert.equal((await call(env,character.photos[0].url)).headers.get("content-disposition"),"inline");
   const faction=await call(env,"/api/factions","POST",{name:"原圖勢力",emblem:{...photo,...await stage()}},cookie);assert.equal(faction.status,201);await exact((await faction.json()).emblemUrl+"/original");
   const cover=await call(env,"/api/cg/works","POST",{id:"muse",image:photo,...await stage()},cookie);assert.equal(cover.status,200);await exact("/api/cg/works/muse/cover/original");
   assert.equal((await call(env,"/api/cg/works","POST",{id:"kiss",image:photo},cookie)).status,200);
