@@ -1032,8 +1032,8 @@ dialog.dialog[open][data-dialog-closing="true"]::backdrop{opacity:0}
 .markdown-editor-h2{font-size:1.35em}
 .markdown-editor-h3{font-size:1.15em}
 @media(max-width:580px){
-  .rich-text h3.rich-line,.markdown-editor-h1{font-size:calc(1.6em - 2px)}
-  .rich-text h4.rich-line,.markdown-editor-h2{font-size:calc(1.35em - 2px)}
+  .rich-text h3.rich-line,.markdown-editor-h1{font-size:18px}
+  .rich-text h4.rich-line,.markdown-editor-h2{font-size:16.5px}
   .rich-text h5.rich-line,.markdown-editor-h3{font-size:calc(1.15em - 2px)}
 }
 .markdown-editor-quote{border-left:2px solid var(--quote-border);padding-left:10px;color:var(--quote)}
