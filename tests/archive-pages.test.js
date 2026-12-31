@@ -284,14 +284,15 @@ test("event comment button only displays a parenthesized total above zero",async
   assert.equal(eventCommentLabel(3),"(3)");
   assert.equal(eventCommentLabel(-1),"");
 });
-test("event comment shortcut remains accessible without visible text or an outer frame",async()=>{
+test("event comment shortcut remains accessible without visible text or a frame in either location",async()=>{
   const {readFileSync}=await import("node:fs");
   const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
   const css=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
   assert.match(source,/button\.setAttribute\("aria-label","留言版"\+initialLabel\+"｜"\+record\.title\)/);
   assert.match(source,/target\.button\.setAttribute\("aria-label","留言版"\+label\+"｜"\+target\.record\.title\)/);
   assert.match(css,/\.event-comment-count:empty\{display:none\}/);
-  assert.match(css,/\.timeline-item>\.event-comment-button\{[^}]*border:0;background:transparent;box-shadow:none;/);
+  assert.match(css,/\.event-comment-button\{[^}]*border:0;background:transparent;box-shadow:none/);
+  assert.match(css,/\.event-comment-button:hover,\.event-comment-button:active\{[^}]*border:0;background:transparent;box-shadow:none/);
 });
 test("event comment popup is a separate native dialog and shares the modal scroll router",async()=>{
   const {readFileSync}=await import("node:fs");
