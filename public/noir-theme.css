@@ -113,6 +113,12 @@ body:has(#welcome:not([hidden])){min-height:0}
 .dialog{background:#1c1e20;border-color:#878580;box-shadow:0 25px 100px #000c}
 .dialog::backdrop{background:#08090bcb;backdrop-filter:blur(5px)}
 .dialog-header,dialog.fixed-editor .editor-footer,dialog.fixed-profile>.profile-action-footer,.viewer-action-footer{background:#252525;border-color:#79777266}
+/* Center the visible chevron, not the invisible text node in the back button. */
+.dialog-header .profile-history-back{position:relative}
+.dialog-header .profile-history-back::before{
+  position:absolute;top:50%;left:50%;box-sizing:border-box;width:14px;height:14px;
+  transform:translate(calc(-50% + 4.24px),-50%) rotate(45deg);
+}
 .dialog-header h2,.character-edit-heading{color:#cdc7bb;font-family:var(--archive-display);font-weight:700;letter-spacing:.09em}
 .section-block h3,.archive-display-tablist{color:#c6beb0;border-color:#74726d66}
 input,textarea,select,.markdown-editor,.search,.suggestion-input,.archive-select{border-color:#62615e80;background-color:#1b1b1b;color:#e5e4e2}
@@ -174,7 +180,8 @@ dialog:is(.scene-viewer,.cg-viewer){
   border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;
   padding:1px 0 5px;gap:5px;align-items:stretch;
 }
-.archive-group-switch{--group-button-width:100px;margin-block:0 17px}
+.archive-group-switch,.cg-category-tabs{--group-button-width:100px;margin-block:0 17px}
+.cg-category-tabs>.cg-category-tab{flex:0 0 var(--group-button-width);min-width:0;white-space:nowrap}
 :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button{
   position:relative;isolation:isolate;overflow:hidden;
   border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;
@@ -205,6 +212,13 @@ dialog:is(.scene-viewer,.cg-viewer){
 #archiveShell .archive-navigation :is(.archive-events-button,.archive-menu-toggle)::before{content:none;display:none}
 #archiveShell .archive-navigation :is(.archive-events-button[aria-pressed=true],.archive-menu-toggle[aria-expanded=true]){color:#ded6c9}
 #archiveShell .archive-navigation :is(.archive-events-button,.archive-menu-toggle):is(:hover,:focus-visible){color:#e7e0d6}
+
+/* The scene strip scrolls horizontally for long venue names, with no directory margin. */
+.scene-viewer .scene-branch-tabs{
+  gap:clamp(6px,1.5vw,22px);margin:0;padding:0;
+}
+.scene-viewer .scene-viewer-branches{margin-block:10px 0;padding-top:6px}
+.scene-viewer .scene-viewer-branches:not([hidden])+.scene-viewer-image{margin-top:2px}
 
 /* Compact category switches use the same selection cue as the reading tabs. */
 :is(.cg-symbol-tabs,.map-area-grid)>button{
@@ -244,11 +258,13 @@ dialog:is(.fixed-profile,.fixed-editor) :is(.editor-text-tabs,.archive-display-t
   color:#ded6c9;
 }
 :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist>button:hover{color:#d8d0c3}
+/* Allow short chapters to reach the reading edge without shifting the dialog. */
+dialog.fixed-profile>.dialog-body>.archive-display-text-tabs.is-reading-tab{min-height:calc(100% - 32px)}
 .archive-display-text-panel>.rich-text{margin:0;line-height:1.9}
 .editor-text-tabs>.editor-text-panel :is(textarea,.markdown-editor){width:100%;min-width:0;max-width:100%}
 .editor-text-tabs>span{color:#b7b7b6;font-size:14px;font-weight:650}
 @media(max-width:580px){
-  .archive-group-switch{--group-button-width:min(92px,calc((100vw - 48px)/5));gap:1px}
+  .archive-group-switch,.cg-category-tabs{--group-button-width:min(92px,calc((100vw - 48px)/5));gap:1px}
   :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button{
     font-size:12px;min-height:44px;padding-block:9px;letter-spacing:0;
   }
@@ -264,43 +280,49 @@ dialog:is(.fixed-profile,.fixed-editor) :is(.editor-text-tabs,.archive-display-t
    from its center, without shifting the label or enlarging the hit target. */
 :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist,
     .cg-symbol-tabs,.map-area-grid,.editor-text-tablist)>button{
-  --mark-gap:7px;
+  --mark-gap:11px;
   position:relative;display:grid;grid-template-columns:minmax(0,max-content);
   justify-content:center;align-items:center;padding-inline:calc(var(--mark-gap) + 1px);
 }
-.archive-menu .archive-tabs button{--mark-gap:calc(var(--archive-mark-width) / -2);--mark-track:auto}
-:is(.archive-menu .archive-tabs,.archive-group-switch,.cg-category-tabs,.city-region-tablist,
+/* The navigation menu has one fixed left mark, independent of the tab spacing. */
+.archive-menu .archive-tabs button::before,.archive-menu .archive-tabs button[aria-selected=true]::before{
+  content:"";position:absolute;pointer-events:none;left:0;top:50%;bottom:auto;
+  width:var(--archive-mark-width);height:1em;background:#b0a799;border-radius:0;
+  transform:translateY(-50%);opacity:0;transition:opacity .25s ease;
+}
+.archive-menu .archive-tabs button:is([aria-selected=true],:hover,:focus-visible)::before{opacity:.85}
+.archive-menu .archive-tabs button::after,.archive-menu .archive-tabs button[aria-selected=true]::after{display:none}
+:is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,
     .industry-branch-tablist,.cg-symbol-tabs,.map-area-grid,.editor-text-tablist)>button::before,
-:is(.archive-menu .archive-tabs,.archive-group-switch,.cg-category-tabs,.city-region-tablist,
-    .industry-branch-tablist,.cg-symbol-tabs,.map-area-grid,.editor-text-tablist)>button::after,
-.archive-menu .archive-tabs button[aria-selected=true]::before,
-.archive-menu .archive-tabs button[aria-selected=true]::after{
-  content:"";position:absolute;grid-column:var(--mark-track,1/2);pointer-events:none;
+:is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,
+    .industry-branch-tablist,.cg-symbol-tabs,.map-area-grid,.editor-text-tablist)>button::after{
+  content:"";position:absolute;grid-column:1/2;pointer-events:none;
   top:50%;bottom:auto;left:50%;width:var(--archive-mark-width);height:1em;
   background:#b0a799;border:0;border-radius:0;opacity:0;
   transform:translate(-50%,-50%);transition:left .3s ease,opacity .25s ease;
 }
-:is(.archive-menu .archive-tabs,.archive-group-switch,.cg-category-tabs,.city-region-tablist,
+:is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,
     .industry-branch-tablist,.cg-symbol-tabs,.map-area-grid,.editor-text-tablist)>button:is([aria-selected=true],[aria-pressed=true],:hover,:focus-visible)::before{
   left:calc(0px - var(--mark-gap));opacity:.85;
 }
-:is(.archive-menu .archive-tabs,.archive-group-switch,.cg-category-tabs,.city-region-tablist,
+:is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,
     .industry-branch-tablist,.cg-symbol-tabs,.map-area-grid,.editor-text-tablist)>button:is([aria-selected=true],[aria-pressed=true],:hover,:focus-visible)::after{
   left:calc(100% + var(--mark-gap));opacity:.85;
 }
 @media(max-width:580px){
   :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist,
-      .cg-symbol-tabs,.map-area-grid,.editor-text-tablist)>button{--mark-gap:4px}
-}
-@media(max-width:340px){
-  .archive-group-switch>button{--mark-gap:2px}
+      .cg-symbol-tabs,.map-area-grid,.editor-text-tablist)>button{--mark-gap:7px}
+  :is(.archive-group-switch:not(.scene-branch-tabs),.cg-category-tabs,.editor-text-tablist)>button{
+    --mark-gap:clamp(2.5px,calc((100vw - 295px) / 10),7px);
+  }
 }
 @media(prefers-reduced-motion:reduce){
-  :is(.archive-menu .archive-tabs,.archive-group-switch,.cg-category-tabs,.city-region-tablist,
+  .archive-menu .archive-tabs button::before,.archive-menu .archive-tabs button[aria-selected=true]::before,
+  :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,
       .industry-branch-tablist,.cg-symbol-tabs,.map-area-grid,.editor-text-tablist)>button,
-  :is(.archive-menu .archive-tabs,.archive-group-switch,.cg-category-tabs,.city-region-tablist,
+  :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,
       .industry-branch-tablist,.cg-symbol-tabs,.map-area-grid,.editor-text-tablist)>button::before,
-  :is(.archive-menu .archive-tabs,.archive-group-switch,.cg-category-tabs,.city-region-tablist,
+  :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,
       .industry-branch-tablist,.cg-symbol-tabs,.map-area-grid,.editor-text-tablist)>button::after{transition:none}
 }
 

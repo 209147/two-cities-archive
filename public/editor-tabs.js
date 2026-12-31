@@ -7,6 +7,19 @@ export const ARCHIVE_TEXT_TABS={
   events:[["background","事件背景"],["details","詳細內容"],["otherRelated","其他相關"]]
 };
 let sequence=0;
+
+// Scroll only the reading/editing area. A sticky tab bar's visible rectangle
+// is not its original position, so use the section's normal flow position.
+export function showTabStart(tabs,section=null){
+  const viewport=tabs.closest?.(".editor-scroll, .dialog-body");
+  if(!viewport||!viewport.clientHeight)return;
+  const anchor=section||tabs;
+  if(section)section.classList.add("is-reading-tab");
+  const style=anchor.ownerDocument.defaultView.getComputedStyle(anchor);
+  const inset=section?anchor.clientTop+parseFloat(style.paddingTop):0;
+  const top=anchor.getBoundingClientRect().top+inset-viewport.getBoundingClientRect().top-viewport.clientTop;
+  viewport.scrollTop+=top;
+}
 export function mountEditorTextTabs(form,definitions){
   const entries=(definitions||[]).map(([name,label])=>{
     const field=form.elements[name],wrapper=field?.closest("label");
@@ -18,9 +31,10 @@ export function mountEditorTextTabs(form,definitions){
   entries[0].wrapper.before(section);section.append(tabs);
   let selected=0;
   const buttons=[],panels=[];
-  function select(index){
+  function select(index,fromUser=false){
     selected=(index+entries.length)%entries.length;
     buttons.forEach((button,i)=>{button.setAttribute("aria-selected",String(i===selected));button.tabIndex=i===selected?0:-1;panels[i].hidden=i!==selected;});
+    if(fromUser)showTabStart(tabs,section);
   }
   entries.forEach(({name,label,field,wrapper},i)=>{
     const button=doc.createElement("button"),panel=doc.createElement("div");
@@ -30,11 +44,11 @@ export function mountEditorTextTabs(form,definitions){
     // The visible tab is the heading; retain the field's accessible label.
     for(const child of [...wrapper.childNodes])if(child.nodeType===3)child.remove();
     panel.append(wrapper);tabs.append(button);section.append(panel);buttons.push(button);panels.push(panel);
-    button.addEventListener("click",()=>select(i));
+    button.addEventListener("click",()=>select(i,true));
     button.addEventListener("keydown",e=>{
       const next=e.key==="ArrowRight"?selected+1:e.key==="ArrowLeft"?selected-1:e.key==="Home"?0:e.key==="End"?entries.length-1:null;
       if(next===null||e.isComposing)return;
-      e.preventDefault();e.stopPropagation();select(next);buttons[selected].focus({preventScroll:true});
+      e.preventDefault();e.stopPropagation();select(next,true);buttons[selected].focus({preventScroll:true});
     });
   });
   select(0);
@@ -80,12 +94,11 @@ export function mountDisplayTextTabs(container,definitions,record,renderValue){
   section.className+=" archive-display-text-tabs";
   const id="archive-display-text-"+(++sequence),tabs=doc.createElement("div"),buttons=[],panels=[];
   tabs.className="editor-text-tablist archive-display-tablist";tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","檔案內容分頁");
-  section.append(tabs);let selected=0,header=null;
+  section.append(tabs);let selected=0;
   function select(index,fromUser=false){
     selected=(index+entries.length)%entries.length;
     buttons.forEach((button,i)=>{const active=i===selected;button.setAttribute("aria-selected",String(active));button.tabIndex=active?0:-1;panels[i].hidden=!active;});
-    // If the reader switched tabs while scrolled down, bring the new content start into view.
-    if(fromUser&&section.getBoundingClientRect&&section.getBoundingClientRect().top<(header?.getBoundingClientRect().bottom||0)+4)section.scrollIntoView?.({block:"start",inline:"nearest",behavior:"instant"});
+    if(fromUser)showTabStart(tabs,section);
   }
   entries.forEach(({name,label,value},i)=>{
     const button=doc.createElement("button"),panel=doc.createElement("div");
@@ -96,8 +109,8 @@ export function mountDisplayTextTabs(container,definitions,record,renderValue){
     button.addEventListener("keydown",e=>{
       const next=e.key==="ArrowRight"?selected+1:e.key==="ArrowLeft"?selected-1:e.key==="Home"?0:e.key==="End"?entries.length-1:null;
       if(next===null||e.isComposing)return;
-      e.preventDefault();e.stopPropagation();select(next,true);buttons[selected].focus({preventScroll:true});buttons[selected].scrollIntoView?.({block:"nearest",inline:"nearest"});
+      e.preventDefault();e.stopPropagation();select(next,true);buttons[selected].focus({preventScroll:true});
     });
   });
-  select(0);container.append(section);header=stickyHeaderFor(section);return section;
+  select(0);container.append(section);stickyHeaderFor(section);return section;
 }

@@ -495,29 +495,30 @@ test("industry creation and editing keep save and progress in the shared footer,
 test("selection marks track text size while the top navigation stays frameless",async()=>{
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
-  assert.match(css,/\.industry-branch-tablist\)>button::after\{[^}]*height:1em/);
-  assert.match(css,/\.map-area-grid\)>button::before\{[^}]*height:1em/);
-  assert.match(css,/\.editor-text-tablist>button::before\{[^}]*height:1em/);
-  assert.match(css,/\.archive-tabs button\[aria-selected=true\]::before\{[^}]*height:1em/);
+  const marks=css.slice(css.indexOf("/* The text is centered"),css.indexOf("/* Avatar placeholder:"));
+  for(const group of ["archive-group-switch","cg-category-tabs","city-region-tablist","industry-branch-tablist","cg-symbol-tabs","map-area-grid","editor-text-tablist"]){
+    for(const side of ["before","after"]){
+      assert.ok(marks.includes("."+group),group);
+      assert.match(marks,new RegExp("::"+side+"[,{]"));
+    }
+  }
+  assert.match(marks,/width:var\(--archive-mark-width\);height:1em/);
+  assert.match(marks,/\.archive-tabs button\[aria-selected=true\]::before\{[^}]*height:1em/);
   assert.match(css,/#archiveShell \.archive-navigation :is\(\.archive-events-button,\.archive-menu-toggle\)::before\{content:none;display:none\}/);
 });
 
-test("all selection indicators share the character directory width without clipping",async()=>{
+test("paired marks expand outward, with a single fixed left mark in the menu",async()=>{
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
-  assert.match(css,/--archive-mark-width:2px;--archive-mark-offset:0px/);
-  for(const selector of [
-    ".industry-branch-tablist)>button::after",
-    ".map-area-grid)>button::before",
-    ".editor-text-tablist>button::before",
-    ".archive-tabs button[aria-selected=true]::before"
-  ]){
-    const rule=css.slice(css.indexOf(selector)).split("}")[0];
-    assert.ok(rule.includes("width:var(--archive-mark-width)"),selector);
-    assert.ok(rule.includes("height:1em"),selector);
-    assert.ok(rule.includes("left:var(--archive-mark-offset)"),selector);
-    if(!selector.startsWith(".archive-tabs"))assert.ok(rule.includes("flex:0 0 var(--archive-mark-width)"),selector);
-  }
+  assert.match(css,/--archive-mark-width:2px/);
+  assert.match(css,/--mark-gap:11px/);
+  assert.match(css,/padding-inline:calc\(var\(--mark-gap\) \+ 1px\)/);
+  assert.match(css,/::before\{\s*left:calc\(0px - var\(--mark-gap\)\);opacity:\.85/);
+  assert.match(css,/::after\{\s*left:calc\(100% \+ var\(--mark-gap\)\);opacity:\.85/);
+  assert.match(css,/\.archive-menu \.archive-tabs button\[aria-selected=true\]::after\{display:none\}/);
+  assert.match(css,/\.archive-menu \.archive-tabs button\[aria-selected=true\]::before\{[^}]*left:0/);
+  assert.match(css,/\.archive-group-switch,\.cg-category-tabs\{--group-button-width:100px/);
+  assert.match(css,/\.scene-viewer \.scene-branch-tabs\{[^}]*margin:0;padding:0/);
 });
 
 test("CG sorting reuses the regular gallery grid and does not inset the cards",async()=>{

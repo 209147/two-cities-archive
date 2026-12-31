@@ -1,3 +1,4 @@
+import {showTabStart} from "./editor-tabs.js?v=20270101-tab-start";
 import {sceneBranchKey,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH} from "./scene-branches.js?v=20261230-binzhou";
 import {attachSuggestedInput} from "./suggestion-input.js?v=20261228-picker-scroll";
 // Branches remain part of one industry record rather than separately counted entries.
@@ -29,7 +30,7 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
   function makeTab(panel,label){
     const tab=make("button","",label),base=id+"-"+(++sequence);
     tab.type="button";tab.id=base+"-tab";panel.id=base+"-panel";tab.setAttribute("role","tab");tab.setAttribute("aria-controls",panel.id);panel.setAttribute("role","tabpanel");panel.setAttribute("aria-labelledby",tab.id);
-    tab.addEventListener("click",()=>select(allTabs().indexOf(tab)));
+    tab.addEventListener("click",()=>select(allTabs().indexOf(tab),false,true));
     tab.addEventListener("keydown",e=>{const all=allTabs(),i=all.indexOf(tab),next=e.key==="ArrowRight"?i+1:e.key==="ArrowLeft"?i-1:e.key==="Home"?0:e.key==="End"?all.length-1:null;if(next===null||e.isComposing)return;e.preventDefault();select(next,true);});
     tabs.append(tab);return tab;
   }
@@ -59,10 +60,10 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
     });
     if(includeCommon){const active=commonAvailable()&&activeKey()===COMMON_SCENE_BRANCH;common.hidden=!active;commonTab.hidden=!commonAvailable();commonTab.tabIndex=active?0:-1;commonTab.setAttribute("aria-selected",String(active));if(tabs.lastElementChild!==commonTab)tabs.append(commonTab);}
   }
-  function select(index,focusTab=false){
+  function select(index,focusTab=false,fromUser=focusTab){
     const count=allTabs().length;selected=(index+count)%count;sync();
     const tab=allTabs()[selected];
-    if(count>1){tab.scrollIntoView({block:"nearest",inline:"nearest"});if(focusTab)tab.focus({preventScroll:true});}
+    if(count>1){tab.scrollIntoView({block:"nearest",inline:"nearest"});if(focusTab)tab.focus({preventScroll:true});if(fromUser)showTabStart(tabs);}
     changed();
   }
   function append(branch={},focus=false){
