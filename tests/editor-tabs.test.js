@@ -133,14 +133,14 @@ test("editor tab clicks, keyboard navigation and reset preserve the scroll posit
   assert.equal(form.scrollTop,5);
 });
 
-import {chapterRange} from "../public/editor-tabs.js";
-import {scrollButtonVisibility} from "../public/back-to-top.js";
-test("chapter navigation uses the selected panel, not the rest of the document",()=>{
-  const {start,end}=chapterRange(300,44,1100,500,60);
-  assert.equal(end,1004);
-  const at=y=>scrollButtonVisibility(y-start,end-start,0);
-  assert.deepEqual(at(300),{up:false,down:true});
-  assert.deepEqual(at(740),{up:true,down:true});
-  assert.deepEqual(at(1004),{up:true,down:false});
-  assert.deepEqual(chapterRange(300,44,80,500,60),{start:300,end:300});
+import {chapterRange,profileNavigation} from "../public/editor-tabs.js";
+test("up returns to the entire profile, down stops at the active chapter",()=>{
+  const range=chapterRange(300,44,1100,500,60);
+  const at=y=>profileNavigation(y,range);
+  assert.deepEqual(at(0),{top:0,bottom:1004,up:false,down:true});
+  assert.deepEqual(at(300),{top:0,bottom:1004,up:true,down:true});
+  assert.deepEqual(at(740),{top:0,bottom:1004,up:true,down:true});
+  assert.deepEqual(at(1004),{top:0,bottom:1004,up:true,down:false});
+  const short=chapterRange(300,44,80,500,60);
+  assert.deepEqual(profileNavigation(300,short),{top:0,bottom:300,up:false,down:false});
 });

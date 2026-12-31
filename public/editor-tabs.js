@@ -94,6 +94,13 @@ export function chapterRange(start,tabHeight,panelHeight,viewHeight,clearance){
   const overflow=tabHeight+panelHeight-viewHeight;
   return {start,end:start+(overflow>1?overflow+clearance:0)};
 }
+// The upward shortcut includes the profile header and photos. The downward
+// shortcut still stops at the active chapter, before any following sections.
+export function profileNavigation(position,{start,end}){
+  const top=0,bottom=end;
+  const visible=scrollButtonVisibility(position,bottom,0);
+  return {top,bottom,up:end>start&&visible.up,down:end>start&&visible.down};
+}
 const readingControls=new WeakMap();
 function mountReadingControls(section,tabs,getPanel){
   const viewport=section.closest?.(".dialog-body"),doc=section.ownerDocument,win=doc.defaultView;
@@ -107,21 +114,21 @@ function mountReadingControls(section,tabs,getPanel){
     b.setAttribute("aria-label",label);icon.className="top-chevron";icon.setAttribute("aria-hidden","true");
     b.append(icon);controls.append(b);
     b.addEventListener("click",()=>{
-      const {start,end}=range();
-      viewport.scrollTo({top:down?end:start,behavior:win.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+      const {top,bottom}=profileNavigation(viewport.scrollTop,range());
+      viewport.scrollTo({top:down?bottom:top,behavior:win.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
     });
     return b;
   };
-  const up=button("回到分頁最上方",false),down=button("前往分頁最底部",true);
+  const up=button("回到內頁最上方",false),down=button("前往分頁最底部",true);
   section.append(controls);
   const range=()=>{
     const padding=viewportInset(viewport),start=tabPosition(viewport,section,true,padding);
     return chapterRange(start,tabs.offsetHeight,getPanel().offsetHeight,viewport.clientHeight-padding,controls.offsetHeight);
   };
   const update=()=>{
-    const {start,end}=range(),position=viewport.scrollTop;
+    const bounds=range(),{start,end}=bounds,position=viewport.scrollTop;
     const visible=viewport.clientHeight>0&&position+viewport.clientHeight>start+tabs.offsetHeight&&position<end+viewport.clientHeight-controls.offsetHeight;
-    const state=scrollButtonVisibility(position-start,end-start,0);
+    const state=profileNavigation(position,bounds);
     for(const [b,show] of [[up,state.up],[down,state.down]]){
       const active=visible&&show;
       if(!active&&doc.activeElement===b)b.blur();

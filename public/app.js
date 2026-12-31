@@ -3,7 +3,7 @@ import {characterAffiliations} from "./character-affiliations.js?v=20261230-affi
 import {mountCharacterMultiField,splitCharacterField,formatCharacterField} from "./character-multi-fields.js?v=20261230-character-affiliations";
 import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-mention-style";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
-import {mountEditorTextTabs,mountDisplayTextTabs,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20270101-padding";
+import {mountEditorTextTabs,mountDisplayTextTabs,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20270101-profile-top";
 import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
 import {attachSuggestedInput} from "./suggestion-input.js?v=20270101-linked-scenes";
 import {initMusicPlayer} from "./music-player.js?v=20261228-play-ripple";
@@ -18,7 +18,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261231-stable-dialog";
 import {createProfileStack} from "./profile-stack.js?v=20261231-stable-dialog";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-padding";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-profile-top";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
