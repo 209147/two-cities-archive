@@ -1,5 +1,6 @@
-import {sceneLocation} from "./scene-regions.js?v=20261230-binzhou";
+import {sceneLocation} from "./scene-regions.js?v=20270101-linked-scenes";
 export const MAIN_SCENE_BRANCH="main", UNASSIGNED_SCENE_BRANCH="unassigned", COMMON_SCENE_BRANCH="common";
+// Preserve saved photo assignments for old branches that predate stable IDs.
 export const sceneBranchKey=b=>b.key||"legacy:"+JSON.stringify([String(b.name||"").trim(),sceneLocation(b.location)]);
 const shortName=(record,b)=>String(b.name||"").trim().replace(new RegExp("^"+String(record.name||"").replace(/[.*+?^$${}()|[\]\\]/g,"\\$&")+"[・．·\\s]+","i"),"");
 export function sceneBranchOptions(record,includeIncomplete=false){
@@ -10,7 +11,16 @@ export function sceneBranchOptions(record,includeIncomplete=false){
 }
 const normalize=s=>String(s||"").normalize("NFKC").replace(/[\s・．·。:：—－-]/g,"").toLocaleLowerCase();
 export function inferScenePhotoBranch(record,photo,options=sceneBranchOptions(record)){
-  if(photo.branchKey!==undefined&&photo.branchKey!==null)return options.some(b=>b.key===photo.branchKey)?photo.branchKey:COMMON_SCENE_BRANCH;
+  if(photo.branchKey!==undefined&&photo.branchKey!==null){
+    if(options.some(b=>b.key===photo.branchKey))return photo.branchKey;
+    if(photo.branchKey.startsWith("legacy:")){
+      try{
+        const [name,location]=JSON.parse(photo.branchKey.slice(7)),key=sceneBranchKey({name,location});
+        if(options.some(b=>b.key===key))return key;
+      }catch{}
+    }
+    return COMMON_SCENE_BRANCH;
+  }
   if(options.length===2)return MAIN_SCENE_BRANCH;
   const caption=normalize(photo.caption);
   if(!caption)return COMMON_SCENE_BRANCH;

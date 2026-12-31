@@ -131,3 +131,46 @@ test("linked scene locations and region order follow industry edits; independent
  const entries=await scenes(req);assert.equal(entries.find(s=>s.id===linkedId).location,"青陵市・辭寧");assert.equal(entries.find(s=>s.id===independentId).location,"京川市・雲麓");
  const res=await req("/api/scenes/order","POST",{dimension:"region",groups:[{name:"青陵市・辭寧",ids:[linkedId]},{name:"京川市・雲麓",ids:[independentId]}]});assert.equal(res.status,200,await res.clone().text());
 });
+
+import {sceneLocation} from "../public/scene-regions.js";
+import {scenePhotoGroups} from "../public/scene-branches.js";
+test("scene addresses collapse mixed separators, retaining legacy branch photo assignments",()=>{
+  for(const separator of ["•","．","・","‧","・•"," · ","."]){
+    assert.equal(sceneLocation("京川市"+separator+"新原"),"京川市・新原");
+    assert.equal(sceneLocation("外地市"+separator+"市區"),"外地市・市區");
+  }
+  const record={name:"測試",location:"京川市",branches:[{name:"新原館",location:"京川市•新原"}],photos:[{branchKey:'legacy:["新原館","京川市・•新原"]'}]};
+  assert.equal(scenePhotoGroups(record)[1].photos.length,1);
+});
+test("linked scene editor patches only changed industry fields and rejects stale data",async()=>{
+  const req=await setup(),industry={name:"測試產業",type:"測試類型",owner:"盛方會",location:"京川市•新原",intro:"保留介紹",branchIntro:"保留據點內容",mainName:"本館",branches:[{name:"分館",location:"臨港市・月灣",key:"a"},{name:"二館",location:"青陵市•辭寧",key:"b"}]};
+  const industryId=await create(req,"/api/industries",industry);
+  const id=await create(req,"/api/scenes",{scene:{...newScene(industry.name),industryId},photos:[]});
+  const [original]=await scenes(req);
+  const save=scene=>req("/api/scenes","POST",{scene,photos:[]});
+  const load=async()=>(await (await req("/api/industries")).json()).entries[0];
+  const edited={...original,id,location:"青陵市・城區",affiliation:"墨宸集團",branches:[{name:"不應更名",location:"京川市・西區",key:"a"},{name:"二館",location:"青陵市・辭寧",key:"b"}],industryChanges:{location:true,affiliation:true,branchLocations:["a"]}};
+  const result=await save(edited);
+  assert.equal(result.status,200,await result.clone().text());
+  const updated=await load();
+  assert.equal(updated.owner,"墨宸集團");assert.equal(updated.location,"青陵市・城區");
+  assert.deepEqual(updated.branches,[{...industry.branches[0],location:"京川市・西區"},industry.branches[1]]);
+  for(const k of ["type","name","intro","branchIntro","mainName"])assert.equal(updated[k],industry[k]);
+  const [scene]=await scenes(req);
+  assert.equal(scene.affiliation,updated.owner);assert.equal(scene.location,updated.location);assert.deepEqual(scene.branches,updated.branches);
+  assert.equal((await save({...edited,affiliation:"過期隸屬"})).status,409);
+  assert.equal((await save({...scene,location:"不應修改",affiliation:"",industryChanges:{affiliation:true}})).status,200);
+  assert.equal((await load()).owner,"");assert.equal((await load()).location,updated.location);
+  assert.equal((await save({...original,location:"舊地址",affiliation:"舊隸屬"})).status,200);
+  assert.equal((await load()).owner,"");assert.equal((await load()).location,updated.location);
+  const independentId=await create(req,"/api/scenes",{scene:newScene("獨立場景"),photos:[]});
+  assert.equal((await save({...edited,id:independentId,industryUpdatedAt:(await load()).updated_at})).status,409);
+  assert.equal((await load()).owner,"");
+});
+test("adding photos from an industry can explicitly update the new linked scene metadata",async()=>{
+  const req=await setup(),industryId=await create(req,"/api/industries",newIndustry("尚未有場景"));
+  const [industry]=(await (await req("/api/industries")).json()).entries;
+  const scene={name:industry.name,location:industry.location,affiliation:"新隸屬",industryId,industryUpdatedAt:industry.updated_at,industryChanges:{affiliation:true}};
+  await create(req,"/api/scenes",{scene,photos:[]});
+  assert.equal((await scenes(req))[0].affiliation,"新隸屬");
+});

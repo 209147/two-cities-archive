@@ -1,6 +1,5 @@
-import {showTabStart} from "./editor-tabs.js?v=20270101-tab-start";
 import {characterAffiliations} from "./character-affiliations.js?v=20261230-affiliations";
-import {industryBranches} from "./industry-branches.js?v=20270101-tab-start";
+import {industryBranches} from "./industry-branches.js?v=20270101-linked-scenes";
 import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {waitForMapArtwork} from "./map-image-ready.js?v=20261227-map-label-load";
@@ -306,9 +305,9 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       add.disabled=rows.length>=MAX_CITY_REGIONS;
       rows.forEach((row,i)=>{const active=i===selectedRegion,title=row.name.value.trim()||"區域 "+(i+1);row.title.textContent=title;row.tab.textContent=title;row.tab.title=title;row.tab.setAttribute("aria-selected",String(active));row.tab.tabIndex=active?0:-1;row.box.hidden=!active;row.remove.disabled=rows.length<=1;row.remove.setAttribute("aria-label","移除 "+title);});
     }
-    function selectRegion(index,focusTab=false,fromUser=focusTab){
+    function selectRegion(index,focusTab=false){
       if(!rows.length)return;selectedRegion=(index+rows.length)%rows.length;sync();
-      const row=rows[selectedRegion];row.tab.scrollIntoView({block:"nearest",inline:"nearest"});if(focusTab)row.tab.focus({preventScroll:true});if(fromUser)showTabStart(tabs);
+      const row=rows[selectedRegion];row.tab.scrollIntoView({block:"nearest",inline:"nearest",container:"nearest"});if(focusTab)row.tab.focus({preventScroll:true});
     }
     function appendRegion(value={},focus=false){
       if(rows.length>=MAX_CITY_REGIONS)return;
@@ -323,7 +322,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       regionName.value=value.name||"";initMentionEditor(intro);setMentionValue(intro,value.intro||"");initMentionEditor(details);setMentionValue(details,value.details||"");
       rows.push({box,title,tab,remove,name:regionName,intro,details});
       regionName.addEventListener("input",sync);
-      tab.addEventListener("click",()=>selectRegion(rows.findIndex(r=>r.tab===tab),false,true));
+      tab.addEventListener("click",()=>selectRegion(rows.findIndex(r=>r.tab===tab)));
       tab.addEventListener("keydown",e=>{const i=rows.findIndex(r=>r.tab===tab),next=e.key==="ArrowRight"?i+1:e.key==="ArrowLeft"?i-1:e.key==="Home"?0:e.key==="End"?rows.length-1:null;if(next===null||e.isComposing)return;e.preventDefault();selectRegion(next,true);});
       if(focus){selectRegion(rows.length-1);regionName.focus({preventScroll:true});}else sync();
     }

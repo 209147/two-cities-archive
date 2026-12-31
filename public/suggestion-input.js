@@ -2,7 +2,7 @@ import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker"
 // Editable suggestions: a complete selected value opens the whole list; a partial keyword filters it.
 let sequence=0;
 const dialogCleanup=new WeakSet(),controls=new WeakMap();
-const searchable=value=>String(value??"").normalize("NFKC").toLocaleLowerCase().replace(/[\s・·．\.／/，、-]+/g,"");
+const searchable=value=>String(value??"").normalize("NFKC").toLocaleLowerCase().replace(/[\s・·．•‧･∙⋅﹒\.／/，、-]+/g,"");
 export function mobileSuggestionMode(doc){
   return !!doc.defaultView?.matchMedia?.("(max-width: 700px), (hover: none), (any-pointer: coarse)").matches;
 }

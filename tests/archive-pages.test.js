@@ -544,3 +544,13 @@ test("all record sorting modes use a dedicated touch handle and existing group-a
   assert.match(css,/\.order-touch-handle\{[^}]*touch-action:none/);
   assert.match(css,/@media\(max-width:700px\),\(pointer:coarse\),\(hover:none\)\{\s*\.order-card>\.order-touch-handle\{display:grid\}/);
 });
+
+test("directory reordering has no inner category frames and a square toolbar",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const js=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
+  const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  const order=js.slice(js.indexOf("function orderPanel("),js.indexOf("const panel=[...scope.querySelectorAll"));
+  assert.match(order,/node\("section","order-category"\)/);
+  assert.doesNotMatch(order,/group-panel archive-category-panel/);
+  assert.match(theme,/\.order-panel\.group-panel,\.order-panel \.order-toolbar\{border-radius:0\}/);
+});

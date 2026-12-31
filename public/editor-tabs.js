@@ -1,3 +1,4 @@
+import {scrollButtonVisibility} from "./back-to-top.js?v=20261230-scroll-fade";
 // Keep all long-text fields mounted in the same form so drafts, mentions and
 // the existing save flow continue to read every value, including inactive tabs.
 export const CHARACTER_TEXT_TABS=[["appearance","人物外貌"],["personality","人物個性"],["bio","人物經歷"],["relations","人物關係"]];
@@ -8,17 +9,19 @@ export const ARCHIVE_TEXT_TABS={
 };
 let sequence=0;
 
-// Scroll only the reading/editing area. A sticky tab bar's visible rectangle
+// Scroll only the reading area. A sticky tab bar's visible rectangle
 // is not its original position, so use the section's normal flow position.
 export function showTabStart(tabs,section=null){
-  const viewport=tabs.closest?.(".editor-scroll, .dialog-body");
+  const viewport=tabs.closest?.(".dialog-body");
   if(!viewport||!viewport.clientHeight)return;
-  const anchor=section||tabs;
   if(section)section.classList.add("is-reading-tab");
+  viewport.scrollTop=tabPosition(viewport,section||tabs,section);
+}
+function tabPosition(viewport,anchor,section){
   const style=anchor.ownerDocument.defaultView.getComputedStyle(anchor);
   const inset=section?anchor.clientTop+parseFloat(style.paddingTop):0;
   const top=anchor.getBoundingClientRect().top+inset-viewport.getBoundingClientRect().top-viewport.clientTop;
-  viewport.scrollTop+=top;
+  return viewport.scrollTop+top;
 }
 export function mountEditorTextTabs(form,definitions){
   const entries=(definitions||[]).map(([name,label])=>{
@@ -31,10 +34,9 @@ export function mountEditorTextTabs(form,definitions){
   entries[0].wrapper.before(section);section.append(tabs);
   let selected=0;
   const buttons=[],panels=[];
-  function select(index,fromUser=false){
+  function select(index){
     selected=(index+entries.length)%entries.length;
     buttons.forEach((button,i)=>{button.setAttribute("aria-selected",String(i===selected));button.tabIndex=i===selected?0:-1;panels[i].hidden=i!==selected;});
-    if(fromUser)showTabStart(tabs,section);
   }
   entries.forEach(({name,label,field,wrapper},i)=>{
     const button=doc.createElement("button"),panel=doc.createElement("div");
@@ -44,11 +46,11 @@ export function mountEditorTextTabs(form,definitions){
     // The visible tab is the heading; retain the field's accessible label.
     for(const child of [...wrapper.childNodes])if(child.nodeType===3)child.remove();
     panel.append(wrapper);tabs.append(button);section.append(panel);buttons.push(button);panels.push(panel);
-    button.addEventListener("click",()=>select(i,true));
+    button.addEventListener("click",()=>select(i));
     button.addEventListener("keydown",e=>{
       const next=e.key==="ArrowRight"?selected+1:e.key==="ArrowLeft"?selected-1:e.key==="Home"?0:e.key==="End"?entries.length-1:null;
       if(next===null||e.isComposing)return;
-      e.preventDefault();e.stopPropagation();select(next,true);buttons[selected].focus({preventScroll:true});
+      e.preventDefault();e.stopPropagation();select(next);buttons[selected].focus({preventScroll:true});
     });
   });
   select(0);
@@ -81,6 +83,51 @@ function stickyHeaderFor(section){
   }
   return header;
 }
+// Each profile has one scrolling viewport. Calculate the range from the
+// selected panel, not the photos, comments or other sections below it.
+export function chapterRange(start,tabHeight,panelHeight,viewHeight,clearance){
+  const overflow=tabHeight+panelHeight-viewHeight;
+  return {start,end:start+(overflow>1?overflow+clearance:0)};
+}
+const readingControls=new WeakMap();
+function mountReadingControls(section,tabs,getPanel){
+  const viewport=section.closest?.(".dialog-body"),doc=section.ownerDocument,win=doc.defaultView;
+  if(!viewport?.matches?.("dialog.fixed-profile > .dialog-body"))return;
+  readingControls.get(viewport)?.();
+  const controls=doc.createElement("div");
+  controls.className="page-scroll-controls chapter-scroll-controls";
+  const button=(label,down)=>{
+    const b=doc.createElement("button"),icon=doc.createElement("span");
+    b.type="button";b.className="back-to-top"+(down?" back-to-bottom":"");
+    b.setAttribute("aria-label",label);icon.className="top-chevron";icon.setAttribute("aria-hidden","true");
+    b.append(icon);controls.append(b);
+    b.addEventListener("click",()=>{
+      const {start,end}=range();
+      viewport.scrollTo({top:down?end:start,behavior:win.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+    });
+    return b;
+  };
+  const up=button("回到分頁最上方",false),down=button("前往分頁最底部",true);
+  section.append(controls);
+  const range=()=>chapterRange(tabPosition(viewport,section,true),tabs.offsetHeight,getPanel().offsetHeight,viewport.clientHeight,controls.offsetHeight);
+  const update=()=>{
+    const {start,end}=range(),position=viewport.scrollTop;
+    const visible=viewport.clientHeight>0&&position+viewport.clientHeight>start+tabs.offsetHeight&&position<end+viewport.clientHeight-60;
+    const state=scrollButtonVisibility(position-start,end-start,0);
+    for(const [b,show] of [[up,state.up],[down,state.down]]){
+      const active=visible&&show;
+      if(!active&&doc.activeElement===b)b.blur();
+      b.classList.toggle("is-visible",active);b.setAttribute("aria-hidden",String(!active));b.tabIndex=active?0:-1;
+    }
+    controls.classList.toggle("has-overflow",end>start);
+  };
+  const observer=new win.ResizeObserver(update);
+  observer.observe(viewport);observer.observe(section);
+  for(const panel of section.querySelectorAll(".archive-display-text-panel"))observer.observe(panel);
+  viewport.addEventListener("scroll",update,{passive:true});
+  readingControls.set(viewport,()=>{observer.disconnect();viewport.removeEventListener("scroll",update);controls.remove();});
+  update();return update;
+}
 // The read view uses the same definitions as editing, but never creates empty tabs.
 export function mountDisplayTextTabs(container,definitions,record,renderValue){
   const entries=(definitions||[]).map(([name,label])=>({name,label,value:record?.[name]})).filter(entry=>String(entry.value??"").trim().length>0);
@@ -94,11 +141,12 @@ export function mountDisplayTextTabs(container,definitions,record,renderValue){
   section.className+=" archive-display-text-tabs";
   const id="archive-display-text-"+(++sequence),tabs=doc.createElement("div"),buttons=[],panels=[];
   tabs.className="editor-text-tablist archive-display-tablist";tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","檔案內容分頁");
-  section.append(tabs);let selected=0;
+  section.append(tabs);let selected=0,updateControls;
   function select(index,fromUser=false){
     selected=(index+entries.length)%entries.length;
     buttons.forEach((button,i)=>{const active=i===selected;button.setAttribute("aria-selected",String(active));button.tabIndex=active?0:-1;panels[i].hidden=!active;});
     if(fromUser)showTabStart(tabs,section);
+    updateControls?.();
   }
   entries.forEach(({name,label,value},i)=>{
     const button=doc.createElement("button"),panel=doc.createElement("div");
@@ -112,5 +160,7 @@ export function mountDisplayTextTabs(container,definitions,record,renderValue){
       e.preventDefault();e.stopPropagation();select(next,true);buttons[selected].focus({preventScroll:true});
     });
   });
-  select(0);container.append(section);stickyHeaderFor(section);return section;
+  select(0);container.append(section);stickyHeaderFor(section);
+  updateControls=mountReadingControls(section,tabs,()=>panels[selected]);
+  return section;
 }

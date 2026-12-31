@@ -1,6 +1,5 @@
-import {showTabStart} from "./editor-tabs.js?v=20270101-tab-start";
-import {sceneBranchKey,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH} from "./scene-branches.js?v=20261230-binzhou";
-import {attachSuggestedInput} from "./suggestion-input.js?v=20261228-picker-scroll";
+import {sceneBranchKey,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH} from "./scene-branches.js?v=20270101-linked-scenes";
+import {attachSuggestedInput} from "./suggestion-input.js?v=20270101-linked-scenes";
 // Branches remain part of one industry record rather than separately counted entries.
 export const MAX_INDUSTRY_BRANCHES=30;
 export function industryBranches(record){
@@ -14,7 +13,7 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
   const doc=container.ownerDocument,id="branch-editor-"+(++branchEditorSequence);
   const make=(tag,cls,text)=>{const e=doc.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
   const section=make("section","industry-branch-editor"),heading=make("div","industry-branch-heading"),tabs=make("div","editor-text-tablist industry-branch-tablist"),list=make("div","industry-branch-rows"),add=make("button","button button-outline","＋ 新增分部");
-  const main=make("div","industry-branch-row industry-main-row"),mainLabel=make("label","","本館名稱"),mainInput=make("input"),hint=make("p","record-meta industry-branch-inherited","館名及分部資料由連結產業帶入");
+  const main=make("div","industry-branch-row industry-main-row"),mainLabel=make("label","","本館名稱"),mainInput=make("input"),hint=make("p","record-meta industry-branch-inherited","所在地與隸屬會同步至產業檔案");
   mainInput.type="text";mainInput.name="mainName";mainInput.maxLength=120;mainInput.placeholder="例如：南埠本館（選填）";mainInput.value=mainName||"";mainLabel.append(mainInput);main.append(mainLabel);
   const locationWrap=mainLocationField?.closest(".suggested-field")||mainLocationField?.closest("label");
   // Keep the standalone location in its original form grid until a branch exists.
@@ -30,7 +29,7 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
   function makeTab(panel,label){
     const tab=make("button","",label),base=id+"-"+(++sequence);
     tab.type="button";tab.id=base+"-tab";panel.id=base+"-panel";tab.setAttribute("role","tab");tab.setAttribute("aria-controls",panel.id);panel.setAttribute("role","tabpanel");panel.setAttribute("aria-labelledby",tab.id);
-    tab.addEventListener("click",()=>select(allTabs().indexOf(tab),false,true));
+    tab.addEventListener("click",()=>select(allTabs().indexOf(tab)));
     tab.addEventListener("keydown",e=>{const all=allTabs(),i=all.indexOf(tab),next=e.key==="ArrowRight"?i+1:e.key==="ArrowLeft"?i-1:e.key==="Home"?0:e.key==="End"?all.length-1:null;if(next===null||e.isComposing)return;e.preventDefault();select(next,true);});
     tabs.append(tab);return tab;
   }
@@ -55,15 +54,14 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
     rows.forEach((r,i)=>{
       const active=selected===i+1,label=options[i+1].name;
       r.row.hidden=!active;r.tab.textContent=label;r.tab.title=label;r.tab.tabIndex=active?0:-1;r.tab.setAttribute("aria-selected",String(active));
-      r.name.readOnly=r.location.readOnly=inherited;r.remove.hidden=inherited;r.remove.disabled=inherited;
-      for(const button of r.location.closest(".suggestion-input")?.querySelectorAll("button")||[])button.hidden=inherited;
+      r.name.readOnly=inherited;r.remove.hidden=inherited;r.remove.disabled=inherited;
     });
     if(includeCommon){const active=commonAvailable()&&activeKey()===COMMON_SCENE_BRANCH;common.hidden=!active;commonTab.hidden=!commonAvailable();commonTab.tabIndex=active?0:-1;commonTab.setAttribute("aria-selected",String(active));if(tabs.lastElementChild!==commonTab)tabs.append(commonTab);}
   }
-  function select(index,focusTab=false,fromUser=focusTab){
+  function select(index,focusTab=false){
     const count=allTabs().length;selected=(index+count)%count;sync();
     const tab=allTabs()[selected];
-    if(count>1){tab.scrollIntoView({block:"nearest",inline:"nearest"});if(focusTab)tab.focus({preventScroll:true});if(fromUser)showTabStart(tabs);}
+    if(count>1){tab.scrollIntoView({block:"nearest",inline:"nearest",container:"nearest"});if(focusTab)tab.focus({preventScroll:true});}
     changed();
   }
   function append(branch={},focus=false){

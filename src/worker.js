@@ -1,7 +1,7 @@
 import {ensureOriginals,originalRecord,stageOriginal,serveOriginal} from "./original-photos.js";
 import {characterAffiliations,characterMemberships} from "../public/character-affiliations.js";
-import {inferScenePhotoBranch} from "../public/scene-branches.js";
-import {sceneRegionNames,SCENE_PHOTO_LIMIT} from "../public/scene-regions.js";
+import {inferScenePhotoBranch,sceneBranchKey} from "../public/scene-branches.js";
+import {sceneLocation,sceneRegionNames,SCENE_PHOTO_LIMIT} from "../public/scene-regions.js";
 import {handleMusicApi} from "./music.js";
 import {sceneKey,removeMediaObjects} from "./media.js";
 const encoder = new TextEncoder();
@@ -739,11 +739,11 @@ async function linkMatchingIndustryScenes(env){
 }
 async function listScenes(env){
   await ensureScenes(env);await linkMatchingIndustryScenes(env);
-  const entries=(await env.DB.prepare("SELECT s.id,s.name,CASE WHEN i.id IS NOT NULL THEN COALESCE(json_extract(i.data,'$.location'),'') ELSE s.location END AS location,s.created_at,CASE WHEN i.id IS NOT NULL THEN COALESCE(json_extract(i.data,'$.owner'),'') ELSE COALESCE(a.affiliation,'') END AS affiliation,COALESCE(json_extract(i.data,'$.branches'),b.branches,'[]') AS branches,COALESCE(json_extract(i.data,'$.mainName'),m.main_name,'') AS mainName,COALESCE(d.description,'') AS description,l.industry_id AS industryId,COALESCE(json_extract(i.data,'$.type'),'') AS industryType FROM scenes s LEFT JOIN scene_affiliations a ON a.scene_id=s.id LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN scene_descriptions d ON d.scene_id=s.id LEFT JOIN scene_main_names m ON m.scene_id=s.id LEFT JOIN industry_scene_links l ON l.scene_id=s.id LEFT JOIN industry_entries i ON i.id=l.industry_id ORDER BY s.created_at,s.id").all()).results;
+  const entries=(await env.DB.prepare("SELECT s.id,s.name,CASE WHEN i.id IS NOT NULL THEN COALESCE(json_extract(i.data,'$.location'),'') ELSE s.location END AS location,s.created_at,CASE WHEN i.id IS NOT NULL THEN COALESCE(json_extract(i.data,'$.owner'),'') ELSE COALESCE(a.affiliation,'') END AS affiliation,COALESCE(json_extract(i.data,'$.branches'),b.branches,'[]') AS branches,COALESCE(json_extract(i.data,'$.mainName'),m.main_name,'') AS mainName,COALESCE(d.description,'') AS description,l.industry_id AS industryId,i.updated_at AS industryUpdatedAt,COALESCE(json_extract(i.data,'$.type'),'') AS industryType FROM scenes s LEFT JOIN scene_affiliations a ON a.scene_id=s.id LEFT JOIN scene_branches b ON b.scene_id=s.id LEFT JOIN scene_descriptions d ON d.scene_id=s.id LEFT JOIN scene_main_names m ON m.scene_id=s.id LEFT JOIN industry_scene_links l ON l.scene_id=s.id LEFT JOIN industry_entries i ON i.id=l.industry_id ORDER BY s.created_at,s.id").all()).results;
   const photos=(await env.DB.prepare("SELECT p.id,p.scene_id,p.mime,COALESCE(c.caption,'') AS caption,k.branch_key AS branchKey, o.photo_id IS NOT NULL AS hasOriginal,t.photo_id IS NOT NULL AS hasThumbs FROM scene_photos p LEFT JOIN scene_photo_captions c ON c.photo_id=p.id LEFT JOIN scene_photo_branches k ON k.photo_id=p.id LEFT JOIN archive_photo_originals o ON o.kind='scene' AND o.photo_id=p.id AND o.file_id LIKE 'r2/%' LEFT JOIN scene_photo_thumbnails t ON t.photo_id=p.id ORDER BY p.position,p.id").all()).results;
   const orders=(await env.DB.prepare("SELECT dimension,ids FROM scene_directory_order").all()).results;
   const ranks=orders.filter(row=>row.dimension!=="region-groups").map(row=>[row.dimension,new Map(JSON.parse(row.ids).map((id,i)=>[id,i]))]);
-  const regionRanks=JSON.parse(orders.find(row=>row.dimension==="region-groups")?.ids||"[]").map(({name,ids})=>[name,new Map(ids.map((id,i)=>[id,i]))]);
+  const regionRanks=JSON.parse(orders.find(row=>row.dimension==="region-groups")?.ids||"[]").map(({name,ids})=>[sceneLocation(name),new Map(ids.map((id,i)=>[id,i]))]);
   const byScene=new Map(entries.map(e=>[e.id,Object.assign(e,{branches:JSON.parse(e.branches),photos:[],regionOrders:Object.fromEntries(regionRanks.filter(([,map])=>map.has(e.id)).map(([name,map])=>[name,map.get(e.id)])),groupOrders:Object.fromEntries(ranks.filter(([,map])=>map.has(e.id)).map(([dimension,map])=>[dimension,map.get(e.id)]))})]));
   for(const p of photos)byScene.get(p.scene_id)?.photos.push({id:p.id,mime:p.mime,caption:p.caption,...(p.branchKey!==null?{branchKey:p.branchKey}:{}),url:"/api/scene-photos/"+p.id,...(p.hasThumbs?{coverUrl:"/api/scene-photos/"+p.id+"/thumb/640",thumbnailUrl:"/api/scene-photos/"+p.id+"/thumb/320"}:{}),...(p.hasOriginal?{originalUrl:"/api/scene-photos/"+p.id+"/original"}:{}),downloadUrl:"/api/scene-photos/"+p.id+"/download"});
   return json({entries});
@@ -799,7 +799,7 @@ async function saveScene(req,env){
 }
 async function prepareSceneWrite(env,body,newIndustryId=null){
   const scene=body?.scene;
-  if(!scene||typeof scene.name!=="string"||typeof scene.location!=="string"||!scene.name.trim()||!scene.location.trim()||scene.name.length>120||scene.location.length>240||/[\r\n\x00-\x1f]/.test(scene.name+scene.location))fail(400,"請填寫場景名稱與所在地。");
+  if(!scene||typeof scene.name!=="string"||typeof scene.location!=="string"||!scene.name.trim()||!scene.location.trim()||scene.name.length>120||scene.location.length>(scene.industryId?400:240)||/[\r\n\x00-\x1f]/.test(scene.name+scene.location))fail(400,"請填寫場景名稱與所在地。");
   const mainName=Object.hasOwn(scene,"mainName")?archiveText(scene.mainName,120):undefined;
   if(mainName!==undefined&&/[\r\n\x00-\x1f]/.test(mainName))fail(400,"本館名稱格式不正確。");
   const description=Object.hasOwn(scene,"description")?archiveText(scene.description,1000):undefined;
@@ -842,12 +842,42 @@ async function prepareSceneWrite(env,body,newIndustryId=null){
     const links=(await env.DB.prepare("SELECT scene_id,industry_id FROM industry_scene_links WHERE industry_id=? OR scene_id=?").bind(industryId,id).all()).results;
     if(links.some(l=>l.scene_id!==id||l.industry_id!==industryId))fail(409,"此產業或場景已連結其他資料，請重新開啟。");
   }
+  // Only explicit edits from the linked editor may update shared fields.
+  // A photo-only save or a name-based match is not permission to replace them.
+  let industryPatch;
+  const changes=scene.industryChanges;
+  if(changes!==undefined){
+    if(!industryId||newIndustryId||!changes||typeof changes!=="object"||Array.isArray(changes))fail(400,"連結產業資料不正確。");
+    const current=await env.DB.prepare("SELECT data,updated_at FROM industry_entries WHERE id=? AND kind='industries'").bind(industryId).first();
+    if(!current||current.updated_at!==scene.industryUpdatedAt)fail(409,"產業資料已更新，請重新開啟場景後再儲存。");
+    const data=JSON.parse(current.data);
+    industryPatch={};
+    if(changes.location===true)industryPatch.location=scene.location.trim();
+    if(changes.affiliation===true){
+      if(affiliation===undefined)fail(400,"請確認隸屬資料。");
+      industryPatch.owner=affiliation;
+    }
+    if(changes.branchLocations!==undefined){
+      if(!Array.isArray(changes.branchLocations)||!branches||!Array.isArray(data.branches))fail(400,"請確認分部資料。");
+      const keys=new Set(changes.branchLocations.map(validBranchKey));
+      industryPatch.branches=data.branches.map(b=>{
+        const key=sceneBranchKey(b);
+        if(!keys.delete(key))return b;
+        const matches=branches.filter(row=>row.key===key);
+        if(matches.length!==1)fail(409,"分部已變更，請重新開啟場景。");
+        return {...b,key,location:matches[0].location};
+      });
+      if(keys.size)fail(409,"找不到對應分部，請重新開啟場景。");
+    }
+    if(!Object.keys(industryPatch).length)fail(400,"請確認同步欄位。");
+  }
   const old=(await env.DB.prepare("SELECT id, payload='' AS external FROM scene_photos WHERE scene_id=?").bind(id).all()).results;
   for(const p of refs){
     if(p.staged){if(!await env.DB.prepare("SELECT id FROM staged_scene_photos WHERE id=?").bind(p.id).first())fail(400,"照片上傳已失效，請重新上傳。");}
     else if(!old.some(x=>x.id===p.id))fail(400,"照片不屬於此場景。");
   }
   const db=env.DB,stmts=[existing?db.prepare("UPDATE scenes SET name=?,location=?,updated_at=? WHERE id=?").bind(scene.name.trim(),scene.location.trim(),now,id):db.prepare("INSERT INTO scenes VALUES(?,?,?,?,?)").bind(id,scene.name.trim(),scene.location.trim(),now,now)];
+  if(industryPatch)stmts.push(db.prepare("UPDATE industry_entries SET data=json_patch(data,?),updated_at=? WHERE id=? AND kind='industries'").bind(JSON.stringify(industryPatch),now,industryId));
   if(industryId)stmts.push(db.prepare("INSERT INTO industry_scene_links(scene_id,industry_id) VALUES(?,?) ON CONFLICT(scene_id) DO UPDATE SET industry_id=excluded.industry_id").bind(id,industryId));
   if(affiliation!==undefined){
     if(affiliation)stmts.push(db.prepare("INSERT INTO scene_affiliations(scene_id,affiliation) VALUES(?,?) ON CONFLICT(scene_id) DO UPDATE SET affiliation=excluded.affiliation").bind(id,affiliation));

@@ -1,6 +1,6 @@
 import {characterMemberships} from "./character-affiliations.js?v=20261230-affiliations";
 import {decodeMentions,findMentions} from "./mentions.js?v=20261227-cross-archive";
-import {placeKey,placeRelations} from "./map-places.js?v=20261231-full-originals";
+import {placeKey,placeRelations} from "./map-places.js?v=20270101-linked-scenes";
 
 const KINDS=["characters","map","factions","industries","events"];
 const SINGULAR={characters:"character",factions:"faction",industries:"industry",events:"event"};

@@ -110,7 +110,7 @@ test("switching a pinned read tab returns to the beginning of its new content",(
   assert.equal(doc.activeElement,second);
 });
 
-test("only user selection scrolls the editor to the text fields",()=>{
+test("editor tab clicks, keyboard navigation and reset preserve the scroll position",()=>{
   const form=fixture(CHARACTER_TEXT_TABS),doc=form.ownerDocument;
   const controls=mountEditorTextTabs(form,CHARACTER_TEXT_TABS);
   const section=form.childNodes[1],tabs=section.childNodes[0];
@@ -121,8 +121,23 @@ test("only user selection scrolls the editor to the text fields",()=>{
   section.getBoundingClientRect=()=>({top:298-form.scrollTop});
   tabs.closest=()=>form;
   tabs.childNodes[1].listeners.click();
-  assert.equal(form.scrollTop,223);
+  assert.equal(form.scrollTop,0);
+  form.scrollTop=128;
+  tabs.childNodes[1].listeners.keydown({key:"ArrowRight",preventDefault(){},stopPropagation(){}});
+  assert.equal(form.scrollTop,128);
   form.scrollTop=5;
   controls.reset();
   assert.equal(form.scrollTop,5);
+});
+
+import {chapterRange} from "../public/editor-tabs.js";
+import {scrollButtonVisibility} from "../public/back-to-top.js";
+test("chapter navigation uses the selected panel, not the rest of the document",()=>{
+  const {start,end}=chapterRange(300,44,1100,500,60);
+  assert.equal(end,1004);
+  const at=y=>scrollButtonVisibility(y-start,end-start,0);
+  assert.deepEqual(at(300),{up:false,down:true});
+  assert.deepEqual(at(740),{up:true,down:true});
+  assert.deepEqual(at(1004),{up:true,down:false});
+  assert.deepEqual(chapterRange(300,44,80,500,60),{start:300,end:300});
 });

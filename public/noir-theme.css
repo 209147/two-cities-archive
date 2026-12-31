@@ -60,6 +60,14 @@ body:has(#welcome:not([hidden])){min-height:0}
 .section-heading h2{font-family:var(--archive-display);font-weight:900;font-size:25px;letter-spacing:.12em;color:#e2e0dc}
 .section-heading p,.record-meta,.card-meta{color:var(--muted)}
 .group-panel{background:#1a1a1a8a;border:1px solid #5e5d5a4d;border-radius:2px;box-shadow:0 12px 34px #0002}
+.order-panel.group-panel,.order-panel .order-toolbar{border-radius:0}
+.order-panel>.industry-order-groups{padding:0;gap:0;grid-template-columns:minmax(0,1fr)}
+.order-category{min-width:0}
+.order-category>.group-title{border-radius:0}
+.order-category>.group-title[aria-expanded=false]{border-bottom:0}
+.order-category+.order-category{border-top:1px solid var(--border)}
+.order-category>.faction-grid{padding:14px}
+@media(max-width:580px){.order-category>.faction-grid{padding:8px;gap:8px}}
 .group-title{background:linear-gradient(100deg,#292929,#1e2022);border-color:#7e7c774d;color:#c7c0b3;letter-spacing:.1em;border-radius:0}
 .archive-group-switch{gap:4px}
 .archive-group-switch button,.archive-menu-toggle,.archive-events-button{border-radius:1px!important;box-shadow:none;background:#1b1d1f;border-color:#6b696560;color:#c5c3bf}
@@ -260,6 +268,17 @@ dialog:is(.fixed-profile,.fixed-editor) :is(.editor-text-tabs,.archive-display-t
 :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist>button:hover{color:#d8d0c3}
 /* Allow short chapters to reach the reading edge without shifting the dialog. */
 dialog.fixed-profile>.dialog-body>.archive-display-text-tabs.is-reading-tab{min-height:calc(100% - 32px)}
+dialog.fixed-profile>.dialog-body:has(.archive-display-text-tabs){overflow-anchor:none;scroll-padding-top:64px}
+dialog.fixed-profile .archive-display-text-panel{margin-top:0;padding-top:20px;display:flow-root}
+dialog.fixed-profile .archive-display-text-panel>.rich-text>:first-child{margin-block-start:0}
+dialog.fixed-profile .chapter-scroll-controls{
+  position:sticky;inset:auto auto 0;margin:0 auto;height:0;transform:none;z-index:3;
+}
+dialog.fixed-profile .chapter-scroll-controls.has-overflow{height:60px}
+.chapter-scroll-controls .back-to-top{top:5px}
+.chapter-scroll-controls:has(.back-to-bottom.is-visible) .back-to-top.is-visible:not(.back-to-bottom){transform:translateX(calc(-50% - 26px))}
+.chapter-scroll-controls:has(.back-to-top:not(.back-to-bottom).is-visible) .back-to-bottom.is-visible{transform:translateX(calc(-50% + 26px))}
+
 .archive-display-text-panel>.rich-text{margin:0;line-height:1.9}
 .editor-text-tabs>.editor-text-panel :is(textarea,.markdown-editor){width:100%;min-width:0;max-width:100%}
 .editor-text-tabs>span{color:#b7b7b6;font-size:14px;font-weight:650}
