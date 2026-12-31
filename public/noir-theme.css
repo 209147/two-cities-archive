@@ -147,7 +147,7 @@ input,textarea,select,.markdown-editor,.search,.suggestion-input,.archive-select
 }
 :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist{
   display:flex;flex-direction:column;align-items:stretch;gap:6px;
-  grid-column:1;grid-row:1;position:relative;top:auto;
+  grid-column:1;grid-row:1;position:sticky;top:calc(var(--archive-sticky-header,0px) + 8px);align-self:start;z-index:2;
   width:100%;min-width:0;overflow:visible;margin:0;padding:6px 0;
   border:0;border-radius:0;box-shadow:none;background:transparent;
 }
@@ -179,7 +179,25 @@ input,textarea,select,.markdown-editor,.search,.suggestion-input,.archive-select
 .archive-display-text-panel>.rich-text{margin:0;line-height:1.9}
 .editor-text-tabs>.editor-text-panel{padding-top:0}
 .editor-text-tabs>.editor-text-panel :is(textarea,.markdown-editor){width:100%;min-width:0;max-width:100%;height:350px}
-dialog.fixed-profile .archive-display-text-tablist{position:relative;top:auto}
+/* Keep chapter choices in view; long prose scrolls inside its own fixed-height column. */
+dialog:is(.fixed-profile,.fixed-editor) .editor-text-tablist{top:8px}
+.archive-display-text-tabs{
+  --chapter-reading-height:clamp(210px,38dvh,440px);
+  grid-template-rows:minmax(0,1fr);
+}
+.archive-display-text-tabs>.archive-display-text-panel{
+  height:var(--chapter-reading-height);min-height:0;overflow-y:auto;
+  scrollbar-width:none;overscroll-behavior-y:contain;
+}
+.archive-display-text-tabs>.archive-display-text-panel::-webkit-scrollbar{display:none}
+.archive-display-text-tabs>.editor-text-tablist{
+  max-height:var(--chapter-reading-height);overflow-y:auto;scrollbar-width:none;
+}
+.archive-display-text-tabs>.editor-text-tablist::-webkit-scrollbar{display:none}
+@media(max-width:580px){
+  .archive-display-text-tabs{--chapter-reading-height:clamp(190px,40dvh,360px)}
+  .archive-display-text-tabs>.archive-display-text-panel{overscroll-behavior-y:auto}
+}
 @media(max-width:580px){
   .archive-group-switch{--group-button-width:min(92px,calc((100vw - 48px)/5));gap:1px}
   :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button{
