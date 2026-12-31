@@ -382,7 +382,7 @@ test("faction mention options carry their current emblem URLs while other target
   const {readFileSync}=await import("node:fs");
   const js=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(js,/url=emblem\?factionEmblemUrl\(c\):safePhotoUrl\(c.photos\?\.\[0\]\?\.url\)/);
+  assert.match(js,/url=emblem\?factionEmblemUrl\(c\):safePhotoUrl\(characterPortraitPhotos\(c\)\[0\]\?\.url\)/);
   assert.match(js,/avatar.classList.remove\("mention-emblem"\);avatar.textContent=c.name.slice\(0,1\)/);
   assert.match(css,/\.mention-avatar\.mention-emblem img\{object-fit:contain/);
 });
@@ -454,9 +454,14 @@ test("industry details keep owner above aligned main hall and branch locations, 
 });
 
 test("persona view distinguishes PNG personae from regular PNG photos",async()=>{
-  const {characterPersonaPhotos}=await import("../public/archive-pages.js");
+  const {characterPersonaPhotos,characterPortraitPhotos}=await import("../public/archive-pages.js");
   const png={mime:"image/png",persona:true}, gif={mime:"image/gif"}, ordinary={mime:"image/png"};
   assert.deepEqual(characterPersonaPhotos({photos:[ordinary,png,gif]}),[png,gif]);
+  const photos=[png,ordinary,gif,{mime:"image/webp"}];
+  assert.deepEqual(characterPortraitPhotos({photos}),[ordinary,photos[3]]);
+  assert.deepEqual(characterPortraitPhotos({photos:[png,gif]}),[]);
+  assert.deepEqual(characterPortraitPhotos({}),[]);
+  assert.deepEqual(photos,[png,ordinary,gif,photos[3]]);
 });
 
 test("industry creation and editing keep save and progress in the shared footer, below the scrollable gallery",async()=>{

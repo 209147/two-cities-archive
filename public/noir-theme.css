@@ -65,6 +65,13 @@ body:has(#archiveShell:not([hidden]))::after{
 .timeline-item::before{background:#aca394;border-radius:0;transform:rotate(45deg)}
 .map-board{padding:8px;background:#1c1e20;border:1px solid #978d7d66}
 .map-image-frame,.map-image{border-radius:0!important;box-shadow:none}
+.map-board>.map-edit-button{
+  position:absolute;right:16px;bottom:16px;z-index:2;
+  min-height:40px;padding:8px 14px;white-space:nowrap;
+}
+@media(max-width:580px){
+  .map-board>.map-edit-button{right:9px;bottom:9px;min-height:34px;font-size:12px;padding:6px 6px;letter-spacing:0}
+}
 .map-place-detail{border-color:#6e6c6865}
 .dialog{background:#1c1e20;border-color:#878580;box-shadow:0 25px 100px #000c}
 .dialog::backdrop{background:#08090bcb;backdrop-filter:blur(5px)}
@@ -125,7 +132,7 @@ dialog:is(.scene-viewer,.cg-viewer){
   }
 }
 
-/* Spotlight navigation with left-edge selection marks. */
+/* Quiet navigation with left-edge selection marks. */
 :root{--archive-mark-offset:-3px}
 :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist){
   border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;
@@ -138,13 +145,7 @@ dialog:is(.scene-viewer,.cg-viewer){
   border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;
   color:#a3a29f;font-family:"Noto Serif TC","PMingLiU","Songti TC",serif;
   font-size:14px;font-weight:500;letter-spacing:.035em;line-height:1.3;
-  min-height:48px;height:auto;padding:10px 11px;transition:color .25s ease,font-size .25s ease;
-}
-:is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button::before{
-  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  /* Keep the whole glow inside the painted ellipse: no hard top edge, even in a scrolling tab row. */
-  background:radial-gradient(ellipse 48% 46% at 50% 47%,#aba29438 0%,#aba29420 29%,#aba2940b 62%,#aba29400 100%);
-  opacity:0;transition:opacity .35s ease;
+  min-height:48px;height:auto;padding:10px 11px;transition:color .25s ease;
 }
 :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button::after{
   content:"";width:2px;height:24px;flex:0 0 2px;order:-1;align-self:center;position:relative;left:var(--archive-mark-offset);
@@ -152,13 +153,10 @@ dialog:is(.scene-viewer,.cg-viewer){
   opacity:0;transform:scaleY(.5);transition:opacity .3s ease,transform .3s ease;
 }
 :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button:is([aria-pressed=true],[aria-selected=true]){
-  color:#ded6c9!important;font-size:16px;font-weight:600;text-shadow:0 0 16px #a8a19155;
+  color:#ded6c9!important;font-weight:500;
 }
-:is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button:is([aria-pressed=true],[aria-selected=true])::before{opacity:1}
 :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button:is([aria-pressed=true],[aria-selected=true])::after{opacity:.85;transform:scaleY(1)}
 :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button:hover{color:#dbd4c9}
-:is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button:hover::before{opacity:.4}
-:is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button:is([aria-pressed=true],[aria-selected=true]):hover::before{opacity:1}
 .map-nav .map-city-grouping{gap:4px}
 .scene-branch-tabs{width:max-content;max-width:100%}
 .scene-branch-tabs button{min-width:100px}
@@ -175,17 +173,16 @@ dialog:is(.scene-viewer,.cg-viewer){
 @media(prefers-reduced-motion:reduce){.archive-menu .archive-tabs button .archive-tab-icon{transition:none}}
 #archiveShell .archive-navigation :is(.archive-events-button,.archive-menu-toggle){
   position:relative;isolation:isolate;border:0!important;background:transparent!important;
-  box-shadow:none;color:#b2b0ad;transition:color .4s ease-in-out,text-shadow .4s ease-in-out;
+  box-shadow:none;color:#b2b0ad;transition:color .35s ease-in-out;
 }
 #archiveShell .archive-navigation :is(.archive-events-button,.archive-menu-toggle)::before{
-  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(ellipse 48% 47% at 50% 50%,#aba29440 0%,#aba29422 40%,#aba29408 78%,transparent 100%);
-  opacity:0;transition:opacity .4s ease-in-out;
+  content:"";width:2px;height:22px;position:absolute;left:var(--archive-mark-offset);top:calc(50% - 11px);
+  background:#b0a799;opacity:0;transition:opacity .3s ease;
 }
-#archiveShell .archive-navigation :is(.archive-events-button[aria-pressed=true],.archive-menu-toggle[aria-expanded=true]){color:#d9d1c5}
-#archiveShell .archive-navigation :is(.archive-events-button,.archive-menu-toggle):is(:hover,:focus-visible){color:#e7e0d6;text-shadow:0 0 9px #aba29465}
-#archiveShell .archive-navigation :is(.archive-events-button,.archive-menu-toggle):is(:hover,:focus-visible)::before{opacity:1}
-@media(prefers-reduced-motion:reduce){#archiveShell .archive-navigation :is(.archive-events-button,.archive-menu-toggle),#archiveShell .archive-navigation :is(.archive-events-button,.archive-menu-toggle)::before{transition:none}}
+#archiveShell .archive-navigation :is(.archive-events-button[aria-pressed=true],.archive-menu-toggle[aria-expanded=true]){color:#ded6c9}
+#archiveShell .archive-navigation :is(.archive-events-button[aria-pressed=true],.archive-menu-toggle[aria-expanded=true])::before{opacity:.85}
+#archiveShell .archive-navigation :is(.archive-events-button,.archive-menu-toggle):is(:hover,:focus-visible){color:#e7e0d6}
+@media(prefers-reduced-motion:reduce){#archiveShell .archive-navigation :is(.archive-events-button,.archive-menu-toggle)::before{transition:none}}
 
 /* Desktop body copy only. Keep the serif display faces and mobile font stack. */
 @media(min-width:761px) and (pointer:fine){
@@ -193,6 +190,22 @@ dialog:is(.scene-viewer,.cg-viewer){
     font-family:"Noto Sans TC","Source Han Sans TC",system-ui,-apple-system,"Microsoft JhengHei","PingFang TC",sans-serif;
   }
 }
+
+/* Compact category switches use the same selection cue as the reading tabs. */
+:is(.cg-symbol-tabs,.map-area-grid)>button{
+  position:relative;display:flex;align-items:center;justify-content:center;gap:5px;
+  background:transparent;border-color:transparent;box-shadow:none;text-shadow:none;
+  font-weight:500;color:#a3a29f;
+}
+:is(.cg-symbol-tabs,.map-area-grid)>button::before{
+  content:"";height:20px;flex:0 0 2px;background:#b0a799;position:relative;left:var(--archive-mark-offset);opacity:0;
+}
+:is(.cg-symbol-tabs,.map-area-grid)>button:is([aria-selected=true],[aria-pressed=true]){
+  background:transparent;border-color:transparent;color:#ded6c9;font-weight:500;
+}
+:is(.cg-symbol-tabs,.map-area-grid)>button:is([aria-selected=true],[aria-pressed=true])::before{opacity:.85}
+:is(.cg-symbol-tabs,.map-area-grid)>button:hover{color:#ded6c9}
+.map-hotspot:is(:hover,:focus-visible,.is-selected){box-shadow:none}
 
 /* All long-text chapters share a horizontal index and the full reading width. */
 :is(.editor-text-tabs,.archive-display-text-tabs){min-width:0}
@@ -223,7 +236,7 @@ dialog:is(.fixed-profile,.fixed-editor) :is(.editor-text-tabs,.archive-display-t
   background:#b0a799;opacity:0;transform:scaleY(.5);transition:opacity .3s ease,transform .3s ease;
 }
 :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist>button[aria-selected=true]{
-  color:#d3cabd;font-weight:600;
+  color:#ded6c9;
 }
 :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist>button[aria-selected=true]::before{
   opacity:.85;transform:scaleY(1);
@@ -237,19 +250,16 @@ dialog:is(.fixed-profile,.fixed-editor) :is(.editor-text-tabs,.archive-display-t
   :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button{
     font-size:12px;min-height:44px;padding:9px 2px;letter-spacing:0;gap:4px;
   }
-  :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button:is([aria-pressed=true],[aria-selected=true]){font-size:14px}
   .map-nav .map-city-grouping{gap:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,66px),1fr))}
   .scene-branch-tabs button{min-width:74px}
   :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist>button{font-size:12px;gap:4px}
 }
 @media(max-width:340px){
-  .archive-group-switch>button:is([aria-pressed=true],[aria-selected=true]){font-size:12px}
   :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist>button{font-size:11px;gap:3px}
 }
 
 @media(prefers-reduced-motion:reduce){
   :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button,
-  :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button::before,
   :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button::after,
   :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist>button::before{transition:none}
 }

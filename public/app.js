@@ -18,7 +18,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261231-stable-dialog";
 import {createProfileStack} from "./profile-stack.js?v=20261231-stable-dialog";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-site-content";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-portrait-map";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -149,19 +149,20 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     }
     return title;
   }
-  function portrait(c){
+  function portrait(c,photos){
     const wrap=el("div","portrait");
-    const url=safePhotoUrl(c.photos?.[0]?.url);
+    const url=safePhotoUrl(photos?.[0]?.url);
     if(url){
-      const img=el("img");img.loading="lazy";img.decoding="async";img.alt=c.name;img.src=url;applyFrame(img,c.photos[0]);img.addEventListener("error",()=>{img.remove();wrap.prepend(placeholder());});wrap.append(img);
+      const img=el("img");img.loading="lazy";img.decoding="async";img.alt=c.name;img.src=url;applyFrame(img,photos[0]);img.addEventListener("error",()=>{img.remove();wrap.prepend(placeholder());});wrap.append(img);
     }else wrap.append(placeholder());
-    if(c.photos?.length>1)wrap.append(el("span","photo-number",c.photos.length+" 張照片"));
+    if(photos?.length>1)wrap.append(el("span","photo-number",photos.length+" 張照片"));
     return wrap;
   }
   function placeholder(){const p=el("div","placeholder");p.append(el("span","person-icon"),el("span","","尚未設定照片"));return p;}
   function card(c,{reorder=false,persona=false}={}){
     const b=el("button","card");b.type="button";b.setAttribute("aria-label","查看 "+c.name);
-    const picture=persona?el("div","portrait persona-portrait"):portrait(c);
+    const ordinary=persona?[]:characterPortraitPhotos(c);
+    const picture=persona?el("div","portrait persona-portrait"):portrait(c,ordinary);
     const personaPhotos=persona?characterPersonaPhotos(c):[];
     if(persona){
       const photo=personaPhotos[0],url=safePhotoUrl(photo?.url);
@@ -173,8 +174,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       if(personaPhotos.length>1)picture.append(el("span","photo-number",personaPhotos.length+" 張人素"));
     }
     b.append(picture);
-    if(!persona&&!reorder&&safePhotoUrl(c.photos?.[0]?.url)){
-      const photos=(c.photos||[]).map(p=>({...p,url:safePhotoUrl(p.url)})).filter(p=>p.url);
+    if(!persona&&!reorder&&safePhotoUrl(ordinary[0]?.url)){
+      const photos=ordinary.map(p=>({...p,url:safePhotoUrl(p.url)})).filter(p=>p.url);
       installCardCarousel(b,picture,photos,{prepareImage:applyFrame,excludeGif:true});
     }
     const info=el("div","card-info");
@@ -321,7 +322,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     options.forEach((c,i)=>{
       const b=button("","mention-option",()=>selectMention(editor,c));
       b.id=editor.menu.id+"-"+i;b.setAttribute("role","option");b.setAttribute("aria-selected",String(i===0));b.tabIndex=-1;
-      const emblem=c.kind==="faction",avatar=el("span","mention-avatar"),url=emblem?factionEmblemUrl(c):safePhotoUrl(c.photos?.[0]?.url);
+      const emblem=c.kind==="faction",avatar=el("span","mention-avatar"),url=emblem?factionEmblemUrl(c):safePhotoUrl(characterPortraitPhotos(c)[0]?.url);
       if(url){const img=el("img");img.src=url;img.alt="";if(emblem)avatar.classList.add("mention-emblem");img.addEventListener("error",()=>{img.remove();avatar.classList.remove("mention-emblem");avatar.textContent=c.name.slice(0,1);},{once:true});avatar.append(img);}
       else avatar.textContent=c.name.slice(0,1);
       b.append(avatar,el("span","mention-name",c.name));
@@ -372,10 +373,11 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     dialog.dataset.profileId=c.id;
     const root=dialog.querySelector(".dialog-body"),footer=dialog.querySelector(".profile-action-footer");root.replaceChildren();footer.replaceChildren();footer.hidden=true;
     const top=el("div","detail-top"),info=el("div");
-    const first=safePhotoUrl(c.photos?.[0]?.url);
+    const photos=characterPortraitPhotos(c);
+    const first=safePhotoUrl(photos[0]?.url);
     if(first){
-      const b=button("","detail-image-button",()=>openLightbox(c.photos,0)),img=el("img","detail-image");img.alt=c.name;setDisplayImage(img,first,characterOriginal(c.photos[0]));applyFrame(img,c.photos[0]);b.append(img);top.append(b);
-    }else top.append(portrait(c));
+      const b=button("","detail-image-button",()=>openLightbox(photos,0)),img=el("img","detail-image");img.alt=c.name;setDisplayImage(img,first,characterOriginal(photos[0]));applyFrame(img,photos[0]);b.append(img);top.append(b);
+    }else top.append(portrait(c,photos));
     const editable=mode()&&state.authorized;
     const title=el("h3","detail-name",c.name);
     for(const value of [...splitCharacterField("alias",c.alias),c.age].filter(hasArchiveValue))title.append(el("span","detail-name-extra"," ⸝ "+value));
@@ -415,10 +417,10 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
         link.append(el("span","",record.title),el("small","",record.time||""));events.append(link);
       }
     }).catch(()=>{if(events.isConnected)events.replaceChildren(el("p","record-meta","事件暫時無法載入。"));});
-    if(c.photos?.length){
+    if(photos?.length){
       const block=el("section","section-block"),gallery=el("div","gallery");
-      block.append(el("h3","","人物照片 · "+c.photos.length+" 張"),gallery);
-      c.photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(c.photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";if(!isPersonaPhoto(p))applyFrame(img,p);b.append(img);gallery.append(b);b.addEventListener("pointerenter",()=>preloadFullPhoto(p));});root.append(block);
+      block.append(el("h3","","人物照片 · "+photos.length+" 張"),gallery);
+      photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";applyFrame(img,p);b.append(img);gallery.append(b);b.addEventListener("pointerenter",()=>preloadFullPhoto(p));});root.append(block);
     }
     mountDisplayTextTabs(root,CHARACTER_TEXT_TABS,c,richText);
     root.append(el("footer","archive-profile-footer","— End of record. —"));
@@ -474,7 +476,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   function openEditor(c=null){
     if(!state.authorized||!mode())return;
     characterDraft?.close();characterDraft=null;
-    state.editing=c?.id||null;state.photos=(c?.photos||[]).filter(p=>!isPersonaPhoto(p)).map(p=>({id:p.id,url:p.url,originalUrl:p.originalUrl,mime:p.mime||"image/webp",frameX:frameValue(p.frameX),frameY:frameValue(p.frameY),frameZoom:zoomValue(p.frameZoom)}));state.gifs=characterPersonaPhotos(c||{}).map(p=>({...p}));state.saving=false;
+    state.editing=c?.id||null;state.photos=characterPortraitPhotos(c||{}).map(p=>({id:p.id,url:p.url,originalUrl:p.originalUrl,mime:p.mime||"image/webp",frameX:frameValue(p.frameX),frameY:frameValue(p.frameY),frameZoom:zoomValue(p.frameZoom)}));state.gifs=characterPersonaPhotos(c||{}).map(p=>({...p}));state.saving=false;
     $("editTitle").textContent=c?"編輯人物":"新增人物";characterTextTabs?.reset();
     for(const f of fields)setMentionValue($("editForm").elements[f],c?.[f]||"");
     $("deleteCharacter").hidden=!c;$("photoInput").value="";$("gifInput").value="";formStatus();renderPhotos();renderGif();state.editBaseline=editSignature();

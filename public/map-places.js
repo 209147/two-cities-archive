@@ -516,10 +516,14 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     if(!current||currentArt)mapImage(map,places,current);
     else map.append(el("div","map-unmapped","尚未配置 "+current.name+" 的地圖"));
     mapContent.append(map);
+    // Anchor the control to the board, not the transformed map layer.
     if(canEdit()&&loaded&&artLoaded){
-      const actions=el("div","map-detail-actions");
-      actions.append(button(!current||currentArt?"編輯地圖":"上傳地圖","button button-gold",()=>{if(mayLeave()){const name=current?current.name:OVERVIEW_MAP_KEY;render();artEditor.open(name,directory(),artRecords.get(name));}}));
-      mapContent.append(actions);
+      const edit=button(!current||currentArt?"編輯地圖":"上傳地圖","button button-gold map-edit-button",()=>{
+        if(!mayLeave())return;
+        const name=current?current.name:OVERVIEW_MAP_KEY;
+        render();artEditor.open(name,directory(),artRecords.get(name));
+      });
+      map.append(edit);
     }
     const unmapped=mapUnmappedDistricts(places,current,currentArt);
     if(unmapped.length){

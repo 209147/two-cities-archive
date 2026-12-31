@@ -8,7 +8,7 @@ import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20261231-photo-quality";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20270101-profile-actions";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20270101-portrait-map";
 import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
 import {compareNames} from "./format.js";
@@ -85,6 +85,7 @@ export function filterCharacterCategory(entries,selection){
   return {name:value||"未設定"+category[1],entries:entries.filter(c=>characterFieldGroups(c,field).includes(value))};
 }
 export const isPersonaPhoto=photo=>photo?.mime==="image/gif"||photo?.persona===true;
+export const characterPortraitPhotos=record=>(record.photos||[]).filter(photo=>!isPersonaPhoto(photo));
 export const characterPersonaPhotos=record=>(record.photos||[]).filter(isPersonaPhoto);
 export const characterPersonaPhoto=record=>characterPersonaPhotos(record)[0];
 const orderRank=value=>Number.isInteger(value)&&value>=0?value:Infinity;
