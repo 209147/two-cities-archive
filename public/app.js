@@ -18,7 +18,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261231-stable-dialog";
 import {createProfileStack} from "./profile-stack.js?v=20261231-stable-dialog";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20261231-persona-order";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-cg-fade";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -31,6 +31,21 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     hit.addEventListener("click",event=>{event.preventDefault();if(event.ctrlKey||event.metaKey)window.open(link.href,"_blank","noopener,noreferrer");else location.assign(link.href);});
     item.classList.add("preview-disabled");item.append(hit);
   }
+  // Suppress native hover tooltips, including those created by later dialogs.
+  // Visible text, accessible names and the document title remain unchanged.
+  const removeHoverTitles=root=>{
+    if(root.nodeType!==1)return;
+    if(root.hasAttribute("title"))root.removeAttribute("title");
+    for(const element of root.querySelectorAll("[title]"))element.removeAttribute("title");
+  };
+  removeHoverTitles(document.documentElement);
+  new MutationObserver(records=>{
+    for(const record of records){
+      if(record.type==="attributes"){
+        if(record.target.hasAttribute("title"))record.target.removeAttribute("title");
+      }else for(const node of record.addedNodes)removeHoverTitles(node);
+    }
+  }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["title"]});
   installArchiveContextMenu();
   const $ = id => document.getElementById(id);
   const MAX_PHOTOS = 16;

@@ -3,6 +3,7 @@ import {closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
 import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261231-cg-single-text";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
+import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {coverGeometry,zoomValue} from "./format.js";
 import {createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261231-stable-dialog";
 
@@ -78,9 +79,21 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   const loadState=el("div","cg-grid"),expanded=el("section","cg-work-expanded"),globalResults=el("section","cg-global-results"),detailCount=el("p","record-meta");
   expanded.id="cgExpandedWork";expanded.hidden=true;home.append(mainWorks,secondaryWorks);
   globalResults.hidden=true;globalResults.append(grid);
+  // Keep the category buttons mounted so their existing CSS selection fades can run.
+  const categoryTransition=createGroupTransition(grid),categoryTabs=el("div","cg-category-tabs"),categoryButtons=new Map();
+  categoryTabs.setAttribute("role","group");categoryTabs.setAttribute("aria-label","CG分類");
+  for(const [key,label] of [["all","全部"],...CG_CATEGORIES]){
+    const tab=button(label,"button button-outline cg-category-tab",()=>selectCategory(key));
+    categoryButtons.set(key,tab);categoryTabs.append(tab);
+  }
+  function selectCategory(key){
+    if(order||selectedWork===null)return;
+    if(key===selectedCategory){categoryTransition.cancel();return;}
+    void categoryTransition.run(()=>{selectedCategory=key;render();});
+  }
   let homeSignature="",cardSignature=null,tiles=new Map(),workAnimation=null;
-  field.append(search);row.append(field,button("清除","button button-outline",()=>{search.value="";renderCards();search.focus();}));searchBox.append(row);searchBox.hidden=true;
-  const toggle=button("","button search-toggle",()=>{searchBox.hidden=!searchBox.hidden;toggle.setAttribute("aria-expanded",String(!searchBox.hidden));if(!searchBox.hidden)search.focus();else{search.value="";renderCards();}});
+  field.append(search);row.append(field,button("清除","button button-outline",()=>{categoryTransition.cancel();search.value="";renderCards();search.focus();}));searchBox.append(row);searchBox.hidden=true;
+  const toggle=button("","button search-toggle",()=>{searchBox.hidden=!searchBox.hidden;toggle.setAttribute("aria-expanded",String(!searchBox.hidden));if(!searchBox.hidden)search.focus();else{categoryTransition.cancel();search.value="";renderCards();}});
   toggle.setAttribute("aria-label","搜尋CG");toggle.setAttribute("aria-expanded","false");toggle.append(el("span","magnifier"));headingLine.append(el("h2","","CG大賞"),toggle,searchBox);heading.append(headingLine,count);header.append(heading);
   const scoped=()=>filterCGEntries(entries,{work:selectedWork,category:selectedCategory,works});
   const filtered=()=>filterCGEntries(entries,{work:selectedWork,category:selectedCategory,query:search.value,works});
@@ -91,7 +104,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   }
   function showWork(id){
     if(order)return;
-    cancelWorkAnimation();
+    categoryTransition.cancel();cancelWorkAnimation();
     selectedWork=selectedWork===id?null:id;selectedCategory="all";clearSearch();
     const animate=!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&expanded.animate;
     if(selectedWork===null&&animate&&!expanded.hidden){
@@ -192,10 +205,10 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
       const detailHead=el("div","cg-expanded-heading"),detailTitle=el("div","cg-expanded-title");
       detailTitle.append(el("h3","",workTitle(selectedWork,works)),detailCount);detailHead.append(detailTitle);
       if(canEdit()&&scoped().length>1)detailHead.append(button("調整CG順序","button button-outline directory-order-button",openOrder));
-      const tabs=el("div","cg-category-tabs");tabs.setAttribute("role","group");tabs.setAttribute("aria-label","CG分類");
-      const categories=[["all","全部"],...CG_CATEGORIES];
-      for(const [key,label] of categories){const tab=button(label,"button button-outline cg-category-tab",()=>{selectedCategory=key;render();});tab.setAttribute("aria-pressed",String(selectedCategory===key));tabs.append(tab);}
-      expanded.replaceChildren(detailHead,tabs,grid);
+      for(const [key,tab] of categoryButtons)tab.setAttribute("aria-pressed",String(selectedCategory===key));
+      if(expanded.children.length===3&&expanded.children[1]===categoryTabs&&expanded.children[2]===grid){
+        expanded.firstElementChild.replaceWith(detailHead);
+      }else expanded.replaceChildren(detailHead,categoryTabs,grid);
     }else{
       expanded.hidden=true;expanded.remove();globalResults.append(grid);
     }
@@ -203,13 +216,14 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   }
   async function refresh(){
     if(pending)return pending;
+    categoryTransition.cancel();
     pending=(async()=>{try{const result=await api("/api/cg");works=(result.works||DEFAULT_WORKS).filter(w=>DEFAULT_WORKS.some(d=>d.id===w.id));entries=(result.entries||[]).map(e=>({...e,workId:normalizeWorkId(e.workId,works)}));symbolPickers.setUsedEntries(entries);loaded=true;error="";}catch(e){error=e.message;}finally{pending=null;render();}})();
     return pending;
   }
   function closeOrder(){order=null;render();}
   function openOrder(){
     if(!canEdit()||order||pending||selectedWork===null)return;
-    const items=scoped();if(items.length<2)return;clearSearch();
+    const items=scoped();if(items.length<2)return;categoryTransition.cancel();clearSearch();
     const ids=items.map(e=>e.id);
     order=orderPanel("調整CG順序",items.map(e=>({...e,name:e.title||"CG"})),async ordered=>{
       const allIds=mergeCGOrder(entries,ids,ordered);
@@ -218,10 +232,10 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     },closeOrder,{kind:"cg",renderItem:e=>card(e,true),viewLabel:workTitle(selectedWork,works)+" · "+(selectedCategory==="all"?"全部":categoryTitle(selectedCategory))});
     render();
   }
-  function resetPage(){cancelWorkAnimation();order=null;selectedWork=null;selectedCategory="all";clearSearch();}
+  function resetPage(){categoryTransition.cancel();cancelWorkAnimation();order=null;selectedWork=null;selectedCategory="all";clearSearch();}
   function cancelAction(){
     if(order){closeOrder();return true;}
-    if(!searchBox.hidden||search.value){clearSearch();render();return true;}
+    if(!searchBox.hidden||search.value){categoryTransition.cancel();clearSearch();render();return true;}
     if(selectedWork!==null){showWork(selectedWork);return true;}
     return false;
   }
@@ -389,6 +403,6 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   }
   workForm.addEventListener("submit",e=>{e.preventDefault();saveWorkCover();});
   workRemove.addEventListener("click",()=>{if(confirm("確定移除作品封面？不會刪除CG。"))saveWorkCover(true);});
-  search.addEventListener("input",renderCards);
+  search.addEventListener("input",()=>{categoryTransition.cancel();renderCards();});
   return {render,refresh,openEditor,mayClose,mayCloseWork,resetPage,cancelAction};
 }
