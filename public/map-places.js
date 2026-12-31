@@ -4,7 +4,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
 import {waitForMapArtwork} from "./map-image-ready.js?v=20261227-map-label-load";
 import {mapFitRect} from "./city-map-art.js?v=20261229-map-art-fit";
-import {initMapArtEditor,resolveCityArtwork,artworkMarker,OVERVIEW_MAP_KEY} from "./map-art-editor.js?v=20261231-image-speed";
+import {initMapArtEditor,resolveCityArtwork,artworkMarker,OVERVIEW_MAP_KEY} from "./map-art-editor.js?v=20261231-steady-photos";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
 import {defaultMapZoom,installMapZoom} from "./map-zoom.js?v=20261227-map-reading";
 // Coordinates are relative to the approved preview artwork, not real-world geography.

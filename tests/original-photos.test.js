@@ -9,27 +9,49 @@ test("original file is sent unchanged once and stage is reused on retry",async()
   assert.deepEqual(await stageOriginalPhoto(api,{}),{});
 });
 function fakeViewer(){
-  const pending=[],sources=[],label={setAttribute(){}};
-  const host={dataset:{},style:{removeProperty(){}},setAttribute(){},querySelector:()=>label,insertBefore(){}};
-  const image={parentElement:host,style:{},naturalWidth:1600,ownerDocument:{createElement:()=>label},
+  const pending=[],sources=[],label={setAttribute(){}},ratios=[];
+  const host={dataset:{},style:{removeProperty(key){ratios.push([key,null]);},setProperty(key,value){ratios.push([key,value]);}},setAttribute(){},querySelector:()=>label,insertBefore(){}};
+  const image={parentElement:host,style:{},naturalWidth:1600,naturalHeight:980,ownerDocument:{createElement:()=>label},
     set src(v){sources.push(v);this.current=v;},get src(){return this.current;},
-    removeAttribute(){this.current=undefined;},
-    decode(){return new Promise((resolve,reject)=>pending.push({resolve,reject}));}
+    getAttribute(){return this.current;},removeAttribute(){this.current=undefined;},
+    decode(){return Promise.resolve();}
   };
-  return {image,host,pending,sources,label};
+  const load=url=>new Promise((resolve,reject)=>pending.push({url,resolve,reject}));
+  const show=(photo,onReady)=>showFullPhoto(image,photo,onReady,load);
+  return {image,host,pending,sources,label,ratios,show};
 }
-test("viewers never paint the preview or a stale photo, loading until the selected original decodes",async()=>{
-  const {image,host,pending,sources,label}=fakeViewer();
-  const a=showFullPhoto(image,{url:"/preview-a",originalUrl:"/original-a"});
+test("viewers never paint the preview or a stale pending request",async()=>{
+  const {image,host,pending,sources,label,show}=fakeViewer();
+  const a=show({url:"/preview-a",originalUrl:"/original-a"});
   assert.equal(image.style.visibility,"hidden");assert.equal(host.dataset.photoState,"loading");
-  const b=showFullPhoto(image,{url:"/preview-b",originalUrl:"/original-b"});
+  const b=show({url:"/preview-b",originalUrl:"/original-b"});
   pending[0].resolve();assert.equal(await a,false);assert.equal(image.style.visibility,"hidden");
   pending[1].resolve();assert.equal(await b,true);assert.equal(image.style.visibility,"");assert.equal(host.dataset.photoState,"ready");
-  assert.deepEqual(sources,["/original-a","/original-b"]);assert.equal(label.hidden,true);
-  const c=showFullPhoto(image,{url:"/preview-c",originalUrl:"/original-c"});
-  pending[2].reject(Error("network"));assert.equal(await c,false);assert.equal(host.dataset.photoState,"error");assert.equal(image.style.visibility,"hidden");
-  const d=showFullPhoto(image,{url:"/legacy"});pending[3].resolve();assert.equal(await d,true);assert.equal(image.src,"/legacy");
-  const e=showFullPhoto(image,{url:"/old",originalUrl:"/fresh"});clearFullPhoto(image);pending[4].resolve();assert.equal(await e,false);assert.equal(image.src,undefined);
+  assert.deepEqual(sources,["/original-b"]);assert.equal(label.hidden,true);
+  const c=show({url:"/preview-c",originalUrl:"/original-c"});
+  pending[2].reject(Error("network"));assert.equal(await c,false);assert.equal(host.dataset.photoState,"error");assert.equal(image.style.visibility,"");assert.equal(image.src,"/original-b");
+  const d=show({url:"/legacy"});pending[3].resolve();assert.equal(await d,true);assert.equal(image.src,"/legacy");
+  const e=show({url:"/old",originalUrl:"/fresh"});clearFullPhoto(image);pending[4].resolve();assert.equal(await e,false);assert.equal(image.src,undefined);
+});
+test("cached switching retains the sharp frame and its dimensions until the next original is decoded",async()=>{
+  const {image,host,pending,sources,label,ratios,show}=fakeViewer();let visible="";
+  const a=show({originalUrl:"/a"},()=>visible="a");pending[0].resolve();await a;
+  const prior=ratios.slice();
+  const b=show({originalUrl:"/b"},()=>visible="b");
+  assert.equal(image.src,"/a");assert.equal(image.style.visibility,"");assert.equal(label.hidden,true);assert.equal(visible,"a");
+  assert.equal(host.dataset.photoState,"pending");assert.deepEqual(ratios,prior);
+  pending[1].resolve();assert.equal(await b,true);assert.equal(image.src,"/b");assert.equal(image.style.visibility,"");assert.equal(visible,"b");
+  assert.deepEqual(sources,["/a","/b"]);assert.equal(host.dataset.photoState,"ready");
+  assert.ok(ratios.every(([,v])=>v!==null));
+});
+test("a slow switch displays only a small progress indicator, and closing prevents old-frame reuse",async()=>{
+  const {image,host,pending,label,show}=fakeViewer();
+  const a=show({originalUrl:"/a"});pending[0].resolve();await a;
+  const b=show({originalUrl:"/b"});await new Promise(r=>setTimeout(r,210));
+  assert.equal(host.dataset.photoState,"switching");assert.equal(host.dataset.photoRetained,"true");assert.equal(label.hidden,false);assert.equal(image.src,"/a");assert.equal(image.style.visibility,"");
+  clearFullPhoto(image);assert.equal(image.src,undefined);assert.equal(image.style.visibility,"hidden");
+  const c=show({originalUrl:"/c"});pending[1].resolve();assert.equal(await b,false);assert.equal(image.src,undefined);
+  pending[2].resolve();assert.equal(await c,true);assert.equal(image.src,"/c");
 });
 test("new drafts immediately use a local URL and preserve the actual File",()=>{
   const file=new File(["abc"],"photo.png",{type:"image/png"}),draft=makeOriginalDraft(file);

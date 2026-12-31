@@ -1,4 +1,4 @@
-import {makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,uploadWithProgress,stagePhotoBatch,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,preloadFullPhoto} from "./original-photos.js?v=20261231-image-speed";
+import {makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,uploadWithProgress,stagePhotoBatch,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,preloadFullPhoto} from "./original-photos.js?v=20261231-steady-photos";
 import {characterAffiliations} from "./character-affiliations.js?v=20261230-affiliations";
 import {mountCharacterMultiField,splitCharacterField,formatCharacterField} from "./character-multi-fields.js?v=20261230-character-affiliations";
 import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-mention-style";
@@ -18,7 +18,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261230-photo-overlay";
 import {createProfileStack} from "./profile-stack.js?v=20261229-profile-history";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261231-image-speed";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,factionEmblemUrl} from "./archive-pages.js?v=20261231-steady-photos";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -419,7 +419,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     });
   }
   function openLightbox(photos,i){
-    if(!photos.length)return;state.lightbox=photos;state.lightboxIndex=i;photoWheel.reset();photoNav.reset();
+    if(!photos.length)return;clearFullPhoto($("lightboxImage"));state.lightbox=photos;state.lightboxIndex=i;photoWheel.reset();photoNav.reset();
     mountLightboxThumbnails();updateLightbox();archiveModalScroll.open($("lightbox"));$("lightbox").scrollTop=0;selectLightboxThumbnail();
   }
   function stepLightbox(step){if(state.lightbox.length<2)return;state.lightboxIndex=wrapPhotoIndex(state.lightboxIndex,step,state.lightbox.length);updateLightbox();}
@@ -433,10 +433,13 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   }
   function updateLightbox(){
     const p=state.lightbox[state.lightboxIndex],image=$("lightboxImage");
-    void showFullPhoto(image,p,()=>preloadNearbyPhotos(state.lightbox,state.lightboxIndex));
-    $("lightboxTitle").textContent="人物照片 "+(state.lightboxIndex+1)+" / "+state.lightbox.length;
+    const renderDetails=()=>{
+      $("lightboxTitle").textContent="人物照片 "+(state.lightboxIndex+1)+" / "+state.lightbox.length;
+      selectLightboxThumbnail();
+    };
+    if(!$("lightbox").open||image.style.visibility==="hidden")renderDetails();
+    void showFullPhoto(image,p,()=>{renderDetails();preloadNearbyPhotos(state.lightbox,state.lightboxIndex);});
     photoNav.setCount(state.lightbox.length);
-    selectLightboxThumbnail();
   }
   let characterDraft=null,characterTextTabs;
   function openEditor(c=null){

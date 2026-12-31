@@ -1,4 +1,4 @@
-import {makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,stagePhotoBatch,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,preloadFullPhoto,downloadOriginal} from "./original-photos.js?v=20261231-image-speed";
+import {makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,stagePhotoBatch,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,preloadFullPhoto,downloadOriginal} from "./original-photos.js?v=20261231-steady-photos";
 import {sceneDisplayGroups,sceneBranchOptions,inferScenePhotoBranch,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH} from "./scene-branches.js?v=20261230-binzhou";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {sceneLocation,sceneRegionNames,SCENE_PHOTO_LIMIT} from "./scene-regions.js?v=20261230-binzhou";
@@ -6,7 +6,7 @@ export {sceneLocation};
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20261230-binzhou";
 import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20261228-picker-scroll";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
-import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261231-image-speed";
+import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20261231-steady-photos";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {archiveModalScroll} from "./modal-scroll.js?v=20261227-modal-scroll";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261230-photo-overlay";
@@ -161,13 +161,13 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   let downloadingScene=false;
   $("sceneDownload").addEventListener("click",async()=>{
     const photo=viewGroup?.photos?.[index];
-    if(downloadingScene||!photo?.downloadUrl)return;
+    if(downloadingScene||!photo?.downloadUrl||$("sceneViewerImage").parentElement.dataset.photoState!=="ready")return;
     const fallbackName=viewRecord.name+"-"+(index+1);
     downloadingScene=true;$("sceneDownload").disabled=true;
     const button=$("sceneDownload");button.textContent=photo.originalUrl?"下載原圖中…":"轉換 PNG 中…";
     try{if(photo.originalUrl)await downloadOriginal(photo.downloadUrl,fallbackName);else await downloadScenePNG(photo.downloadUrl,fallbackName);}
     catch(e){status("下載照片失敗："+e.message,true);}
-    finally{downloadingScene=false;button.textContent="下載照片";button.disabled=!viewGroup?.photos?.[index]?.downloadUrl;}
+    finally{downloadingScene=false;button.textContent="下載照片";button.disabled=$("sceneViewerImage").parentElement.dataset.photoState!=="ready"||!viewGroup?.photos?.[index]?.downloadUrl;}
   });
   let affiliationNames=["中立"],editingIndustryId=null,linkedAffiliation="",linkedLocation="";
   const groupsFor=(records,dimension)=>groupScenes(records,dimension,dimension==="faction"?affiliationNames:getRegionOrder());
@@ -365,22 +365,29 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     const photos=viewGroup?.photos||[],p=photos[index];
     photoNav.setCount(photos.length);
     const description=String(p?.caption||"").trim(),captionSlot=$("sceneViewerCaptionSlot");
-    captionSlot.hidden=!description;captionSlot.scrollTop=0;
+
     $("sceneViewerLocation").textContent=viewGroup?.key===COMMON_SCENE_BRANCH?"各館通用":viewGroup?.location||sceneLocation(viewRecord.location);
     const image=$("sceneViewerImage"),empty=$("sceneViewerEmpty");image.parentElement.hidden=!p;empty.hidden=!!p;
     $("sceneViewerCount").parentElement.hidden=true;
     $("sceneDownload").hidden=!p;
     const controls=$("sceneViewerControls");if(controls)controls.hidden=!p&&!canEdit();
     if(!p){
-      clearFullPhoto(image);$("sceneViewerCaption").hidden=true;return;
+      clearFullPhoto(image);captionSlot.hidden=true;$("sceneViewerCaption").hidden=true;return;
     }
-    image.alt=viewRecord.name+" "+(index+1);
-    void showFullPhoto(image,p,()=>preloadNearbyPhotos(photos,index));
-    const caption=$("sceneViewerCaption");
-    caption.textContent=description;caption.hidden=!description;
-    $("sceneViewerCount").textContent=(index+1)+" / "+photos.length;
-    selectSceneThumbnail($("sceneThumbnails"),index);
-    $("sceneDownload").disabled=downloadingScene||!p.downloadUrl;
+    const renderDetails=()=>{
+      image.alt=viewRecord.name+" "+(index+1);
+      captionSlot.hidden=!description;captionSlot.scrollTop=0;
+      const caption=$("sceneViewerCaption");
+      caption.textContent=description;caption.hidden=!description;
+      $("sceneViewerCount").textContent=(index+1)+" / "+photos.length;
+      selectSceneThumbnail($("sceneThumbnails"),index);
+    };
+    if(!viewer.open||image.style.visibility==="hidden")renderDetails();
+    $("sceneDownload").disabled=true;
+    void showFullPhoto(image,p,()=>{
+      renderDetails();$("sceneDownload").disabled=downloadingScene||!p.downloadUrl;
+      preloadNearbyPhotos(photos,index);
+    });
   }
   function openViewer(record,initialIndex=0,branchKey=null){
     const render=saved=>{
@@ -392,6 +399,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     render();archiveModalScroll.open(viewer);viewer.scrollTop=0;viewer.querySelector(".dialog-body").scrollTop=0;
   }
   function renderViewer(record,initialIndex=0,branchKey=null){
+    if(!viewer.open||viewRecord?.id!==record.id)clearFullPhoto($("sceneViewerImage"));
     viewRecord=record;index=0;pager.reset();$("sceneViewerEdit").hidden=!canEdit();
     renderSceneIndustryTitle($("sceneViewerTitle"),record,lookupIndustry,openIndustry);
     const intro=$("sceneViewerDescription");intro.scrollTop=0;intro.textContent=sceneIntroduction(record);intro.hidden=!intro.textContent;

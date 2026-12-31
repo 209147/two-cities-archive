@@ -1584,9 +1584,10 @@ main.container>article.group-panel>.dialog-body.rich-text p:last-child{margin-bo
 .faction-emblem-viewer{position:relative}
 .photo-load-status{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:9px;padding:16px;text-align:center;pointer-events:none;color:var(--gold2);font-size:13px;z-index:1}
 .photo-load-status[hidden]{display:none}
-[data-photo-state="loading"]>.photo-load-status::before{content:"";width:15px;height:15px;border-radius:50%;border:1px solid #dfc69b44;border-top-color:var(--gold2);animation:photoLoadSpin .85s linear infinite}
-[data-photo-state="ready"]>img{animation:photoReveal .18s ease-out both}
+:is([data-photo-state="loading"],[data-photo-state="switching"])>.photo-load-status::before{content:"";width:15px;height:15px;border-radius:50%;border:1px solid #dfc69b44;border-top-color:var(--gold2);animation:photoLoadSpin .85s linear infinite}
+/* Keep the displayed image at full opacity throughout a switch; a slow request
+   shows a small status notice without covering the existing photo. */
+[data-photo-retained="true"]>.photo-load-status{inset:auto 8px 8px auto;width:max-content;max-width:calc(100% - 16px);padding:6px 10px;border-radius:4px;background:#091016d9;font-size:12px}
 .photo-stage .photo-nav{z-index:2}
 @keyframes photoLoadSpin{to{transform:rotate(360deg)}}
-@keyframes photoReveal{from{opacity:0}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){[data-photo-state="ready"]>img,[data-photo-state="loading"]>.photo-load-status::before{animation:none}}
+@media(prefers-reduced-motion:reduce){:is([data-photo-state="loading"],[data-photo-state="switching"])>.photo-load-status::before{animation:none}}

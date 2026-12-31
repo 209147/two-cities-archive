@@ -1,4 +1,4 @@
-import {preparePhotoUpload,makeOriginalDraft,releaseOriginalDraft} from "./original-photos.js?v=20261231-image-speed";
+import {preparePhotoUpload,makeOriginalDraft,releaseOriginalDraft} from "./original-photos.js?v=20261231-steady-photos";
 import {enhanceSelect} from "./select-menu.js?v=20261228-picker-scroll";
 import {cityMapArt,cityMapMarker,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261229-map-art-fit";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";

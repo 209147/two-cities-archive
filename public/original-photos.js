@@ -86,45 +86,92 @@ export async function stagePhotoBatch(api,drafts,endpoint,compressPhoto,report=(
   return result;
 }
 
-// The viewer clears its previous frame immediately and only reveals a decoded image.
+// Keep a fully decoded frame visible while preparing the next original.
+// Opening or closing an album clears all previous frames and pending selections.
 const viewerTokens=new WeakMap();
-function viewerStatus(image,state){
+function viewerStatus(image,state,retained=false){
   const host=image.parentElement;if(!host)return;
   host.dataset.photoState=state;
-  host.setAttribute("aria-busy",String(state==="loading"));
+  host.dataset.photoRetained=String(retained);
+  host.setAttribute("aria-busy",String(["loading","pending","switching"].includes(state)));
   let label=host.querySelector(".photo-load-status");
   if(!label){label=image.ownerDocument.createElement("span");label.className="photo-load-status";label.setAttribute("role","status");host.insertBefore(label,image);}
-  label.textContent=state==="loading"?"載入圖片中…":state==="error"?"圖片載入失敗，請重新開啟照片。":"";
+  label.textContent=state==="loading"||state==="switching"?"載入圖片中…":state==="error"?"圖片載入失敗，請重新開啟照片。":"";
   label.hidden=!label.textContent;
 }
 export function clearFullPhoto(image){
+  clearTimeout(viewerTokens.get(image)?.timer);
   viewerTokens.delete(image);
   image.style.visibility="hidden";image.removeAttribute("src");image.parentElement?.style.removeProperty("--photo-height-ratio");
   viewerStatus(image,"");
 }
-export async function showFullPhoto(image,photo,onReady=()=>{}){
-  clearFullPhoto(image);
-  const url=photo?.originalUrl||photo?.url;if(!url)return false;
-  const token={};viewerTokens.set(image,token);viewerStatus(image,"loading");
-  try{
-    image.src=url;
-    await image.decode();
-    if(viewerTokens.get(image)!==token)return false;
+
+// Keep a small cache of decoded originals, prioritizing a selected photo over
+// speculative adjacent requests. Never substitute a directory thumbnail.
+const nearby=new Map();
+function getDecodedPhoto(url,priority="high"){
+  let item=nearby.get(url);
+  if(item){
+    nearby.delete(url);nearby.set(url,item);
+    if(priority==="high")item.image.fetchPriority="high";
+    return item.promise;
+  }
+  const image=new Image();image.fetchPriority=priority;
+  item={image,ready:false};nearby.set(url,item);
+  image.src=url;
+  item.promise=image.decode().then(()=>{
     if(!image.naturalWidth)throw Error("圖片載入失敗");
+    item.ready=true;return image;
+  }).catch(error=>{if(nearby.get(url)===item)nearby.delete(url);throw error;});
+  while(nearby.size>6)nearby.delete(nearby.keys().next().value);
+  return item.promise;
+}
+export async function showFullPhoto(image,photo,onReady=()=>{},load=getDecodedPhoto){
+  const previous=viewerTokens.get(image);
+  clearTimeout(previous?.timer);
+  const url=photo?.originalUrl||photo?.url;
+  if(!url){clearFullPhoto(image);return false;}
+  const retained=!!previous?.displayed&&image.style.visibility!=="hidden";
+  const token={displayed:retained?previous.displayed:"",timer:null};
+  viewerTokens.set(image,token);
+  if(!retained){
+    image.style.visibility="hidden";image.removeAttribute("src");
+    viewerStatus(image,"loading");
+  }else{
+    // No blank frame, size reset or opacity animation for cached switches.
+    viewerStatus(image,"pending",true);
+    token.timer=setTimeout(()=>{
+      if(viewerTokens.get(image)===token)viewerStatus(image,"switching",true);
+    },180);
+  }
+  try{
+    if(token.displayed!==url||image.getAttribute("src")!==url){
+      await load(url,"high");
+      if(viewerTokens.get(image)!==token)return false;
+      image.src=url;
+      await image.decode();
+      if(viewerTokens.get(image)!==token)return false;
+      if(!image.naturalWidth)throw Error("圖片載入失敗");
+    }
+    clearTimeout(token.timer);
+    token.displayed=url;
+    // Update aspect ratio in the same frame as the selected photo and metadata.
+    if(image.naturalWidth&&image.naturalHeight)image.parentElement?.style.setProperty("--photo-height-ratio",String(image.naturalHeight/image.naturalWidth));
     viewerStatus(image,"ready");image.style.visibility="";onReady();return true;
   }catch{
-    if(viewerTokens.get(image)===token)viewerStatus(image,"error");
+    if(viewerTokens.get(image)===token){
+      clearTimeout(token.timer);
+      const keep=retained&&image.getAttribute("src")===token.displayed;
+      if(!keep){image.style.visibility="hidden";token.displayed="";}
+      viewerStatus(image,"error",keep);
+    }
     return false;
   }
 }
-// Preload only nearby full images, never the entire album. Browser HTTP cache is reused.
-const nearby=new Map();
 export function preloadFullPhoto(photo){
   const url=photo?.originalUrl;
-  if(!url||nearby.has(url)||[...nearby.values()].filter(p=>!p.complete).length>=2)return;
-  const p=new Image();p.fetchPriority="low";nearby.set(url,p);
-  p.onerror=()=>nearby.delete(url);p.src=url;
-  while(nearby.size>6){const key=nearby.keys().next().value;nearby.delete(key);}
+  if(!url||nearby.has(url)||[...nearby.values()].filter(p=>!p.ready).length>=2)return;
+  void getDecodedPhoto(url,"low").catch(()=>{});
 }
 export function preloadNearbyPhotos(photos,index){
   if(photos.length<2||index<0)return;

@@ -1,4 +1,4 @@
-import {preparePhotoUpload,makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,downloadOriginal,displayPhoto,preloadFullPhoto} from "./original-photos.js?v=20261231-image-speed";
+import {preparePhotoUpload,makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,downloadOriginal,displayPhoto,preloadFullPhoto} from "./original-photos.js?v=20261231-steady-photos";
 import {openEditorAtTop} from "./editor-position.js?v=20261228-all-editors";
 import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20261231-cg-single-text";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20261227-drafts";
@@ -63,8 +63,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   const root=$("cgPanel"),editor=$("cgEditor"),viewer=$("cgViewer"),form=$("cgForm"),input=$("cgInput"),preview=$("cgPreview"),save=$("cgSave"),remove=$("cgDelete");
   const workEditor=$("cgWorkEditor"),workForm=$("cgWorkForm"),workInput=$("cgWorkInput"),workPreview=$("cgWorkPreview"),workSave=$("cgWorkSave"),workRemove=$("cgWorkRemove");
   const viewerImage=$("cgViewerImage"),photoNav=installPhotoNavigation(viewerImage,step);
-  let viewerImageUrl="";
-  $("cgDownload").addEventListener("click",async()=>{const entry=entries.find(entry=>entry.id===viewId);if(!entry?.originalUrl){downloadPhoto(entries.find(entry=>entry.id===viewId)?.downloadUrl);return;}const button=$("cgDownload");button.disabled=true;try{await downloadOriginal(entry.downloadUrl,entry.title||"CG");}catch(e){status(e.message,true);}finally{button.disabled=!entries.find(e=>e.id===viewId)?.downloadUrl;}});
+  $("cgDownload").addEventListener("click",async()=>{if(viewerImage.parentElement.dataset.photoState!=="ready")return;const entry=entries.find(entry=>entry.id===viewId);if(!entry?.originalUrl){downloadPhoto(entries.find(entry=>entry.id===viewId)?.downloadUrl);return;}const button=$("cgDownload");button.disabled=true;try{await downloadOriginal(entry.downloadUrl,entry.title||"CG");}catch(e){status(e.message,true);}finally{button.disabled=viewerImage.parentElement.dataset.photoState!=="ready"||!entries.find(e=>e.id===viewId)?.downloadUrl;}});
   const symbolPickers=attachCGSymbolPickers(form);
   const frameEditor=$("cgFrameEditor"),framePreview=$("cgFramePreview"),frameTitle=$("cgFrameTitle");
   const frameControls=[["cgFrameX","frameX"],["cgFrameY","frameY"],["cgFrameZoom","frameZoom"]];
@@ -225,28 +224,31 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     if(selectedWork!==null){showWork(selectedWork);return true;}
     return false;
   }
-  function clearViewerImage(){
-    viewerImageUrl="";clearFullPhoto(viewerImage);
-  }
+  function clearViewerImage(){clearFullPhoto(viewerImage);}
   function updateViewerImage(entry){
-    const url=entry.originalUrl||entry.url;
-    viewerImage.alt=entry.title||"CG照片";
-    if(viewerImageUrl===url)return;
-    viewerImageUrl=url;void showFullPhoto(viewerImage,entry,()=>preloadNearbyPhotos(viewList.map(id=>entries.find(e=>e.id===id)),viewList.indexOf(viewId)));
+    const renderDetails=()=>{
+      viewerImage.alt=entry.title||"CG照片";
+      renderCGSymbolText($("cgViewerTitle"),entry.title||"");$("cgViewerTitleSlot").hidden=!entry.title;
+      $("cgViewerDescription").scrollTop=0;renderCGSymbolText($("cgViewerDescription"),entry.description||"");$("cgViewerDescription").hidden=!entry.description;
+      const i=viewList.indexOf(viewId);$("cgViewerCount").textContent=i>=0?(i+1)+" / "+viewList.length:"";
+    };
+    if(!viewer.open||viewerImage.style.visibility==="hidden")renderDetails();
+    $("cgDownload").disabled=true;$("cgViewerEdit").disabled=true;
+    void showFullPhoto(viewerImage,entry,()=>{
+      renderDetails();$("cgDownload").disabled=!entry.downloadUrl;$("cgViewerEdit").disabled=false;
+      preloadNearbyPhotos(viewList.map(id=>entries.find(e=>e.id===id)),viewList.indexOf(viewId));
+    });
   }
   viewer.addEventListener("close",()=>{if(!viewer.open){clearViewerImage();viewId=null;viewList=[];}});
   function renderViewer(){
     const entry=entries.find(e=>e.id===viewId);
     if(!entry){if(viewer.open)viewer.close();return;}
-    renderCGSymbolText($("cgViewerTitle"),entry.title||"");$("cgViewerTitleSlot").hidden=!entry.title;updateViewerImage(entry);
-    $("cgViewerDescription").scrollTop=0;renderCGSymbolText($("cgViewerDescription"),entry.description||"");$("cgViewerDescription").hidden=!entry.description;
-    $("cgDownload").disabled=!entry.downloadUrl;$("cgViewerEdit").hidden=!canEdit();
-    const i=viewList.indexOf(viewId);$("cgViewerCount").textContent=i>=0?(i+1)+" / "+viewList.length:"";
+    updateViewerImage(entry);$("cgViewerEdit").hidden=!canEdit();
     photoNav.setCount(viewList.length);
   }
   const pager=createWheelPager(step);
   function openViewer(id){
-    pager.reset();photoNav.reset();viewId=id;viewList=filtered().map(e=>e.id);renderViewer();if(!viewer.open){openEditorAtTop(viewer);viewer.querySelector(".dialog-body").scrollTop=0;}
+    pager.reset();photoNav.reset();if(!viewer.open)clearViewerImage();viewId=id;viewList=filtered().map(e=>e.id);renderViewer();if(!viewer.open){openEditorAtTop(viewer);viewer.querySelector(".dialog-body").scrollTop=0;}
   }
   function step(n){const items=viewList.filter(id=>entries.some(e=>e.id===id));if(items.length<2)return;viewList=items;viewId=items[(items.indexOf(viewId)+n+items.length)%items.length];renderViewer();}
   viewer.addEventListener("wheel",e=>{if(viewer.open&&!editor.open&&viewList.length>1&&shouldPageCGPhoto(e,viewer))pager.handle(e);},{passive:false});
