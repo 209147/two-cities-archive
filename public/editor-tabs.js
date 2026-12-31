@@ -15,12 +15,17 @@ export function showTabStart(tabs,section=null){
   const viewport=tabs.closest?.(".dialog-body");
   if(!viewport||!viewport.clientHeight)return;
   if(section)section.classList.add("is-reading-tab");
-  viewport.scrollTop=tabPosition(viewport,section||tabs,section);
+  viewport.scrollTop=tabPosition(viewport,section||tabs,section,viewportInset(viewport));
 }
-function tabPosition(viewport,anchor,section){
+// A sticky row starts at the padding edge, not at the outer border of
+// the scrollport. The padding varies with screen size and orientation.
+function viewportInset(viewport){
+  return parseFloat(viewport.ownerDocument.defaultView.getComputedStyle(viewport).paddingTop)||0;
+}
+function tabPosition(viewport,anchor,section,padding){
   const style=anchor.ownerDocument.defaultView.getComputedStyle(anchor);
   const inset=section?anchor.clientTop+parseFloat(style.paddingTop):0;
-  const top=anchor.getBoundingClientRect().top+inset-viewport.getBoundingClientRect().top-viewport.clientTop;
+  const top=anchor.getBoundingClientRect().top+inset-viewport.getBoundingClientRect().top-viewport.clientTop-padding;
   return viewport.scrollTop+top;
 }
 export function mountEditorTextTabs(form,definitions){
@@ -109,10 +114,13 @@ function mountReadingControls(section,tabs,getPanel){
   };
   const up=button("回到分頁最上方",false),down=button("前往分頁最底部",true);
   section.append(controls);
-  const range=()=>chapterRange(tabPosition(viewport,section,true),tabs.offsetHeight,getPanel().offsetHeight,viewport.clientHeight,controls.offsetHeight);
+  const range=()=>{
+    const padding=viewportInset(viewport),start=tabPosition(viewport,section,true,padding);
+    return chapterRange(start,tabs.offsetHeight,getPanel().offsetHeight,viewport.clientHeight-padding,controls.offsetHeight);
+  };
   const update=()=>{
     const {start,end}=range(),position=viewport.scrollTop;
-    const visible=viewport.clientHeight>0&&position+viewport.clientHeight>start+tabs.offsetHeight&&position<end+viewport.clientHeight-60;
+    const visible=viewport.clientHeight>0&&position+viewport.clientHeight>start+tabs.offsetHeight&&position<end+viewport.clientHeight-controls.offsetHeight;
     const state=scrollButtonVisibility(position-start,end-start,0);
     for(const [b,show] of [[up,state.up],[down,state.down]]){
       const active=visible&&show;

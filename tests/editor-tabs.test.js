@@ -91,23 +91,26 @@ test("switching a pinned read tab returns to the beginning of its new content",(
   const section=mountDisplayTextTabs(root,CHARACTER_TEXT_TABS,{appearance:"長內容",personality:"另一頁"},value=>{const el=doc.createElement("div");el.textContent=value;return el;});
   assert.deepEqual(dialog.offset,["--archive-sticky-header","57px"]);
   const [tabs]=section.childNodes,[first,second]=tabs.childNodes;
-  doc.defaultView={getComputedStyle:()=>({paddingTop:"15px"})};
+  doc.defaultView={getComputedStyle:node=>({paddingTop:node===root?"22px":"15px"})};
   root.clientHeight=500;root.clientTop=0;root.scrollTop=0;
   root.getBoundingClientRect=()=>({top:57});
   section.clientTop=1;section.classList={add(){}};
   section.getBoundingClientRect=()=>({top:341-root.scrollTop});
   tabs.closest=()=>root;
   second.listeners.click();
-  assert.equal(root.scrollTop,300);
+  assert.equal(root.scrollTop,278);
   assert.equal(dialog.scrollTop,undefined);
   root.scrollTop=720;
   first.listeners.click();
-  assert.equal(root.scrollTop,300);
+  assert.equal(root.scrollTop,278);
   assert.equal(section.childNodes[1].hidden,false);
   root.scrollTop=600;
   first.listeners.keydown({key:"ArrowRight",preventDefault(){},stopPropagation(){}});
-  assert.equal(root.scrollTop,300);
+  assert.equal(root.scrollTop,278);
   assert.equal(doc.activeElement,second);
+  doc.defaultView.getComputedStyle=node=>({paddingTop:node===root?"14px":"15px"});
+  second.listeners.click();
+  assert.equal(root.scrollTop,286);
 });
 
 test("editor tab clicks, keyboard navigation and reset preserve the scroll position",()=>{
