@@ -284,7 +284,7 @@ export function tagArchiveChoices(value,candidates){
 }
 export function eventCommentLabel(comments){
   const count=Array.isArray(comments)?comments.length:comments;
-  return Number.isSafeInteger(count)&&count>0?"留言版("+count+")":"留言版";
+  return Number.isSafeInteger(count)&&count>0?"("+count+")":"";
 }
 const $=id=>document.getElementById(id);
 const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
@@ -1047,7 +1047,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     for(const target of targets){
       if(target?.record.id!==id)continue;
       target.label.textContent=label;
-      target.button.setAttribute("aria-label",label+"｜"+target.record.title);
+      target.button.setAttribute("aria-label","留言版"+label+"｜"+target.record.title);
     }
   }
   function invalidateCommentCount(id){
@@ -1065,7 +1065,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     const icon=node("span","event-comment-icon"),label=node("span","event-comment-count",initialLabel);
     icon.setAttribute("aria-hidden","true");
     button.append(icon,label);
-    button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","eventCommentsDialog");button.setAttribute("aria-label",initialLabel+"｜"+record.title);
+    button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","eventCommentsDialog");button.setAttribute("aria-label","留言版"+initialLabel+"｜"+record.title);
     Object.assign(context,{button,label});container.append(button);
     if(owner){
       profileComments.set(owner,context);

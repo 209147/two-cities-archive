@@ -273,16 +273,25 @@ test("event timeline cards open the shared profile dialog instead of an inline d
   assert.match(source,/timelineComments.clear\(\);\s*root.replaceChildren\(\)/);
 });
 
-test("event comment button displays the total without read receipts or a zero count",async()=>{
+test("event comment button only displays a parenthesized total above zero",async()=>{
   const {eventCommentLabel}=await import("../public/archive-pages.js");
-  assert.equal(eventCommentLabel([]),"留言版");
-  assert.equal(eventCommentLabel([{id:"a"}]),"留言版(1)");
-  assert.equal(eventCommentLabel([{id:"a"},{id:"b"}]),"留言版(2)");
-  assert.equal(eventCommentLabel(Array.from({length:12},(_,i)=>({id:i}))),"留言版(12)");
-  assert.equal(eventCommentLabel(undefined),"留言版");
-  assert.equal(eventCommentLabel(0),"留言版");
-  assert.equal(eventCommentLabel(3),"留言版(3)");
-  assert.equal(eventCommentLabel(-1),"留言版");
+  assert.equal(eventCommentLabel([]),"");
+  assert.equal(eventCommentLabel([{id:"a"}]),"(1)");
+  assert.equal(eventCommentLabel([{id:"a"},{id:"b"}]),"(2)");
+  assert.equal(eventCommentLabel(Array.from({length:12},(_,i)=>({id:i}))),"(12)");
+  assert.equal(eventCommentLabel(undefined),"");
+  assert.equal(eventCommentLabel(0),"");
+  assert.equal(eventCommentLabel(3),"(3)");
+  assert.equal(eventCommentLabel(-1),"");
+});
+test("event comment shortcut remains accessible without visible text or an outer frame",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  assert.match(source,/button\.setAttribute\("aria-label","留言版"\+initialLabel\+"｜"\+record\.title\)/);
+  assert.match(source,/target\.button\.setAttribute\("aria-label","留言版"\+label\+"｜"\+target\.record\.title\)/);
+  assert.match(css,/\.event-comment-count:empty\{display:none\}/);
+  assert.match(css,/\.timeline-item>\.event-comment-button\{[^}]*border:0;background:transparent;box-shadow:none;/);
 });
 test("event comment popup is a separate native dialog and shares the modal scroll router",async()=>{
   const {readFileSync}=await import("node:fs");
