@@ -273,48 +273,88 @@ dialog:is(.fixed-profile,.fixed-editor) :is(.editor-text-tabs,.archive-display-t
   color:#ded6c9;
 }
 :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist>button:hover{color:#d8d0c3}
-/* A fixed chapter menu and independent reading area; no scroll anchoring or spacers. */
-dialog.fixed-profile>.dialog-body:has(>.archive-display-text-tabs){
-  display:flex;flex-direction:column;overflow-anchor:none;scroll-padding-top:8px;
+/* Profile title, navigation and metadata share the sidebar; the reading pane
+   occupies the full available height, including for profiles with no tabs. */
+dialog.fixed-profile>.dialog-body:has(>.profile-columns){
+  display:flex;overflow:hidden;overflow-anchor:none;
 }
-dialog.fixed-profile>.dialog-body:has(>.archive-display-text-tabs)>*{flex-shrink:0}
-dialog.fixed-profile>.dialog-body>.archive-display-text-tabs{
-  display:grid;grid-template-columns:146px minmax(0,1fr);grid-template-rows:minmax(0,1fr);
-  gap:0;flex:1 0 min(280px,50dvh);min-height:0;min-width:0;align-items:stretch;
+.profile-columns{
+  display:grid;grid-template-columns:minmax(205px,28%) minmax(0,1fr);gap:0;
+  width:100%;flex:1 1 0;min-width:0;min-height:0;
 }
-dialog.fixed-profile .archive-display-text-tabs>.archive-display-tablist{
-  position:static;flex-direction:column;align-self:start;gap:3px;background:none;
-  backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;padding-right:12px;
+.profile-sidebar{
+  min-width:0;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr);
+  padding-right:18px;align-content:start;
 }
-dialog.fixed-profile .archive-display-text-tabs>.archive-display-tablist>button{
-  flex:0 0 auto;justify-content:start;text-align:left;padding-inline:16px 4px;
+.profile-sidebar-identity,.profile-sidebar-meta{
+  min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;
+  overflow-wrap:anywhere;
+}
+.profile-sidebar-identity{grid-row:1;max-height:min(260px,38dvh);padding-bottom:10px}
+.profile-sidebar-nav{grid-row:2;min-width:0;padding-block:5px;border-top:1px solid #74726d66;}
+.profile-sidebar-meta{grid-row:3;border-top:1px solid #74726d66;padding-top:12px}
+.profile-sidebar-meta:empty{border:0;padding:0}
+.profile-sidebar :is(.entry-heading,.detail-name){padding-bottom:0;overflow-wrap:anywhere}
+.profile-sidebar .detail-top{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.profile-sidebar .detail-top>:is(.detail-image-button,.portrait){
+  width:min(100%,150px);height:clamp(100px,19dvh,165px);max-height:none;align-self:center;justify-self:auto;aspect-ratio:auto;
+}
+.profile-sidebar .detail-top .detail-image{height:100%;max-height:none;aspect-ratio:auto}
+.profile-sidebar .detail-top>div:not(.portrait){width:100%}
+.profile-sidebar .detail-name{font-size:26px;margin:0 0 4px}
+.profile-sidebar .detail-role{margin:0}
+.profile-sidebar .detail-meta{grid-template-columns:minmax(0,1fr);gap:12px;margin:0;padding-top:0;border-top:0}
+.profile-sidebar .detail-meta>.detail-field{grid-column:auto;grid-row:auto}
+.profile-sidebar .entry-meta{grid-template-columns:minmax(0,1fr);gap:12px;padding-top:0;border-top:0;margin:0}
+.profile-sidebar .industry-location-grid{column-gap:8px;row-gap:5px}
+.profile-sidebar .faction-detail-heading{flex-direction:column;gap:10px}
+.profile-sidebar .faction-detail-emblem-trigger{width:min(100%,100px);margin:0;order:-1;align-self:center}
+.profile-sidebar .entry-name{font-size:26px}
+.profile-sidebar .section-block{margin-top:12px;padding-top:12px}
+.profile-sidebar-meta>.section-block:first-child{margin-top:0;padding-top:0;border-top:0}
+.profile-sidebar .member-order-heading{flex-wrap:wrap}
+.profile-sidebar .map-relations{grid-template-columns:minmax(0,1fr)}
+.profile-sidebar .map-relations>.section-block:first-child{margin-top:0;padding-top:0;border-top:0}
+.profile-sidebar .order-panel .faction-member-order-list{grid-template-columns:1fr}
+dialog.fixed-profile .profile-sidebar-nav>.archive-display-tablist{
+  position:static;flex-direction:column;align-self:start;gap:2px;background:none;
+  backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;
+}
+dialog.fixed-profile .profile-sidebar-nav>.archive-display-tablist>button{
+  flex:0 0 auto;min-height:36px;justify-content:start;text-align:left;padding-inline:16px 4px;
 }
 dialog.fixed-profile .archive-display-text-content{
   min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
   scrollbar-width:none;overflow-anchor:none;border-left:1px solid #74726d66;padding-left:22px;padding-right:4px;
 }
-dialog.fixed-profile .archive-display-text-content:focus-visible{outline:1px solid var(--gold);outline-offset:-1px}
+dialog.fixed-profile :is(.archive-display-text-content,.profile-sidebar-meta):focus-visible{outline:1px solid var(--gold);outline-offset:-1px}
+dialog.fixed-profile .archive-display-text-content>.section-block:first-child{margin-top:0;padding-top:0;border-top:0}
 dialog.fixed-profile .archive-display-text-panel{margin-top:0;padding-top:0;display:flow-root}
 @media(max-width:700px){
-  dialog.fixed-profile>.dialog-body>.archive-display-text-tabs{
-    grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;
+  .profile-columns{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr)}
+  .profile-sidebar{display:contents}
+  .profile-sidebar-identity{grid-row:1;max-height:min(115px,18dvh);padding-bottom:8px}
+  .profile-sidebar-meta{grid-row:2;max-height:min(120px,16dvh);padding-block:8px}
+  .profile-sidebar-nav{grid-row:3;padding-block:2px}
+  .profile-sidebar .detail-top,.profile-sidebar .faction-detail-heading{flex-direction:row;align-items:center;gap:12px}
+  .profile-sidebar .detail-top>:is(.detail-image-button,.portrait){width:72px;height:82px;flex-shrink:0}
+  .profile-sidebar .faction-detail-emblem-trigger{width:65px;flex-shrink:0}
+  .profile-sidebar .detail-name,.profile-sidebar .entry-name{font-size:22px}
+  .profile-sidebar .detail-meta,.profile-sidebar .entry-meta{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .profile-sidebar .industry-entry-meta{grid-template-columns:minmax(0,1fr)}
+  dialog.fixed-profile .profile-sidebar-nav>.archive-display-tablist{flex-direction:row;overflow-x:auto}
+  dialog.fixed-profile .profile-sidebar-nav>.archive-display-tablist>button{
+    flex:1 0 auto;min-height:40px;justify-content:center;text-align:center;padding-inline:calc(var(--mark-gap) + 1px);
   }
-  dialog.fixed-profile .archive-display-text-tabs>.archive-display-tablist{
-    flex-direction:row;padding-right:0;overflow-x:auto;
-  }
-  dialog.fixed-profile .archive-display-text-tabs>.archive-display-tablist>button{
-    flex:1 0 auto;justify-content:center;text-align:center;padding-inline:calc(var(--mark-gap) + 1px);
-  }
-  dialog.fixed-profile .archive-display-text-content{border-left:0;padding-left:0;padding-right:0}
+  dialog.fixed-profile .archive-display-text-content{grid-row:4;border-left:0;padding:10px 0 0;border-top:1px solid #74726d66}
 }
-/* Recover reading space on short desktop viewports without reducing type size. */
+/* Preserve reading space on short desktop viewports. */
 @media(max-height:800px) and (min-width:701px){
   dialog.dialog>.dialog-header{padding:10px 20px}
   dialog.fixed-profile>.dialog-body{padding:16px 20px}
-  dialog.fixed-profile>.dialog-body>.entry-heading{padding-bottom:9px}
-  dialog.fixed-profile>.dialog-body>.entry-meta{padding-top:12px;gap:9px}
-  dialog.fixed-profile>.dialog-body>.section-block{margin-top:12px;padding-top:12px}
-  dialog.fixed-profile>.dialog-body>.archive-display-text-tabs{flex-basis:min(230px,42dvh)}
+  .profile-sidebar-identity{max-height:min(200px,34dvh)}
+  .profile-sidebar .detail-top>:is(.detail-image-button,.portrait){height:clamp(85px,16dvh,125px);width:min(100%,120px)}
+  dialog.fixed-profile .profile-sidebar-nav>.archive-display-tablist>button{min-height:32px;padding-block:5px}
   dialog.fixed-profile>.profile-action-footer,.viewer-action-footer,dialog.fixed-editor .editor-footer{padding-block:9px}
 }
 dialog.fixed-profile .archive-display-text-panel>.rich-text>:first-child{margin-block-start:0}

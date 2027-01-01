@@ -181,7 +181,7 @@ test("map city and district introductions remain stacked with a shared profile f
  assert.match(map,/\[\[place\.city\?"區域介紹":"城市介紹",place\.intro\],\["地理環境／重要地標",place\.details\]\]/);
  assert.doesNotMatch(map,/mountDisplayTextTabs|mountEditorTextTabs/);
  assert.match(map,/content\.append\(el\("footer","archive-profile-footer","— End of record\. —"\)\)/);
- assert.match(profile,/section\(container,record\.city\?"區域介紹":"城市介紹",record\.intro\);\s*section\(container,"地理環境／重要地標",record\.details\);/);
+ assert.match(profile,/section\(layout.content,record\.city\?"區域介紹":"城市介紹",record\.intro\);\s*section\(layout.content,"地理環境／重要地標",record\.details\);/);
  assert.match(profile,/archive-profile-footer/);
 });
 

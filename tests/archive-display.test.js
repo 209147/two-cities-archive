@@ -28,7 +28,7 @@ test("character narratives use the shared tabs and hide empty sections; standalo
   const {readFileSync}=await import("node:fs");
   const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
   const archive=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
-  assert.match(app,/mountDisplayTextTabs\(root,CHARACTER_TEXT_TABS,c,richText\)/);
+  assert.match(app,/mountDisplayTextTabs\(root,CHARACTER_TEXT_TABS,c,richText,layout\)/);
   const {CHARACTER_TEXT_TABS,mountDisplayTextTabs}=await import("../public/editor-tabs.js");
   assert.equal(mountDisplayTextTabs({},CHARACTER_TEXT_TABS,{appearance:" ",bio:"",relations:null},()=>assert.fail("empty section rendered")),null);
   assert.match(archive,/richText\(value\|\|"尚未設定"\)/);

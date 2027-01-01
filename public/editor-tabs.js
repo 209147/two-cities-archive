@@ -139,26 +139,40 @@ function mountReadingControls(section,viewport,getPanel){
   };
   const observer=new win.ResizeObserver(update);
   observer.observe(viewport);observer.observe(section);
-  for(const panel of section.querySelectorAll(".archive-display-text-panel"))observer.observe(panel);
+  for(const panel of viewport.querySelectorAll(".archive-display-text-panel"))observer.observe(panel);
   viewport.addEventListener("scroll",update,{passive:true});
   readingControls.set(outer,()=>{observer.disconnect();viewport.removeEventListener("scroll",update);controls.remove();});
   update();return update;
 }
+// All profile types share one full-height reading layout, even without chapters.
+export function mountProfileColumns(root){
+  readingControls.get(root)?.();readingControls.delete(root);
+  const doc=root.ownerDocument,make=(tag,cls)=>{const e=doc.createElement(tag);e.className=cls;return e;};
+  const frame=make("div","profile-columns"),sidebar=make("aside","profile-sidebar"),
+    identity=make("div","profile-sidebar-identity"),nav=make("div","archive-display-text-tabs profile-sidebar-nav"),
+    meta=make("div","profile-sidebar-meta"),content=make("div","archive-display-text-content");
+  nav.hidden=true;sidebar.setAttribute("aria-label","檔案基本資料");
+  for(const [pane,label] of [[meta,"基本資料"],[content,"檔案閱讀區"]]){
+    pane.tabIndex=0;pane.setAttribute("role","region");pane.setAttribute("aria-label",label);
+  }
+  sidebar.append(identity,nav,meta);frame.append(sidebar,content);root.append(frame);
+  return {frame,identity,nav,meta,content};
+}
 // The read view uses the same definitions as editing, but never creates empty tabs.
-export function mountDisplayTextTabs(container,definitions,record,renderValue){
+export function mountDisplayTextTabs(container,definitions,record,renderValue,layout=null){
   const entries=(definitions||[]).map(([name,label])=>({name,label,value:record?.[name]})).filter(entry=>String(entry.value??"").trim().length>0);
   if(!entries.length)return null;
   const doc=container.ownerDocument,section=doc.createElement("section");
   section.className="section-block";
   if(entries.length===1){
     const title=doc.createElement("h3");title.textContent=entries[0].label;
-    section.append(title,renderValue(entries[0].value));container.append(section);return section;
+    section.append(title,renderValue(entries[0].value));(layout?.content||container).append(section);return section;
   }
   section.className+=" archive-display-text-tabs";
-  const id="archive-display-text-"+(++sequence),tabs=doc.createElement("div"),content=doc.createElement("div"),buttons=[],panels=[];
+  const id="archive-display-text-"+(++sequence),tabs=doc.createElement("div"),content=layout?.content||doc.createElement("div"),buttons=[],panels=[];
   tabs.className="editor-text-tablist archive-display-tablist";tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","檔案內容分頁");
   content.className="archive-display-text-content";content.tabIndex=0;content.setAttribute("role","region");content.setAttribute("aria-label","檔案閱讀區");
-  section.append(tabs,content);let selected=0,updateControls;
+  if(layout){layout.nav.append(tabs);layout.nav.hidden=false;}else section.append(tabs,content);let selected=0,updateControls;
   function select(index,fromUser=false){
     const next=(index+entries.length)%entries.length,changed=next!==selected;selected=next;
     buttons.forEach((button,i)=>{const active=i===selected;button.setAttribute("aria-selected",String(active));button.tabIndex=active?0:-1;panels[i].hidden=!active;});
@@ -178,7 +192,8 @@ export function mountDisplayTextTabs(container,definitions,record,renderValue){
       e.preventDefault();e.stopPropagation();select(next,true);buttons[selected].focus({preventScroll:true});
     });
   });
-  select(0);container.append(section);stickyHeaderFor(section);
-  updateControls=mountReadingControls(section,content,()=>panels[selected]);
+  select(0);if(!layout)container.append(section);
+  const host=layout?.nav||section;stickyHeaderFor(host);
+  updateControls=mountReadingControls(host,content,()=>panels[selected]);
   return section;
 }

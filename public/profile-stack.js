@@ -42,7 +42,8 @@ export function createProfileStack({limit=20,canClose=()=>true}={}){
     const {dialog}=entry,body=dialog.querySelector(".dialog-body");
     const tab=dialog.querySelector('.archive-display-tablist [aria-selected="true"]');
     return {scroll:dialog.scrollTop,bodyScroll:body?.scrollTop||0,
-      tab:tab?.textContent,paneScroll:dialog.querySelector(".archive-display-text-content")?.scrollTop||0,custom:entry.capture?.()};
+      tab:tab?.textContent,paneScroll:dialog.querySelector(".archive-display-text-content")?.scrollTop||0,
+      metaScroll:dialog.querySelector(".profile-sidebar-meta")?.scrollTop||0,identityScroll:dialog.querySelector(".profile-sidebar-identity")?.scrollTop||0,custom:entry.capture?.()};
   }
   function restore(entry,saved){
     if(!saved)return;
@@ -56,6 +57,8 @@ export function createProfileStack({limit=20,canClose=()=>true}={}){
       dialog.scrollTop=saved.scroll;
       if(body)body.scrollTop=saved.bodyScroll;
       const pane=dialog.querySelector(".archive-display-text-content");if(pane)pane.scrollTop=saved.paneScroll||0;
+      const metadata=dialog.querySelector(".profile-sidebar-meta"),identity=dialog.querySelector(".profile-sidebar-identity");
+      if(metadata)metadata.scrollTop=saved.metaScroll||0;if(identity)identity.scrollTop=saved.identityScroll||0;
     };
     apply();
     // Restore again after layout, unless the reader has already begun interacting.

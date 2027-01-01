@@ -18,9 +18,9 @@ function fixture(){
   }
   const origin=element();origin.focus();
   function dialog(id){
-    const d=element(),header=element(),title=element(),body=element(),close=element();
+    const d=element(),header=element(),title=element(),body=element(),close=element(),pane=element(),meta=element(),identity=element();
     header.querySelector=key=>key==="h2"?title:null;
-    Object.assign(d,{id,body,open:false,querySelector:key=>({".dialog-header":header,".dialog-body":body,"[data-close]":close,h2:title}[key]||null),
+    Object.assign(d,{id,body,pane,meta,identity,open:false,querySelector:key=>({".dialog-header":header,".dialog-body":body,".archive-display-text-content":pane,".profile-sidebar-meta":meta,".profile-sidebar-identity":identity,"[data-close]":close,h2:title}[key]||null),
       showModal(){assert.equal(this.open,false);this.open=true;},
       close(){this.open=false;this.emit("close");}
     });
@@ -36,9 +36,9 @@ test("A → B → C uses a single profile window, and Back restores both scroll 
   t.after(()=>{delete globalThis.requestAnimationFrame;});
   const {dialog,doc,origin}=fixture(),d=dialog("character"),stack=createProfileStack();
   const open=key=>stack.open(d,()=>d.profile=key,{key,label:key});
-  open("A");d.scrollTop=400;d.body.scrollTop=160;
+  open("A");d.scrollTop=400;d.body.scrollTop=160;d.pane.scrollTop=250;d.meta.scrollTop=70;d.identity.scrollTop=12;
   assert.equal(d.backButton().hidden,true);
-  open("B");d.scrollTop=200;d.body.scrollTop=90;
+  open("B");d.scrollTop=200;d.body.scrollTop=90;d.pane.scrollTop=100;d.meta.scrollTop=40;d.identity.scrollTop=0;
   open("C");
   assert.deepEqual(stack.active(),[d]);
   assert.equal(d.profile,"C");assert.equal(d.path(),"A › B › C");
@@ -46,7 +46,7 @@ test("A → B → C uses a single profile window, and Back restores both scroll 
   d.backButton().click();
   assert.equal(d.profile,"B");assert.equal(d.scrollTop,200);assert.equal(d.body.scrollTop,90);
   assert.equal(stack.back(),true);
-  assert.equal(d.profile,"A");assert.equal(d.scrollTop,400);assert.equal(d.body.scrollTop,160);
+  assert.equal(d.profile,"A");assert.equal(d.scrollTop,400);assert.equal(d.body.scrollTop,160);assert.equal(d.pane.scrollTop,250);assert.equal(d.meta.scrollTop,70);assert.equal(d.identity.scrollTop,12);
   assert.equal(stack.back(),false);assert.equal(d.backButton().hidden,true);
   assert.equal(stack.close(d),true);assert.deepEqual(stack.active(),[]);
   assert.equal(doc.activeElement,origin);

@@ -310,12 +310,12 @@ test("archive detail edit controls stay in the fixed profile footer, with inline
   const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
   const body=source.slice(source.indexOf("function renderEntry("),source.indexOf("function retireCommentProfile("));
   for(const content of [
-    "mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.factions,record,richText)",
+    "mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.factions,record,richText,layout)",
     "if(branches.length){",
-    "mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.events,record,richText)"
+    "mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.events,record,richText,layout)"
   ])assert.ok(body.includes(content),content);
   assert.match(body,/mountDisplayTextTabs\(root,ARCHIVE_TEXT_TABS.industries,/);
-  assert.match(body,/else section\(root,"詳細介紹",record.intro\);\s*appendIndustrySceneSection\(recordEnd,record\);/);
+  assert.match(body,/else section\(recordEnd,"詳細介紹",record.intro\);\s*appendIndustrySceneSection\(recordEnd,record\);/);
   assert.equal((body.match(/appendEditActions\(\);/g)||[]).length,1);
   assert.ok(body.indexOf('archive-profile-footer')<body.indexOf('appendEditActions();'));
   assert.match(body,/footer=dialog\?\.querySelector\("\.profile-action-footer"\)/);
@@ -462,7 +462,7 @@ test("industry details keep owner above aligned main hall and branch locations, 
   const {readFileSync}=await import("node:fs");
   const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
   const body=source.slice(source.indexOf("function renderEntry("),source.indexOf("function retireCommentProfile("));
-  assert.match(body,/meta\(root,\[\["所屬集團／勢力",record\.owner,[^\n]+!branches\.length\?\[\["所在地",record\.location\]\]/);
+  assert.match(body,/meta\(metadata,\[\["所屬集團／勢力",record\.owner,[^\n]+!branches\.length\?\[\["所在地",record\.location\]\]/);
   assert.match(body,/siteGroup\("本館",\[\{name:record\.mainName\|\|record\.name,location:record\.location\}\]\);\s*siteGroup\("分部",branches\);/);
   assert.doesNotMatch(body,/本館名稱|industry-branch-display-row/);
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
@@ -560,8 +560,8 @@ test("industry tabs stay visible beside the shared photo gallery without hiding 
   const {readFileSync}=await import("node:fs");
   const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
   const body=source.slice(source.indexOf("function renderEntry("),source.indexOf("function retireCommentProfile("));
-  assert.match(body,/let recordEnd=root/);
-  assert.match(body,/if\(!inline\)recordEnd=chapter\?\.querySelector\("\.archive-display-text-content"\)\|\|root/);
+  assert.match(body,/recordEnd=layout\?\.content\|\|root/);
+  assert.match(body,/layout=inline\?null:mountProfileColumns\(root\)/);
   assert.match(body,/appendIndustrySceneSection\(recordEnd,record\)/);
   assert.match(body,/recordEnd\.append\(node\("footer","archive-profile-footer"/);
 });

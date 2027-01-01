@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mountEditorTextTabs,mountDisplayTextTabs,CHARACTER_TEXT_TABS,ARCHIVE_TEXT_TABS} from "../public/editor-tabs.js";
+import {mountEditorTextTabs,mountDisplayTextTabs,mountProfileColumns,CHARACTER_TEXT_TABS,ARCHIVE_TEXT_TABS} from "../public/editor-tabs.js";
 
 class Element {
   constructor(tagName,doc){this.tagName=tagName;this.ownerDocument=doc;this.childNodes=[];this.attrs={};this.listeners={};this.hidden=false;this.rows=3;this.nodeType=1;}
@@ -140,9 +140,9 @@ test("reading profiles keep a stable viewport height without forcing short chapt
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.match(theme,/dialog\.dialog,dialog\.fixed-editor\[data-stable-editor-size\]\{[^}]*width:min\(1000px,90vw\);[^}]*height:min\(820px,86dvh\)/);
   assert.doesNotMatch(theme,/\.is-reading-tab/);
-  assert.match(theme,/grid-template-columns:146px minmax\(0,1fr\)/);
+  assert.match(theme,/grid-template-columns:minmax\(205px,28%\) minmax\(0,1fr\)/);
   assert.match(theme,/\.archive-display-text-content\{[^}]*overflow-y:auto/);
-  assert.match(theme,/@media\(max-width:700px\)\{\s*dialog.fixed-profile>\.dialog-body>\.archive-display-text-tabs\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(theme,/@media\(max-width:700px\)\{\s*\.profile-columns\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
   assert.match(css,/\.dialog\{[^}]*max-height:min\(94dvh,100dvh - 24px\)/);
   assert.match(css,/dialog\.fixed-profile>\.dialog-body\{[^}]*overflow:auto/);
   assert.match(css,/\*\{scrollbar-width:none/);
@@ -165,4 +165,20 @@ test("vertical and mobile reading tabs inherit the paired animated selection mar
   assert.doesNotMatch(theme,/\.archive-display-tablist>button::(?:before|after)/);
   assert.match(theme,/\.editor-text-tablist\)>button:is\(\[aria-selected=true\],\[aria-pressed=true\],:hover,:focus-visible\)::before\{\s*left:calc\(0px - var\(--mark-gap\)\)/);
   assert.match(theme,/\.editor-text-tablist\)>button:is\(\[aria-selected=true\],\[aria-pressed=true\],:hover,:focus-visible\)::after\{\s*left:calc\(100% \+ var\(--mark-gap\)\)/);
+});
+
+test("full profile columns keep identity and metadata separate from chapters, including empty and single-section profiles",()=>{
+  const root=fixture([]),doc=root.ownerDocument,layout=mountProfileColumns(root),rich=value=>{const e=doc.createElement("div");e.textContent=value;return e;};
+  const title=rich("姓名"),meta=rich("關聯資料");layout.identity.append(title);layout.meta.append(meta);
+  assert.equal(layout.nav.hidden,true);
+  assert.equal(mountDisplayTextTabs(root,CHARACTER_TEXT_TABS,{},rich,layout),null);
+  mountDisplayTextTabs(root,CHARACTER_TEXT_TABS,{appearance:"單頁文字"},rich,layout);
+  assert.equal(layout.nav.hidden,true);assert.equal(layout.content.childNodes[0].childNodes[1].textContent,"單頁文字");
+  const another=mountProfileColumns(root);
+  mountDisplayTextTabs(root,CHARACTER_TEXT_TABS,{appearance:"第一頁",personality:"第二頁"},rich,another);
+  assert.equal(another.nav.hidden,false);
+  const buttons=another.nav.childNodes[0].childNodes;another.content.scrollTop=123;another.meta.scrollTop=49;
+  buttons[1].listeners.click();assert.equal(another.content.scrollTop,0);assert.equal(another.meta.scrollTop,49);
+  assert.equal(another.content.childNodes[1].hidden,false);
+  assert.equal(layout.identity.childNodes[0],title);assert.equal(layout.meta.childNodes[0],meta);
 });
