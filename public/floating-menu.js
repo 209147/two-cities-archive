@@ -14,9 +14,10 @@ export function positionFloatingMenu(menu,anchor,maxHeight=250){
   const clipTop=Math.max(0,bounds?.top??0,header?.bottom??0),clipBottom=Math.min(win.innerHeight,bounds?.bottom??win.innerHeight);
   const options=menu.querySelector(".suggestion-options");
   const contentHeight=menu.scrollHeight+(options?Math.max(0,options.scrollHeight-options.clientHeight):0);
-  const placement=floatingMenuPlacement({top:r.top,bottom:r.bottom,clipTop,clipBottom,contentHeight,maxHeight});
-  const base=parent.getBoundingClientRect(),offset=base.top+parent.clientTop-parent.scrollTop;
+  const zoom=parent.currentCSSZoom||1;
+  const placement=floatingMenuPlacement({top:r.top/zoom,bottom:r.bottom/zoom,clipTop:clipTop/zoom,clipBottom:clipBottom/zoom,contentHeight,maxHeight});
+  const base=parent.getBoundingClientRect(),offset=base.top/zoom+parent.clientTop-parent.scrollTop;
   menu.dataset.side=placement.side;
-  menu.style.setProperty("--floating-top",((placement.side==="above"?r.top-5:r.bottom+5)-offset)+"px");
+  menu.style.setProperty("--floating-top",((placement.side==="above"?r.top/zoom-5:r.bottom/zoom+5)-offset)+"px");
   menu.style.setProperty("--floating-max-height",placement.height+"px");
 }

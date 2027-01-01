@@ -3,15 +3,15 @@ import {sceneDisplayGroups,sceneBranchOptions,inferScenePhotoBranch,MAIN_SCENE_B
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {sceneLocation,sceneRegionNames,SCENE_PHOTO_LIMIT} from "./scene-regions.js?v=20270101-linked-scenes";
 export {sceneLocation};
-import {preserveTabPosition} from "./editor-tabs.js?v=20270101-read-top";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-read-top";
-import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20270101-linked-scenes";
+import {preserveTabPosition} from "./editor-tabs.js?v=20270101-modal-125";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-modal-125";
+import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20270101-modal-125";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
-import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20270101-read-top";
-import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
-import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
-import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,mountPhotoThumbnails,selectPhotoThumbnail} from "./photo-viewer.js?v=20270101-photo-strips";
-import {installCardCarousel} from "./card-carousel.js?v=20261231-stable-dialog";
+import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20270101-modal-125";
+import {openEditorAtTop} from "./editor-position.js?v=20270101-modal-125";
+import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20270101-modal-125";
+import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,mountPhotoThumbnails,selectPhotoThumbnail} from "./photo-viewer.js?v=20270101-modal-125";
+import {installCardCarousel} from "./card-carousel.js?v=20270101-modal-125";
 const SCENE_CAPTION_LIMIT=500;
 const $=id=>document.getElementById(id);
 function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;}
@@ -39,9 +39,9 @@ export function mountSceneThumbnails(container,photos,onSelect){
 export function selectSceneThumbnail(container,index){
   selectPhotoThumbnail(container,index);
   const active=container.children[index];if(!active||!container.clientHeight)return;
-  const bounds=container.getBoundingClientRect(),rect=active.getBoundingClientRect();
-  if(rect.top<bounds.top)container.scrollTop+=rect.top-bounds.top-3;
-  else if(rect.bottom>bounds.bottom)container.scrollTop+=rect.bottom-bounds.bottom+3;
+  const bounds=container.getBoundingClientRect(),rect=active.getBoundingClientRect(),z=container.currentCSSZoom||1;
+  if(rect.top<bounds.top)container.scrollTop+=(rect.top-bounds.top)/z-3;
+  else if(rect.bottom>bounds.bottom)container.scrollTop+=(rect.bottom-bounds.bottom)/z+3;
 }
 // Resolve a scene affiliation without guessing: unknown names remain ordinary text.
 const affiliationRenders=new WeakMap();

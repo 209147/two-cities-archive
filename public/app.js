@@ -3,22 +3,22 @@ import {characterAffiliations} from "./character-affiliations.js?v=20261230-affi
 import {mountCharacterMultiField,profileFieldPairs,formatCharacterField} from "./character-multi-fields.js?v=20270101-mobile-summary";
 import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-mention-style";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
-import {mountEditorTextTabs,mountDisplayTextTabs,mountProfileColumns,restoreProfileSummary,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20270101-read-top";
-import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
-import {attachSuggestedInput} from "./suggestion-input.js?v=20270101-linked-scenes";
+import {mountEditorTextTabs,mountDisplayTextTabs,mountProfileColumns,restoreProfileSummary,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20270101-modal-125";
+import {positionFloatingMenu} from "./floating-menu.js?v=20270101-modal-125";
+import {attachSuggestedInput} from "./suggestion-input.js?v=20270101-modal-125";
 import {initMusicPlayer} from "./music-player.js?v=20261228-play-ripple";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
 import {installArchiveContextMenu} from "./context-menu.js?v=20261227-context-lock";
 import {handleArchiveEscape} from "./archive-escape.js?v=20261227-escape-layout";
-import {archiveModalScroll,closeDialog,isDialogClosing} from "./modal-scroll.js?v=20261231-stable-dialog";
+import {archiveModalScroll,closeDialog,isDialogClosing} from "./modal-scroll.js?v=20270101-modal-125";
 import {hasArchiveValue,showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {installCardCarousel} from "./card-carousel.js?v=20261231-persona-png";
+import {installCardCarousel} from "./card-carousel.js?v=20270101-modal-125";
 import {initScrollButtons} from "./back-to-top.js?v=20261230-scroll-fade";
-import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
-import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20270101-photo-strips";
-import {createProfileStack} from "./profile-stack.js?v=20270101-event-scroll";
+import {openEditorAtTop} from "./editor-position.js?v=20270101-modal-125";
+import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20270101-modal-125";
+import {createProfileStack} from "./profile-stack.js?v=20270101-modal-125";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-event-scroll";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-modal-125";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -465,8 +465,21 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   const lightboxDownload=$("lightboxDownload");
   let visiblePhotoUrl="";
   lightboxDownload.addEventListener("click",()=>{if(visiblePhotoUrl)downloadPhoto(visiblePhotoUrl+"/download");});
+  const lightboxViewer=$("lightbox"),lightboxImmersive=$("lightboxImmersive"),lightboxRail=$("lightboxThumbnails");
+  function setLightboxImmersive(enabled){
+    lightboxViewer.classList.toggle("lightbox-immersive",enabled);
+    lightboxImmersive.setAttribute("aria-pressed",String(enabled));
+    lightboxImmersive.setAttribute("aria-label",enabled?"顯示縮圖":"沉浸式瀏覽");
+    if(!enabled)selectLightboxThumbnail();
+  }
+  lightboxImmersive.addEventListener("click",()=>setLightboxImmersive(!lightboxViewer.classList.contains("lightbox-immersive")));
+  if(typeof ResizeObserver!=="undefined")new ResizeObserver(()=>{if(lightboxViewer.open)selectLightboxThumbnail();}).observe(lightboxRail);
+  lightboxRail.addEventListener("wheel",event=>{
+    if(event.ctrlKey||event.metaKey||event.shiftKey||Math.abs(event.deltaX)>=Math.abs(event.deltaY))return;
+    if(lightboxRail.scrollWidth>lightboxRail.clientWidth&&lightboxRail.scrollHeight<=lightboxRail.clientHeight){lightboxRail.scrollLeft+=event.deltaY;event.preventDefault();}
+  },{passive:false});
   function mountLightboxThumbnails(){
-    const strip=$("lightboxThumbnails");strip.replaceChildren();strip.hidden=state.lightbox.length<2;
+    const strip=$("lightboxThumbnails");strip.replaceChildren();strip.hidden=state.lightbox.length<2;lightboxImmersive.disabled=strip.hidden;setLightboxImmersive(false);
     if(strip.hidden)return;
     state.lightbox.forEach((photo,i)=>{
       const thumb=button("","scene-thumbnail lightbox-thumbnail",()=>{state.lightboxIndex=i;updateLightbox();});
@@ -487,9 +500,11 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     const strip=$("lightboxThumbnails");
     [...strip.children].forEach((thumb,i)=>thumb.setAttribute("aria-pressed",String(i===state.lightboxIndex)));
     const active=strip.children[state.lightboxIndex];if(!active||!strip.clientWidth)return;
-    const bounds=strip.getBoundingClientRect(),rect=active.getBoundingClientRect();
-    if(rect.left<bounds.left)strip.scrollLeft+=rect.left-bounds.left-3;
-    else if(rect.right>bounds.right)strip.scrollLeft+=rect.right-bounds.right+3;
+    const bounds=strip.getBoundingClientRect(),rect=active.getBoundingClientRect(),z=strip.currentCSSZoom||1;
+    if(rect.left<bounds.left)strip.scrollLeft+=(rect.left-bounds.left)/z-3;
+    else if(rect.right>bounds.right)strip.scrollLeft+=(rect.right-bounds.right)/z+3;
+    if(rect.top<bounds.top)strip.scrollTop+=(rect.top-bounds.top)/z-3;
+    else if(rect.bottom>bounds.bottom)strip.scrollTop+=(rect.bottom-bounds.bottom)/z+3;
   }
   function updateLightbox(){
     const p=state.lightbox[state.lightboxIndex],image=$("lightboxImage");
@@ -547,14 +562,14 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     const frame=state.frameDraft,img=$("coverPreviewImage");
     if(!frame||!img.naturalWidth||e.button!==0||!e.isPrimary)return;
     const geometry=coverGeometry(img.clientWidth,img.clientHeight,img.naturalWidth,img.naturalHeight,frame.frameZoom);
-    state.frameDrag={id:e.pointerId,x:e.clientX,y:e.clientY,frameX:frame.frameX,frameY:frame.frameY,...geometry};
+    state.frameDrag={id:e.pointerId,x:e.clientX,y:e.clientY,frameX:frame.frameX,frameY:frame.frameY,...geometry,scale:img.currentCSSZoom||1};
     $("coverPreview").setPointerCapture(e.pointerId);$("coverPreview").classList.add("dragging");e.preventDefault();
   }
   function moveCoverDrag(e){
     const drag=state.frameDrag,frame=state.frameDraft;
     if(!drag||!frame||drag.id!==e.pointerId)return;
-    if(drag.overX>1)frame.frameX=frameValue(drag.frameX-(e.clientX-drag.x)*100/drag.overX);
-    if(drag.overY>1)frame.frameY=frameValue(drag.frameY-(e.clientY-drag.y)*100/drag.overY);
+    if(drag.overX>1)frame.frameX=frameValue(drag.frameX-(e.clientX-drag.x)*100/(drag.overX*drag.scale));
+    if(drag.overY>1)frame.frameY=frameValue(drag.frameY-(e.clientY-drag.y)*100/(drag.overY*drag.scale));
     updateCoverPreview();
   }
   function endCoverDrag(e){
@@ -750,10 +765,10 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     // Scroll positions belong to the editable body, not the fixed action bar.
     if(dialog.classList.contains("fixed-editor"))dialog.addEventListener("close",()=>{if(!dialog.open){const body=dialog.querySelector(".editor-scroll");if(body)body.scrollTop=0;}});
   }
-  $("lightbox").addEventListener("close",()=>{if(!$("lightbox").open){clearFullPhoto($("lightboxImage"));$("lightboxThumbnails").replaceChildren();$("lightboxThumbnails").hidden=true;}});
-  $("lightbox").addEventListener("wheel",event=>{if(!isDialogClosing($("lightbox")))photoWheel.handle(event);},{passive:false});
+  $("lightbox").addEventListener("close",()=>{if(!$("lightbox").open){clearFullPhoto($("lightboxImage"));$("lightboxThumbnails").replaceChildren();$("lightboxThumbnails").hidden=true;setLightboxImmersive(false);}});
+  $("lightbox").addEventListener("wheel",event=>{if(!isDialogClosing($("lightbox"))&&!lightboxRail.contains(event.target))photoWheel.handle(event);},{passive:false});
   document.addEventListener("wheel",event=>{
-    const dialog=archiveModalScroll.active();if(isDialogClosing(dialog)){event.preventDefault();return;}const body=dialog?.classList.contains("fixed-editor")?dialog.querySelector(".editor-scroll"):dialog?.matches(".fixed-profile,.scene-viewer,.cg-viewer")?dialog.querySelector(".dialog-body"):null;
+    const dialog=archiveModalScroll.active();if(dialog===lightboxViewer&&lightboxRail.contains(event.target))return;if(isDialogClosing(dialog)){event.preventDefault();return;}const body=dialog?.classList.contains("fixed-editor")?dialog.querySelector(".editor-scroll"):dialog?.matches(".fixed-profile,.scene-viewer,.cg-viewer")?dialog.querySelector(".dialog-body"):null;
     // Wheel over the fixed header/footer or backdrop still scrolls the active editor.
     // Fields and other scrollable descendants inside the body retain native scrolling.
     if(body&&!event.defaultPrevented&&!event.ctrlKey&&!event.metaKey&&!body.contains(event.target)&&!event.target.closest?.(".form-status")&&event.deltaY){

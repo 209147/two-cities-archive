@@ -1,11 +1,11 @@
 import {setDisplayImage,preparePhotoUpload,makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,downloadOriginal,displayPhoto,preloadFullPhoto} from "./original-photos.js?v=20261231-photo-quality";
-import {closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
-import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
-import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20270101-read-top";
+import {closeDialog} from "./modal-scroll.js?v=20270101-modal-125";
+import {openEditorAtTop} from "./editor-position.js?v=20270101-modal-125";
+import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20270101-modal-125";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {coverGeometry,zoomValue} from "./format.js";
-import {createWheelPager,installPhotoNavigation,downloadPhoto,mountPhotoThumbnails,selectPhotoThumbnail} from "./photo-viewer.js?v=20270101-photo-strips";
+import {createWheelPager,installPhotoNavigation,downloadPhoto,mountPhotoThumbnails,selectPhotoThumbnail} from "./photo-viewer.js?v=20270101-modal-125";
 
 const $=id=>document.getElementById(id);
 const el=(tag,cls="",text)=>{const node=document.createElement(tag);node.className=cls;if(text!==undefined)node.textContent=text;return node;};
@@ -260,9 +260,9 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   function alignPreview(index){
     selectPhotoThumbnail(thumbnails,index);
     const active=thumbnails.children[index];if(!active||!thumbnails.clientHeight)return;
-    const bounds=thumbnails.getBoundingClientRect(),rect=active.getBoundingClientRect();
-    if(rect.top<bounds.top)thumbnails.scrollTop+=rect.top-bounds.top-3;
-    else if(rect.bottom>bounds.bottom)thumbnails.scrollTop+=rect.bottom-bounds.bottom+3;
+    const bounds=thumbnails.getBoundingClientRect(),rect=active.getBoundingClientRect(),z=thumbnails.currentCSSZoom||1;
+    if(rect.top<bounds.top)thumbnails.scrollTop+=(rect.top-bounds.top)/z-3;
+    else if(rect.bottom>bounds.bottom)thumbnails.scrollTop+=(rect.bottom-bounds.bottom)/z+3;
   }
   function setImmersive(enabled){
     viewer.classList.toggle("cg-immersive",enabled);
@@ -335,12 +335,12 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   form.elements.title.addEventListener("input",updateFrameTitle);
   framePreview.addEventListener("pointerdown",e=>{
     if(busy||!preview.naturalWidth||e.button!==0||!e.isPrimary)return;
-    frameDrag={id:e.pointerId,x:e.clientX,y:e.clientY,frame:{...frame},geometry:coverGeometry(preview.clientWidth,preview.clientHeight,preview.naturalWidth,preview.naturalHeight,frame.frameZoom)};
+    frameDrag={id:e.pointerId,x:e.clientX,y:e.clientY,scale:preview.currentCSSZoom||1,frame:{...frame},geometry:coverGeometry(preview.clientWidth,preview.clientHeight,preview.naturalWidth,preview.naturalHeight,frame.frameZoom)};
     framePreview.setPointerCapture(e.pointerId);framePreview.classList.add("dragging");e.preventDefault();
   });
   framePreview.addEventListener("pointermove",e=>{
     if(busy||frameDrag?.id!==e.pointerId)return;
-    frame=dragCGFrame(frameDrag.frame,frameDrag.geometry,e.clientX-frameDrag.x,e.clientY-frameDrag.y);updateFrame();
+    frame=dragCGFrame(frameDrag.frame,frameDrag.geometry,(e.clientX-frameDrag.x)/frameDrag.scale,(e.clientY-frameDrag.y)/frameDrag.scale);updateFrame();
   });
   for(const type of ["pointerup","pointercancel","lostpointercapture"])framePreview.addEventListener(type,e=>{
     if(frameDrag?.id===e.pointerId){frameDrag=null;framePreview.classList.remove("dragging");}

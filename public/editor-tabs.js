@@ -22,9 +22,9 @@ export function preserveTabPosition(tabs,change){
 export function revealTab(tabs,tab){
   if(!(tabs.scrollWidth>tabs.clientWidth))return;
   const row=tabs.getBoundingClientRect(),button=tab.getBoundingClientRect();
-  const left=row.left+tabs.clientLeft,right=left+tabs.clientWidth;
-  if(button.left<left)tabs.scrollLeft+=button.left-left;
-  else if(button.right>right)tabs.scrollLeft+=button.right-right;
+  const z=tabs.currentCSSZoom||1,left=row.left+tabs.clientLeft*z,right=left+tabs.clientWidth*z;
+  if(button.left<left)tabs.scrollLeft+=(button.left-left)/z;
+  else if(button.right>right)tabs.scrollLeft+=(button.right-right)/z;
 }
 export function mountEditorTextTabs(form,definitions){
   const entries=(definitions||[]).map(([name,label])=>{
@@ -82,7 +82,7 @@ function stickyHeaderFor(section){
   const doc=section.ownerDocument,dialog=section.closest?.("dialog"),owner=dialog||doc.querySelector?.("#archiveShell");
   const header=owner?.querySelector?.(dialog?":scope > .dialog-header":".topbar");
   if(!header)return null;
-  const measure=()=>{const height=header.getBoundingClientRect().height;if(height>0)owner.style.setProperty("--archive-sticky-header",Math.ceil(height)+"px");};
+  const measure=()=>{const height=header.getBoundingClientRect().height/(header.currentCSSZoom||1);if(height>0)owner.style.setProperty("--archive-sticky-header",Math.ceil(height)+"px");};
   measure();
   if(!measuredStickyHeaders.has(header)&&typeof ResizeObserver!=="undefined"){
     measuredStickyHeaders.add(header);new ResizeObserver(measure).observe(header);
@@ -191,7 +191,7 @@ export function mountDisplayTextTabs(container,definitions,record,renderValue,la
       const body=tabs.closest(".dialog-body");
       if(!body)return;
       const padding=parseFloat(doc.defaultView.getComputedStyle(body).paddingTop)||0;
-      body.scrollTop+=layout.nav.getBoundingClientRect().top-body.getBoundingClientRect().top-body.clientTop-padding;
+      body.scrollTop+=(layout.nav.getBoundingClientRect().top-body.getBoundingClientRect().top)/(body.currentCSSZoom||1)-body.clientTop-padding;
     }else if(!layout&&section.isConnected){
       section.scrollIntoView({block:"start",behavior:"instant"});
     }

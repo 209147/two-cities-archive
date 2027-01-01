@@ -17,9 +17,9 @@ export function mountPhotoThumbnails(container,photos,onSelect,{onHover,frame}={
 export function selectPhotoThumbnail(container,index){
   [...container.children].forEach((thumb,i)=>thumb.setAttribute("aria-pressed",String(i===index)));
   const active=container.children[index];if(!active||!container.clientWidth)return;
-  const bounds=container.getBoundingClientRect(),rect=active.getBoundingClientRect();
-  if(rect.left<bounds.left)container.scrollLeft+=rect.left-bounds.left-3;
-  else if(rect.right>bounds.right)container.scrollLeft+=rect.right-bounds.right+3;
+  const bounds=container.getBoundingClientRect(),rect=active.getBoundingClientRect(),z=container.currentCSSZoom||1;
+  if(rect.left<bounds.left)container.scrollLeft+=(rect.left-bounds.left)/z-3;
+  else if(rect.right>bounds.right)container.scrollLeft+=(rect.right-bounds.right)/z+3;
 }
 
 // Wrap around the ends without changing the stored photo order.

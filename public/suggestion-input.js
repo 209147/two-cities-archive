@@ -1,4 +1,4 @@
-import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
+import {positionFloatingMenu} from "./floating-menu.js?v=20270101-modal-125";
 // Editable suggestions: a complete selected value opens the whole list; a partial keyword filters it.
 let sequence=0;
 const dialogCleanup=new WeakSet(),controls=new WeakMap();
@@ -69,7 +69,7 @@ export function restoreSuggestionScroll(list,position=null){
   list.scrollTop=position?.top??0;
   if(position?.anchor){
     const option=[...list.querySelectorAll(".suggestion-option")].find(item=>item.textContent===position.anchor);
-    if(option)list.scrollTop+=option.getBoundingClientRect().top-list.getBoundingClientRect().top-position.offset;
+    if(option)list.scrollTop+=(option.getBoundingClientRect().top-list.getBoundingClientRect().top-position.offset)/(list.currentCSSZoom||1);
   }
 }
 export function attachSuggestedInput(field,getValues,{label,mention=false,multipleSeparator=null,onMultiSelect=null}={}){

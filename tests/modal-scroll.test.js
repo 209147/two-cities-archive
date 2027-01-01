@@ -49,3 +49,9 @@ test("a reopened modal cancels an older close and reduced motion closes immediat
   router.open(f.d);assert.equal(await promise,false);assert.equal(f.d.open,true);assert.equal(f.closed,0);assert.equal(f.timers.size,0);
   const instant=animatedDialog(true);assert.equal(await closeDialog(instant.d),true);assert.equal(instant.closed,1);
 });
+
+test("zoomed dialog freezes its actual logical size before fading out",async()=>{
+  const f=animatedDialog();f.d.currentCSSZoom=1.25;
+  const promise=closeDialog(f.d);assert.equal(f.props.get("--dialog-close-width"),"880px");assert.equal(f.props.get("--dialog-close-height"),"728px");
+  f.d.fire({});assert.equal(await promise,true);
+});

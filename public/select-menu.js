@@ -1,5 +1,5 @@
-import {suggestionOptions,mobileSuggestionMode} from "./suggestion-input.js?v=20261228-picker-scroll";
-import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
+import {suggestionOptions,mobileSuggestionMode} from "./suggestion-input.js?v=20270101-modal-125";
+import {positionFloatingMenu} from "./floating-menu.js?v=20270101-modal-125";
 // Keep the original select as the data source, while rendering a themed keyboard-accessible menu.
 export function enhanceSelect(select){
   const doc=select.ownerDocument,wrap=doc.createElement("span"),trigger=doc.createElement("button"),value=doc.createElement("span"),arrow=doc.createElement("span"),menu=doc.createElement("div");

@@ -1,6 +1,6 @@
-import {preserveTabPosition,revealTab} from "./editor-tabs.js?v=20270101-read-top";
+import {preserveTabPosition,revealTab} from "./editor-tabs.js?v=20270101-modal-125";
 import {sceneBranchKey,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH} from "./scene-branches.js?v=20270101-linked-scenes";
-import {attachSuggestedInput} from "./suggestion-input.js?v=20270101-linked-scenes";
+import {attachSuggestedInput} from "./suggestion-input.js?v=20270101-modal-125";
 // Branches remain part of one industry record rather than separately counted entries.
 export const MAX_INDUSTRY_BRANCHES=30;
 export function industryBranches(record){

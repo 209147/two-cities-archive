@@ -7,10 +7,10 @@ export function closeDialog(dialog,onClosed=()=>{}){
   if(!win||!dialog.dataset||win.matchMedia("(prefers-reduced-motion: reduce)").matches){
     dialog.close();onClosed();return Promise.resolve(true);
   }
-  const rect=dialog.getBoundingClientRect();
+  const rect=dialog.getBoundingClientRect(),zoom=dialog.currentCSSZoom||1;
   // Freeze the actual outer box, not an estimated image or content size.
-  dialog.style.setProperty("--dialog-close-width",rect.width+"px");
-  dialog.style.setProperty("--dialog-close-height",rect.height+"px");
+  dialog.style.setProperty("--dialog-close-width",rect.width/zoom+"px");
+  dialog.style.setProperty("--dialog-close-height",rect.height/zoom+"px");
   let resolve;
   const promise=new Promise(r=>resolve=r);
   const finish=(close=true)=>{

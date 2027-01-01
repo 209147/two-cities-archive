@@ -192,6 +192,17 @@ test("mobile viewers share spare space above the photo and below its visible cap
   assert.match(theme,/#cgViewerTitle,#sceneViewerTitle\{[^}]*text-align:left/);
   assert.match(theme,/#sceneViewer \.scene-viewer-meta\{[^}]*justify-content:flex-start/);
   assert.match(theme,/#sceneViewerDescription\{[^}]*text-align:left/);
-  assert.match(theme,/#cgViewerDescription,#sceneViewerCaptionSlot\{[^}]*margin-block:clamp\([^)]*\) auto;[^}]*text-align:center/);
+  assert.match(theme,/#cgViewerDescription,#sceneViewerCaptionSlot\{[^}]*margin-block:auto;[^}]*text-align:center/);
   assert.match(theme,/\.gallery-viewer-main:has\(>:is\(#cgViewerDescription,#sceneViewerCaptionSlot\):not\(\[hidden\]\)\)>\.photo-stage\{margin-bottom:0\}/);
+});
+
+test("desktop modal zoom is bounded and character preview has an independent side rail",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const read=name=>readFileSync(new URL("../public/"+name,import.meta.url),"utf8");
+  const theme=read("noir-theme.css"),html=read("index.html"),app=read("app.js");
+  assert.match(theme,/zoom:1\.25;[^}]*width:min\(1000px,72vw\)/);
+  assert.match(theme,/#lightboxThumbnails\{[^}]*flex-direction:column[^}]*overflow-y:auto/);
+  assert.match(theme,/#lightboxThumbnails\{[^}]*flex-direction:row[^}]*overflow-x:auto/);
+  assert.match(html,/id="lightboxImmersive"[^>]*aria-pressed="false"/);
+  assert.match(app,/classList.toggle\("lightbox-immersive",enabled\)/);
 });
