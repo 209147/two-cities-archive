@@ -34,20 +34,38 @@ const fileTitle=file=>String(file.name||"").replace(/\.[^.]+$/,"").trim().slice(
 // The audio element, playlist, and saved preferences never participate in a drag.
 export function installMusicDrag(player,win){
   if(!win)return ()=>{};
-  let x=0,y=0,gesture=null,ignoreClick=false;
+  let x=0,y=0,gesture=null,ignoreClick=false,safeHeight="";
+  const nav=win.document.querySelector?.("#archiveShell .topbar");
   function place(nextX=x,nextY=y){
+    const zoom=player.currentCSSZoom||1;
+    // The welcome page has no visible header; reserve the actual sticky
+    // navigation bounds only while it is present, including at mobile widths.
+    const navBox=nav?.getBoundingClientRect();
+    const safeTop=navBox?.width&&navBox.height?Math.max(8,navBox.bottom+8):8;
+    const height=win.innerHeight;
+    const available=Math.max(0,(height-safeTop-8)/zoom)+"px";
+    if(available!==safeHeight){
+      safeHeight=available;
+      player.style.setProperty?.("--music-safe-height",available);
+    }
+    // Measure after applying the maximum height so expanded/management panels
+    // can scroll internally instead of extending underneath the navigation.
     const box=player.getBoundingClientRect();
     if(!box.width||!box.height)return;
     const clamp=(value,min,max)=>Math.max(min,Math.min(value,max));
-    const zoom=player.currentCSSZoom||1;
     const width=win.document.documentElement.clientWidth||win.innerWidth;
     x=clamp(nextX,x+8-box.left,x+width-8-box.right);
-    y=clamp(nextY,y+8-box.top,y+win.innerHeight-8-box.bottom);
+    y=clamp(nextY,y+safeTop-box.top,y+height-8-box.bottom);
     player.style.translate=x||y?x/zoom+"px "+y/zoom+"px":"";
   }
   const fit=()=>place();
   win.addEventListener("resize",fit);
-  if(win.ResizeObserver)new win.ResizeObserver(fit).observe(player);
+  win.addEventListener("scroll",fit,{passive:true});
+  if(win.ResizeObserver){
+    const observer=new win.ResizeObserver(fit);
+    observer.observe(player);
+    if(nav)observer.observe(nav);
+  }
   player.addEventListener("pointerdown",event=>{
     if(!event.isPrimary||event.button!==0)return;
     ignoreClick=false;

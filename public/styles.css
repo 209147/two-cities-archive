@@ -1418,7 +1418,7 @@ dialog.dialog{
 .map-art-toolbar .archive-select{width:min(170px,100%)}
 .map-search-results{max-height:min(220px,48dvh)}
 .music-panel,.music-panel.is-managing{
-  max-height:calc(100dvh - 36px - env(safe-area-inset-bottom));
+  max-height:min(var(--music-safe-height,100dvh),calc(100dvh - 36px - env(safe-area-inset-bottom)));
   overflow:auto;overscroll-behavior:contain
 }
 .music-heading{position:sticky;top:0;z-index:2;background:#313131}
@@ -1537,7 +1537,7 @@ body:has(#archiveShell:not([hidden])) .footer{padding-bottom:calc(72px + env(saf
   .card-info{padding-block:10px}
   .card-role,.card-meta{font-size:12px}
   .faction-name,.timeline-title,.card-name{font-size:clamp(18px,4.6vw,21px)}
-  .music-panel,.music-panel.is-managing{max-height:calc(100dvh - 24px - env(safe-area-inset-bottom))}
+  .music-panel,.music-panel.is-managing{max-height:min(var(--music-safe-height,100dvh),calc(100dvh - 24px - env(safe-area-inset-bottom)))}
   .music-player{right:max(12px,env(safe-area-inset-right))}
   .music-toggle{width:44px;height:44px}
   .footer{font-size:11px}
@@ -1705,4 +1705,4 @@ dialog>.music-player::backdrop{background:transparent;pointer-events:none}
 dialog[data-dialog-closing]>.music-player{pointer-events:none}
 .music-toggle,.music-heading{touch-action:none;user-select:none;cursor:grab}
 .music-player[data-dragging] :is(.music-toggle,.music-heading){cursor:grabbing}
-dialog>.music-player>.music-panel{max-height:calc(100dvh - 24px - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain}
+dialog>.music-player>.music-panel{max-height:min(var(--music-safe-height,100dvh),calc(100dvh - 24px - env(safe-area-inset-bottom)));overflow:auto;overscroll-behavior:contain}

@@ -250,3 +250,38 @@ test("manager pointer sorting scrolls to the final row and commits only on relea
   handlers.pointerup({type:"pointerup",pointerId:1});
   assert.deepEqual(move,[0,49]);assert.equal(items.at(-1),first);assert.equal(cancelled,false);
 });
+
+test("player reserves the visible navigation bar on welcome-to-archive transitions, resize and drag",()=>{
+  const handlers={},events={},observed=[],css={};
+  let navHeight=0,panelHeight=44,resizeCallback;
+  const nav={getBoundingClientRect:()=>({width:navHeight?390:0,height:navHeight,bottom:navHeight})};
+  const player={dataset:{},style:{setProperty(key,value){css[key]=value;}},addEventListener(type,fn){handlers[type]=fn;}};
+  const win={innerHeight:800,innerWidth:390,document:{documentElement:{clientWidth:390},querySelector:()=>nav},
+    addEventListener(type,fn){events[type]=fn;},
+    ResizeObserver:class{constructor(fn){resizeCallback=fn;}observe(el){observed.push(el);}}};
+  player.getBoundingClientRect=()=>{
+    const [x,y]=(player.style.translate||"0 0").split(" ").map(parseFloat);
+    const height=Math.min(panelHeight,parseFloat(css["--music-safe-height"]||"800"));
+    const right=win.innerWidth-12+x,bottom=win.innerHeight-12+y;
+    return {width:44,height,left:right-44,top:bottom-height,right,bottom};
+  };
+  const grip={closest(selector){return selector.startsWith(".music-toggle")?this:null;},setPointerCapture(){}};
+  const send=(type,y)=>handlers[type]({type,target:grip,isPrimary:true,button:0,pointerId:1,clientX:350,clientY:y});
+  const fit=installMusicDrag(player,win);
+  assert.deepEqual(observed,[player,nav]);
+  fit();send("pointerdown",755);send("pointermove",0);send("pointerup",0);
+  assert.equal(player.getBoundingClientRect().top,8,"welcome has no header");
+  navHeight=59;resizeCallback();
+  assert.equal(player.getBoundingClientRect().top,67,"entering the archive rescues player from header");
+  send("pointerdown",80);send("pointermove",-100);send("pointerup",-100);
+  assert.equal(player.getBoundingClientRect().top,67,"drag stops below header");
+  panelHeight=900;resizeCallback();
+  assert.equal(player.getBoundingClientRect().top,67);
+  assert.equal(player.getBoundingClientRect().bottom,792);
+  assert.equal(css["--music-safe-height"],"725px");
+  win.innerHeight=500;navHeight=85;events.resize();
+  assert.equal(player.getBoundingClientRect().top,93,"wrapped mobile navigation height is measured");
+  assert.equal(player.getBoundingClientRect().bottom,492);
+  navHeight=0;resizeCallback();
+  assert.equal(player.getBoundingClientRect().top,8);
+});
