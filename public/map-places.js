@@ -200,6 +200,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
   const panel=document.getElementById("mapPanel"),placeDialog=document.getElementById("mapPlaceEditor"),placeBody=document.getElementById("mapPlaceEditorBody");
   let saved=[],hiddenCities=[],cityOrder=[],cityOrderDraft=null,loaded=false,pending=null,error="",city="",selected=null,editing=null,busy=false,signature="",mapZoom=defaultMapZoom();
   const mapContent=el("div","map-switch-content"),mapTransition=createGroupTransition(mapContent);
+  const createActions=document.getElementById("mapCreateActions");
   const nav=el("nav","map-nav"),cityTabs=el("div","archive-group-switch map-city-grouping"),cityButtons=new Map();
   nav.setAttribute("aria-label","地圖城市");
   cityTabs.setAttribute("role","group");cityTabs.setAttribute("aria-label","選擇城市");nav.append(cityTabs);
@@ -507,11 +508,11 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       cityTabsSignature=tabsSignature;
     }
     for(const [value,b] of cityButtons)b.setAttribute("aria-pressed",String(city===value));
-    while(nav.lastElementChild!==cityTabs)nav.lastElementChild.remove();
+    createActions.replaceChildren();
     mapContent.replaceChildren();
     if(canEdit()&&loaded){
-      nav.append(button("＋ 新增城市","button button-gold",beginCityEdit));
-      if(current)nav.append(button("＋ 新增區域","button button-outline",()=>beginEdit()));
+      createActions.append(button("＋ 新增城市","button button-gold",beginCityEdit));
+      if(current)createActions.append(button("＋ 新增區域","button button-outline",()=>beginEdit()));
     }
     if(error){const warning=el("div","notice",error);warning.append(button("重新載入","button button-outline",refresh));mapContent.append(warning);}
 

@@ -7,10 +7,10 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#191918">
 <title>雙城之下｜世界圖鑑</title>
-<link rel="stylesheet" href="./styles.css?v=20270102-picker-reset">
+<link rel="stylesheet" href="./styles.css?v=20270102-artist-create">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400..700&amp;family=Noto+Serif+TC:wght@700..900&amp;display=swap" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="./noir-theme.css?v=20270102-main-portrait-size">
-<script type="module" src="./app.js?v=20270102-picker-reset"></script>
+<script type="module" src="./app.js?v=20270102-artist-create"></script>
 </head>
 <body spellcheck="false">
 <main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
@@ -75,9 +75,9 @@
 </section>
 <div id="archive">
 
-<section id="adminbar" class="adminbar" hidden>
-<div><strong>編輯模式</strong><span>修改儲存後將即時同步至雲端</span></div>
-<div class="action-row"><button id="newCharacter" class="button button-gold">＋ 新增人物</button><button id="newArchiveEntry" class="button button-gold" type="button" hidden>＋ 新增紀錄</button></div>
+<section id="adminbar" hidden>
+<div class="adminbar"><strong>編輯模式</strong><span>修改儲存後將即時同步至雲端</span></div>
+<div class="action-row"><button id="newCharacter" class="button button-gold">＋ 新增人物</button><button id="newArchiveEntry" class="button button-gold" type="button" hidden>＋ 新增紀錄</button><div id="mapCreateActions" hidden></div></div>
 </section>
 <div id="characterPanel" role="tabpanel" aria-labelledby="tabCharacters"><section class="section-heading"><div class="heading-title"><div class="title-line"><h2>人物名錄</h2><button type="button" id="searchToggle" class="button search-toggle" aria-label="搜尋人物" aria-expanded="false" aria-controls="searchPanel"><span class="magnifier" aria-hidden="true"></span></button><div id="searchPanel" class="search-panel" hidden><div class="search-row"><div class="search"><input spellcheck="false" type="search" id="search" aria-label="搜尋人物姓名、別名、家族、勢力或關鍵字" placeholder="搜尋人物姓名、別名、家族、勢力或關鍵字"></div><button type="button" id="reset" class="button button-outline">清除</button></div></div></div><p id="resultCount">載入中…</p></div><button id="characterOrderButton" type="button" class="button button-outline directory-order-button" hidden>調整人物名錄順序</button></section>
 <div id="characterGrouping" class="archive-group-switch" role="group" aria-label="人物分類"><button type="button" data-character-group="all" aria-pressed="true">全部人物</button><button type="button" data-character-group="faction" aria-pressed="false">勢力</button><button type="button" data-character-group="family" aria-pressed="false">家族</button><button type="button" data-character-group="city" aria-pressed="false">城市</button><button type="button" data-character-group="persona" aria-pressed="false">人素</button></div>
@@ -101,7 +101,7 @@
 <aside id="musicPlayer" class="music-player" aria-label="背景音樂">
 <button type="button" id="musicToggle" class="music-toggle" aria-label="展開音樂播放器" aria-expanded="false" aria-controls="musicPanel"><span class="music-vinyl" aria-hidden="true"><span class="music-vinyl-label"></span></span><span class="music-playing-dot" aria-hidden="true"></span></button>
 <section id="musicPanel" class="music-panel" hidden>
-<div class="music-heading"><span class="music-symbol" aria-hidden="true"><span class="music-vinyl"><span class="music-vinyl-label"></span></span></span><div class="music-title-wrap"><strong id="musicTitle">正在載入音樂…</strong></div><button type="button" id="musicCollapse" class="music-icon" aria-label="縮小播放器">−</button></div>
+<div class="music-heading"><span class="music-symbol" aria-hidden="true"><span class="music-vinyl"><span class="music-vinyl-label"></span></span></span><div class="music-title-wrap"><span class="music-line music-artist" hidden><span id="musicArtist"></span></span><strong class="music-line"><span id="musicTitle">正在載入音樂…</span></strong></div><button type="button" id="musicCollapse" class="music-icon" aria-label="縮小播放器">−</button></div>
 <div class="music-progress"><input type="range" id="musicSeek" min="0" max="1000" value="0" step="1" aria-label="播放進度" disabled><div class="music-time"><span id="musicElapsed">0:00</span><span id="musicDuration">0:00</span></div></div>
 <div class="music-controls">
 <button type="button" id="musicShuffle" class="music-icon" aria-label="隨機播放" aria-pressed="false"><svg class="music-shuffle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3c4 0 6 10 10 10h5m-4-4 4 4-4 4M3 17h3c4 0 6-10 10-10h5m-4-4 4 4-4 4"/></svg></button>

@@ -21,13 +21,23 @@ async function ensureMusic(db){
   await db.prepare(`CREATE TABLE IF NOT EXISTS music_r2_tracks (
     track_id TEXT PRIMARY KEY REFERENCES music_tracks(id) ON DELETE CASCADE
   )`).run();
+  // Existing songs need no rewrite. A missing row means no singer has been supplied.
+  await db.prepare(`CREATE TABLE IF NOT EXISTS music_artists (
+    track_id TEXT PRIMARY KEY REFERENCES music_tracks(id) ON DELETE CASCADE,
+    artist TEXT NOT NULL DEFAULT ''
+  )`).run();
   ready.add(db);
 }
 const titleOf=(value,fail)=>{
   if(typeof value!=="string"||!value.trim()||value.trim().length>120)fail(400,"曲名須為 1 至 120 個字。");
   return value.trim();
 };
-const trackView=t=>({id:t.id,title:t.title,format:t.format,size:t.size,url:"/api/music/audio/"+t.id});
+const artistOf=(value,fail)=>{
+  if(value===undefined)return undefined;
+  if(typeof value!=="string"||value.trim().length>120)fail(400,"歌手名稱最多 120 個字。");
+  return value.trim();
+};
+const trackView=t=>({id:t.id,title:t.title,artist:t.artist||"",format:t.format,size:t.size,url:"/api/music/audio/"+t.id});
 const validId=(id,fail)=>{if(!UUID.test(id||""))fail(404,"找不到音樂。");};
 const bytesToBase64=bytes=>{let text="";for(let i=0;i<bytes.length;i+=0x4000)text+=String.fromCharCode(...bytes.subarray(i,i+0x4000));return btoa(text);};
 const base64ToBytes=text=>Uint8Array.from(atob(text),c=>c.charCodeAt(0));
@@ -114,14 +124,14 @@ export async function handleMusicApi(req,env,path,helpers){
   const {json,parseJson,fail,validSession}=helpers,db=env.DB,method=req.method;
   await ensureMusic(db);
   if(path==="/api/music"&&method==="GET"){
-    const rows=(await db.prepare("SELECT id,title,format,size FROM music_tracks WHERE ready=1 ORDER BY position,created_at,id").all()).results||[];
+    const rows=(await db.prepare("SELECT id,title,format,size,artist FROM music_tracks LEFT JOIN music_artists ON track_id=id WHERE ready=1 ORDER BY position,created_at,id").all()).results||[];
     return json({tracks:rows.map(trackView)});
   }
   const audio=path.match(/^\/api\/music\/audio\/([^/]+)$/);
   if(audio&&["GET","HEAD"].includes(method))return streamAudio(req,env,audio[1],helpers);
   if(!await validSession(req,env))fail(401,"請先輸入編輯密碼。");
   if(path==="/api/music/uploads"&&method==="POST"){
-    const body=await parseJson(req),title=titleOf(body?.title,fail),format=body?.format,size=body?.size;
+    const body=await parseJson(req),title=titleOf(body?.title,fail),artist=artistOf(body?.artist,fail),format=body?.format,size=body?.size;
     if(!Object.hasOwn(FORMATS,format)||!Number.isInteger(size)||size<12||size>MUSIC_MAX_BYTES)fail(400,"支援 MP3、M4A、WAV、OGG，每首最多 20 MB。");
     const now=Date.now();
     const expiredExternal=(await db.prepare("SELECT track_id FROM music_r2_tracks JOIN music_tracks ON id=track_id WHERE ready=0 AND created_at<?").bind(now-86400000).all()).results||[];
@@ -133,18 +143,21 @@ export async function handleMusicApi(req,env,path,helpers){
     if(count.size+size>MUSIC_TOTAL_BYTES)fail(400,"音樂總容量最多 150 MB，請先移除不需要的音樂。");
     const id=crypto.randomUUID();
     const insert=db.prepare("INSERT INTO music_tracks(id,title,format,size,created_at) VALUES(?,?,?,?,?)").bind(id,title,format,size,now);
+    const writes=[insert];
+    if(artist)writes.push(db.prepare("INSERT INTO music_artists(track_id,artist) VALUES(?,?)").bind(id,artist));
     if(env.MEDIA&&env.MEDIA_UPLOADS==="1"){
-      await db.batch([insert,db.prepare("INSERT INTO music_r2_tracks(track_id) VALUES(?)").bind(id)]);
+      writes.push(db.prepare("INSERT INTO music_r2_tracks(track_id) VALUES(?)").bind(id));
+      await db.batch(writes);
       // The existing client honors the server-provided chunk size, so a new R2 upload is a single PUT.
       return json({id,chunkBytes:size},201);
     }
-    await insert.run();
+    await db.batch(writes);
     return json({id,chunkBytes:MUSIC_CHUNK_BYTES},201);
   }
   const upload=path.match(/^\/api\/music\/uploads\/([^/]+)(?:\/(\d+|complete))?$/);
   if(upload){
     const [,id,part]=upload;validId(id,fail);
-    const track=await db.prepare("SELECT *,EXISTS(SELECT 1 FROM music_r2_tracks WHERE track_id=music_tracks.id) AS external FROM music_tracks WHERE id=? AND ready=0").bind(id).first();
+    const track=await db.prepare("SELECT music_tracks.*,artist,EXISTS(SELECT 1 FROM music_r2_tracks WHERE track_id=music_tracks.id) AS external FROM music_tracks LEFT JOIN music_artists ON track_id=id WHERE id=? AND ready=0").bind(id).first();
     if(!track)fail(404,"音樂上傳已完成或失效。");
     if(!part&&method==="DELETE"){
       const removed=await db.prepare("DELETE FROM music_tracks WHERE id=? AND ready=0 RETURNING id").bind(id).all();
@@ -186,7 +199,7 @@ export async function handleMusicApi(req,env,path,helpers){
   if(path==="/api/music/playlist"&&method==="POST"){
     const body=await parseJson(req);
     if(!Array.isArray(body?.tracks)||!Array.isArray(body?.removed)||body.tracks.length+body.removed.length>MUSIC_MAX_TRACKS)fail(400,"播放清單資料不正確。");
-    const tracks=body.tracks.map(t=>{if(!t||typeof t.id!=="string"||!UUID.test(t.id))fail(400,"音樂識別碼不正確。");return {id:t.id,title:titleOf(t.title,fail)};});
+    const tracks=body.tracks.map(t=>{if(!t||typeof t.id!=="string"||!UUID.test(t.id))fail(400,"音樂識別碼不正確。");return {id:t.id,title:titleOf(t.title,fail),artist:artistOf(t.artist,fail)};});
     const ids=[...tracks.map(t=>t.id),...body.removed];
     if(ids.some(id=>typeof id!=="string"||!UUID.test(id))||new Set(ids).size!==ids.length)fail(400,"播放清單資料不正確。");
     const rows=(await db.prepare("SELECT id FROM music_tracks WHERE ready=1").all()).results||[];
@@ -198,6 +211,11 @@ export async function handleMusicApi(req,env,path,helpers){
         title=(SELECT json_extract(value,'$.title') FROM json_each(?) WHERE json_extract(value,'$.id')=music_tracks.id),
         position=(SELECT CAST(key AS INTEGER) FROM json_each(?) WHERE json_extract(value,'$.id')=music_tracks.id)
         WHERE ready=1 AND id IN (SELECT json_extract(value,'$.id') FROM json_each(?))`).bind(encoded,encoded,encoded),
+      // An older client that omits artist must not erase saved names.
+      db.prepare(`INSERT INTO music_artists(track_id,artist)
+        SELECT json_extract(value,'$.id'),json_extract(value,'$.artist') FROM json_each(?)
+        WHERE json_type(value,'$.artist')='text'
+        ON CONFLICT(track_id) DO UPDATE SET artist=excluded.artist`).bind(encoded),
       db.prepare("DELETE FROM music_tracks WHERE ready=1 AND id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(body.removed))
     ]);
     await removeMediaObjects(env,external.map(t=>musicKey(t.track_id)));

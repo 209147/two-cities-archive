@@ -7,9 +7,9 @@ import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocat
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-modal-125";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270102-draft-layout";
-import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20270102-draft-layout";
+import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20270102-artist-create";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20270102-draft-layout";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20270102-artist-create";
 import {openEditorAtTop} from "./editor-position.js?v=20270102-drag-position";
 import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20270102-drag-position";
 import {compareNames} from "./format.js";
@@ -483,6 +483,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     $("recordPanel").setAttribute("aria-labelledby",kind==="events"?"tabEvents":kind==="industries"?"tabIndustries":"tabFactions");
     $("footerTab").textContent=PAGE_NAMES[kind];$("archiveMenuLabel").textContent=["events","cg"].includes(kind)?"世界圖鑑":PAGE_NAMES[kind];$("archiveMenuIcon").dataset.archiveIcon=["events","cg"].includes(kind)?"world":kind;
     document.title="雙城之下｜"+PAGE_NAMES[kind];
+    $("mapCreateActions").hidden=kind!=="map";
     $("newCharacter").hidden=kind!=="characters";$("newArchiveEntry").hidden=kind==="characters"||kind==="map";
     $("newArchiveEntry").textContent=kind==="characters"||kind==="map"?"":"＋ 新增"+ITEM_NAMES[kind];
     $("timelineOrderControl").hidden=true;

@@ -594,14 +594,35 @@ test("music uploading is editor-only, unpublished until complete, and supports b
   const head=await call(env,"/api/music/audio/"+id,"HEAD");assert.equal(head.headers.get("Content-Length"),String(size));assert.equal((await head.arrayBuffer()).byteLength,0);
   assert.equal((await worker.fetch(new Request(base+"/api/music/audio/"+id,{headers:{Range:"bytes="+size+"-"}}),env)).status,416);
   // Editing the playlist is separately authorized and deleting removes uploaded chunks.
-  const body={tracks:[{id,title:"新曲名"}],removed:[]};
+  const body={tracks:[{id,title:"新曲名",artist:"測試歌手"}],removed:[]};
   assert.equal((await call(env,"/api/music/playlist","POST",body)).status,401);
   assert.equal((await call(env,"/api/music/playlist","POST",body,cookie)).status,200);
   assert.equal((await list())[0].title,"新曲名");
+  assert.equal((await list())[0].artist,"測試歌手");
   assert.equal((await call(env,"/api/music/playlist","POST",{tracks:[],removed:[]},cookie)).status,409);
   assert.equal((await call(env,"/api/music/playlist","POST",{tracks:[],removed:[id]},cookie)).status,200);
   assert.equal((await call(env,"/api/music/audio/"+id)).status,404);
   assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM music_chunks").get().n,0);
+  assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM music_artists").get().n,0);
+});
+test("artist metadata upgrades existing music without changing files or overwriting names from legacy edits",async()=>{
+  const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];
+  const id=crypto.randomUUID();
+  env.DB.db.exec(`CREATE TABLE music_tracks (id TEXT PRIMARY KEY,title TEXT NOT NULL,format TEXT NOT NULL,size INTEGER NOT NULL,position INTEGER NOT NULL DEFAULT 0,ready INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL);`);
+  env.DB.db.prepare("INSERT INTO music_tracks VALUES(?,?,?,?,?,?,?)").run(id,"原曲","mp3",120,0,1,1);
+  const read=async()=>(await (await call(env,"/api/music")).json()).tracks[0];
+  const save=fields=>call(env,"/api/music/playlist","POST",{tracks:[{id,title:"原曲",...fields}],removed:[]},cookie);
+  assert.equal((await read()).artist,"");
+  assert.equal((await save({artist:" 歌手甲 "})).status,200);
+  assert.equal((await read()).artist,"歌手甲");
+  assert.equal((await save({title:"改名"})).status,200);
+  assert.equal((await read()).artist,"歌手甲");
+  assert.equal((await save({artist:"甲".repeat(121)})).status,400);
+  assert.equal((await save({artist:42})).status,400);
+  assert.equal((await read()).artist,"歌手甲");
+  assert.equal((await save({artist:""})).status,200);
+  assert.equal((await read()).artist,"");
+  assert.equal((await read()).url,"/api/music/audio/"+id);
 });
 test("multiple tracks keep upload order, can be reordered, and partial uploads can be cancelled",async()=>{
   const env=makeEnv(),login=await call(env,"/api/login","POST",{password:env.EDIT_PASSWORD}),cookie=login.headers.get("set-cookie").split(";")[0];

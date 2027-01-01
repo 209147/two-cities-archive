@@ -1,7 +1,16 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {normalizeMusicPrefs,musicTime,nextMusicTrack,installMusicDrag} from "../public/music-player.js";
+import {normalizeMusicPrefs,musicTime,nextMusicTrack,installMusicDrag,musicLabel,musicMarquee} from "../public/music-player.js";
 import {musicRange,isMusicHeader,MUSIC_CHUNK_BYTES} from "../src/music.js";
+test("playlist labels omit the separator without an artist and scroll only the overflow distance",()=>{
+  assert.equal(musicLabel({artist:"賀宗源",title:"一身風流債"}),"賀宗源．一身風流債");
+  assert.equal(musicLabel({title:"無歌手"}),"無歌手");
+  assert.equal(musicLabel({artist:"",title:"舊歌名"}),"舊歌名");
+  assert.equal(musicMarquee(200,200),null);
+  assert.equal(musicMarquee(0,300),null);
+  assert.equal(musicMarquee(220,300).travel,-80);
+  assert.ok(musicMarquee(220,600).period>musicMarquee(220,300).period);
+});
 test("music preferences remember song, volume and modes with safe defaults",()=>{
   assert.deepEqual(normalizeMusicPrefs(),{trackId:"",volume:.35,shuffle:false,repeat:"all",expanded:false});
   assert.deepEqual(normalizeMusicPrefs({trackId:"track",volume:.7,repeat:"one",shuffle:true,expanded:true}),{trackId:"track",volume:.7,repeat:"one",shuffle:true,expanded:true});
@@ -80,7 +89,7 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   player.hidePopover=()=>{player.showing=false;};
   const controller=initMusicPlayer({api:async(path,options)=>{
     if(path==="/api/music/playlist"){savedPlaylist=options.body;return {ok:true};}
-    return {tracks:[{id:"a",title:"A",url:"/api/music/audio/a"},{id:"b",title:"B",url:"/api/music/audio/b"}]};
+    return {tracks:[{id:"a",title:"A",url:"/api/music/audio/a"},{id:"b",title:"B",artist:"歌手乙",url:"/api/music/audio/b"}]};
   },canEdit:()=>editor},doc);
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(audio.plays,1);assert.equal(audio.paused,true);assert.equal(audio.src,"/api/music/audio/a");
@@ -135,15 +144,24 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   assert.equal(get("musicManager").hidden,true);
   assert.equal(savedPlaylist,undefined,"no-op confirmation skips database write");
   get("musicManage").emit("click");await new Promise(resolve=>setImmediate(resolve));
-  const title=get("musicManagerRows").children[0].children[1];
+  const [singer,title]=get("musicManagerRows").children[0].children[1].children;
+  assert.equal(singer.placeholder,"歌手");assert.equal(title.placeholder,"歌名");
+  singer.value=" 歌手甲 ";singer.emit("input");
   title.value="編輯曲名";title.emit("input");
   assert.equal(get("musicSave").disabled,false);
   doc.emit("click",{target:new Element()});
   assert.equal(panel.hidden,true);assert.equal(get("musicManager").hidden,false,"outside click preserves the draft");
   get("musicToggle").emit("click");
-  assert.equal(get("musicManagerRows").children[0].children[1].value,"編輯曲名");
+  assert.equal(get("musicManagerRows").children[0].children[1].children[1].value,"編輯曲名");
   get("musicSave").emit("click");await new Promise(resolve=>setImmediate(resolve));
   assert.equal(savedPlaylist.tracks[0].title,"編輯曲名");
+  assert.equal(savedPlaylist.tracks[0].artist,"歌手甲");
+  assert.equal(savedPlaylist.tracks[1].artist,"歌手乙");
+  assert.equal(get("musicArtist").textContent,"歌手乙");
+  assert.equal(get("musicTitle").textContent,"B");
+  get("musicListToggle").emit("click");
+  assert.equal(get("musicList").children[0].children[1].children[0].textContent,"歌手甲．編輯曲名");
+  assert.equal(get("musicList").children[1].children[1].children[0].textContent,"歌手乙．B");
   assert.equal(get("musicManager").hidden,true);
   assert.equal(audio.src,"/api/music/audio/b");assert.equal(audio.paused,true);
   editor=false;controller.syncMode();assert.equal(get("musicManageEntry").hidden,true);
