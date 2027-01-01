@@ -61,3 +61,13 @@ test("character editor groups fields and keeps save and delete in the fixed foot
   assert.match(css,/dialog\.fixed-editor \.editor-footer\{flex:0 0 auto/);
   assert.match(css,/dialog\.fixed-editor :is\(\.form-grid,\.entry-form-grid,\.cg-editor-classification\)\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 });
+
+test("reading typography grows only in roomy desktop profiles without scaling dialogs",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  assert.match(theme,/@media\(min-width:1025px\) and \(min-height:651px\)\{\s*dialog\.fixed-profile\{\s*--reading-type-increase:clamp\(0px,min\(calc\(\.45vw - 4\.608px\),calc\(\.8dvh - 4\.64px\)\),3\.5px\)/);
+  assert.match(theme,/--reading-body-size:calc\(14px \+ var\(--reading-type-increase\)\)/);
+  assert.match(theme,/dialog\.fixed-profile \.archive-display-text-content \.rich-text,[^{}]+?\{\s*font-size:var\(--reading-body-size\)/);
+  assert.match(theme,/--reading-title-size:calc\(26px \+ var\(--reading-type-increase\) \* 1\.7\)/);
+  assert.doesNotMatch(theme,/\bzoom\s*:/);
+});

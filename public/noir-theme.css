@@ -1086,3 +1086,44 @@ dialog.fixed-profile .profile-sidebar-meta .linked-members{align-content:start}
     overflow-y:auto;overflow-x:hidden;scrollbar-width:none;
   }
 }
+
+/* Fluid reading typography: grow only desktop text, not dialog geometry.
+   Width and height both constrain the increase; compact and mobile layouts
+   retain their existing typography. Keep sidebar growth more restrained. */
+@media(min-width:1025px) and (min-height:651px){
+  dialog.fixed-profile{
+    --reading-type-increase:clamp(0px,min(calc(.45vw - 4.608px),calc(.8dvh - 4.64px)),3.5px);
+    --reading-body-size:calc(14px + var(--reading-type-increase));
+    --reading-sidebar-size:calc(15px + var(--reading-type-increase) * .5);
+    --reading-label-size:calc(14px + var(--reading-type-increase) * .65);
+    --reading-title-size:calc(26px + var(--reading-type-increase) * 1.7);
+  }
+  dialog.fixed-profile .archive-display-text-content,
+  dialog.fixed-profile .archive-display-text-content .rich-text,
+  dialog.fixed-profile .archive-display-text-content .section-block>p{
+    font-size:var(--reading-body-size);
+  }
+  dialog.fixed-profile .archive-display-text-content .rich-text p:not(.rich-subtext){font-size:inherit}
+  dialog.fixed-profile .profile-sidebar{font-size:var(--reading-sidebar-size)}
+  dialog.fixed-profile .profile-sidebar :is(.detail-name,.entry-name){font-size:var(--reading-title-size)}
+  dialog.fixed-profile .profile-sidebar .event-entry-heading>.entry-name{
+    font-size:clamp(18px,10cqi,var(--reading-title-size));
+  }
+  dialog.fixed-profile .profile-sidebar .detail-alias{
+    font-size:calc(16px + var(--reading-type-increase) * .75);
+  }
+  dialog.detail-dialog .detail-meta>.detail-field>small,
+  dialog.fixed-profile .profile-sidebar .linked-members,
+  dialog.fixed-profile .profile-sidebar .section-block h3{
+    font-size:var(--reading-label-size);
+  }
+  dialog.fixed-profile .profile-sidebar .entry-meta-item>small{
+    font-size:calc(15px + var(--reading-type-increase) * .65);
+  }
+  dialog.fixed-profile .profile-sidebar-nav>.archive-display-tablist>button{
+    font-size:calc(14px + var(--reading-type-increase) * .5);
+  }
+  dialog.fixed-profile>.dialog-header h2{
+    font-size:calc(16px + var(--reading-type-increase) * .5);
+  }
+}
