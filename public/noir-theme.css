@@ -430,7 +430,7 @@ dialog.fixed-profile .chapter-scroll-controls.has-overflow{height:60px}
   letter-spacing:0;transition:color .26s ease;
 }
 .welcome-page .compass-links .compass-count::after{
-  content:"";position:absolute;left:50%;bottom:-6px;
+  content:"";position:absolute;left:50%;bottom:-9px;
   width:30px;height:1px;background:#c7b28b;pointer-events:none;
   transform:translateX(-50%) scaleX(0);transition:transform .3s ease;
 }
