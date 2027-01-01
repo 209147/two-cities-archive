@@ -422,24 +422,25 @@ dialog.fixed-profile .chapter-scroll-controls.has-overflow{height:60px}
   background:radial-gradient(ellipse closest-side,#151719fa,#151719c2 66%,#15171900);
   border:0;border-radius:0;font-size:clamp(14px,3.05cqw,20px);letter-spacing:.08em;
   font-weight:500;line-height:1.35;white-space:nowrap;color:#d5c9b4;text-shadow:0 2px 9px #000;
-  transition:color .45s ease-in-out,text-shadow .45s ease-in-out;
-}
-.welcome-page .compass-links button::before{
-  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(ellipse 42% 40% at center,#a7916b3b,#544c3777 45%,transparent 100%);
-  opacity:0;transition:opacity .45s ease-in-out;
+  transition:color .26s ease;
 }
 .welcome-page .compass-links .compass-count{
+  position:relative;
   color:#c9b994;font:400 clamp(12px,2.7cqw,17px)/1.1 Georgia,serif;
-  letter-spacing:0;transition:color .45s ease-in-out;
+  letter-spacing:0;transition:color .26s ease;
+}
+.welcome-page .compass-links .compass-count::after{
+  content:"";position:absolute;left:50%;bottom:-6px;
+  width:30px;height:1px;background:#c7b28b;pointer-events:none;
+  transform:translateX(-50%) scaleX(0);transition:transform .3s ease;
 }
 .welcome-page .compass-links button:is(:hover,:focus-visible){
-  color:#fff0d3;letter-spacing:.08em;transform:translate(-50%,-50%);
+  color:#fff1d8;letter-spacing:.08em;transform:translate(-50%,-50%);
   background:radial-gradient(ellipse closest-side,#151719fa,#151719c2 66%,#15171900);
-  text-shadow:0 0 9px #bba48170;
+  text-shadow:0 2px 9px #000;
 }
-.welcome-page .compass-links button:is(:hover,:focus-visible)::before{opacity:1}
-.welcome-page .compass-links button:is(:hover,:focus-visible) .compass-count{color:#f3dfb5}
+.welcome-page .compass-links button:is(:hover,:focus-visible) .compass-count{color:#e5cf9e}
+.welcome-page .compass-links button:is(:hover,:focus-visible) .compass-count::after{transform:translateX(-50%) scaleX(1)}
 .welcome-page .compass-links button:nth-child(1){--x:50%;--y:9%}
 .welcome-page .compass-links button:nth-child(2){--x:82%;--y:23%}
 .welcome-page .compass-links button:nth-child(3){--x:88%;--y:59%}
@@ -463,7 +464,7 @@ dialog.fixed-profile .chapter-scroll-controls.has-overflow{height:60px}
   .welcome-page .compass-center h1{font-size:24px}
   .welcome-page .compass-center .eyebrow{font-size:7px;letter-spacing:.17em}
 }
-@media(prefers-reduced-motion:reduce){.compass-ripples span{animation:none;opacity:0}.welcome-page .compass-links button,.welcome-page .compass-links button::before,.welcome-page .compass-links .compass-count{transition:none}}
+@media(prefers-reduced-motion:reduce){.compass-ripples span{animation:none;opacity:0}.welcome-page .compass-links button,.welcome-page .compass-links .compass-count,.welcome-page .compass-links .compass-count::after{transition:none}}
 
 /* Warmer champagne only for textual accents; keep the charcoal UI neutral. */
 :root{--archive-text-gold:#d5c19a;--archive-muted-gold:#c8b89b;--mention:#c1ad8b;--mention-hover:#d8c4a1;--markdown-heading:#c6b28e}
