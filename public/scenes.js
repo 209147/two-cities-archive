@@ -7,7 +7,7 @@ import {showTabStart} from "./editor-tabs.js?v=20270101-profile-top";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-linked-scenes";
 import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20270101-linked-scenes";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
-import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20270101-draft-reset";
+import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20270101-welcome-stats";
 import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261231-stable-dialog";
@@ -497,6 +497,6 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     if(error||entries===null){status("場景資料無法載入，請重新整理後再試。",true);return;}
     openEditor(forIndustry(industry.id)||null,industry);
   }
-  return {render,refresh,load,forIndustry,openIndustryEditor,openEditor,openViewer,mayClose,cancelAction,closeOrder};
+  return {render,refresh,load,count:()=>entries?.length,forIndustry,openIndustryEditor,openEditor,openViewer,mayClose,cancelAction,closeOrder};
 }
 

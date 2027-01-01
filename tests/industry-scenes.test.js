@@ -174,3 +174,18 @@ test("adding photos from an industry can explicitly update the new linked scene 
   await create(req,"/api/scenes",{scene,photos:[]});
   assert.equal((await scenes(req))[0].affiliation,"新隸屬");
 });
+
+test("public gallery counts distinguish scene records and CG entries from photos and covers",async()=>{
+  const DB=new D1();
+  const counts=async()=>{
+    const res=await worker.fetch(new Request("https://archive.example/api/gallery-counts"),{DB});
+    assert.equal(res.status,200);
+    return res.json();
+  };
+  assert.deepEqual(await counts(),{scenes:0,cg:0});
+  DB.db.exec("INSERT INTO scenes (id,name,location,created_at,updated_at) VALUES ('s','客廳','京川市','','')");
+  DB.db.exec("INSERT INTO cg_work_covers (work_id,mime,payload,updated_at) VALUES ('w','image/webp','','')");
+  assert.deepEqual(await counts(),{scenes:1,cg:0});
+  DB.db.exec("INSERT INTO cg_entries (id,mime,payload,position,created_at,updated_at) VALUES ('a','image/webp','',1,'',''),('b','image/webp','',2,'','')");
+  assert.deepEqual(await counts(),{scenes:1,cg:2});
+});

@@ -61,7 +61,7 @@ export function revealCGWork(panel,win=window){
 async function readCGPhoto(file,compressPhoto){
   return makeOriginalDraft(file);
 }
-export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel}){
+export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,onCounts}){
   const root=$("cgPanel"),editor=$("cgEditor"),viewer=$("cgViewer"),form=$("cgForm"),input=$("cgInput"),preview=$("cgPreview"),save=$("cgSave"),remove=$("cgDelete");
   const workEditor=$("cgWorkEditor"),workForm=$("cgWorkForm"),workInput=$("cgWorkInput"),workPreview=$("cgWorkPreview"),workSave=$("cgWorkSave"),workRemove=$("cgWorkRemove");
   const viewerImage=$("cgViewerImage"),photoNav=installPhotoNavigation(viewerImage,step);
@@ -185,6 +185,7 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     }
   }
   function render(){
+    onCounts?.();
     if(root.hidden)return;
     if(expanded.inert)cancelWorkAnimation();
     if(!canEdit()&&order)order=null;
@@ -404,5 +405,5 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
   workForm.addEventListener("submit",e=>{e.preventDefault();saveWorkCover();});
   workRemove.addEventListener("click",()=>{if(confirm("確定移除作品封面？不會刪除CG。"))saveWorkCover(true);});
   search.addEventListener("input",()=>{categoryTransition.cancel();renderCards();});
-  return {render,refresh,openEditor,mayClose,mayCloseWork,resetPage,cancelAction};
+  return {render,refresh,count:()=>loaded?entries.length:null,openEditor,mayClose,mayCloseWork,resetPage,cancelAction};
 }

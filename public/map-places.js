@@ -195,7 +195,7 @@ export function appendMapBusinessRelations(root,place,directory,data,openRecord)
   }
   if(grid.childElementCount)root.append(grid);
 }
-export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionEditor,setMentionValue,getMentionValue,status,orderPanel}){
+export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionEditor,setMentionValue,getMentionValue,status,orderPanel,onCounts}){
   const panel=document.getElementById("mapPanel"),placeDialog=document.getElementById("mapPlaceEditor"),placeBody=document.getElementById("mapPlaceEditorBody");
   let saved=[],hiddenCities=[],cityOrder=[],cityOrderDraft=null,loaded=false,pending=null,error="",city="",selected=null,editing=null,busy=false,signature="",mapZoom=defaultMapZoom();
   const mapContent=el("div","map-switch-content"),mapTransition=createGroupTransition(mapContent);
@@ -482,6 +482,7 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     render();
   }
   function render(){
+    onCounts?.();
     if(panel.hidden)return;
     if(!canEdit()&&editing)resetEdit();
     if(cityOrderDraft){
@@ -564,5 +565,5 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
     if(selected){closeDetail();return true;}
     return false;
   }
-  return {render,refresh,mayLeave,directory,cancelAction,mayCloseArt:artEditor.mayClose,mayClosePlace};
+  return {render,refresh,count:()=>loaded?mapCityOptions(directory()).length:null,mayLeave,directory,cancelAction,mayCloseArt:artEditor.mayClose,mayClosePlace};
 }

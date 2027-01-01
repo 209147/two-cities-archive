@@ -6,16 +6,16 @@ import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocat
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-linked-scenes";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
-import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20270101-draft-reset";
+import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20270101-welcome-stats";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20270101-draft-reset";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20270101-welcome-stats";
 import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261229-leader-name-auto";
 import {resolveIndustryOwner,industryOwnerOptions} from "./industry-ownership.js?v=20261229-industry-ownership";
 
-import {initCGGallery} from "./cg-gallery.js?v=20270101-draft-reset";
+import {initCGGallery} from "./cg-gallery.js?v=20270101-welcome-stats";
 import {createOrderDragScroll,attachOrderTouchHandle} from "./order-drag-scroll.js?v=20270101-touch-order";
 
 const PAGE_NAMES={cg:"CG大賞",characters:"人物圖鑑",factions:"勢力圖鑑",industries:"產業圖鑑",scenes:"場景圖鑑",events:"事件紀錄",map:"地圖圖鑑"};
@@ -400,10 +400,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
   directoryOrderButton.id="archiveOrderButton";directoryOrderButton.hidden=true;
   recordHeading.before(titleLine);titleLine.append(recordHeading,searchButton,eventSearchPanel);recordHeading.closest(".section-heading").append(directoryOrderButton);
   const allData=()=>({characters:characters(),factions:list.factions||[],industries:list.industries||[],events:list.events||[]});
-  const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized,lookupFaction,openFaction,lookupIndustry,openIndustry,openProfile,backProfile,orderPanel,onIndustrySaved:refreshLinkedIndustry,onChange:refreshIndustrySceneSections,getLocations:()=>locationSuggestions(map.directory()),getRegionOrder:()=>regionDirectoryOrder(map.directory()),loadMapDirectory:()=>map.refresh(),formatAffiliation:display,lookupOwner:async name=>{await ensureIndustryOwnershipData();return resolveIndustryOwner(list.factions||[],list.industries||[],name);},loadAffiliations:async()=>{await ensureIndustryOwnershipData();return [...factionFamilyGroups(list.factions||[]).flatMap(g=>g.entries.map(f=>f.name)),...(list.industries||[]).map(i=>i.name)];}});
-  const map=initMapPlaces({api,canEdit,data:allData,openRecord:showEntry,richText,initMentionEditor,setMentionValue,getMentionValue,status,orderPanel});
+  const scenes=initScenes({api,canEdit,compressPhoto,status,onUnauthorized,lookupFaction,openFaction,lookupIndustry,openIndustry,openProfile,backProfile,orderPanel,onIndustrySaved:refreshLinkedIndustry,onChange:()=>{refreshIndustrySceneSections();onCounts?.();},getLocations:()=>locationSuggestions(map.directory()),getRegionOrder:()=>regionDirectoryOrder(map.directory()),loadMapDirectory:()=>map.refresh(),formatAffiliation:display,lookupOwner:async name=>{await ensureIndustryOwnershipData();return resolveIndustryOwner(list.factions||[],list.industries||[],name);},loadAffiliations:async()=>{await ensureIndustryOwnershipData();return [...factionFamilyGroups(list.factions||[]).flatMap(g=>g.entries.map(f=>f.name)),...(list.industries||[]).map(i=>i.name)];}});
+  const map=initMapPlaces({api,canEdit,data:allData,openRecord:showEntry,richText,initMentionEditor,setMentionValue,getMentionValue,status,orderPanel,onCounts});
 
-  const cg=initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel});
+  const cg=initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,onCounts});
 
   function characterGroupOrder(){
     const [factions,families]=factionFamilyGroups(list.factions||[]);
@@ -1400,7 +1400,21 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     entryDraft?.close();entryDraft=null;void closeDialog(entryDialog);editing=null;editingKind=null;baseline="";
   }
   $("newArchiveEntry").addEventListener("click",()=>{if(active==="scenes")scenes.openEditor();else if(active==="cg")cg.openEditor();else if(active!=="characters"&&active!=="map")openEditor(active);});
-  return {activate,leaveForWelcome,render,characterGroupOrder,characterSuggestions:field=>[...(characterGroupOrder()[field]||[]),...characters().flatMap(c=>characterFieldGroups(c,field))],mayClose,cancelOrder,cancelPageAction,cancelModalEditor,cancelCategoryMenu:()=>false,refresh,refreshMap:map.refresh,lookupCity,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count:kind=>Array.isArray(list[kind])?list[kind].length:"—",initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
+  let galleryCounts={};
+  async function loadGalleryCounts(){
+    try{galleryCounts=await api("/api/gallery-counts");}
+    catch{return;} // Keep unknown totals as dashes until each gallery loads.
+    onCounts?.();
+  }
+  function count(kind){
+    if(kind==="map")return map.count()??"—";
+    if(kind==="scenes"||kind==="cg"){
+      const current=kind==="scenes"?scenes.count():cg.count();
+      return current??galleryCounts[kind]??"—";
+    }
+    return list[kind]?.length??"—";
+  }
+  return {activate,leaveForWelcome,render,characterGroupOrder,characterSuggestions:field=>[...(characterGroupOrder()[field]||[]),...characters().flatMap(c=>characterFieldGroups(c,field))],mayClose,cancelOrder,cancelPageAction,cancelModalEditor,cancelCategoryMenu:()=>false,refresh,refreshMap:map.refresh,lookupCity,orderPanel,lookupFaction,openFaction,refreshMembers,targets,openTarget,relatedEvents,showEntry,count,loadGalleryCounts,initial:()=>activate(new URL(location.href).searchParams.get("tab")||"characters",{updateUrl:false})};
 }
 
 

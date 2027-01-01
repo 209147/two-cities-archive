@@ -1128,6 +1128,11 @@ async function api(req,env,path){
   const entryPath=path.match(/^\/api\/(factions|industries|events)(?:\/([0-9a-fA-F-]{36}))?$/);
   const commentPath=path.match(/^\/api\/events\/([0-9a-fA-F-]{36})\/comments(?:\/([0-9a-fA-F-]{36}))?$/);
   if(entryPath&&!entryPath[2]&&method==="GET")return json({entries:await listEntries(env,entryPath[1])});
+  if(path==="/api/gallery-counts"&&method==="GET"){
+    await ensureScenes(env);
+    await ensureCG(env);
+    return json(await env.DB.prepare("SELECT (SELECT COUNT(*) FROM scenes) AS scenes, (SELECT COUNT(*) FROM cg_entries) AS cg").first());
+  }
   if(path==="/api/scenes"&&method==="GET")return listScenes(env);
   if(path==="/api/cg"&&method==="GET")return listCG(env);
   const cgCover=path.match(/^\/api\/cg\/works\/([a-z-]+)\/cover(\/original)?$/);

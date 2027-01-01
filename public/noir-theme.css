@@ -442,7 +442,20 @@ dialog.fixed-profile .chapter-scroll-controls.has-overflow{height:60px}
 .welcome-page .compass-links button:nth-child(6){--x:12%;--y:59%}
 .welcome-page .compass-links button:nth-child(7){--x:18%;--y:23%}
 .welcome-page .welcome-inner .welcome-intro{margin:0 0 4px;padding:0 10px;color:#beb6a7;letter-spacing:.05em;font-size:clamp(12px,2.3vw,14px);line-height:1.8}
-.welcome-page .welcome-inner .stats{margin:15px auto 0}
+.welcome-page .welcome-inner .stats{
+  margin:15px auto 0;
+  width:min(100%,580px);
+  display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  row-gap:14px;
+}
+.welcome-page .welcome-inner .stats>div{min-width:0;padding:2px 0;text-align:center;white-space:nowrap}
+@media(max-width:520px){
+  .welcome-page .welcome-inner .stats{grid-template-columns:repeat(8,minmax(0,1fr))}
+  .welcome-page .welcome-inner .stats>div{grid-column:span 2}
+  .welcome-page .welcome-inner .stats>div:nth-child(5){grid-column:2 / span 2;border-left:0}
+  .welcome-page .welcome-inner .stats b{font-size:21px}
+}
 @media(max-width:580px){
   .welcome-page{padding-inline:17px}
   .welcome-compass{width:min(100%,450px)}

@@ -18,7 +18,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261231-stable-dialog";
 import {createProfileStack} from "./profile-stack.js?v=20261231-stable-dialog";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-draft-reset";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-welcome-stats";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -130,8 +130,11 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     music.syncMode();setAccountAuthorized(mode()&&state.authorized);render();archivePages.render();
   }
   function updateStats(){
-    const values=[state.loading?"—":state.characters.length,archivePages.count("factions"),archivePages.count("industries")];
-    [...$("stats").querySelectorAll("b")].forEach((n,i)=>n.textContent=values[i]);
+    for(const n of $("stats").querySelectorAll("[data-count]")){
+      const kind=n.dataset.count;
+      const value=kind==="characters"?(state.loading?"—":state.characters.length):archivePages.count(kind);
+      if(n.textContent!==String(value))n.textContent=value;
+    }
   }
   const frameValue=value=>typeof value==="number"&&Number.isFinite(value)?Math.min(100,Math.max(0,value)):50;
   function applyFrame(img,photo){
@@ -754,6 +757,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   (async()=>{try{await syncMode();
     // Start the character request first, in parallel with the cross-reference
     // directories. Commit once all are ready so links and group order are correct.
+    void archivePages.loadGalleryCounts();
     const [data]=await Promise.all([api("/api/characters"),...["factions","industries","events"].map(kind=>archivePages.refresh(kind)),archivePages.refreshMap()]);
     await refresh(Promise.resolve(data));}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();
