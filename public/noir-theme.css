@@ -354,6 +354,31 @@ dialog.fixed-profile .chapter-scroll-controls.has-overflow{height:60px}
 /* Avatar placeholder: head and shoulders use exactly the same center axis. */
 .person-icon::before,.person-icon::after{left:50%;transform:translateX(-50%)}
 
+/* Keep the compass and its controls out of view until all seven counts arrive. */
+.welcome-page:has(#welcomeLoading:not([hidden]))::before,
+.welcome-page:has(#welcomeLoading:not([hidden]))::after,
+body:has(#welcome:not([hidden]) #welcomeLoading:not([hidden])) #musicPlayer{visibility:hidden}
+.welcome-loading{
+  position:absolute;inset:0;display:grid;place-items:center;text-align:center;
+  background:radial-gradient(ellipse at 50% 75%,#252729,#111316 78%);
+  color:#e7e0d3;font:500 15px/1.6 var(--archive-sans);
+}
+.welcome-loading p{margin:0}
+.welcome-loading-brand{
+  position:absolute;bottom:max(12%,32px);font:700 16px/1.6 var(--archive-display);
+  letter-spacing:.13em;color:#c9b994;
+}
+.welcome-loading-brand span{display:block;font:400 10px/1.8 Georgia,serif;letter-spacing:.2em}
+#welcomeRetry{
+  margin-top:16px;padding:9px 18px;min-height:44px;border:1px solid #918674;
+  background:transparent;color:#e7e0d3;font:inherit;
+}
+#welcomeRetry:is(:hover,:focus-visible){color:#fff1d8;border-color:currentColor}
+@media(prefers-reduced-motion:no-preference){
+  .welcome-page .welcome-inner:not([hidden]){animation:welcome-ready .32s ease-out}
+  @keyframes welcome-ready{from{opacity:0}to{opacity:1}}
+}
+
 /* Welcome compass: the original seven entry points remain native buttons. */
 .welcome-page .welcome-inner{
   width:min(100%,680px);padding:0;position:relative;

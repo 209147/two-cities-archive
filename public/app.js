@@ -129,12 +129,29 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     $("adminbar").hidden=!(mode()&&state.authorized);
     music.syncMode();setAccountAuthorized(mode()&&state.authorized);render();archivePages.render();
   }
+  let welcomeTimeout;
+  function welcomeFailed(){
+    if($("welcomeLoading").hidden||$("welcome").hidden)return;
+    clearTimeout(welcomeTimeout);
+    $("welcomeMessage").textContent="圖鑑尚未載入完成，請再試一次。";
+    $("welcomeRetry").hidden=false;
+  }
   function updateStats(){
-    for(const button of $("welcome").querySelectorAll(".compass-links [data-enter]")){
+    const buttons=$("welcome").querySelectorAll(".compass-links [data-enter]");
+    let ready=buttons.length===7;
+    for(const button of buttons){
       const n=button.querySelector(".compass-count");
       const kind=button.dataset.enter;
-      const value=kind==="characters"?(state.loading?"—":state.characters.length):archivePages.count(kind);
-      if(n.textContent!==String(value))n.textContent=value;
+      const value=kind==="characters"?(state.loading?null:state.characters.length):archivePages.count(kind);
+      const valid=Number.isSafeInteger(value)&&value>=0;
+      if(!valid)ready=false;
+      const text=valid?String(value):"";
+      if(n.textContent!==text)n.textContent=text;
+    }
+    if(ready&&!$("welcomeLoading").hidden){
+      clearTimeout(welcomeTimeout);
+      $("welcomeLoading").hidden=true;
+      $("welcomeContent").hidden=false;
     }
   }
   const frameValue=value=>typeof value==="number"&&Number.isFinite(value)?Math.min(100,Math.max(0,value)):50;
@@ -732,6 +749,10 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   const music=initMusicPlayer({api,canEdit:()=>mode()&&state.authorized,onUnauthorized:async()=>{state.authorized=false;await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   initScrollButtons($("backToTop"),$("backToBottom"));
   const navigation=initArchiveNavigation({activate:archivePages.activate});
+  if(!$("welcome").hidden){
+    $("welcomeRetry").addEventListener("click",()=>location.reload());
+    welcomeTimeout=setTimeout(welcomeFailed,15000);
+  }
   document.addEventListener("keydown",event=>handleArchiveEscape(event,[
     ()=>{
       const dialog=archiveModalScroll.active();
@@ -758,9 +779,12 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   (async()=>{try{await syncMode();
     // Start the character request first, in parallel with the cross-reference
     // directories. Commit once all are ready so links and group order are correct.
-    void archivePages.loadGalleryCounts();
+    const galleries=archivePages.loadGalleryCounts();
     const [data]=await Promise.all([api("/api/characters"),...["factions","industries","events"].map(kind=>archivePages.refresh(kind)),archivePages.refreshMap()]);
-    await refresh(Promise.resolve(data));}catch(e){state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
+    await refresh(Promise.resolve(data));
+    await galleries;
+    if(!$("welcomeLoading").hidden)welcomeFailed();
+  }catch(e){welcomeFailed();state.loading=false;status(e.message,true);const panel=el("section","group-panel");panel.append(groupTitle("全部人物",0),el("div","empty","無法載入人物資料。請確認雲端資料庫已完成設定。"));$("characters").replaceChildren(panel);$("resultCount").textContent="載入失敗";}})();
 })();
 
 

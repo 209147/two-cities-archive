@@ -9,12 +9,19 @@
 <title>雙城之下｜世界圖鑑</title>
 <link rel="stylesheet" href="./styles.css?v=20270101-touch-order">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400..700&amp;family=Noto+Serif+TC:wght@700..900&amp;display=swap" crossorigin="anonymous" referrerpolicy="no-referrer">
-<link rel="stylesheet" href="./noir-theme.css?v=20270101-compass-lower">
-<script type="module" src="./app.js?v=20270101-compass-counts"></script>
+<link rel="stylesheet" href="./noir-theme.css?v=20270101-welcome-ready">
+<script type="module" src="./app.js?v=20270101-welcome-ready"></script>
 </head>
 <body spellcheck="false">
 <main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
-<div class="welcome-inner">
+<div id="welcomeLoading" class="welcome-loading">
+<div>
+<p id="welcomeMessage" role="status">正在載入圖鑑…</p>
+<button type="button" id="welcomeRetry" hidden>重新載入</button>
+</div>
+<p class="welcome-loading-brand">雙城之下 <span>THE WORLD ARCHIVE</span></p>
+</div>
+<div class="welcome-inner" id="welcomeContent" hidden>
 <div class="welcome-compass">
 <div class="compass-orbit" aria-hidden="true"></div>
 <div class="compass-core">
@@ -25,13 +32,13 @@
 </div>
 </div>
 <nav class="welcome-links compass-links" aria-label="選擇圖鑑">
-<button type="button" data-enter="characters">人物圖鑑<b class="compass-count">—</b></button>
-<button type="button" data-enter="map">地圖圖鑑<b class="compass-count">—</b></button>
-<button type="button" data-enter="factions">勢力圖鑑<b class="compass-count">—</b></button>
-<button type="button" data-enter="industries">產業圖鑑<b class="compass-count">—</b></button>
-<button type="button" data-enter="scenes">場景圖鑑<b class="compass-count">—</b></button>
-<button type="button" data-enter="events">事件紀錄<b class="compass-count">—</b></button>
-<button type="button" data-enter="cg">CG大賞<b class="compass-count">—</b></button>
+<button type="button" data-enter="characters">人物圖鑑<b class="compass-count"></b></button>
+<button type="button" data-enter="map">地圖圖鑑<b class="compass-count"></b></button>
+<button type="button" data-enter="factions">勢力圖鑑<b class="compass-count"></b></button>
+<button type="button" data-enter="industries">產業圖鑑<b class="compass-count"></b></button>
+<button type="button" data-enter="scenes">場景圖鑑<b class="compass-count"></b></button>
+<button type="button" data-enter="events">事件紀錄<b class="compass-count"></b></button>
+<button type="button" data-enter="cg">CG大賞<b class="compass-count"></b></button>
 </nav>
 </div>
 <p class="intro welcome-intro">臨港與京川，家族、勢力與人物的共同世界。</p>
