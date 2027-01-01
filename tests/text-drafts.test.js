@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {bindTextDraft,createTextDraftStore,draftKey} from "../public/text-drafts.js";
+import {closeDialog} from "../public/modal-scroll.js";
 
 function memory(){
   const map=new Map();return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
@@ -10,6 +11,7 @@ class FakeNode extends EventTarget {
   append(...children){for(const child of children){child.parent=this;this.children.push(child);}}
   prepend(child){child.parent=this;this.children.unshift(child);}
   remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);}
+  querySelector(selector){return selector===":scope > .text-draft-bar"?this.children.find(x=>x.className==="text-draft-bar"):null;}
   setAttribute(){}
 }
 function editor(store,key,initial,ask=()=>true){
@@ -18,6 +20,42 @@ function editor(store,key,initial,ask=()=>true){
   const session=bindTextDraft({form,key,store,ask,win,read:()=>({...fields}),write:data=>fields={...data}});
   return {form,win,session,get:()=>fields,input(data){fields={...data};form.dispatchEvent(new Event("input"));},discard(){form.children[0].children[1].dispatchEvent(new Event("click"));}};
 }
+test("cancel saves immediately but keeps the draft row above the fields for the entire fade",async()=>{
+  const store=createTextDraftStore(memory()),key=draftKey("characters");
+  const e=editor(store,key,{name:""}),dialog=new EventTarget();
+  Object.assign(dialog,{open:true,dataset:{},style:{setProperty(){},removeProperty(){}},
+    ownerDocument:{defaultView:{matchMedia:()=>({matches:false}),setTimeout,clearTimeout}},
+    getBoundingClientRect:()=>({left:46,top:55,width:1148,height:1025}),
+    close(){this.open=false;this.dispatchEvent(new Event("close"));}});
+  e.form.closest=selector=>selector==="dialog"?dialog:null;
+  const fields=new FakeNode(e.form.ownerDocument),bar=e.form.children[0];
+  e.form.append(fields);
+  e.get().name="尚未觸發 input 的文字";
+  e.session.close();
+  const result=closeDialog(dialog);
+  assert.equal(store.read(key).fields.name,"尚未觸發 input 的文字");
+  assert.equal(dialog.dataset.dialogClosing,"true");
+  assert.deepEqual(e.form.children,[bar,fields]);
+  e.input({name:"不應再儲存"});e.win.dispatchEvent(new Event("pagehide"));
+  assert.equal(store.read(key).fields.name,"尚未觸發 input 的文字");
+  dialog.dispatchEvent(Object.assign(new Event("transitionend"),{propertyName:"opacity"}));
+  assert.equal(await result,true);
+  assert.deepEqual(e.form.children,[fields]);
+});
+test("a delayed close event cannot remove a new draft row or leave a duplicate after reopening",()=>{
+  const store=createTextDraftStore(memory()),key=draftKey("events");
+  const e=editor(store,key,{title:""}),dialog=new EventTarget();
+  dialog.open=true;e.form.closest=()=>dialog;
+  const old=e.form.children[0];
+  e.session.complete();
+  assert.equal(e.form.children[0],old);
+  const fresh=bindTextDraft({form:e.form,key,win:e.win,store,read:e.get,write:()=>{}});
+  const next=e.form.children[0];
+  assert.notEqual(next,old);assert.equal(e.form.children.length,1);
+  dialog.dispatchEvent(new Event("close"));
+  assert.deepEqual(e.form.children,[next]);
+  dialog.open=false;fresh.close();assert.equal(e.form.children.length,0);
+});
 test("drafts persist separately by archive and record; reopening restores text without publishing",()=>{
   const store=createTextDraftStore(memory()),a=draftKey("characters","one"),b=draftKey("characters","two"),c=draftKey("scenes",null);
   const e=editor(store,a,{name:"原名",bio:""});e.input({name:"原名",bio:"新的經歷"});

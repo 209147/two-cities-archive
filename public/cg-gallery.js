@@ -2,7 +2,7 @@ import {setDisplayImage,preparePhotoUpload,makeOriginalDraft,releaseOriginalDraf
 import {closeDialog} from "./modal-scroll.js?v=20270102-drag-position";
 import {openEditorAtTop} from "./editor-position.js?v=20270102-drag-position";
 import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20270102-faces-2";
-import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
+import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270102-draft-layout";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {coverGeometry,zoomValue} from "./format.js";
 import {createWheelPager,installPhotoNavigation,downloadPhoto,mountPhotoThumbnails,selectPhotoThumbnail} from "./photo-viewer.js?v=20270102-drag-position";

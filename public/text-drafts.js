@@ -30,6 +30,8 @@ export function bindTextDraft({form,key,read,write,store=createTextDraftStore(),
   let base=JSON.stringify(original);
   let active=true,restoring=false,lastSaved=null;
   const doc=form.ownerDocument;
+  // A rapid reopen can precede the native close event from the last session.
+  form.querySelector?.(":scope > .text-draft-bar")?.remove();
   const bar=doc.createElement("div");bar.className="text-draft-bar";
   const message=doc.createElement("span");message.setAttribute("role","status");message.textContent=store.available===false?"此瀏覽器無法自動儲存草稿。":"文字草稿自動儲存於此裝置";
   const discard=doc.createElement("button");discard.type="button";discard.className="button button-outline";discard.textContent="捨棄文字草稿";discard.hidden=true;
@@ -61,7 +63,12 @@ export function bindTextDraft({form,key,read,write,store=createTextDraftStore(),
   function detach(){
     if(!active)return;
     active=false;form.removeEventListener("input",flush);form.removeEventListener("change",flush);
-    win.removeEventListener("pagehide",flush);bar.remove();
+    win.removeEventListener("pagehide",flush);
+    // Save/detach now but keep the row and its margin in the layout until
+    // the dialog has finished fading. Removing it here shifts every field.
+    const dialog=form.closest?.("dialog");
+    if(dialog?.open)dialog.addEventListener("close",()=>bar.remove(),{once:true});
+    else bar.remove();
   }
   function close(){flush();detach();}
   function complete(){detach();return store.remove(key);}

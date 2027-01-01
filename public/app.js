@@ -7,7 +7,7 @@ import {mountEditorTextTabs,mountDisplayTextTabs,mountProfileColumns,CHARACTER_T
 import {positionFloatingMenu} from "./floating-menu.js?v=20270101-modal-125";
 import {attachSuggestedInput} from "./suggestion-input.js?v=20270101-modal-125";
 import {initMusicPlayer} from "./music-player.js?v=20270102-drag-position";
-import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
+import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270102-draft-layout";
 import {installArchiveContextMenu} from "./context-menu.js?v=20261227-context-lock";
 import {installPickerCursor} from "./picker-cursor.js?v=20270102";
 import {handleArchiveEscape} from "./archive-escape.js?v=20261227-escape-layout";
@@ -19,7 +19,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20270102-drag-position";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20270102-drag-position";
 import {createProfileStack,captureProfileView,restoreProfileView} from "./profile-stack.js?v=20270102-drag-position";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270102-drag-position";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270102-draft-layout";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
