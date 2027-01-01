@@ -174,3 +174,17 @@ test("all photo arrows use geometrically centered chevrons rather than font glyp
   assert.equal((html.match(/polyline points="9 6 15 12 9 18"/g)||[]).length,3);
   assert.match(css,/\.photo-stage \.photo-nav>svg\{display:block;width:22px;height:22px;pointer-events:none\}/);
 });
+
+test("mobile viewers share spare space above the photo and below its visible caption",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const read=name=>readFileSync(new URL("../public/"+name,import.meta.url),"utf8");
+  const theme=read("noir-theme.css"),html=read("index.html");
+  const mobile=theme.slice(theme.indexOf("/* Keep the heading and previews"),theme.indexOf("/* Keep breathing room"));
+  assert.match(mobile,/@media\(max-width:700px\)/);
+  assert.match(mobile,/\.photo-stage:not\(\[hidden\]\)\{\s*margin-block:auto;/);
+  assert.match(mobile,/:has\(>:is\(\.scene-viewer-caption-slot,\.cg-viewer-description\):not\(\[hidden\]\)\)>\.photo-stage\{\s*margin-bottom:0;/);
+  assert.match(mobile,/:is\(\.scene-viewer-caption-slot,\.cg-viewer-description\)\{\s*margin-block:var\(--caption-gap\) auto;/);
+  for(const [stage,caption,preview] of [["scene-viewer-image","sceneViewerCaptionSlot","sceneThumbnails"],["cg-viewer-image","cgViewerDescription","cgThumbnails"]]){
+    assert.ok(html.indexOf(stage)<html.indexOf(caption)&&html.indexOf(caption)<html.indexOf(preview));
+  }
+});

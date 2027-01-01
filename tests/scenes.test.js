@@ -170,10 +170,14 @@ test("scene viewer keeps the bottom count hidden while retaining thumbnail selec
   assert.match(js,/selectSceneThumbnail\(\$\("sceneThumbnails"\),index\)/);
 });
 
-test("scene and character viewers use the same dark surface with no inset scene image frame",async()=>{
+test("all viewers share the dialog surface, including the character preview strip",async()=>{
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(css,/\.lightbox,\.scene-viewer\{background:#091016\}/);
+  const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  assert.match(theme,/\.dialog\{background:#1c1e20/);
+  assert.match(css,/\.lightbox-body\{[^}]*background:inherit/);
+  assert.match(css,/\.lightbox-thumbnails\{[^}]*background:inherit/);
+  assert.doesNotMatch(css,/\.(?:lightbox|cg-viewer|scene-viewer)\{[^}]*background:/);
   assert.match(css,/\.scene-viewer,\.cg-viewer\)>\.dialog-body\{[^}]*background:inherit;[^}]*container-type:inline-size/);
   assert.match(css,/\.scene-viewer-image\{[^}]*background:transparent;border-radius:0/);
   assert.match(css,/\.scene-viewer-caption\{[^}]*background:transparent/);

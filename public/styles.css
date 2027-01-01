@@ -13,7 +13,7 @@
 .detail-dialog{width:min(870px,calc(100% - 24px))}.detail-top{display:grid;grid-template-columns:minmax(170px,250px) minmax(0,1fr);gap:24px;align-items:start}.detail-image{display:block;width:100%;border:1px solid #636363;aspect-ratio:4/4.7;object-fit:cover;border-radius:5px;background:#202020}.detail-image-button{margin:0;padding:0;border:none;background:none;width:100%}.detail-name{font:32px "Noto Serif TC","PMingLiU",serif;letter-spacing:.1em;margin:4px 0;color:#ececea}.detail-role{color:var(--gold2);margin:0 0 17px}.detail-meta{display:grid;grid-template-columns:1fr 1fr;gap:13px;border-top:1px solid var(--border);padding-top:15px}.detail-meta div{display:grid;gap:3px;overflow-wrap:anywhere}.detail-meta>.detail-field>small{color:var(--muted);font-size:15px}.section-block{border-top:1px solid var(--border);padding-top:15px;margin-top:20px}.section-block h3{font-size:14px;letter-spacing:.07em;color:var(--gold2);margin:0 0 8px}.section-block p{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:#dadad9;line-height:1.85}.gallery{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.gallery button{border:1px solid var(--border);border-radius:4px;overflow:hidden;background:#212121;padding:0}.gallery button:hover{border-color:var(--gold)}.gallery img{width:100%;aspect-ratio:1;object-fit:cover;display:block}.lightbox{width:min(950px,calc(100% - 24px));max-height:94vh;max-height:94dvh}.lightbox{container-type:inline-size}
 .lightbox-body{
   --photo-padding:12px;
-  background:#111111;padding:var(--photo-padding);height:76vh;
+  background:inherit;padding:var(--photo-padding);height:76vh;
   height:min(82dvh,calc((100cqw - 2 * var(--photo-padding)) * var(--photo-height-ratio,1.25) + 2 * var(--photo-padding)));
   flex:1 1 0;min-height:0
 }
@@ -501,7 +501,6 @@ body :is(textarea:not([readonly]):not([disabled]),input:not([readonly]):not([dis
 .scene-actions{display:flex;flex-wrap:wrap;gap:7px;padding:7px 14px 14px}
 .scene-actions a,.scene-viewer-controls a{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .scene-actions .button{font-size:12px;min-height:34px;padding:6px 10px}
-.lightbox,.scene-viewer{background:#111111}
 /* Reserve space for the actual visible controls, not a fixed header/footer estimate. */
 .scene-viewer{width:min(1050px,calc(100% - 24px));height:fit-content;min-height:0;max-height:94vh;max-height:min(96dvh,100dvh - 20px);overflow:hidden}
 /* Keep the column layout during the discrete display/overlay close transition. */
@@ -851,7 +850,7 @@ dialog.dialog[open][data-dialog-closing="true"]::backdrop{opacity:0}
 .persona-portrait .photo-number{pointer-events:none}
 /* Reuse scene thumbnail styling; a scrollable single row fits up to 14 photos. */
 
-.lightbox-thumbnails{flex-shrink:0;margin:0;padding:8px 12px 10px;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;background:#111111;border-top:1px solid var(--border);}
+.lightbox-thumbnails{flex-shrink:0;margin:0;padding:8px 12px 10px;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;background:inherit;border-top:1px solid var(--border);}
 .lightbox-thumbnails .lightbox-thumbnail{flex:0 0 64px;max-width:none;aspect-ratio:1}
 .lightbox-thumbnails .lightbox-thumbnail:first-child{margin-left:auto}
 .lightbox-thumbnails .lightbox-thumbnail:last-child{margin-right:auto}
@@ -1159,7 +1158,7 @@ dialog.dialog[open][data-dialog-closing="true"]::backdrop{opacity:0}
 .cg-frame-editor .cover-sliders label{min-width:0}
 .cg-frame-editor #cgFrameReset{font-size:12px;min-height:30px;padding:5px 8px}
 .cg-edit-preview{width:100%;max-height:320px;object-fit:contain;background:var(--field);border:1px solid var(--border);border-radius:5px;margin:8px 0 12px;display:block}
-.cg-viewer{width:min(1100px,calc(100% - 24px));background:#111111;max-height:min(96dvh,100dvh - 20px)}
+.cg-viewer{width:min(1100px,calc(100% - 24px));max-height:min(96dvh,100dvh - 20px)}
 .cg-viewer-image{
   --stage-height:min(78dvh,calc(100cqw * var(--photo-height-ratio,.6667)));
   height:var(--stage-height)

@@ -153,6 +153,21 @@ dialog.fixed-editor .editor-footer-actions>:is(.button-danger,#mapArtReset){
   dialog.fixed-editor .editor-footer-actions>.button{padding-inline:7px;font-size:12px}
 }
 
+/* Keep the heading and previews at the edges. Share any spare space
+   above the image and below its caption, never between them. */
+@media(max-width:700px){
+  dialog:is(.scene-viewer,.cg-viewer)>.dialog-body>.photo-stage:not([hidden]){
+    margin-block:auto;
+  }
+  dialog:is(.scene-viewer,.cg-viewer)>.dialog-body:has(>:is(.scene-viewer-caption-slot,.cg-viewer-description):not([hidden]))>.photo-stage{
+    margin-bottom:0;
+  }
+  dialog:is(.scene-viewer,.cg-viewer)>.dialog-body>:is(.scene-viewer-caption-slot,.cg-viewer-description){
+    margin-block:var(--caption-gap) auto;
+  }
+  .scene-viewer-footer #sceneThumbnails{margin-bottom:0}
+}
+
 /* Keep breathing room around every popup, even on smaller desktop displays. */
 dialog.dialog,dialog.fixed-editor[data-stable-editor-size]{
   width:min(1000px,90vw);max-width:1000px;
