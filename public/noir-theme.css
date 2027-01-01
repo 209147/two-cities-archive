@@ -995,3 +995,80 @@ dialog.fixed-profile .industry-profile :is(.industry-main-site,.industry-branch-
   border:0;
 }
 dialog.fixed-profile .industry-profile :is(.industry-main-site,.industry-branch-sites,.industry-location-grid,.industry-site-list,.industry-site-row)>:is(hr,.divider){display:none}
+
+/* Shared profile reading layout: anchor identity and chapter navigation;
+   constrain the variable-length lists, with metadata as a safe overflow fallback. */
+dialog.fixed-profile .profile-sidebar-meta :is(.linked-members,.person-event-list,.related-event-list,.industry-branch-list){
+  min-width:0;min-height:0;overflow-x:hidden;overflow-y:auto;
+  overscroll-behavior:contain;scrollbar-width:none;
+}
+dialog.fixed-profile .profile-sidebar-meta :is(.linked-members,.person-event-list,.related-event-list,.industry-branch-list)::-webkit-scrollbar{display:none}
+dialog.fixed-profile .profile-sidebar-meta .linked-members{align-content:start}
+@media(min-width:701px){
+  dialog.fixed-profile .profile-sidebar-meta,
+  dialog.detail-dialog .profile-sidebar-meta{
+    overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;
+  }
+  /* The three basic faction fields remain above the member list. */
+  dialog.fixed-profile .profile-sidebar-meta:not(:has(>.order-panel))>.entry-meta:has(.member-order-heading){
+    display:flex;flex-direction:column;min-height:0;height:100%;gap:12px;
+  }
+  dialog.fixed-profile .profile-sidebar-meta:not(:has(>.order-panel))>.entry-meta:has(.member-order-heading)>.entry-meta-item{
+    flex:0 0 auto;width:100%;align-self:stretch;
+  }
+  dialog.fixed-profile .profile-sidebar-meta:not(:has(>.order-panel)) .entry-meta-item:has(>.member-order-heading){
+    flex:1 1 0;min-height:72px;display:flex;flex-direction:column;align-items:stretch;
+  }
+  dialog.fixed-profile .entry-meta-item:has(>.member-order-heading)>.member-order-heading{flex:none}
+  dialog.fixed-profile .profile-sidebar-meta:not(:has(>.order-panel)) .linked-members{flex:1 1 0;min-height:32px}
+  /* Keep ordering controls accessible when admin mode opens the reorder panel. */
+  dialog.fixed-profile .profile-sidebar-meta:has(>.order-panel)>.entry-meta{height:auto}
+  dialog.fixed-profile .profile-sidebar-meta:has(>.order-panel) .linked-members{max-height:100px}
+  /* A long participant list must not squeeze related events to one clipped row. */
+  dialog.fixed-profile .event-profile .profile-sidebar-meta>.entry-meta{
+    flex:0 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;
+    display:flex;flex-direction:column;
+  }
+  dialog.fixed-profile .event-profile .entry-meta>.entry-meta-item{flex:0 0 auto;width:100%}
+  dialog.fixed-profile .event-profile .entry-meta>.entry-meta-item:last-child{
+    flex:0 1 auto;min-height:44px;display:flex;flex-direction:column;align-items:stretch;
+  }
+  dialog.fixed-profile .event-profile .entry-meta>.entry-meta-item:last-child>small{flex:none}
+  dialog.fixed-profile .event-profile .entry-meta>.entry-meta-item:last-child>div{
+    min-height:24px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior:contain;
+  }
+  dialog.fixed-profile .event-profile .profile-sidebar-meta:has(>.event-related-section)>.entry-meta{
+    max-height:65%;
+  }
+  dialog.fixed-profile .event-profile .event-related-section{min-height:76px}
+  dialog.fixed-profile .event-profile .related-event-list{min-height:36px}
+  dialog.detail-dialog .detail-events{min-height:76px}
+  dialog.detail-dialog .detail-events>.person-event-list{min-height:36px}
+  dialog.fixed-profile .industry-profile .industry-entry-meta{min-height:0}
+  dialog.fixed-profile .industry-profile .industry-branch-sites{min-height:72px}
+  dialog.fixed-profile .industry-profile .industry-branch-list{min-height:34px}
+}
+@media(min-width:701px) and (max-height:850px){
+  dialog.fixed-profile .profile-sidebar .entry-meta{gap:8px}
+  dialog.fixed-profile .profile-sidebar-nav>.archive-display-tablist>button{min-height:30px;padding-block:4px}
+  dialog.fixed-profile .profile-sidebar .section-block{margin-top:8px;padding-top:8px}
+  dialog.fixed-profile .profile-sidebar-meta{padding-top:8px}
+  dialog.fixed-profile .profile-sidebar .faction-detail-emblem-trigger{width:min(84px,40%)}
+}
+@media(max-width:700px){
+  dialog.fixed-profile .profile-columns.is-meta-expanded .entry-meta-item:has(>.member-order-heading){grid-column:1/-1}
+  dialog.fixed-profile .profile-columns.is-meta-expanded .linked-members{max-height:26dvh}
+  dialog.fixed-profile .event-profile.is-meta-expanded .entry-meta{max-height:34dvh;overflow-y:auto;scrollbar-width:none}
+}
+/* Shared gallery controls: match the three viewing stages, irrespective of
+   photo aspect ratio. Preserve one-row photo strips and the existing fade. */
+:is(#lightbox,#sceneViewer,#cgViewer) .photo-stage>.photo-nav:first-child{
+  left:12px;right:auto;top:50%;transform:translateY(-50%);
+}
+:is(#lightbox,#sceneViewer,#cgViewer) .photo-stage>.photo-nav:last-child{
+  right:12px;left:auto;top:50%;transform:translateY(-50%);
+}
+@media(max-width:700px){
+  :is(#lightbox,#sceneViewer,#cgViewer) .photo-stage>.photo-nav:first-child{left:6px}
+  :is(#lightbox,#sceneViewer,#cgViewer) .photo-stage>.photo-nav:last-child{right:6px}
+}
