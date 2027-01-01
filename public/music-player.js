@@ -30,6 +30,51 @@ export function nextMusicTrack(ids,current,{direction=1,shuffle=false,played=[],
 const formatOf=file=>String(file.name||"").split(".").at(-1).toLowerCase();
 const supported=["mp3","m4a","wav","ogg"];
 const fileTitle=file=>String(file.name||"").replace(/\.[^.]+$/,"").trim().slice(0,120)||"未命名音樂";
+// Keep displacement relative to the site's original bottom-right anchor.
+// The audio element, playlist, and saved preferences never participate in a drag.
+export function installMusicDrag(player,win){
+  if(!win)return ()=>{};
+  let x=0,y=0,gesture=null,ignoreClick=false;
+  function place(nextX=x,nextY=y){
+    const box=player.getBoundingClientRect();
+    if(!box.width||!box.height)return;
+    const clamp=(value,min,max)=>Math.max(min,Math.min(value,max));
+    const zoom=player.currentCSSZoom||1;
+    const width=win.document.documentElement.clientWidth||win.innerWidth;
+    x=clamp(nextX,x+8-box.left,x+width-8-box.right);
+    y=clamp(nextY,y+8-box.top,y+win.innerHeight-8-box.bottom);
+    player.style.translate=x||y?x/zoom+"px "+y/zoom+"px":"";
+  }
+  const fit=()=>place();
+  win.addEventListener("resize",fit);
+  if(win.ResizeObserver)new win.ResizeObserver(fit).observe(player);
+  player.addEventListener("pointerdown",event=>{
+    if(!event.isPrimary||event.button!==0)return;
+    ignoreClick=false;
+    const grip=event.target.closest(".music-toggle,.music-heading");
+    if(!grip||event.target.closest("button:not(.music-toggle)"))return;
+    gesture={id:event.pointerId,startX:event.clientX,startY:event.clientY,x,y,dragging:false};
+    grip.setPointerCapture(event.pointerId);
+  });
+  player.addEventListener("pointermove",event=>{
+    if(!gesture||event.pointerId!==gesture.id)return;
+    const dx=event.clientX-gesture.startX,dy=event.clientY-gesture.startY;
+    if(!gesture.dragging&&Math.hypot(dx,dy)<5)return;
+    gesture.dragging=true;player.dataset.dragging="true";
+    place(gesture.x+dx,gesture.y+dy);
+  });
+  function finish(event){
+    if(!gesture||event.pointerId!==gesture.id)return;
+    ignoreClick=gesture.dragging&&event.type==="pointerup";
+    gesture=null;delete player.dataset.dragging;
+  }
+  for(const type of ["pointerup","pointercancel","lostpointercapture"])player.addEventListener(type,finish);
+  player.addEventListener("click",event=>{
+    if(!ignoreClick||event.detail===0)return;
+    ignoreClick=false;event.preventDefault();event.stopImmediatePropagation();
+  },true);
+  return fit;
+}
 export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   const $=id=>doc.getElementById(id),audio=$("archiveAudio"),manager=$("musicManager");
   const player=$("musicPlayer"),panel=$("musicPanel");
@@ -48,28 +93,22 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   // showModal makes everything outside the top dialog inert. Move only the
   // controls, leaving the audio element and its playback state untouched.
   const home=player.parentNode,anchor=player.nextSibling;
-  function syncPanelLayer(){
-    if(!panel.showPopover)return;
-    const floating=!!player.closest("dialog")&&!panel.hidden;
-    if(floating&&!panel.matches(":popover-open")){
-      panel.setAttribute("popover","manual");
-      panel.showPopover();
-    }else if(!floating){
-      if(panel.matches(":popover-open"))panel.hidePopover();
-      panel.removeAttribute("popover");
-    }
-  }
+  const fitPlayer=installMusicDrag(player,doc.defaultView);
   function hostIn(dialog){
-    const close=dialog?.querySelector(".dialog-header [data-close]");
-    const host=close?.parentNode||dialog||home;
+    const host=dialog||home;
     if(!host||player.parentNode===host)return;
-    if(panel.matches?.(":popover-open"))panel.hidePopover();
-    host.insertBefore(player,close||(!dialog?anchor:null));
-    syncPanelLayer();
+    if(player.showPopover&&player.matches(":popover-open"))player.hidePopover();
+    player.removeAttribute("popover");
+    host.insertBefore(player,dialog?null:anchor);
+    if(dialog&&player.showPopover){
+      player.setAttribute("popover","manual");
+      player.showPopover();
+    }
+    fitPlayer();
   }
   function setPanel(open,focus=false){
     prefs.expanded=open;panel.hidden=!open;$("musicToggle").hidden=open;
-    $("musicToggle").setAttribute("aria-expanded",String(open));setPrefs();syncPanelLayer();
+    $("musicToggle").setAttribute("aria-expanded",String(open));setPrefs();fitPlayer();
     if(focus)(open?$("musicCollapse"):$("musicToggle")).focus({preventScroll:true});
   }
   setPanel(prefs.expanded);

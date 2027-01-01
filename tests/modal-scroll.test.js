@@ -29,7 +29,7 @@ function animatedDialog(reduced=false){
   let sequence=0,closed=0;
   const win={matchMedia:()=>({matches:reduced}),setTimeout(fn){timers.set(++sequence,fn);return sequence;},clearTimeout(id){timers.delete(id);}};
   const d={open:true,dataset:{},ownerDocument:{defaultView:win},style:{setProperty:(k,v)=>props.set(k,v),removeProperty:k=>props.delete(k)},
-    getBoundingClientRect:()=>({width:1100,height:910}),addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name),
+    getBoundingClientRect:()=>({left:70,top:120,width:1100,height:910}),addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name),
     close(){closed++;this.open=false;},showModal(){this.open=true;},
     fire(event){listeners.get("transitionend")?.({target:this,propertyName:"opacity",pseudoElement:"",...event});}};
   return {d,props,timers,get closed(){return closed;}};
@@ -39,6 +39,7 @@ test("fade-out retains the original open layout and geometry until native close"
   const promise=closeDialog(f.d,()=>after++);
   assert.equal(f.d.open,true);assert.equal(f.closed,0);assert.equal(f.d.dataset.dialogClosing,"true");
   assert.equal(f.props.get("--dialog-close-width"),"1100px");assert.equal(f.props.get("--dialog-close-height"),"910px");
+  assert.equal(f.props.get("--dialog-close-left"),"70px");assert.equal(f.props.get("--dialog-close-top"),"120px");
   assert.equal(isDialogClosing(f.d),true);assert.equal(closeDialog(f.d),promise);
   f.d.fire({propertyName:"height"});f.d.fire({pseudoElement:"::backdrop"});assert.equal(f.d.open,true);
   f.d.fire({});assert.equal(await promise,true);assert.equal(f.closed,1);assert.equal(after,1);assert.equal(f.d.open,false);
@@ -53,6 +54,7 @@ test("a reopened modal cancels an older close and reduced motion closes immediat
 test("zoomed dialog freezes its actual logical size before fading out",async()=>{
   const f=animatedDialog();f.d.currentCSSZoom=1.25;
   const promise=closeDialog(f.d);assert.equal(f.props.get("--dialog-close-width"),"880px");assert.equal(f.props.get("--dialog-close-height"),"728px");
+  assert.equal(f.props.get("--dialog-close-left"),"56px");assert.equal(f.props.get("--dialog-close-top"),"96px");
   f.d.fire({});assert.equal(await promise,true);
 });
 
@@ -98,4 +100,46 @@ test("a saved record may replace a pane without scrolling detached content or in
   router.wheel(event,{photoDialog:reader,photoWheel:()=>assert.fail("player must not page photos")});
   assert.equal(event.defaultPrevented,false);
   assert.equal(reader.scrollTop,0);
+});
+
+test("cancelling an editor holds both window origins even if focus or viewport changes before the click",async()=>{
+  const router=createModalScrollRouter(),reader=animatedDialog(),editor=animatedDialog();
+  reader.d.open=editor.d.open=false;
+  editor.d.classList={contains:name=>name==="fixed-editor"};
+  const pane={parent:reader.d,scrollTop:420,scrollLeft:7};
+  reader.d.querySelectorAll=()=>[pane];
+  reader.d.contains=node=>node.parent===reader.d;
+  router.open(reader.d);router.open(editor.d);
+  assert.equal(reader.props.get("--dialog-close-top"),"120px");
+  assert.equal(editor.props.get("--dialog-close-top"),"120px");
+  editor.d.getBoundingClientRect=()=>({left:50,top:70,width:1140,height:1010});
+  pane.scrollTop=0;
+  const closing=closeDialog(editor.d);
+  assert.equal(editor.props.get("--dialog-close-top"),"120px");
+  assert.equal(editor.props.get("--dialog-close-left"),"70px");
+  assert.equal(reader.d.dataset.dialogPinned,"true");
+  editor.d.fire({});await closing;
+  assert.equal(router.active(),reader.d);
+  assert.equal(pane.scrollTop,420);
+  assert.equal(reader.props.get("--dialog-close-top"),"120px");
+  assert.equal(editor.props.size,0);
+  const done=closeDialog(reader.d);reader.d.fire({});await done;
+  assert.equal(reader.props.size,0);
+});
+
+test("a real screen resize recalculates pinned geometry but a redundant resize does not",async()=>{
+  const router=createModalScrollRouter(),editor=animatedDialog(),win=editor.d.ownerDocument.defaultView;
+  let resize;
+  win.innerWidth=1240;win.innerHeight=1150;
+  win.addEventListener=(type,fn)=>{if(type==="resize")resize=fn;};
+  editor.d.open=false;editor.d.classList={contains:()=>true};
+  router.open(editor.d);
+  editor.d.getBoundingClientRect=()=>({left:10,top:32,width:370,height:736});
+  resize();assert.equal(editor.props.get("--dialog-close-top"),"120px");
+  win.innerWidth=390;win.innerHeight=800;resize();
+  assert.equal(editor.props.get("--dialog-close-top"),"32px");
+  assert.equal(editor.props.get("--dialog-close-width"),"370px");
+  const closing=closeDialog(editor.d);win.innerHeight=920;resize();
+  assert.equal(editor.props.get("--dialog-close-top"),"32px");
+  editor.d.fire({});await closing;
 });

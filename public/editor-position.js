@@ -1,4 +1,4 @@
-import {archiveModalScroll} from "./modal-scroll.js?v=20270102-modal-player";
+import {archiveModalScroll} from "./modal-scroll.js?v=20270102-drag-position";
 // Dialogs retain their scroll position between opens. Reset after native
 // autofocus so each new editing session starts at the first fields.
 export function openEditorAtTop(dialog,{win=globalThis.window}={}){

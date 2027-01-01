@@ -1,11 +1,11 @@
 import {setDisplayImage,preparePhotoUpload,makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,downloadOriginal,displayPhoto,preloadFullPhoto} from "./original-photos.js?v=20261231-photo-quality";
-import {closeDialog} from "./modal-scroll.js?v=20270102-modal-player";
-import {openEditorAtTop} from "./editor-position.js?v=20270102-modal-player";
+import {closeDialog} from "./modal-scroll.js?v=20270102-drag-position";
+import {openEditorAtTop} from "./editor-position.js?v=20270102-drag-position";
 import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=20270102-faces-2";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {coverGeometry,zoomValue} from "./format.js";
-import {createWheelPager,installPhotoNavigation,downloadPhoto,mountPhotoThumbnails,selectPhotoThumbnail} from "./photo-viewer.js?v=20270102-modal-player";
+import {createWheelPager,installPhotoNavigation,downloadPhoto,mountPhotoThumbnails,selectPhotoThumbnail} from "./photo-viewer.js?v=20270102-drag-position";
 
 const $=id=>document.getElementById(id);
 const el=(tag,cls="",text)=>{const node=document.createElement(tag);node.className=cls;if(text!==undefined)node.textContent=text;return node;};

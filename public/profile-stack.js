@@ -1,5 +1,5 @@
 import {restoreProfileSummary} from "./editor-tabs.js?v=20270101-modal-125";
-import {archiveModalScroll,closeDialog,afterLayout} from "./modal-scroll.js?v=20270102-modal-player";
+import {archiveModalScroll,closeDialog,afterLayout} from "./modal-scroll.js?v=20270102-drag-position";
 
 export function captureProfileView(dialog){
   const body=dialog.querySelector(".dialog-body");

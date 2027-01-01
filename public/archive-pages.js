@@ -1,4 +1,4 @@
-import {captureProfileView,restoreProfileView} from "./profile-stack.js?v=20270102-modal-player";
+import {captureProfileView,restoreProfileView} from "./profile-stack.js?v=20270102-drag-position";
 import {preparePhotoUpload,stagePhotoBatch,releaseOriginalDraft,makeOriginalDraft,draftPhotoSource,displayPhoto,showFullPhoto,clearFullPhoto} from "./original-photos.js?v=20261231-photo-quality";
 import {characterFieldGroups,characterMemberships} from "./character-affiliations.js?v=20261230-affiliations";
 import {sceneDisplayGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH,inferScenePhotoBranch} from "./scene-branches.js?v=20270101-linked-scenes";
@@ -7,16 +7,16 @@ import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocat
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-modal-125";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
-import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20270102-modal-player";
+import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20270102-drag-position";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20270102-modal-player";
-import {openEditorAtTop} from "./editor-position.js?v=20270102-modal-player";
-import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20270102-modal-player";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20270102-drag-position";
+import {openEditorAtTop} from "./editor-position.js?v=20270102-drag-position";
+import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20270102-drag-position";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261229-leader-name-auto";
 import {resolveIndustryOwner,industryOwnerOptions} from "./industry-ownership.js?v=20261229-industry-ownership";
 
-import {initCGGallery} from "./cg-gallery.js?v=20270102-modal-player";
+import {initCGGallery} from "./cg-gallery.js?v=20270102-drag-position";
 import {createOrderDragScroll,attachOrderTouchHandle} from "./order-drag-scroll.js?v=20270101-touch-order";
 
 const PAGE_NAMES={cg:"CG大賞",characters:"人物圖鑑",factions:"勢力圖鑑",industries:"產業圖鑑",scenes:"場景圖鑑",events:"事件紀錄",map:"地圖圖鑑"};

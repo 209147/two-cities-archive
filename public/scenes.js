@@ -7,11 +7,11 @@ import {preserveTabPosition} from "./editor-tabs.js?v=20270101-modal-125";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-modal-125";
 import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20270101-modal-125";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
-import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20270102-modal-player";
-import {openEditorAtTop} from "./editor-position.js?v=20270102-modal-player";
-import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20270102-modal-player";
-import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,mountPhotoThumbnails,selectPhotoThumbnail} from "./photo-viewer.js?v=20270102-modal-player";
-import {installCardCarousel} from "./card-carousel.js?v=20270102-modal-player";
+import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20270102-drag-position";
+import {openEditorAtTop} from "./editor-position.js?v=20270102-drag-position";
+import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20270102-drag-position";
+import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,mountPhotoThumbnails,selectPhotoThumbnail} from "./photo-viewer.js?v=20270102-drag-position";
+import {installCardCarousel} from "./card-carousel.js?v=20270102-drag-position";
 const SCENE_CAPTION_LIMIT=500;
 const $=id=>document.getElementById(id);
 function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;}

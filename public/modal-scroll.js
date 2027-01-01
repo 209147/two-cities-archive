@@ -1,5 +1,24 @@
 // Keep a native modal open and locked until its opacity transition finishes.
 const closingDialogs=new WeakMap(),onClose=new WeakMap();
+// Native dialogs normally center themselves with auto margins. Lock all four
+// edges before a field blurs or the keyboard changes the dynamic viewport.
+const boxKeys=["left","top","width","height"];
+const pinnedViewport=new WeakMap();
+function pinBox(dialog){
+  if(!dialog.dataset||dialog.dataset.dialogPinned)return;
+  const rect=dialog.getBoundingClientRect?.(),zoom=dialog.currentCSSZoom||1;
+  if(!rect?.width||!rect.height)return;
+  for(const key of boxKeys)dialog.style.setProperty("--dialog-close-"+key,rect[key]/zoom+"px");
+  dialog.dataset.dialogPinned="true";
+  const win=dialog.ownerDocument?.defaultView;
+  if(win)pinnedViewport.set(dialog,[win.innerWidth,win.innerHeight]);
+}
+function unpinBox(dialog){
+  if(!dialog.dataset?.dialogPinned)return;
+  delete dialog.dataset.dialogPinned;
+  pinnedViewport.delete(dialog);
+  for(const key of boxKeys)dialog.style.removeProperty("--dialog-close-"+key);
+}
 function finishClose(dialog){
   dialog.close();
   onClose.get(dialog)?.();
@@ -11,10 +30,8 @@ export function closeDialog(dialog,onClosed=()=>{}){
   if(!win||!dialog.dataset||win.matchMedia("(prefers-reduced-motion: reduce)").matches){
     finishClose(dialog);onClosed();return Promise.resolve(true);
   }
-  const rect=dialog.getBoundingClientRect(),zoom=dialog.currentCSSZoom||1;
-  // Freeze the actual outer box, not an estimated image or content size.
-  dialog.style.setProperty("--dialog-close-width",rect.width/zoom+"px");
-  dialog.style.setProperty("--dialog-close-height",rect.height/zoom+"px");
+  const wasPinned=!!dialog.dataset.dialogPinned;
+  pinBox(dialog);
   let resolve;
   const promise=new Promise(r=>resolve=r);
   const finish=(close=true)=>{
@@ -23,8 +40,7 @@ export function closeDialog(dialog,onClosed=()=>{}){
     dialog.removeEventListener("transitionend",ended);
     if(close&&dialog.open)finishClose(dialog);
     delete dialog.dataset.dialogClosing;
-    dialog.style.removeProperty("--dialog-close-width");
-    dialog.style.removeProperty("--dialog-close-height");
+    if(close||!wasPinned)unpinBox(dialog);
     if(close)onClosed();
     resolve(close);
   };
@@ -44,7 +60,8 @@ function capturePosition(dialog){
   const panes=dialog.querySelectorAll?.(
     ".dialog-body, .editor-scroll, [role=region], [role=tablist], .scene-thumbnails, .gallery, "+
     ".linked-members, .industry-scene-scroll, .related-event-list, .industry-branch-list, "+
-    ".comment-list, .profile-sidebar-identity, .scene-viewer-description, .scene-viewer-caption-slot, .cg-viewer-description"
+    ".comment-list, .profile-sidebar-identity, .profile-sidebar-meta, .person-event-list, .archive-display-text-content, "+
+    ".scene-viewer-description, .scene-viewer-caption-slot, .cg-viewer-description"
   )||[];
   const nodes=[dialog,...panes];
   const positions=nodes.map(node=>[node,node.scrollTop,node.scrollLeft]);
@@ -83,6 +100,7 @@ export function createModalScrollRouter(){
     if(dialog.open||!opened.includes(dialog))return;
     const wasTop=opened.at(-1)===dialog;
     opened=opened.filter(item=>item!==dialog);
+    unpinBox(dialog);
     suspended.delete(dialog);
     if(!wasTop)return;
     const parent=active();
@@ -90,6 +108,8 @@ export function createModalScrollRouter(){
     const restore=suspended.get(parent);
     if(!restore)return;
     suspended.delete(parent);
+    // Do not re-center the reader when the editor disappears. Releasing the
+    // box here would let a late keyboard or viewport update lift it again.
     restore();
     afterLayout(parent,()=>{if(active()===parent)restore();});
   }
@@ -97,12 +117,25 @@ export function createModalScrollRouter(){
     closingDialogs.get(dialog)?.cancel();
     if(dialog.open)return;
     const parent=active();
-    if(parent)suspended.set(parent,capturePosition(parent));
+    if(parent){
+      suspended.set(parent,capturePosition(parent));
+      pinBox(parent);
+    }
     dialog.showModal();
+    if(dialog.classList?.contains?.("fixed-editor"))pinBox(dialog);
     if(!onClose.has(dialog)){
       const sync=()=>closed(dialog);
       onClose.set(dialog,sync);
       dialog.addEventListener?.("close",sync);
+      // A real window resize or rotation must still fit the new screen.
+      const win=dialog.ownerDocument?.defaultView;
+      win?.addEventListener?.("resize",()=>{
+        if(!dialog.open||isDialogClosing(dialog)||!dialog.dataset?.dialogPinned)return;
+        const [width,height]=pinnedViewport.get(dialog)||[];
+        if(width===win.innerWidth&&height===win.innerHeight)return;
+        unpinBox(dialog);
+        pinBox(dialog);
+      });
     }
     opened=opened.filter(item=>item.open&&item!==dialog);
     opened.push(dialog);

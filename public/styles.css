@@ -596,7 +596,12 @@ dialog.dialog{opacity:0;transition:opacity .2s ease}
 dialog.dialog[open]{opacity:1}
 dialog.dialog::backdrop{opacity:0;transition:opacity .2s ease}
 dialog.dialog[open]::backdrop{opacity:1}
-dialog.dialog[open][data-dialog-closing="true"]{opacity:0;pointer-events:none;width:var(--dialog-close-width)!important;height:var(--dialog-close-height)!important}
+dialog.dialog[open][data-dialog-pinned]{
+  position:fixed;inset:var(--dialog-close-top) auto auto var(--dialog-close-left)!important;
+  margin:0!important;max-width:none!important;max-height:none!important;
+  width:var(--dialog-close-width)!important;height:var(--dialog-close-height)!important;
+}
+dialog.dialog[open][data-dialog-closing="true"]{opacity:0;pointer-events:none}
 dialog.dialog[open][data-dialog-closing="true"]::backdrop{opacity:0}
 @starting-style{dialog.dialog[open],dialog.dialog[open]::backdrop{opacity:0}}
 @media(prefers-reduced-motion:reduce){dialog.dialog,dialog.dialog::backdrop{transition:none}}
@@ -633,7 +638,7 @@ dialog.dialog[open][data-dialog-closing="true"]::backdrop{opacity:0}
 .persona-portrait img{object-fit:contain;object-position:center}
 
 /* Shared background audio, anchored to the viewport's lower-right edge. */
-.music-player{position:fixed;z-index:9;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));color:var(--text);font-size:13px}
+.music-player{position:fixed;z-index:9;inset:auto;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));color:var(--text);font-size:13px}
 .music-toggle{position:relative;width:48px;height:48px;border:1px solid #7c7a75;border-radius:50%;background:#1a1a1a;color:var(--gold2);box-shadow:0 5px 16px #0007;display:grid;place-items:center;padding:3px;transition:border-color .18s,box-shadow .18s}
 .music-toggle:hover{border-color:#dbd2c1;box-shadow:0 5px 19px #0009}
 .music-vinyl{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;border-radius:50%;overflow:hidden;border:1px solid #4d4f50;background:radial-gradient(circle,transparent 0 31%,#191919 32% 34%,transparent 35% 45%,#191919 46% 48%,transparent 49% 60%,#171717 61% 63%,transparent 64%),repeating-radial-gradient(circle,#2c2c2c 0 1px,#191919 1px 2px);box-shadow:inset 0 0 5px #000a;animation:music-disc-spin 8s linear infinite;animation-play-state:paused}
@@ -1643,14 +1648,11 @@ main.container>article.group-panel>.dialog-body.rich-text p:last-child{margin-bo
   dialog.fixed-editor .industry-branch-row{grid-template-columns:minmax(0,1fr)}
 }
 
-/* Keep the record and action bars at their original size. The panel floats
-   above the active dialog, independently of its clipped scrolling body. */
-.dialog-header>.music-player{
-  position:static;flex:0 0 32px;margin-inline-start:auto;z-index:auto;
-}
-.dialog-header>.music-player>.music-toggle{width:32px;height:32px;padding:2px}
-.dialog-header>.music-player>.music-panel{
-  position:fixed;inset:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) auto auto;
-  margin:0;z-index:30;max-height:calc(100dvh - 88px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-}
-.dialog-header>.music-player>.music-panel::backdrop{background:transparent;pointer-events:none}
+/* A manual popover keeps the player above the modal without moving its
+   header or footer. The dialog remains the only modal focus boundary. */
+dialog>.music-player{margin:0;padding:0;border:0;background:transparent;overflow:visible;max-width:none;max-height:none}
+dialog>.music-player::backdrop{background:transparent;pointer-events:none}
+dialog[data-dialog-closing]>.music-player{pointer-events:none}
+.music-toggle,.music-heading{touch-action:none;user-select:none;cursor:grab}
+.music-player[data-dragging] :is(.music-toggle,.music-heading){cursor:grabbing}
+dialog>.music-player>.music-panel{max-height:calc(100dvh - 24px - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain}

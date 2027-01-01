@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {normalizeMusicPrefs,musicTime,nextMusicTrack} from "../public/music-player.js";
+import {normalizeMusicPrefs,musicTime,nextMusicTrack,installMusicDrag} from "../public/music-player.js";
 import {musicRange,isMusicHeader,MUSIC_CHUNK_BYTES} from "../src/music.js";
 test("music preferences remember song, volume and modes with safe defaults",()=>{
   assert.deepEqual(normalizeMusicPrefs(),{trackId:"",volume:.35,shuffle:false,repeat:"all",expanded:false});
@@ -72,12 +72,12 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   let editor=false,savedPlaylist;
   const player=get("musicPlayer"),panel=get("musicPanel");
   const host=()=>({insertBefore(node,anchor){node.parentNode=this;this.anchor=anchor;}});
-  const home=host(),header=host(),close={parentNode:header};
+  const home=host(),dialog=host();
   player.parentNode=home;player.nextSibling=audio;
-  player.closest=s=>s==="dialog"&&player.parentNode===header?header:null;
-  panel.matches=s=>s===":popover-open"&&!!panel.showing;
-  panel.showPopover=()=>{panel.showing=true;};
-  panel.hidePopover=()=>{panel.showing=false;};
+  player.closest=s=>s==="dialog"&&player.parentNode===dialog?dialog:null;
+  player.matches=s=>s===":popover-open"&&!!player.showing;
+  player.showPopover=()=>{player.showing=true;};
+  player.hidePopover=()=>{player.showing=false;};
   const controller=initMusicPlayer({api:async(path,options)=>{
     if(path==="/api/music/playlist"){savedPlaylist=options.body;return {ok:true};}
     return {tracks:[{id:"a",title:"A",url:"/api/music/audio/a"},{id:"b",title:"B",url:"/api/music/audio/b"}]};
@@ -93,21 +93,22 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   get("musicToggle").emit("click");
   assert.equal(panel.hidden,false);
   audio.currentTime=18;
-  controller.hostIn({querySelector:()=>close});
-  assert.equal(player.parentNode,header);
-  assert.equal(header.anchor,close);
-  assert.equal(panel.showing,true);
+  controller.hostIn(dialog);
+  assert.equal(player.parentNode,dialog);
+  assert.equal(dialog.anchor,null);
+  assert.equal(player.showing,true);
   get("musicVolume").value=60;get("musicVolume").emit("input");
   assert.equal(audio.volume,0.6);
   get("musicSeek").value=500;get("musicSeek").emit("input");
   assert.equal(audio.currentTime,30);
   assert.equal(controller.cancelPanel(),true);
-  assert.equal(panel.showing,false);
+  assert.equal(player.showing,true);
+  assert.equal(panel.hidden,true);
   get("musicToggle").emit("click");
   controller.hostIn(null);
   assert.equal(player.parentNode,home);
   assert.equal(home.anchor,audio);
-  assert.equal(panel.showing,false);
+  assert.equal(player.showing,false);
   assert.equal(audio.currentTime,30);
   assert.equal(audio.loads,1);
   assert.equal(audio.paused,false);
@@ -158,4 +159,36 @@ test("player controls have accessibility labels instead of mouse-hover preview t
   const dialogs=html.match(/<dialog\b[^>]*>[\s\S]*?<\/dialog>/g);
   for(const dialog of dialogs)assert.match(dialog,/<header class="dialog-header">[^]*?data-close="[^"]+"[^]*?<\/header>/);
   assert.match(player,/id="musicRepeat"[^>]*aria-label="重複循環"/);
+});
+
+test("mouse and touch drag work on the player only, stay in bounds and do not toggle on release",()=>{
+  const handlers={},events={},player={dataset:{},style:{},addEventListener(type,fn){handlers[type]=fn;}};
+  const win={innerHeight:800,innerWidth:390,document:{documentElement:{clientWidth:390}},addEventListener(type,fn){events[type]=fn;}};
+  let width=44,height=44;
+  player.getBoundingClientRect=()=>{
+    const [x,y]=(player.style.translate||"0 0").split(" ").map(parseFloat);
+    const right=win.innerWidth-12+x,bottom=win.innerHeight-12+y;
+    return {width,height,left:right-width,top:bottom-height,right,bottom};
+  };
+  const grip={closest(selector){return selector.startsWith(".music-toggle")?this:null;},setPointerCapture(){}};
+  const send=(type,x,y,target=grip,pointerType="touch")=>handlers[type]({type,target,pointerType,isPrimary:true,button:0,pointerId:1,clientX:x,clientY:y});
+  const fit=installMusicDrag(player,win);
+  fit();assert.equal(player.style.translate,"");
+  send("pointerdown",350,755);send("pointermove",352,756);send("pointerup",352,756);
+  let blocked=0;
+  const click=detail=>handlers.click({detail,preventDefault(){blocked++;},stopImmediatePropagation(){}});
+  click(1);assert.equal(blocked,0);
+  send("pointerdown",350,755);send("pointermove",220,520);send("pointerup",220,520);
+  assert.equal(player.style.translate,"-130px -235px");
+  click(0);click(1);assert.equal(blocked,1);
+  const slider={closest:()=>null};
+  send("pointerdown",10,10,slider);send("pointermove",200,200,slider);send("pointerup",200,200,slider);
+  assert.equal(player.style.translate,"-130px -235px");
+  width=300;height=310;fit();
+  assert.equal(player.getBoundingClientRect().left,8);
+  send("pointerdown",30,400,grip,"mouse");send("pointermove",-100,-900,grip,"mouse");send("pointercancel",0,0,grip,"mouse");
+  assert.equal(player.getBoundingClientRect().top,8);
+  assert.equal(player.dataset.dragging,undefined);
+  win.innerHeight=560;events.resize();
+  assert.equal(player.getBoundingClientRect().top,8);
 });
