@@ -911,18 +911,16 @@ dialog#lightbox{width:min(1000px,96vw);height:min(820px,94dvh);max-height:min(82
 @media(max-width:700px){
   dialog#lightbox{width:calc(100vw - 12px);max-width:calc(100vw - 12px);height:min(820px,96dvh);max-height:min(820px,96dvh)}
 }
-/* Enlarge the whole dialog, not the underlying archive. Retain its fixed
-   logical dimensions; viewport caps account for the 1.25 CSS zoom. Smaller
-   desktops and phones keep their existing responsive layout. */
+/* Preserve the previous desktop dialog's outer dimensions without scaling
+   typography, controls, or spacing. Smaller viewports retain the compact rules. */
 @media(min-width:1100px) and (min-height:820px){
   dialog.dialog,dialog.fixed-editor[data-stable-editor-size]{
-    zoom:1.25;
-    width:min(1000px,72vw);max-width:min(1000px,72vw);
-    height:min(820px,68.8dvh);max-height:min(820px,68.8dvh);
+    width:min(1250px,90vw);max-width:min(1250px,90vw);
+    height:min(1025px,86dvh);max-height:min(1025px,86dvh);
   }
   dialog:is(#cgViewer,#sceneViewer,#lightbox){
-    width:min(1000px,76.8vw);max-width:min(1000px,76.8vw);
-    height:min(820px,75.2dvh);max-height:min(820px,75.2dvh);
+    width:min(1250px,96vw);max-width:min(1250px,96vw);
+    height:min(1025px,94dvh);max-height:min(1025px,94dvh);
   }
 }
 

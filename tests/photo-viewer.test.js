@@ -196,11 +196,13 @@ test("gallery captions reserve a fixed bottom row regardless of photo aspect rat
   assert.match(theme,/\.gallery-viewer-main:has\(>:is\(#cgViewerDescription,#sceneViewerCaptionSlot\)\[hidden\]\)::after\{[^}]*flex:0 0 var\(--viewer-caption-height\)/);
 });
 
-test("desktop modal zoom is bounded and character preview has an independent side rail",async()=>{
+test("desktop modal dimensions are bounded without zoom and character preview has an independent side rail",async()=>{
   const {readFileSync}=await import("node:fs");
   const read=name=>readFileSync(new URL("../public/"+name,import.meta.url),"utf8");
   const theme=read("noir-theme.css"),html=read("index.html"),app=read("app.js");
-  assert.match(theme,/zoom:1\.25;[^}]*width:min\(1000px,72vw\)/);
+  assert.doesNotMatch(theme,/\bzoom\s*:/);
+  assert.match(theme,/@media\(min-width:1100px\) and \(min-height:820px\)\{\s*dialog\.dialog,dialog\.fixed-editor\[data-stable-editor-size\]\{\s*width:min\(1250px,90vw\);[^}]*height:min\(1025px,86dvh\)/);
+  assert.match(theme,/dialog:is\(#cgViewer,#sceneViewer,#lightbox\)\{\s*width:min\(1250px,96vw\);[^}]*height:min\(1025px,94dvh\)/);
   assert.match(theme,/#lightboxThumbnails\{[^}]*flex-direction:column[^}]*overflow-y:auto/);
   assert.match(theme,/#lightboxThumbnails\{[^}]*flex-direction:row[^}]*overflow-x:auto/);
   assert.match(html,/id="lightboxImmersive"[^>]*aria-pressed="false"/);
