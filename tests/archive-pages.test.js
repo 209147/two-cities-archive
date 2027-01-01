@@ -584,3 +584,16 @@ test("faction titles share a row with the emblem, only portraits share the menu,
   assert.match(css,/\.event-entry-heading>\.event-comment-button\{grid-row:2/);
   assert.match(css,/\.profile-sidebar \.faction-detail-emblem-trigger\{width:min\(100px,43%\);margin:0 0 0 auto/);
 });
+
+test("event profile anchors its chapter navigation and metadata while only related events scroll",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const js=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
+  const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  assert.match(js,/if\(kind==="events"&&layout\)layout.frame.classList.add\("event-profile"\)/);
+  assert.match(js,/related.setAttribute\("aria-label","關聯事件清單"\)/);
+  assert.match(theme,/\.event-profile \.related-event-list\{[^}]*overflow-y:auto;[^}]*scrollbar-width:none/);
+  assert.match(theme,/\.event-profile \.profile-sidebar-meta\{[^}]*overflow:visible/);
+  assert.match(theme,/\.event-profile \.profile-sidebar-meta>\.entry-meta\{flex:0 0 auto\}/);
+  assert.match(theme,/\.event-profile \.event-related-section>\.related-event-list\{flex:1 1 0\}/);
+  assert.match(theme,/\.event-profile.is-meta-expanded \.related-event-list\{max-height:26dvh\}/);
+});

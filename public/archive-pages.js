@@ -890,7 +890,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       const current=profileRecords.get(dialog);
       if(!dialog.open||current?.kind!==kind||current.record.id!==updated.id)continue;
       const body=dialog.querySelector(".dialog-body"),scroll=body.scrollTop,comment=profileComments.get(dialog)?.field,draft=comment?getMentionValue(comment):"";
-      const expanded=!!body.querySelector(".profile-mobile-toggle[aria-expanded=true]"),tab=body.querySelector(".archive-display-tablist [aria-selected=true]")?.textContent,paneScroll=body.querySelector(".archive-display-text-content")?.scrollTop||0,photoScroll=body.querySelector(".industry-scene-scroll")?.scrollTop||0,metaScroll=body.querySelector(".profile-sidebar-meta")?.scrollTop||0,identityScroll=body.querySelector(".profile-sidebar-identity")?.scrollTop||0;
+      const expanded=!!body.querySelector(".profile-mobile-toggle[aria-expanded=true]"),tab=body.querySelector(".archive-display-tablist [aria-selected=true]")?.textContent,paneScroll=body.querySelector(".archive-display-text-content")?.scrollTop||0,photoScroll=body.querySelector(".industry-scene-scroll")?.scrollTop||0,metaScroll=body.querySelector(".profile-sidebar-meta")?.scrollTop||0,identityScroll=body.querySelector(".profile-sidebar-identity")?.scrollTop||0,relatedScroll=body.querySelector(".event-profile .related-event-list")?.scrollTop||0;
       renderEntry(kind,updated,body,false);
       if(tab)[...body.querySelectorAll(".archive-display-tablist button")].find(button=>button.textContent===tab)?.click();
       const field=profileComments.get(dialog)?.field;if(field&&draft)setMentionValue(field,draft);
@@ -899,6 +899,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       const pane=body.querySelector(".archive-display-text-content");if(pane)pane.scrollTop=paneScroll;
       const gallery=body.querySelector(".industry-scene-scroll");if(gallery)gallery.scrollTop=photoScroll;
       const metadata=body.querySelector(".profile-sidebar-meta"),identity=body.querySelector(".profile-sidebar-identity");if(metadata)metadata.scrollTop=metaScroll;if(identity)identity.scrollTop=identityScroll;
+      const related=body.querySelector(".event-profile .related-event-list");if(related)related.scrollTop=relatedScroll;
     }
   }
   async function refreshLinkedIndustry(id){
@@ -990,6 +991,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     const root=inline?node("div","inline-entry-main"+(kind==="events"?" inline-event-main":"")):container;
     if(root!==container)container.append(root);
     const layout=inline?null:mountProfileColumns(root),identity=layout?.identity||root,metadata=layout?.meta||root,recordEnd=layout?.content||root;
+    if(kind==="events"&&layout)layout.frame.classList.add("event-profile");
     const heading=node("div","entry-heading");heading.append(node("h3","entry-name",nameOf(kind,record)));
     if(inline){
       const collapse=btn("收合","button button-outline mobile-inline-collapse",()=>toggleInline(kind,record));
@@ -1062,7 +1064,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     }else{
       meta(metadata,[["地點",record.location],["涉及人物",autoLeaderMentions(record.people,characters())]]);
       if(showArchiveField(record.relatedEvents,canEdit())){
-      const relations=node("section","section-block"),related=node("div","related-event-list");
+      const relations=node("section","section-block event-related-section"),related=node("div","related-event-list");
+      if(layout){related.tabIndex=0;related.setAttribute("role","region");related.setAttribute("aria-label","關聯事件清單");}
       relations.append(node("h3","","關聯事件"),related);metadata.append(relations);
       const relatedText=relatedEventParts(record.relatedEvents||"尚未設定",list.events||[],record.id).map(part=>{
         if(!part.record)return part.text;

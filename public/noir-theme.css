@@ -843,3 +843,29 @@ dialog.detail-dialog .person-event-list:focus-visible{outline:1px solid var(--go
 @media(max-width:700px){
   dialog.detail-dialog .profile-columns.is-meta-expanded .person-event-list{max-height:26dvh}
 }
+
+/* Event reading: the related-event links are the only scrollable part of the
+   desktop sidebar. The title, chapter menu, location and participants stay put. */
+dialog.fixed-profile .event-profile .related-event-list{
+  min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior:contain;scrollbar-width:none;
+}
+dialog.fixed-profile .event-profile .related-event-list::-webkit-scrollbar{display:none}
+dialog.fixed-profile .event-profile .related-event-list:focus-visible{outline:1px solid var(--gold);outline-offset:-1px}
+@media(min-width:701px){
+  dialog.fixed-profile .event-profile .profile-sidebar-identity{max-height:none;overflow:visible}
+  dialog.fixed-profile .event-profile .profile-sidebar-meta{display:flex;flex-direction:column;min-height:0;overflow:visible}
+  dialog.fixed-profile .event-profile .profile-sidebar-meta>.entry-meta{flex:0 0 auto}
+  dialog.fixed-profile .event-profile .event-related-section{display:flex;flex-direction:column;flex:1 1 0;min-height:0}
+  dialog.fixed-profile .event-profile .event-related-section>h3{flex:0 0 auto}
+  dialog.fixed-profile .event-profile .event-related-section>.related-event-list{flex:1 1 0}
+}
+@media(min-width:701px) and (max-height:650px){
+  dialog.fixed-profile .event-profile .profile-sidebar-identity{padding-bottom:5px}
+  dialog.fixed-profile .event-profile .profile-sidebar-meta{padding-top:6px}
+  dialog.fixed-profile .event-profile .profile-sidebar-meta>.entry-meta{gap:6px}
+  dialog.fixed-profile .event-profile .event-related-section{margin-top:6px;padding-top:6px}
+}
+@media(max-width:700px){
+  dialog.fixed-profile .event-profile.is-meta-expanded .related-event-list{max-height:26dvh}
+}
