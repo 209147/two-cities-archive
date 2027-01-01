@@ -452,7 +452,7 @@ dialog.fixed-profile .chapter-scroll-controls.has-overflow{height:60px}
 .welcome-page .welcome-inner .stats>div{min-width:0;padding:2px 0;text-align:center;white-space:nowrap}
 @media(max-width:520px){
   .welcome-page .welcome-inner .stats{
-    width:94%;
+    width:min(86%,240px);
     grid-template-columns:repeat(8,minmax(0,1fr));
     row-gap:10px;
   }
