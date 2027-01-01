@@ -467,6 +467,7 @@ test("industry details group hall and branch names above their locations, and sc
   assert.doesNotMatch(body,/本館名稱|industry-branch-display-row/);
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.match(css,/\.industry-location-grid\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
+  assert.doesNotMatch(css.match(/\.industry-location-grid\{[^}]*\}/)?.[0]||"",/border-top/);
   assert.match(body,/row.append\(node\("div","industry-site-name",site.name\|\|"未設定"\),location\)/);
   assert.match(body,/siteList.setAttribute\("aria-label","分部清單"\)/);
   assert.match(css,/\.industry-branch-list\{[^}]*overflow-y:auto;[^}]*scrollbar-width:none/);

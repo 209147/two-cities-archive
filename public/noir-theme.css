@@ -938,7 +938,7 @@ dialog#lightbox{width:min(1000px,96vw);height:min(820px,94dvh);max-height:min(82
 }
 @media(min-width:701px) and (max-height:800px){
   dialog.fixed-profile .industry-profile .industry-entry-meta{gap:8px}
-  dialog.fixed-profile .industry-profile .industry-location-grid{padding-top:6px;row-gap:4px}
+  dialog.fixed-profile .industry-profile .industry-location-grid{row-gap:4px}
   dialog.fixed-profile .industry-profile .industry-site-list{gap:7px}
 }
 @media(max-width:700px){
