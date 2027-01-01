@@ -47,6 +47,7 @@ export function createProfileStack({limit=20,canClose=()=>true}={}){
       tab:tab?.textContent,paneScroll:dialog.querySelector(".archive-display-text-content")?.scrollTop||0,
       photoScroll:dialog.querySelector(".industry-scene-scroll")?.scrollTop||0,
       relatedScroll:dialog.querySelector(".event-profile .related-event-list")?.scrollTop||0,
+      branchScroll:dialog.querySelector(".industry-branch-list")?.scrollTop||0,
       metaScroll:dialog.querySelector(".profile-sidebar-meta")?.scrollTop||0,identityScroll:dialog.querySelector(".profile-sidebar-identity")?.scrollTop||0,custom:entry.capture?.()};
   }
   function restore(entry,saved){
@@ -64,6 +65,7 @@ export function createProfileStack({limit=20,canClose=()=>true}={}){
       const pane=dialog.querySelector(".archive-display-text-content");if(pane)pane.scrollTop=saved.paneScroll||0;
       const gallery=dialog.querySelector(".industry-scene-scroll");if(gallery)gallery.scrollTop=saved.photoScroll||0;
       const related=dialog.querySelector(".event-profile .related-event-list");if(related)related.scrollTop=saved.relatedScroll||0;
+      const branchList=dialog.querySelector(".industry-branch-list");if(branchList)branchList.scrollTop=saved.branchScroll||0;
       const metadata=dialog.querySelector(".profile-sidebar-meta"),identity=dialog.querySelector(".profile-sidebar-identity");
       if(metadata)metadata.scrollTop=saved.metaScroll||0;if(identity)identity.scrollTop=saved.identityScroll||0;
     };

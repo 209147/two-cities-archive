@@ -458,15 +458,21 @@ test("shared branch editors show classification tabs only when branches exist an
   assert.match(industryBranchSearch({mainName:"南埠本館",branches:[]}),/南埠本館/);
 });
 
-test("industry details keep owner above aligned main hall and branch locations, and omit hall names without branches",async()=>{
+test("industry details group hall and branch names above their locations, and scroll only branches",async()=>{
   const {readFileSync}=await import("node:fs");
   const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
   const body=source.slice(source.indexOf("function renderEntry("),source.indexOf("function retireCommentProfile("));
   assert.match(body,/meta\(metadata,\[\["所屬集團／勢力",record\.owner,[^\n]+!branches\.length\?\[\["所在地",record\.location\]\]/);
-  assert.match(body,/siteGroup\("本館",\[\{name:record\.mainName\|\|record\.name,location:record\.location\}\]\);\s*siteGroup\("分部",branches\);/);
+  assert.match(body,/siteGroup\("本館",\[\{name:record\.mainName\|\|record\.name,location:record\.location\}\]\);\s*siteGroup\("分部",branches,true\);/);
   assert.doesNotMatch(body,/本館名稱|industry-branch-display-row/);
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(css,/\.industry-location-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(css,/\.industry-location-grid\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(body,/row.append\(node\("div","industry-site-name",site.name\|\|"未設定"\),location\)/);
+  assert.match(body,/siteList.setAttribute\("aria-label","分部清單"\)/);
+  assert.match(css,/\.industry-branch-list\{[^}]*overflow-y:auto;[^}]*scrollbar-width:none/);
+  const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  assert.match(theme,/\.industry-profile \.industry-branch-list\{flex:1 1 0;min-height:0\}/);
+  assert.match(theme,/\.industry-profile.is-meta-expanded \.industry-branch-list\{max-height:26dvh\}/);
 });
 
 test("persona view distinguishes PNG personae from regular PNG photos",async()=>{
@@ -596,4 +602,12 @@ test("event profile anchors its chapter navigation and metadata while only relat
   assert.match(theme,/\.event-profile \.profile-sidebar-meta>\.entry-meta\{flex:0 0 auto\}/);
   assert.match(theme,/\.event-profile \.event-related-section>\.related-event-list\{flex:1 1 0\}/);
   assert.match(theme,/\.event-profile.is-meta-expanded \.related-event-list\{max-height:26dvh\}/);
+});
+
+
+test("faction member links match the font size and face of regular character mentions",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  assert.match(theme,/\.linked-members\{font-size:14px;line-height:1\.85\}/);
+  assert.match(theme,/\.linked-members>\.character-mention\{font-family:var\(--archive-display\);font-size:inherit;font-weight:700;line-height:inherit\}/);
 });

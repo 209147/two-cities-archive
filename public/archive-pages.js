@@ -890,7 +890,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       const current=profileRecords.get(dialog);
       if(!dialog.open||current?.kind!==kind||current.record.id!==updated.id)continue;
       const body=dialog.querySelector(".dialog-body"),scroll=body.scrollTop,comment=profileComments.get(dialog)?.field,draft=comment?getMentionValue(comment):"";
-      const expanded=!!body.querySelector(".profile-mobile-toggle[aria-expanded=true]"),tab=body.querySelector(".archive-display-tablist [aria-selected=true]")?.textContent,paneScroll=body.querySelector(".archive-display-text-content")?.scrollTop||0,photoScroll=body.querySelector(".industry-scene-scroll")?.scrollTop||0,metaScroll=body.querySelector(".profile-sidebar-meta")?.scrollTop||0,identityScroll=body.querySelector(".profile-sidebar-identity")?.scrollTop||0,relatedScroll=body.querySelector(".event-profile .related-event-list")?.scrollTop||0;
+      const expanded=!!body.querySelector(".profile-mobile-toggle[aria-expanded=true]"),tab=body.querySelector(".archive-display-tablist [aria-selected=true]")?.textContent,paneScroll=body.querySelector(".archive-display-text-content")?.scrollTop||0,photoScroll=body.querySelector(".industry-scene-scroll")?.scrollTop||0,metaScroll=body.querySelector(".profile-sidebar-meta")?.scrollTop||0,identityScroll=body.querySelector(".profile-sidebar-identity")?.scrollTop||0,relatedScroll=body.querySelector(".event-profile .related-event-list")?.scrollTop||0,branchScroll=body.querySelector(".industry-branch-list")?.scrollTop||0;
       renderEntry(kind,updated,body,false);
       if(tab)[...body.querySelectorAll(".archive-display-tablist button")].find(button=>button.textContent===tab)?.click();
       const field=profileComments.get(dialog)?.field;if(field&&draft)setMentionValue(field,draft);
@@ -900,6 +900,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       const gallery=body.querySelector(".industry-scene-scroll");if(gallery)gallery.scrollTop=photoScroll;
       const metadata=body.querySelector(".profile-sidebar-meta"),identity=body.querySelector(".profile-sidebar-identity");if(metadata)metadata.scrollTop=metaScroll;if(identity)identity.scrollTop=identityScroll;
       const related=body.querySelector(".event-profile .related-event-list");if(related)related.scrollTop=relatedScroll;
+      const branchList=body.querySelector(".industry-branch-list");if(branchList)branchList.scrollTop=branchScroll;
     }
   }
   async function refreshLinkedIndustry(id){
@@ -1042,14 +1043,21 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       const basics=meta(metadata,[["所屬集團／勢力",record.owner,value=>industryOwnerValue(value,record)],...(!branches.length?[["所在地",record.location]]:[])]);
       basics.classList.add("industry-entry-meta");
       if(branches.length){
-        const siteGroup=(label,sites)=>{
-          const grid=node("div","industry-location-grid");
-          grid.append(node("small","",label),node("small","","所在地"));
-          for(const site of sites)grid.append(node("div","industry-site-name",site.name||"未設定"),richText(site.location||"未設定"));
-          basics.append(grid);
+        if(layout)layout.frame.classList.add("industry-profile");
+        const siteGroup=(label,sites,isBranch=false)=>{
+          const group=node("div","industry-location-grid"+(isBranch?" industry-branch-sites":" industry-main-site"));
+          const siteList=node("div",isBranch?"industry-site-list industry-branch-list":"industry-site-list");
+          if(isBranch){siteList.tabIndex=0;siteList.setAttribute("role","region");siteList.setAttribute("aria-label","分部清單");}
+          group.append(node("small","",label),siteList);
+          for(const site of sites){
+            const row=node("div","industry-site-row"),location=richText(site.location||"未設定");
+            location.classList.add("industry-site-location");
+            row.append(node("div","industry-site-name",site.name||"未設定"),location);siteList.append(row);
+          }
+          basics.append(group);
         };
         siteGroup("本館",[{name:record.mainName||record.name,location:record.location}]);
-        siteGroup("分部",branches);
+        siteGroup("分部",branches,true);
         basics.hidden=false;
       }
       if(branches.length){

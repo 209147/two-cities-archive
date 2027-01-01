@@ -1079,13 +1079,17 @@ dialog.dialog[open][data-dialog-closing="true"]::backdrop{opacity:0}
 
 /* Quiet closing line for read-only character and archive profiles. */
 
-/* Industry directory details: owner on its own line, followed by aligned hall and branch locations. */
+/* Industry sites: name above its location, grouped under main hall and branches. */
 .entry-meta.industry-entry-meta{grid-template-columns:minmax(0,1fr);gap:14px}
-.industry-location-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:5px;align-items:start;align-content:start}
+.industry-location-grid{display:grid;grid-template-columns:minmax(0,1fr);row-gap:6px;align-items:start;align-content:start;min-width:0;padding-top:10px;border-top:1px solid var(--border)}
 .industry-location-grid>small{color:var(--muted);font-size:15px}
-.industry-location-grid>.industry-site-name{min-width:0;color:#dadad9;overflow-wrap:anywhere}
-.industry-location-grid>.rich-text{min-width:0}
-@media(max-width:580px){.industry-location-grid{column-gap:10px}}
+.industry-site-list{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:10px;min-width:0;min-height:0}
+.industry-site-row{display:grid;gap:2px;min-width:0;align-items:start;overflow-wrap:anywhere}
+.industry-site-row>.industry-site-name{min-width:0;color:var(--text);font-weight:600;line-height:1.45}
+.industry-site-row>.industry-site-location{min-width:0;color:var(--muted);font-size:13px;line-height:1.45}
+.industry-branch-list{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none}
+.industry-branch-list::-webkit-scrollbar{display:none}
+.industry-branch-list:focus-visible{outline:1px solid var(--gold);outline-offset:-1px}
 
 /* Map content uses the common reading tabs and profile footer. */
 .map-place-content{min-width:0}
