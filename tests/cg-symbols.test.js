@@ -220,3 +220,34 @@ test("the font check skips missing characters and keeps supported faces, includi
  assert.match(css,/\:is\(\.scene-viewer,\.cg-viewer,\.lightbox\)\{[^}]*flex-direction:column/);
  assert.match(css,/\:is\(\.scene-viewer,\.cg-viewer,\.lightbox\)\[open\]\{display:flex\}/);
  });
+
+test("all 15 requested faces appear once even with repeated captions, and the boxed face stays retired",()=>{
+  const requested=["(ﾟДﾟ;)","Σ(ﾟДﾟ)","Σ(°△°|||)","(꒪꒫꒪|||)","(꒪ཫ꒪; )","(｡ŏ﹏ŏ)",
+    "٩(๑˃̵ᴗ˂̵๑)۶","٩(｡˃ ᵕ ˂ )و","(灬ºωº灬)♡","(˶ᵔ ᵕ ᵔ˶)","(˶˃ ᵕ ˂˶)♡",
+    "( ˘•ω•˘ )","*(ಠ益ಠ)*","(╬•̀皿•́)ง","(੭ु `Д´ )੭ु⁾⁾"];
+  const retired="ヽ(✿ﾟ▽ﾟ)ノ";
+  const text=[...requested,retired,"(｡♥︎‿♥︎｡)","(｡♥‿♥｡)"].join(" ");
+  for(const entries of [[],[{title:text,description:text}]]){
+    const faces=mergeCGSymbolGroups(entries).find(g=>g.name==="顏文字").symbols;
+    assert.equal(faces.length,new Set(faces.map(f=>f.replace(/\uFE0E/g,""))).size);
+    for(const face of requested)assert.equal(faces.filter(f=>f===face).length,1,face);
+    assert.ok(!faces.includes(retired));
+  }
+  assert.deepEqual(cgTextParts(retired),[{text:retired,symbol:true}]);
+});
+
+test("caption-only faces stay with their emotion, without changing the default selection",()=>{
+  const faces=entries=>mergeCGSymbolGroups(entries).find(g=>g.name==="顏文字").symbols;
+  const defaults=faces([]);
+  const merged=faces([{description:"(╥﹏╥) (｀Д´) (⊙_⊙) (≧▽≦)"}]);
+  assert.deepEqual(merged.filter(f=>defaults.includes(f)),defaults);
+  for(const [start,extra,end] of [
+    ["٩(๑˃̵ᴗ˂̵๑)۶","(≧▽≦)","(*´艸`*)"],
+    ["Σ(ﾟДﾟ)","(⊙_⊙)","(｡ŏ﹏ŏ)"],
+    ["ಥ_ಥ","(╥﹏╥)","( ˘•ω•˘ )"],
+    ["(ಠ_ಠ)","(｀Д´)",null]
+  ]){
+    assert.ok(merged.indexOf(start)<merged.indexOf(extra));
+    if(end)assert.ok(merged.indexOf(extra)<merged.indexOf(end));
+  }
+});
