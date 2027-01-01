@@ -10,14 +10,12 @@ let sequence=0;
 
 // Switch panels without scrolling their parent. In particular, replacing the
 // browser's scroll anchor in a long form must not move the clicked tab.
-export function preserveTabPosition(tabs,change,pane=null){
+export function preserveTabPosition(tabs,change){
   const viewport=tabs.closest?.(".editor-scroll, .dialog-body");
-  const positions=[viewport,pane].filter(el=>Number.isFinite(el?.scrollTop)).map(el=>[el,el.scrollTop]);
+  const top=viewport?.scrollTop;
   change();
-  for(const [el,top] of positions){
-    // Reading scrollTop flushes layout. Shorter chapters clamp to their real end.
-    if(el.scrollTop!==top)el.scrollTop=top;
-  }
+  // Reading scrollTop flushes layout. Shorter chapters clamp to their real end.
+  if(Number.isFinite(top)&&viewport.scrollTop!==top)viewport.scrollTop=top;
 }
 // Only the tab row may pan horizontally. scrollIntoView can also scroll a
 // dialog or the page on browsers that ignore its container option.
@@ -178,24 +176,36 @@ export function mountDisplayTextTabs(container,definitions,record,renderValue,la
   tabs.className="editor-text-tablist archive-display-tablist";tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","檔案內容分頁");
   content.className="archive-display-text-content";content.tabIndex=0;content.setAttribute("role","region");content.setAttribute("aria-label","檔案閱讀區");
   if(layout){layout.nav.append(tabs);layout.nav.hidden=false;}else section.append(tabs,content);let selected=0;
-  function select(index){
+  function select(index,fromUser=false){
     preserveTabPosition(tabs,()=>{
       selected=(index+entries.length)%entries.length;
       panels[selected].hidden=false;
       buttons.forEach((button,i)=>{const active=i===selected;button.setAttribute("aria-selected",String(active));button.tabIndex=active?0:-1;panels[i].hidden=!active;});
       revealTab(tabs,buttons[selected]);
-    },content);
+    });
+    if(!fromUser)return;
+    content.scrollTop=0;
+    // Expanded mobile profiles scroll as one body. Keep the tab row above
+    // the first line, rather than jumping back to the profile's identity.
+    if(layout?.frame.classList?.contains("is-meta-expanded")){
+      const body=tabs.closest(".dialog-body");
+      if(!body)return;
+      const padding=parseFloat(doc.defaultView.getComputedStyle(body).paddingTop)||0;
+      body.scrollTop+=layout.nav.getBoundingClientRect().top-body.getBoundingClientRect().top-body.clientTop-padding;
+    }else if(!layout&&section.isConnected){
+      section.scrollIntoView({block:"start",behavior:"instant"});
+    }
   }
   entries.forEach(({name,label,value},i)=>{
     const button=doc.createElement("button"),panel=doc.createElement("div");
     button.type="button";button.textContent=label;button.id=id+"-tab-"+name;button.setAttribute("role","tab");button.setAttribute("aria-controls",id+"-panel-"+name);
     panel.id=id+"-panel-"+name;panel.className="archive-display-text-panel";panel.setAttribute("role","tabpanel");panel.setAttribute("aria-labelledby",button.id);
     panel.append(renderValue(value));tabs.append(button);content.append(panel);buttons.push(button);panels.push(panel);
-    button.addEventListener("click",()=>select(i));
+    button.addEventListener("click",()=>select(i,true));
     button.addEventListener("keydown",e=>{
       const next=(e.key==="ArrowRight"||e.key==="ArrowDown")?selected+1:(e.key==="ArrowLeft"||e.key==="ArrowUp")?selected-1:e.key==="Home"?0:e.key==="End"?entries.length-1:null;
       if(next===null||e.isComposing)return;
-      e.preventDefault();e.stopPropagation();select(next);buttons[selected].focus({preventScroll:true});
+      e.preventDefault();e.stopPropagation();select(next,true);buttons[selected].focus({preventScroll:true});
     });
   });
   select(0);if(!layout)container.append(section);

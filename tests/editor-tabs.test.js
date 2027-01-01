@@ -84,7 +84,7 @@ for(const [kind,definitions] of Object.entries({characters:CHARACTER_TEXT_TABS,.
   });
 }
 
-test("switching read tabs keeps both the independent pane and the outer profile in place",()=>{
+test("reading tabs restart the chapter without moving the outer profile",()=>{
   const root=fixture([]),doc=root.ownerDocument,dialog=doc.createElement("dialog"),header=doc.createElement("header");
   dialog.style={setProperty(){}};dialog.querySelector=()=>header;header.getBoundingClientRect=()=>({height:57});
   dialog.append(root);
@@ -92,15 +92,30 @@ test("switching read tabs keeps both the independent pane and the outer profile 
   const [tabs,pane]=section.childNodes,[first,second]=tabs.childNodes;
   root.scrollTop=278;pane.scrollTop=720;
   tabs.closest=()=>root;
-  Object.defineProperty(pane.childNodes[0],"hidden",{set(){root.scrollTop=0;pane.scrollTop=0;}});
+  Object.defineProperty(pane.childNodes[0],"hidden",{set(){root.scrollTop=0;}});
   second.listeners.click();
-  assert.equal(root.scrollTop,278);assert.equal(pane.scrollTop,720);
+  assert.equal(root.scrollTop,278);assert.equal(pane.scrollTop,0);
   assert.equal(pane.childNodes[1].hidden,false);
-  pane.scrollTop=100;second.listeners.click();assert.equal(pane.scrollTop,100);
+  pane.scrollTop=100;second.listeners.click();assert.equal(pane.scrollTop,0);
+  pane.scrollTop=80;
   second.listeners.keydown({key:"ArrowUp",preventDefault(){},stopPropagation(){}});
-  assert.equal(root.scrollTop,278);assert.equal(pane.scrollTop,100);assert.equal(doc.activeElement,first);
+  assert.equal(root.scrollTop,278);assert.equal(pane.scrollTop,0);assert.equal(doc.activeElement,first);
   first.listeners.keydown({key:"ArrowDown",preventDefault(){},stopPropagation(){}});
   assert.equal(doc.activeElement,second);
+});
+
+test("expanded mobile reading starts below the tabs rather than at the profile header",()=>{
+  const root=fixture([]),doc=root.ownerDocument,profile=mountProfileColumns(root);
+  doc.defaultView={getComputedStyle:()=>({paddingTop:"12px"})};
+  profile.frame.classList={contains:name=>name==="is-meta-expanded"};
+  root.scrollTop=480;root.clientTop=1;root.getBoundingClientRect=()=>({top:80});
+  profile.nav.getBoundingClientRect=()=>({top:393-root.scrollTop});
+  mountDisplayTextTabs(root,CHARACTER_TEXT_TABS,{appearance:"第一頁",personality:"第二頁"},()=>doc.createElement("div"),profile);
+  const tabs=profile.nav.childNodes[0];tabs.closest=()=>root;
+  assert.equal(root.scrollTop,480);
+  tabs.childNodes[1].listeners.click();
+  assert.equal(root.scrollTop,300);
+  assert.equal(profile.nav.getBoundingClientRect().top,93);
 });
 
 test("editor tab clicks, keyboard navigation and reset preserve the scroll position",()=>{
@@ -142,7 +157,7 @@ test("profile chapters scroll without inline shortcuts or a reserved spacer",()=
     assert.equal(profile.content.tabIndex,0);
     profile.content.scrollTop=600;profile.meta.scrollTop=50;
     profile.nav.childNodes[0].childNodes[1].listeners.click();
-    assert.equal(profile.content.scrollTop,600);assert.equal(profile.meta.scrollTop,50);
+    assert.equal(profile.content.scrollTop,0);assert.equal(profile.meta.scrollTop,50);
   }
 });
 
@@ -190,7 +205,7 @@ test("full profile columns keep identity and metadata separate from chapters, in
   mountDisplayTextTabs(root,CHARACTER_TEXT_TABS,{appearance:"第一頁",personality:"第二頁"},rich,another);
   assert.equal(another.nav.hidden,false);
   const buttons=another.nav.childNodes[0].childNodes;another.content.scrollTop=123;another.meta.scrollTop=49;
-  buttons[1].listeners.click();assert.equal(another.content.scrollTop,123);assert.equal(another.meta.scrollTop,49);
+  buttons[1].listeners.click();assert.equal(another.content.scrollTop,0);assert.equal(another.meta.scrollTop,49);
   assert.equal(another.content.childNodes[1].hidden,false);
   assert.equal(layout.identity.childNodes[0],title);assert.equal(layout.meta.childNodes[0],meta);
 });
