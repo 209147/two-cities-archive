@@ -9,6 +9,7 @@ import {attachSuggestedInput} from "./suggestion-input.js?v=20270101-modal-125";
 import {initMusicPlayer} from "./music-player.js?v=20261228-play-ripple";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
 import {installArchiveContextMenu} from "./context-menu.js?v=20261227-context-lock";
+import {installPickerCursor} from "./picker-cursor.js?v=20270102";
 import {handleArchiveEscape} from "./archive-escape.js?v=20261227-escape-layout";
 import {archiveModalScroll,closeDialog,isDialogClosing} from "./modal-scroll.js?v=20270101-modal-125";
 import {hasArchiveValue,showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
@@ -24,6 +25,7 @@ import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
 (() => {
   "use strict";
+  installPickerCursor();
   // Keep real, keyboard-accessible links, but navigate on the surrounding mouse/touch target.
   for(const item of document.querySelectorAll(".welcome-policy-link")){
     const link=item.querySelector("a[href]");if(!link)continue;
