@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {createProfileStack} from "../public/profile-stack.js";
+import {createProfileStack,captureProfileView,restoreProfileView} from "../public/profile-stack.js";
 
 function fixture(){
   const doc={createElement:()=>element()};
@@ -11,8 +11,8 @@ function fixture(){
       append(...nodes){this.children.push(...nodes);},
       before(node){this.wrapper=node;},
       setAttribute(key,value){attrs[key]=value;},getAttribute:key=>attrs[key],
-      addEventListener(key,fn){listeners[key]=fn;},removeEventListener(key){delete listeners[key];},
-      emit(key){listeners[key]?.();},click(){this.emit("click");},
+      addEventListener(key,fn){(listeners[key]??=new Set()).add(fn);},removeEventListener(key,fn){listeners[key]?.delete(fn);},
+      emit(key){for(const fn of listeners[key]||[])fn();},click(){this.emit("click");},
       focus(){doc.activeElement=this;}
     };
   }
@@ -80,4 +80,21 @@ test("a protected in-flight profile cannot be replaced or left via Back until cl
   blocked=false;assert.equal(stack.open(c),true);assert.deepEqual(stack.active(),[c]);
   assert.equal(stack.back(),true);assert.deepEqual(stack.active(),[b]);
   assert.equal(stack.back(),true);assert.deepEqual(stack.active(),[a]);
+});
+
+test("a saved profile restores the selected chapter and independent panes after a redraw",()=>{
+  const d=fixture().dialog("faction");
+  d.open=true;d.body.scrollTop=328;d.pane.scrollTop=612;d.meta.scrollTop=41;
+  const query=d.querySelector;
+  let tab="經歷";
+  d.querySelector=key=>key.includes("aria-selected")?{textContent:tab}:query(key);
+  d.querySelectorAll=()=>["介紹","經歷"].map(textContent=>({
+    textContent,getAttribute:()=>String(tab===textContent),
+    click(){tab=textContent;d.body.scrollTop=d.pane.scrollTop=0;}
+  }));
+  const view=captureProfileView(d);
+  tab="介紹";d.body.scrollTop=d.pane.scrollTop=d.meta.scrollTop=0;
+  restoreProfileView(d,view);
+  assert.equal(tab,"經歷");
+  assert.deepEqual([d.body.scrollTop,d.pane.scrollTop,d.meta.scrollTop],[328,612,41]);
 });

@@ -8,7 +8,7 @@ test("each modal editor opens at top even after native autofocus restores a prio
     scrollTop:830,
     classList:{add(){}},
     showModal(){this.scrollTop=460;},
-    querySelector(selector){assert.equal(selector,".dialog-header button");return {focus:options=>focusArgs.push(options)};}
+    querySelector(selector){assert.equal(selector,".dialog-header [data-close]");return {focus:options=>focusArgs.push(options)};}
   };
   openEditorAtTop(dialog);
   assert.equal(dialog.scrollTop,0);
@@ -35,7 +35,7 @@ test("every record editor restores the list position after closing",()=>{
     classList:{add:name=>actions.push(name)},
     showModal(){this.open=true;this.scrollTop=100;},
     querySelector(){return null;},
-    addEventListener:(name,fn,options)=>{assert.equal(name,"close");assert.equal(options.once,true);listeners.push(fn);}
+    addEventListener:(name,fn,options)=>{assert.equal(name,"close");if(options?.once)listeners.push(fn);}
   };
   try{
     openEditorAtTop(dialog);

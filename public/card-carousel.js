@@ -1,4 +1,4 @@
-import {wrapPhotoIndex,swipePhotoStep} from "./photo-viewer.js?v=20270101-modal-125";
+import {wrapPhotoIndex,swipePhotoStep} from "./photo-viewer.js?v=20270102-modal-player";
 export {swipePhotoStep};
 
 // A card has its own position and only starts a timer on mouse hover.

@@ -45,9 +45,31 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   const status=(text="",error=false)=>{const line=$("musicManagerStatus");line.textContent=text;line.classList.toggle("error",error);};
   const playing=()=>!!current&&!audio.paused&&!audio.ended;
   audio.volume=prefs.volume;
+  // showModal makes everything outside the top dialog inert. Move only the
+  // controls, leaving the audio element and its playback state untouched.
+  const home=player.parentNode,anchor=player.nextSibling;
+  function syncPanelLayer(){
+    if(!panel.showPopover)return;
+    const floating=!!player.closest("dialog")&&!panel.hidden;
+    if(floating&&!panel.matches(":popover-open")){
+      panel.setAttribute("popover","manual");
+      panel.showPopover();
+    }else if(!floating){
+      if(panel.matches(":popover-open"))panel.hidePopover();
+      panel.removeAttribute("popover");
+    }
+  }
+  function hostIn(dialog){
+    const close=dialog?.querySelector(".dialog-header [data-close]");
+    const host=close?.parentNode||dialog||home;
+    if(!host||player.parentNode===host)return;
+    if(panel.matches?.(":popover-open"))panel.hidePopover();
+    host.insertBefore(player,close||(!dialog?anchor:null));
+    syncPanelLayer();
+  }
   function setPanel(open,focus=false){
     prefs.expanded=open;panel.hidden=!open;$("musicToggle").hidden=open;
-    $("musicToggle").setAttribute("aria-expanded",String(open));setPrefs();
+    $("musicToggle").setAttribute("aria-expanded",String(open));setPrefs();syncPanelLayer();
     if(focus)(open?$("musicCollapse"):$("musicToggle")).focus({preventScroll:true});
   }
   setPanel(prefs.expanded);
@@ -261,11 +283,11 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
     if(!canEdit()&&managerOpen)closeManager(false);
   }
   function cancelPanel(){
-    if(panel.hidden||!player.contains(doc.activeElement))return false;
+    if(panel.hidden||(!player.closest("dialog")&&!player.contains(doc.activeElement)))return false;
     if(managerOpen){requestClose();return true;}
     if(listOpen){listOpen=false;render();}else setPanel(false,true);
     return true;
   }
   syncMode();render();refresh().catch(()=>{});
-  return {syncMode,requestClose,cancelPanel};
+  return {syncMode,requestClose,cancelPanel,hostIn};
 }

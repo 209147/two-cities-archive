@@ -45,7 +45,7 @@ test("automatic text links respect duplicate names, English boundaries, and expl
 test("character profile city stays plain text while faction and family may link",async()=>{
   const {readFileSync}=await import("node:fs");
   const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
-  const profile=app.split("function renderCharacterDetail(c,dialog){")[1].split("if(meta.childElementCount)")[0];
+  const profile=app.slice(app.indexOf("function renderCharacterDetail("),app.indexOf("if(meta.childElementCount)"));
   assert.match(profile,/\["city","family","faction"\]/);
   assert.doesNotMatch(profile,/persona/);
   assert.doesNotMatch(profile,/lookupCity|showEntry\("map"/);

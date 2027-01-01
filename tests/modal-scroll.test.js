@@ -55,3 +55,47 @@ test("zoomed dialog freezes its actual logical size before fading out",async()=>
   const promise=closeDialog(f.d);assert.equal(f.props.get("--dialog-close-width"),"880px");assert.equal(f.props.get("--dialog-close-height"),"728px");
   f.d.fire({});assert.equal(await promise,true);
 });
+
+test("nested editors restore the reading panes and the player host, including native closes",async()=>{
+  const router=createModalScrollRouter(),layers=[];
+  router.onActiveChange(d=>layers.push(d?.id||"page"));
+  const make=id=>Object.assign(new EventTarget(),dialog(),{id,close(){this.open=false;this.dispatchEvent(new Event("close"));}});
+  const reader=make("profile"),editor=make("editor"),crop=make("crop");
+  const body={parent:reader,scrollTop:301,scrollLeft:0},pane={parent:reader,scrollTop:842,scrollLeft:23};
+  reader.querySelectorAll=()=>[body,pane];
+  router.open(reader);router.open(editor);editor.scrollTop=450;
+  router.open(crop);editor.scrollTop=0;crop.close();
+  assert.equal(editor.scrollTop,450);
+  body.scrollTop=pane.scrollTop=pane.scrollLeft=0;
+  await closeDialog(editor);
+  assert.deepEqual([body.scrollTop,pane.scrollTop,pane.scrollLeft],[301,842,23]);
+  reader.close();
+  assert.deepEqual(layers,["page","profile","editor","crop","editor","profile","page"]);
+});
+
+test("late layout restores a mobile reading position but yields to a new gesture",async()=>{
+  const router=createModalScrollRouter(),frames=[];
+  const reader=Object.assign(new EventTarget(),dialog(),{ownerDocument:{defaultView:{requestAnimationFrame:fn=>frames.push(fn)}}});
+  const editor={...dialog(),close(){this.open=false;}};
+  router.open(reader);reader.scrollTop=345;
+  router.open(editor);await closeDialog(editor);
+  reader.scrollTop=0;frames.shift()();frames.shift()();
+  assert.equal(reader.scrollTop,345);
+  router.open(editor);await closeDialog(editor);
+  reader.dispatchEvent(new Event("touchstart"));reader.scrollTop=68;
+  frames.shift()();frames.shift()();
+  assert.equal(reader.scrollTop,68);
+});
+
+test("a saved record may replace a pane without scrolling detached content or interrupting the player",async()=>{
+  const router=createModalScrollRouter(),reader=dialog(),editor={...dialog(),close(){this.open=false;}};
+  const pane={parent:reader,scrollTop:300};
+  reader.querySelectorAll=()=>[pane];
+  router.open(reader);router.open(editor);
+  pane.parent=null;pane.scrollTop=0;await closeDialog(editor);
+  assert.equal(pane.scrollTop,0);
+  const event=wheel({closest:s=>s==="#musicPlayer"});
+  router.wheel(event,{photoDialog:reader,photoWheel:()=>assert.fail("player must not page photos")});
+  assert.equal(event.defaultPrevented,false);
+  assert.equal(reader.scrollTop,0);
+});

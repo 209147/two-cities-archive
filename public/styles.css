@@ -1642,3 +1642,15 @@ main.container>article.group-panel>.dialog-body.rich-text p:last-child{margin-bo
   #entryFields>.form-grid:has(input[name="owner"]),
   dialog.fixed-editor .industry-branch-row{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Keep the record and action bars at their original size. The panel floats
+   above the active dialog, independently of its clipped scrolling body. */
+.dialog-header>.music-player{
+  position:static;flex:0 0 32px;margin-inline-start:auto;z-index:auto;
+}
+.dialog-header>.music-player>.music-toggle{width:32px;height:32px;padding:2px}
+.dialog-header>.music-player>.music-panel{
+  position:fixed;inset:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) auto auto;
+  margin:0;z-index:30;max-height:calc(100dvh - 88px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.dialog-header>.music-player>.music-panel::backdrop{background:transparent;pointer-events:none}

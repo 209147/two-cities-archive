@@ -70,6 +70,14 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   doc.createElement=()=>new Element();
   const get=id=>doc.getElementById(id),audio=get("archiveAudio");
   let editor=false,savedPlaylist;
+  const player=get("musicPlayer"),panel=get("musicPanel");
+  const host=()=>({insertBefore(node,anchor){node.parentNode=this;this.anchor=anchor;}});
+  const home=host(),header=host(),close={parentNode:header};
+  player.parentNode=home;player.nextSibling=audio;
+  player.closest=s=>s==="dialog"&&player.parentNode===header?header:null;
+  panel.matches=s=>s===":popover-open"&&!!panel.showing;
+  panel.showPopover=()=>{panel.showing=true;};
+  panel.hidePopover=()=>{panel.showing=false;};
   const controller=initMusicPlayer({api:async(path,options)=>{
     if(path==="/api/music/playlist"){savedPlaylist=options.body;return {ok:true};}
     return {tracks:[{id:"a",title:"A",url:"/api/music/audio/a"},{id:"b",title:"B",url:"/api/music/audio/b"}]};
@@ -81,10 +89,28 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   assert.equal(get("musicRepeat")["aria-pressed"],"false");
   get("musicRepeat").emit("click");assert.equal(audio.loop,true);assert.equal(get("musicRepeat")["aria-pressed"],"true");
   get("musicRepeat").emit("click");assert.equal(audio.loop,false);assert.equal(get("musicRepeat")["aria-pressed"],"false");
-  const player=get("musicPlayer"),panel=get("musicPanel");
   player.contains=target=>[player,panel,get("musicToggle"),get("musicPlay"),get("musicListToggle"),get("musicCollapse")].includes(target);
   get("musicToggle").emit("click");
   assert.equal(panel.hidden,false);
+  audio.currentTime=18;
+  controller.hostIn({querySelector:()=>close});
+  assert.equal(player.parentNode,header);
+  assert.equal(header.anchor,close);
+  assert.equal(panel.showing,true);
+  get("musicVolume").value=60;get("musicVolume").emit("input");
+  assert.equal(audio.volume,0.6);
+  get("musicSeek").value=500;get("musicSeek").emit("input");
+  assert.equal(audio.currentTime,30);
+  assert.equal(controller.cancelPanel(),true);
+  assert.equal(panel.showing,false);
+  get("musicToggle").emit("click");
+  controller.hostIn(null);
+  assert.equal(player.parentNode,home);
+  assert.equal(home.anchor,audio);
+  assert.equal(panel.showing,false);
+  assert.equal(audio.currentTime,30);
+  assert.equal(audio.loads,1);
+  assert.equal(audio.paused,false);
   doc.emit("click",{target:get("musicToggle")});
   assert.equal(panel.hidden,false);
   doc.emit("click",{target:get("musicPlay")});
@@ -127,5 +153,9 @@ test("player controls have accessibility labels instead of mouse-hover preview t
   const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
   const player=html.split('<aside id="musicPlayer"')[1].split("</aside>")[0];
   assert.doesNotMatch(player,/ title="/);
+  assert.doesNotMatch(player,/archiveAudio/);
+  assert.match(html,/<\/aside>\s*<audio id="archiveAudio"/);
+  const dialogs=html.match(/<dialog\b[^>]*>[\s\S]*?<\/dialog>/g);
+  for(const dialog of dialogs)assert.match(dialog,/<header class="dialog-header">[^]*?data-close="[^"]+"[^]*?<\/header>/);
   assert.match(player,/id="musicRepeat"[^>]*aria-label="重複循環"/);
 });

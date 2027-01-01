@@ -7,11 +7,11 @@ import {preserveTabPosition} from "./editor-tabs.js?v=20270101-modal-125";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-modal-125";
 import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20270101-modal-125";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
-import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20270101-modal-125";
-import {openEditorAtTop} from "./editor-position.js?v=20270101-modal-125";
-import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20270101-modal-125";
-import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,mountPhotoThumbnails,selectPhotoThumbnail} from "./photo-viewer.js?v=20270101-modal-125";
-import {installCardCarousel} from "./card-carousel.js?v=20270101-modal-125";
+import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20270102-modal-player";
+import {openEditorAtTop} from "./editor-position.js?v=20270102-modal-player";
+import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20270102-modal-player";
+import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,mountPhotoThumbnails,selectPhotoThumbnail} from "./photo-viewer.js?v=20270102-modal-player";
+import {installCardCarousel} from "./card-carousel.js?v=20270102-modal-player";
 const SCENE_CAPTION_LIMIT=500;
 const $=id=>document.getElementById(id);
 function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;}
@@ -74,7 +74,7 @@ export async function renderSceneIndustryTitle(container,scene,lookupIndustry,op
 }
 export function sceneIntroduction(scene){return String(scene.description||"").trim()||String(scene.industryType||"").trim();}
 export function shouldPageScenePhoto(event,viewer){
-  if(event.target?.closest?.("#sceneThumbnails")||event.target?.closest?.("#sceneViewerCaptionSlot")||event.target?.closest?.("#sceneViewerBranches"))return false;
+  if(event.target?.closest?.("#musicPlayer")||event.target?.closest?.("#sceneThumbnails")||event.target?.closest?.("#sceneViewerCaptionSlot")||event.target?.closest?.("#sceneViewerBranches"))return false;
   const vertical=Math.abs(event.deltaY)>=Math.abs(event.deltaX);
   if(!vertical)return true;
   const description=event.target?.closest?.(".scene-viewer-description");
@@ -151,7 +151,7 @@ export async function downloadScenePNG(url,fallbackName="場景照片",{
     doc.body.append(link);try{link.click();}finally{link.remove();}
   }finally{schedule(()=>urls.revokeObjectURL(objectURL),30000);}
 }
-export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),getRegionOrder=()=>regionDirectoryOrder(MAP_SEEDS),loadMapDirectory=async()=>{},lookupFaction=async()=>undefined,openFaction=()=>{},lookupIndustry=async()=>undefined,openIndustry=()=>{},openProfile=null,backProfile=()=>false,formatAffiliation=value=>value,lookupOwner,onIndustrySaved=async()=>{},onChange=()=>{}}){
+export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orderPanel,loadAffiliations=async()=>[],getLocations=()=>locationSuggestions(MAP_SEEDS),getRegionOrder=()=>regionDirectoryOrder(MAP_SEEDS),loadMapDirectory=async()=>{},lookupFaction=async()=>undefined,openFaction=()=>{},lookupIndustry=async()=>undefined,openIndustry=()=>{},openProfile=null,formatAffiliation=value=>value,lookupOwner,onIndustrySaved=async()=>{},onChange=()=>{}}){
   const root=$("scenePanel"),editor=$("sceneEditor"),form=$("sceneForm"),viewer=$("sceneViewer"),input=$("sceneInput");
   let entries=null,error="",pending=null,editing=null,drafts=[],baseline="",busy=false,viewRecord=null,viewGroup=null,index=0,grouping="faction",orderDraft=null;
   const photoNav=installPhotoNavigation($("sceneViewerImage"),step);
@@ -398,7 +398,13 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
       await refresh();
       if(viewer.open&&viewRecord?.id===editing?.id){
         const updated=entries?.find(s=>s.id===editing.id);
-        if(updated)renderViewer(updated,index,viewGroup?.key);
+        if(updated){
+          const photoId=viewGroup?.photos?.[index]?.id;
+          const nextIndex=updated.photos?.findIndex(photo=>photo.id===photoId)??-1;
+          const immersive=viewer.classList.contains("scene-immersive");
+          renderViewer(updated,Math.max(0,nextIndex),viewGroup?.key);
+          if(immersive&&viewGroup?.photos?.length>1)setImmersive(true);
+        }
       }
       await closeDialog(editor);status("場景已儲存。");
     }catch(e){handleError(e);}finally{lock(false);renderDrafts();}
@@ -406,7 +412,13 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
   $("deleteScene").addEventListener("click",async()=>{
     if(busy||!editing||!canEdit()||!confirm("確定刪除此場景及全部照片？"))return;
     lock(true);formStatus("正在刪除…");
-    try{await api("/api/scenes/"+editing.id,{method:"DELETE"});sceneDraft?.complete();sceneDraft=null;await refresh();await closeDialog(editor);status("場景已刪除。");}
+    try{
+      const id=editing.id;
+      await api("/api/scenes/"+id,{method:"DELETE"});sceneDraft?.complete();sceneDraft=null;
+      await refresh();await closeDialog(editor);
+      if(viewer.open&&viewRecord?.id===id)viewer.close();
+      status("場景已刪除。");
+    }
     catch(e){handleError(e);}finally{lock(false);renderDrafts();}
   });
   editor.addEventListener("close",()=>{if(!editor.open){sceneDraft?.close();sceneDraft=null;drafts.forEach(releaseOriginalDraft);drafts=[];editing=null;editingIndustryId=null;}});
@@ -446,7 +458,9 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     }
     const renderDetails=()=>{
       image.alt=viewRecord.name+" "+(index+1);
-      captionSlot.hidden=!description;captionSlot.scrollTop=0;
+      captionSlot.hidden=!description;
+      if(captionSlot.dataset.photoId!==p.id)captionSlot.scrollTop=0;
+      captionSlot.dataset.photoId=p.id;
       const caption=$("sceneViewerCaption");
       caption.textContent=description;caption.hidden=!description;
       $("sceneViewerCount").textContent=(index+1)+" / "+photos.length;
@@ -493,10 +507,10 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
     selectSceneThumbnail($("sceneThumbnails"),index);
   }
   function step(delta){if(!viewer.open||!viewGroup?.photos?.length)return;index=wrapPhotoIndex(index,delta,viewGroup.photos.length);updateViewer();}
-  viewer.addEventListener("close",()=>{if(!viewer.open){$("sceneThumbnails").replaceChildren();$("sceneThumbnails").hidden=true;setImmersive(false);viewRecord=null;viewGroup=null;}});
+  viewer.addEventListener("close",()=>{if(!viewer.open){delete $("sceneViewerCaptionSlot").dataset.photoId;$("sceneThumbnails").replaceChildren();$("sceneThumbnails").hidden=true;setImmersive(false);viewRecord=null;viewGroup=null;}});
   $("sceneViewerEdit").addEventListener("click",()=>{
     if(!canEdit()||busy||!viewRecord)return;
-    const record=viewRecord,key=viewGroup?.key;if(!backProfile())viewer.close();openEditor(record,null,key);
+    openEditor(viewRecord,null,viewGroup?.key);
   });
   viewer.addEventListener("wheel",e=>{if(viewer.dataset.dialogClosing)return;if(viewGroup?.photos?.length>1&&shouldPageScenePhoto(e,viewer.querySelector(".dialog-body")||viewer))pager.handle(e);},{passive:false});
   const forIndustry=id=>(entries||[]).find(scene=>scene.industryId===id);

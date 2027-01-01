@@ -1,8 +1,8 @@
 import {preparePhotoUpload,makeOriginalDraft,releaseOriginalDraft} from "./original-photos.js?v=20261231-stable-dialog";
 import {enhanceSelect} from "./select-menu.js?v=20270101-modal-125";
 import {cityMapArt,cityMapMarker,OVERVIEW_MAP_ART} from "./city-map-art.js?v=20261229-map-art-fit";
-import {closeDialog} from "./modal-scroll.js?v=20270101-modal-125";
-import {openEditorAtTop} from "./editor-position.js?v=20270101-modal-125";
+import {closeDialog} from "./modal-scroll.js?v=20270102-modal-player";
+import {openEditorAtTop} from "./editor-position.js?v=20270102-modal-player";
 export const OVERVIEW_MAP_KEY="__world_overview__";
 export const overviewMarkerKey=(city,name)=>JSON.stringify([city,name]);
 const builtinArtwork=city=>city===OVERVIEW_MAP_KEY?OVERVIEW_MAP_ART:cityMapArt(city);

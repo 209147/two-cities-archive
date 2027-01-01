@@ -142,6 +142,11 @@ test("touch navigation ignores vertical and cancelled gestures, and resets on cl
   });
   const gesture=(x,y)=>{pointer("pointerdown",100,100);pointer("pointerup",x,y);};
   nav.setCount(2);
+  const sliderKey=Object.assign(new Event("keydown",{cancelable:true}),{key:"ArrowRight"});
+  Object.defineProperty(sliderKey,"target",{value:{closest:s=>s==="#musicPlayer"}});
+  dialog.dispatchEvent(sliderKey);
+  assert.equal(sliderKey.defaultPrevented,false);
+  assert.deepEqual(steps,[]);
   gesture(101,100);assert.equal(stage.dataset.arrows,"both");
   next.dispatchEvent(new Event("click"));
   gesture(103,190);assert.deepEqual(steps,[1]);

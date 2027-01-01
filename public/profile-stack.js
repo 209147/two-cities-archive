@@ -1,5 +1,37 @@
 import {restoreProfileSummary} from "./editor-tabs.js?v=20270101-modal-125";
-import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20270101-modal-125";
+import {archiveModalScroll,closeDialog,afterLayout} from "./modal-scroll.js?v=20270102-modal-player";
+
+export function captureProfileView(dialog){
+  const body=dialog.querySelector(".dialog-body");
+  const tab=dialog.querySelector('.archive-display-tablist [aria-selected="true"]');
+  return {scroll:dialog.scrollTop,bodyScroll:body?.scrollTop||0,
+    expanded:!!dialog.querySelector(".profile-mobile-toggle[aria-expanded=true]"),
+    tab:tab?.textContent,paneScroll:dialog.querySelector(".archive-display-text-content")?.scrollTop||0,
+    photoScroll:dialog.querySelector(".industry-scene-scroll")?.scrollTop||0,
+    relatedScroll:dialog.querySelector(".event-profile .related-event-list")?.scrollTop||0,
+    branchScroll:dialog.querySelector(".industry-branch-list")?.scrollTop||0,
+    metaScroll:dialog.querySelector(".profile-sidebar-meta")?.scrollTop||0,
+    identityScroll:dialog.querySelector(".profile-sidebar-identity")?.scrollTop||0,
+    memberScroll:dialog.querySelector(".linked-members")?.scrollTop||0};
+}
+export function restoreProfileView(dialog,saved){
+  if(!saved||!dialog.open)return;
+  const body=dialog.querySelector(".dialog-body");
+  if(saved.tab){
+    const tab=[...dialog.querySelectorAll(".archive-display-tablist [role=tab]")].find(button=>button.textContent===saved.tab);
+    if(tab?.getAttribute("aria-selected")!=="true")tab?.click();
+  }
+  if(saved.expanded)restoreProfileSummary(body,saved.bodyScroll);
+  dialog.scrollTop=saved.scroll;
+  if(body)body.scrollTop=saved.bodyScroll;
+  const pane=dialog.querySelector(".archive-display-text-content");if(pane)pane.scrollTop=saved.paneScroll||0;
+  const gallery=dialog.querySelector(".industry-scene-scroll");if(gallery)gallery.scrollTop=saved.photoScroll||0;
+  const related=dialog.querySelector(".event-profile .related-event-list");if(related)related.scrollTop=saved.relatedScroll||0;
+  const branchList=dialog.querySelector(".industry-branch-list");if(branchList)branchList.scrollTop=saved.branchScroll||0;
+  const members=dialog.querySelector(".linked-members");if(members)members.scrollTop=saved.memberScroll||0;
+  const metadata=dialog.querySelector(".profile-sidebar-meta"),identity=dialog.querySelector(".profile-sidebar-identity");
+  if(metadata)metadata.scrollTop=saved.metaScroll||0;if(identity)identity.scrollTop=saved.identityScroll||0;
+}
 
 // Keep only one reading dialog open. Histories contain render callbacks and
 // small view-state snapshots, never hidden dialogs or cloned DOM trees.
@@ -39,42 +71,12 @@ export function createProfileStack({limit=20,canClose=()=>true}={}){
     path.textContent=(labels.length>3?"… › ":"")+labels.slice(-3).join(" › ");
     path.title=path.textContent;
   }
-  function snapshot(entry){
-    const {dialog}=entry,body=dialog.querySelector(".dialog-body");
-    const tab=dialog.querySelector('.archive-display-tablist [aria-selected="true"]');
-    return {scroll:dialog.scrollTop,bodyScroll:body?.scrollTop||0,
-      expanded:!!dialog.querySelector(".profile-mobile-toggle[aria-expanded=true]"),
-      tab:tab?.textContent,paneScroll:dialog.querySelector(".archive-display-text-content")?.scrollTop||0,
-      photoScroll:dialog.querySelector(".industry-scene-scroll")?.scrollTop||0,
-      relatedScroll:dialog.querySelector(".event-profile .related-event-list")?.scrollTop||0,
-      branchScroll:dialog.querySelector(".industry-branch-list")?.scrollTop||0,
-      metaScroll:dialog.querySelector(".profile-sidebar-meta")?.scrollTop||0,identityScroll:dialog.querySelector(".profile-sidebar-identity")?.scrollTop||0,custom:entry.capture?.()};
-  }
   function restore(entry,saved){
     if(!saved)return;
-    const {dialog}=entry,body=dialog.querySelector(".dialog-body");
-    if(saved.tab){
-      const tab=[...dialog.querySelectorAll(".archive-display-tablist [role=tab]")].find(button=>button.textContent===saved.tab);
-      if(tab?.getAttribute("aria-selected")!=="true")tab?.click();
-    }
-    const apply=()=>{
-      if(current!==entry||!dialog.open)return;
-      if(saved.expanded)restoreProfileSummary(body,saved.bodyScroll);
-      dialog.scrollTop=saved.scroll;
-      if(body)body.scrollTop=saved.bodyScroll;
-      const pane=dialog.querySelector(".archive-display-text-content");if(pane)pane.scrollTop=saved.paneScroll||0;
-      const gallery=dialog.querySelector(".industry-scene-scroll");if(gallery)gallery.scrollTop=saved.photoScroll||0;
-      const related=dialog.querySelector(".event-profile .related-event-list");if(related)related.scrollTop=saved.relatedScroll||0;
-      const branchList=dialog.querySelector(".industry-branch-list");if(branchList)branchList.scrollTop=saved.branchScroll||0;
-      const metadata=dialog.querySelector(".profile-sidebar-meta"),identity=dialog.querySelector(".profile-sidebar-identity");
-      if(metadata)metadata.scrollTop=saved.metaScroll||0;if(identity)identity.scrollTop=saved.identityScroll||0;
-    };
+    const {dialog}=entry;
+    const apply=()=>{if(current===entry)restoreProfileView(dialog,saved);};
     apply();
-    // Restore again after layout, unless the reader has already begun interacting.
-    let stopped=false;
-    const stop=()=>{stopped=true;};
-    for(const event of ["pointerdown","wheel","touchstart","keydown"])dialog.addEventListener(event,stop,{once:true,passive:true});
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!stopped)apply();for(const event of ["pointerdown","wheel","touchstart","keydown"])dialog.removeEventListener(event,stop);}));
+    afterLayout(dialog,apply);
   }
   function show(entry,saved=null){
     const previous=current?.dialog;
@@ -106,7 +108,7 @@ export function createProfileStack({limit=20,canClose=()=>true}={}){
     // A link back to the immediately preceding record is a real return.
     if(history.at(-1)?.key===entry.key){const prior=history.pop();show(prior,prior.saved);return true;}
     if(current){
-      history.push({...current,saved:snapshot(current)});
+      history.push({...current,saved:{...captureProfileView(current.dialog),custom:current.capture?.()}});
       if(history.length>=limit)history.splice(0,history.length-limit+1);
     }else origin=dialog.ownerDocument.activeElement;
     show(entry);return true;

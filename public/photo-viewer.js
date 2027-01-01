@@ -136,7 +136,7 @@ export function installPhotoNavigation(image,step){
     });
   }
   dialog.addEventListener("keydown",event=>{
-    if(dialog.dataset?.dialogClosing||!enabled||!["ArrowLeft","ArrowRight"].includes(event.key))return;
+    if(dialog.dataset?.dialogClosing||!enabled||event.target?.closest?.("#musicPlayer")||!["ArrowLeft","ArrowRight"].includes(event.key))return;
     event.preventDefault();
     step(event.key==="ArrowLeft"?-1:1);
   });

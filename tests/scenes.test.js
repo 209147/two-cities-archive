@@ -78,7 +78,8 @@ test("scene group headers toggle their own grid and scene affiliation links appe
   assert.match(markup,/id="sceneViewerEdit" hidden>編輯/);
   assert.doesNotMatch(markup,/id="sceneViewerBranches"[^>]*><h3>分店／分部/);
   assert.match(js,/\$\("sceneViewerEdit"\).hidden=!canEdit\(\)/);
-  assert.match(js,/const record=viewRecord,key=viewGroup\?\.key;if\(!backProfile\(\)\)viewer.close\(\);openEditor\(record,null,key\)/);
+  assert.match(js,/openEditor\(viewRecord,null,viewGroup\?\.key\)/);
+  assert.doesNotMatch(js.split('$("sceneViewerEdit").addEventListener("click"')[1].split("});")[0],/backProfile|viewer\.close/);
   assert.match(js,/sceneViewerLocation"\).textContent=viewGroup\?\.key===COMMON_SCENE_BRANCH\?"各館通用":viewGroup\?\.location\|\|sceneLocation\(viewRecord.location\)/);
   assert.equal((js.match(/renderSceneAffiliation\(/g)||[]).length,2);
 });
@@ -135,7 +136,7 @@ test("scene viewer edit sits beside download, including when no photo is availab
   assert.match(css,/\.scene-viewer-actions\{margin-left:auto\}/);
   assert.match(js,/\$\("sceneDownload"\).hidden=!p;/);
   assert.match(js,/downloadScenePNG\(photo\.downloadUrl,fallbackName\)/);
-  assert.match(js,/captionSlot.hidden=!description;captionSlot.scrollTop=0/);
+  assert.match(js,/captionSlot.hidden=!description;\s*if\(captionSlot.dataset.photoId!==p.id\)captionSlot.scrollTop=0/);
   assert.doesNotMatch(js,/\$\("sceneDownload"\).href/);
   assert.match(js,/const controls=\$\("sceneViewerControls"\);if\(controls\)controls.hidden=!p&&!canEdit\(\)/);
 });

@@ -66,7 +66,8 @@ test("CG title and description expose accessible symbol buttons and decorate the
   for(const id of ["cgTitleSymbols","cgDescriptionSymbols"]){assert.match(html,new RegExp('aria-controls="'+id+'"[^>]*>♡</button>'));assert.match(html,new RegExp('id="'+id+'"[^>]*hidden'));}
   assert.match(source,/renderCGSymbolText\(title,entry.title\)/);
   assert.match(source,/renderCGSymbolText\(\$\("cgViewerTitle"\)/);
-  assert.match(source,/renderCGSymbolText\(\$\("cgViewerDescription"\)/);
+  assert.match(source,/const description=\$\("cgViewerDescription"\)/);
+  assert.match(source,/renderCGSymbolText\(description,entry.description/);
 });
 
 test("ASCII and Chinese ellipses stay exactly as entered and inherit the surrounding font",()=>{
