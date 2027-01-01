@@ -502,3 +502,5 @@ body:has(#welcome:not([hidden]) #welcomeLoading:not([hidden])) #musicPlayer{visi
 
 /* Compact character names in the phone directory only. */
 @media(max-width:580px){#characters .card-name{font-size:17px}}
+/* Keep the nameplate height stable in the four-column desktop directory. */
+@media(min-width:851px){#characters .card-name{font-size:22px;line-height:30.72px}}
