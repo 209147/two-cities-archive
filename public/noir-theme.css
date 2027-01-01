@@ -411,14 +411,6 @@ dialog.detail-dialog .character-profile-main>.archive-display-text-content{
   .character-photo-strip .gallery button{flex-basis:min(72px,11dvh,calc((100% - 24px) / 4))}
   .character-profile-main>.archive-profile-footer{display:none}
 }
-dialog.fixed-profile .chapter-scroll-controls{
-  position:sticky;inset:auto auto 0;margin:0 auto;height:0;transform:none;z-index:3;
-}
-dialog.fixed-profile .chapter-scroll-controls.has-overflow{height:60px}
-.chapter-scroll-controls .back-to-top{top:5px}
-.chapter-scroll-controls:has(.back-to-bottom.is-visible) .back-to-top.is-visible:not(.back-to-bottom){transform:translateX(calc(-50% - 26px))}
-.chapter-scroll-controls:has(.back-to-top:not(.back-to-bottom).is-visible) .back-to-bottom.is-visible{transform:translateX(calc(-50% + 26px))}
-
 .archive-display-text-panel>.rich-text{margin:0;line-height:1.9}
 .editor-text-tabs>.editor-text-panel :is(textarea,.markdown-editor){width:100%;min-width:0;max-width:100%}
 .editor-text-tabs>span{color:#b7b7b6;font-size:14px;font-weight:650}

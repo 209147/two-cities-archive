@@ -1,4 +1,3 @@
-import {scrollButtonVisibility} from "./back-to-top.js?v=20261230-scroll-fade";
 // Keep all long-text fields mounted in the same form so drafts, mentions and
 // the existing save flow continue to read every value, including inactive tabs.
 export const CHARACTER_TEXT_TABS=[["appearance","人物外貌"],["personality","人物個性"],["bio","人物經歷"],["relations","人物關係"]];
@@ -90,63 +89,8 @@ function stickyHeaderFor(section){
   }
   return header;
 }
-// Calculate the range of the independent reading pane from the
-// selected panel, not the photos, comments or other sections below it.
-export function chapterRange(start,tabHeight,panelHeight,viewHeight,clearance){
-  const overflow=tabHeight+panelHeight-viewHeight;
-  return {start,end:start+(overflow>1?overflow+clearance:0)};
-}
-// The upward shortcut includes the profile header and photos. The downward
-// shortcut still stops at the active chapter, before any following sections.
-export function profileNavigation(position,{start,end}){
-  const top=0,bottom=end;
-  const visible=scrollButtonVisibility(position,bottom,0);
-  return {top,bottom,up:end>start&&visible.up,down:end>start&&visible.down};
-}
-const readingControls=new WeakMap();
-function mountReadingControls(section,viewport,getPanel){
-  const outer=section.closest?.(".dialog-body"),doc=section.ownerDocument,win=doc.defaultView;
-  if(!outer?.matches?.("dialog.fixed-profile > .dialog-body"))return;
-  readingControls.get(outer)?.();
-  const controls=doc.createElement("div");
-  controls.className="page-scroll-controls chapter-scroll-controls";
-  const button=(label,down)=>{
-    const b=doc.createElement("button"),icon=doc.createElement("span");
-    b.type="button";b.className="back-to-top"+(down?" back-to-bottom":"");
-    b.setAttribute("aria-label",label);icon.className="top-chevron";icon.setAttribute("aria-hidden","true");
-    b.append(icon);controls.append(b);
-    b.addEventListener("click",()=>{
-      const {top,bottom}=profileNavigation(viewport.scrollTop,range());
-      const behavior=win.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth";
-      viewport.scrollTo({top:down?bottom:top,behavior});
-      if(!down)outer.scrollTo({top:0,behavior});
-    });
-    return b;
-  };
-  const up=button("回到內頁最上方",false),down=button("前往分頁最底部",true);
-  viewport.append(controls);
-  const range=()=>chapterRange(0,0,getPanel().offsetHeight,viewport.clientHeight,controls.offsetHeight);
-  const update=()=>{
-    const bounds=range(),{start,end}=bounds,position=viewport.scrollTop;
-    const visible=viewport.clientHeight>0&&position+viewport.clientHeight>start&&position<end+viewport.clientHeight-controls.offsetHeight;
-    const state=profileNavigation(position,bounds);
-    for(const [b,show] of [[up,state.up],[down,state.down]]){
-      const active=visible&&show;
-      if(!active&&doc.activeElement===b)b.blur();
-      b.classList.toggle("is-visible",active);b.setAttribute("aria-hidden",String(!active));b.tabIndex=active?0:-1;
-    }
-    controls.classList.toggle("has-overflow",end>start);
-  };
-  const observer=new win.ResizeObserver(update);
-  observer.observe(viewport);observer.observe(section);
-  for(const panel of viewport.querySelectorAll(".archive-display-text-panel"))observer.observe(panel);
-  viewport.addEventListener("scroll",update,{passive:true});
-  readingControls.set(outer,()=>{observer.disconnect();viewport.removeEventListener("scroll",update);controls.remove();});
-  update();return update;
-}
 // All profile types share one full-height reading layout, even without chapters.
 export function mountProfileColumns(root){
-  readingControls.get(root)?.();readingControls.delete(root);
   const doc=root.ownerDocument,make=(tag,cls)=>{const e=doc.createElement(tag);e.className=cls;return e;};
   const frame=make("div","profile-columns"),sidebar=make("aside","profile-sidebar"),
     identity=make("div","profile-sidebar-identity"),nav=make("div","archive-display-text-tabs profile-sidebar-nav"),
@@ -172,13 +116,12 @@ export function mountDisplayTextTabs(container,definitions,record,renderValue,la
   const id="archive-display-text-"+(++sequence),tabs=doc.createElement("div"),content=layout?.content||doc.createElement("div"),buttons=[],panels=[];
   tabs.className="editor-text-tablist archive-display-tablist";tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","檔案內容分頁");
   content.className="archive-display-text-content";content.tabIndex=0;content.setAttribute("role","region");content.setAttribute("aria-label","檔案閱讀區");
-  if(layout){layout.nav.append(tabs);layout.nav.hidden=false;}else section.append(tabs,content);let selected=0,updateControls;
+  if(layout){layout.nav.append(tabs);layout.nav.hidden=false;}else section.append(tabs,content);let selected=0;
   function select(index,fromUser=false){
     const next=(index+entries.length)%entries.length,changed=next!==selected;selected=next;
     buttons.forEach((button,i)=>{const active=i===selected;button.setAttribute("aria-selected",String(active));button.tabIndex=active?0:-1;panels[i].hidden=!active;});
     // Only the new chapter starts at its beginning. Never move the outer dialog.
     if(fromUser&&changed)content.scrollTop=0;
-    updateControls?.();
   }
   entries.forEach(({name,label,value},i)=>{
     const button=doc.createElement("button"),panel=doc.createElement("div");
@@ -193,7 +136,6 @@ export function mountDisplayTextTabs(container,definitions,record,renderValue,la
     });
   });
   select(0);if(!layout)container.append(section);
-  const host=layout?.nav||section;stickyHeaderFor(host);
-  updateControls=mountReadingControls(host,content,()=>panels[selected]);
+  stickyHeaderFor(layout?.nav||section);
   return section;
 }

@@ -121,18 +121,22 @@ test("editor tab clicks, keyboard navigation and reset preserve the scroll posit
   assert.equal(form.scrollTop,5);
 });
 
-import {chapterRange,profileNavigation} from "../public/editor-tabs.js";
-test("up returns to the entire profile, down stops at the active chapter",()=>{
-  const range=chapterRange(300,44,1100,500,60);
-  const at=y=>profileNavigation(y,range);
-  assert.deepEqual(at(0),{top:0,bottom:1004,up:false,down:true});
-  assert.deepEqual(at(300),{top:0,bottom:1004,up:true,down:true});
-  assert.deepEqual(at(740),{top:0,bottom:1004,up:true,down:true});
-  assert.deepEqual(at(1004),{top:0,bottom:1004,up:true,down:false});
-  const short=chapterRange(300,44,80,500,60);
-  assert.deepEqual(profileNavigation(300,short),{top:0,bottom:300,up:false,down:false});
+test("profile chapters scroll without inline shortcuts or a reserved spacer",()=>{
+  const root=fixture([]),doc=root.ownerDocument;
+  root.tagName=".dialog-body";root.matches=selector=>selector==="dialog.fixed-profile > .dialog-body";
+  const render=value=>{const node=doc.createElement("div");node.textContent=value;return node;};
+  for(const definitions of [CHARACTER_TEXT_TABS,...Object.values(ARCHIVE_TEXT_TABS)]){
+    const profile=mountProfileColumns(root);
+    const record=Object.fromEntries(definitions.map(([key])=>[key,"長內容"]));
+    mountDisplayTextTabs(root,definitions,record,render,profile);
+    assert.equal(profile.content.childNodes.length,definitions.length);
+    assert.ok(profile.content.childNodes.every(node=>node.attrs.role==="tabpanel"));
+    assert.equal(profile.content.tabIndex,0);
+    profile.content.scrollTop=600;profile.meta.scrollTop=50;
+    profile.nav.childNodes[0].childNodes[1].listeners.click();
+    assert.equal(profile.content.scrollTop,0);assert.equal(profile.meta.scrollTop,50);
+  }
 });
-
 
 test("reading profiles keep a stable viewport height without forcing short chapters to fill it",async()=>{
   const {readFileSync}=await import("node:fs");
