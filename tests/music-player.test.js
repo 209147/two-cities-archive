@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {normalizeMusicPrefs,musicTime,nextMusicTrack,installMusicDrag,musicLabel,musicMarquee} from "../public/music-player.js";
+import {normalizeMusicPrefs,musicTime,nextMusicTrack,installMusicDrag,musicLabel,musicMarquee,moveMusicTrack,installMusicOrderDrag} from "../public/music-player.js";
 import {musicRange,isMusicHeader,MUSIC_CHUNK_BYTES} from "../src/music.js";
 test("playlist labels omit the separator without an artist and scroll only the overflow distance",()=>{
   assert.equal(musicLabel({artist:"賀宗源",title:"一身風流債"}),"賀宗源．一身風流債");
@@ -98,7 +98,7 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   assert.equal(get("musicRepeat")["aria-pressed"],"false");
   get("musicRepeat").emit("click");assert.equal(audio.loop,true);assert.equal(get("musicRepeat")["aria-pressed"],"true");
   get("musicRepeat").emit("click");assert.equal(audio.loop,false);assert.equal(get("musicRepeat")["aria-pressed"],"false");
-  player.contains=target=>[player,panel,get("musicToggle"),get("musicPlay"),get("musicListToggle"),get("musicCollapse")].includes(target);
+  player.contains=target=>[player,panel,get("musicToggle"),get("musicPlay"),get("musicCollapse")].includes(target);
   get("musicToggle").emit("click");
   assert.equal(panel.hidden,false);
   audio.currentTime=18;
@@ -139,6 +139,7 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   get("musicManage").emit("click");
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(get("musicManager").hidden,false,"management opens inside the player");
+  assert.equal(get("musicList").hidden,true,"manager temporarily replaces the playback list");
   assert.equal(get("musicSave").disabled,false,"unchanged playlists can be confirmed");
   get("musicSave").emit("click");await new Promise(resolve=>setImmediate(resolve));
   assert.equal(get("musicManager").hidden,true);
@@ -159,7 +160,7 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   assert.equal(savedPlaylist.tracks[1].artist,"歌手乙");
   assert.equal(get("musicArtist").textContent,"歌手乙");
   assert.equal(get("musicTitle").textContent,"B");
-  get("musicListToggle").emit("click");
+  assert.equal(get("musicList").hidden,false,"playlist is always shown outside management");
   assert.equal(get("musicList").children[0].children[1].children[0].textContent,"歌手甲．編輯曲名");
   assert.equal(get("musicList").children[1].children[1].children[0].textContent,"歌手乙．B");
   assert.equal(get("musicManager").hidden,true);
@@ -209,4 +210,43 @@ test("mouse and touch drag work on the player only, stay in bounds and do not to
   assert.equal(player.dataset.dragging,undefined);
   win.innerHeight=560;events.resize();
   assert.equal(player.getBoundingClientRect().top,8);
+});
+
+test("dragging allows the first track to move directly to the last, preserving metadata",()=>{
+  const tracks=Array.from({length:50},(_,i)=>({id:String(i),artist:"artist "+i,title:"title "+i}));
+  const first=tracks[0];first.title="edited title";
+  assert.equal(moveMusicTrack(tracks,0,49),true);
+  assert.equal(tracks[49],first);
+  assert.equal(tracks[49].title,"edited title");
+  assert.equal(tracks[49].artist,"artist 0");
+  assert.equal(moveMusicTrack(tracks,49,0),true);
+  assert.equal(tracks[0],first);
+  assert.equal(moveMusicTrack(tracks,0,50),false);
+});
+
+// Simulate captured pointer movement and edge scrolling across a long manager list.
+test("manager pointer sorting scrolls to the final row and commits only on release",()=>{
+  const handlers={}, items=Array.from({length:50},(_,i)=>({i,classList:{add(){},remove(){}}}));
+  let scroll=0,scrolled=0,frame,move,cancelled=false;
+  const root={
+    addEventListener(type,fn){handlers[type]=fn;},querySelectorAll(){return items;},
+    get scrollTop(){return scroll;},set scrollTop(value){scroll=Math.max(0,Math.min(50*60-300,value));scrolled=Math.max(scrolled,scroll);},
+    getBoundingClientRect(){return {top:0,bottom:300};},setPointerCapture(){},hasPointerCapture(){return true;},releasePointerCapture(){},
+    insertBefore(row,before){items.splice(items.indexOf(row),1);items.splice(before?items.indexOf(before):items.length,0,row);}
+  };
+  for(const item of items){
+    item.getBoundingClientRect=()=>({top:items.indexOf(item)*60-scroll,height:60});
+    Object.defineProperty(item,"nextElementSibling",{get:()=>items[items.indexOf(item)+1]||null});
+  }
+  const panel={scrollTop:0,getBoundingClientRect:()=>({top:0,bottom:300})};
+  const win={requestAnimationFrame(fn){frame=fn;return 1;},cancelAnimationFrame(){frame=null;}};
+  const first=items[0],grip={disabled:false,closest:()=>first};
+  installMusicOrderDrag(root,panel,win,(from,to)=>{move=[from,to];},()=>{cancelled=true;});
+  handlers.pointerdown({target:{closest:()=>grip},isPrimary:true,button:0,pointerId:1,clientY:30,preventDefault(){}});
+  handlers.pointermove({pointerId:1,clientY:299});
+  for(let i=0;i<200;i++)frame();
+  assert.equal(move,undefined);
+  assert.equal(scrolled,2700);
+  handlers.pointerup({type:"pointerup",pointerId:1});
+  assert.deepEqual(move,[0,49]);assert.equal(items.at(-1),first);assert.equal(cancelled,false);
 });

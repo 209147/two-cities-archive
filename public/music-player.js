@@ -103,6 +103,68 @@ function observeMusicLines(win){
     observer[action](line);observer[action](line.firstElementChild);
   };
 }
+// Move the original object, so edited artist/title and its identity travel together.
+export function moveMusicTrack(items,from,to){
+  if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=items.length||to>=items.length||from===to)return false;
+  items.splice(to,0,items.splice(from,1)[0]);
+  return true;
+}
+// Pointer capture works with both touch and mouse; only the grip starts sorting.
+// While dragging, move the existing row rather than rebuilding editable inputs.
+export function installMusicOrderDrag(root,panel,win,onMove,onCancel){
+  if(!win)return;
+  let drag=null,frame=0;
+  const rows=()=>Array.from(root.querySelectorAll(".music-manager-row"));
+  function preview(){
+    if(!drag)return;
+    const others=rows().filter(row=>row!==drag.row);
+    const before=others.find(row=>drag.y<row.getBoundingClientRect().top+row.getBoundingClientRect().height/2);
+    if(before!==drag.row.nextElementSibling)root.insertBefore(drag.row,before||null);
+  }
+  function tick(){
+    if(!drag)return;
+    const box=root.getBoundingClientRect(),outer=panel.getBoundingClientRect();
+    const top=Math.max(box.top,outer.top),bottom=Math.min(box.bottom,outer.bottom);
+    const edge=40;
+    const speed=drag.y<top+edge?-Math.min(20,Math.max(0,(top+edge-drag.y)/2)):drag.y>bottom-edge?Math.min(20,Math.max(0,(drag.y-bottom+edge)/2)):0;
+    if(speed){
+      const old=root.scrollTop;
+      root.scrollTop+=speed;
+      if(root.scrollTop===old)panel.scrollTop+=speed;
+      preview();
+    }
+    frame=win.requestAnimationFrame(tick);
+  }
+  root.addEventListener("pointerdown",event=>{
+    if(drag||!event.isPrimary||event.button!==0)return;
+    const grip=event.target.closest(".music-manager-grip");
+    if(!grip||grip.disabled)return;
+    const row=grip.closest(".music-manager-row"),from=rows().indexOf(row);
+    if(from<0)return;
+    drag={row,from,id:event.pointerId,y:event.clientY,startY:event.clientY,active:false};
+    root.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  root.addEventListener("pointermove",event=>{
+    if(!drag||drag.id!==event.pointerId)return;
+    drag.y=event.clientY;
+    if(!drag.active&&Math.abs(drag.y-drag.startY)<5)return;
+    if(!drag.active){drag.active=true;drag.row.classList.add("is-sorting");frame=win.requestAnimationFrame(tick);}
+    preview();
+  });
+  function finish(event){
+    if(!drag||drag.id!==event.pointerId)return;
+    const {row,from,active}=drag, to=rows().indexOf(row);
+    drag=null;win.cancelAnimationFrame(frame);frame=0;
+    row.classList.remove("is-sorting");
+    if(root.hasPointerCapture(event.pointerId))root.releasePointerCapture(event.pointerId);
+    if(active){if(event.type==="pointerup")onMove(from,to);else onCancel();}
+  }
+  for(const type of ["pointerup","pointercancel","lostpointercapture"])root.addEventListener(type,finish);
+  root.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&drag){event.preventDefault();event.stopPropagation();finish({type:"pointercancel",pointerId:drag.id});}
+  });
+}
 export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   const $=id=>doc.getElementById(id),audio=$("archiveAudio"),manager=$("musicManager");
   const player=$("musicPlayer"),panel=$("musicPanel");
@@ -111,7 +173,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   const prefs=normalizeMusicPrefs(saved);
   let tracks=[],current=null,desired=true,blocked=false,playPending=false,generation=0,loadError="",playError="";
   let played=[],history=[],draft=[],removed=[],baseline="",managerBusy=false;
-  let listOpen=false,loading=true,sourceReady=false,managerOpen=false;
+  let loading=true,sourceReady=false,managerOpen=false;
   const setPrefs=()=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify(prefs));}catch{}};
   const node=(tag,cls,text)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
   const button=(label,cls,fn)=>{const b=node("button",cls,label);b.type="button";b.addEventListener("click",fn);return b;};
@@ -159,10 +221,11 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   }
   let listedTracks=null,listedId=null;
   function renderList(){
-    const root=$("musicList");root.hidden=!listOpen||managerOpen;
+    const root=$("musicList");root.hidden=managerOpen;
     if(root.hidden)return;
     if(tracks===listedTracks&&listedId===current?.id)return;
     listedTracks=tracks;listedId=current?.id;
+    const scrollTop=root.scrollTop;
     for(const line of root.querySelectorAll?.(".music-line")||[])watchLine(line,false);
     root.replaceChildren();
     if(!tracks.length){root.append(node("p","music-status","尚無音樂。"));return;}
@@ -175,6 +238,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
       if(track.id===current?.id){b.classList.add("active");b.setAttribute("aria-current","true");}
       root.append(b);
     }
+    root.scrollTop=scrollTop;
   }
   function render(){
     displayLine(artist,current?.artist||"");
@@ -187,8 +251,6 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
     $("musicRepeat").setAttribute("aria-label","重複循環");
     $("musicRepeat").setAttribute("aria-pressed",String(prefs.repeat==="one"));$("musicRepeatOne").hidden=prefs.repeat!=="one";
     $("musicVolume").value=Math.round(prefs.volume*100);$("musicVolumeValue").textContent=Math.round(prefs.volume*100)+"%";
-    $("musicListToggle").setAttribute("aria-expanded",String(listOpen&&!managerOpen));
-    $("musicListToggle").disabled=managerOpen;
     const text=loadError||playError||(blocked&&desired?"點擊播放，或操作頁面以開始音樂。":"");
     $("musicStatus").hidden=!text;$("musicStatus").textContent=text;
     updateTime();renderList();
@@ -264,7 +326,6 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   $("musicRepeat").addEventListener("click",()=>{prefs.repeat=MODES[(MODES.indexOf(prefs.repeat)+1)%MODES.length];audio.loop=prefs.repeat==="one";setPrefs();render();});
   $("musicVolume").addEventListener("input",()=>{prefs.volume=Number($("musicVolume").value)/100;audio.volume=prefs.volume;setPrefs();$("musicVolumeValue").textContent=Math.round(prefs.volume*100)+"%";});
   $("musicSeek").addEventListener("input",()=>{if(current&&Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=Number($("musicSeek").value)/1000*audio.duration;updateTime();});
-  $("musicListToggle").addEventListener("click",()=>{listOpen=!listOpen;render();});
   audio.addEventListener("timeupdate",updateTime);audio.addEventListener("durationchange",updateTime);
   audio.addEventListener("play",render);audio.addEventListener("pause",render);audio.addEventListener("ended",()=>advance(1,true));
   audio.addEventListener("error",()=>{if(current){playError="無法播放此曲，請選擇其他音樂。";render();}});
@@ -277,15 +338,15 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   const trackSignature=t=>[t.id,t.title,t.artist||""];
   const signature=()=>JSON.stringify([draft.map(trackSignature),removed]);
   const syncSaveButton=()=>{$("musicSave").disabled=managerBusy;};
-  function drawManager(){
-    const root=$("musicManagerRows");root.replaceChildren();
+  function drawManager(focusGrip=false,focusIndex=-1){
+    const root=$("musicManagerRows"),scrollTop=root.scrollTop;root.replaceChildren();
     $("musicTrackCount").textContent=draft.length+" / 50 首";
     $("musicFiles").disabled=managerBusy;
     $("musicCancel").disabled=managerBusy;
     $("musicUploadLabel").classList.toggle("is-disabled",managerBusy);
     if(!draft.length)root.append(node("p","empty","尚無音樂，請上傳音樂建立播放清單。"));
     for(const [i,track] of draft.entries()){
-      const row=node("div","music-manager-row"),num=node("span","music-manager-number",String(i+1)),fields=node("div","music-track-fields"),actions=node("div","music-manager-actions");
+      const row=node("div","music-manager-row"),num=node("button","music-manager-number music-manager-grip",String(i+1)),fields=node("div","music-track-fields"),actions=node("div","music-manager-actions");
       for(const [key,label] of [["artist","歌手"],["title","歌名"]]){
         const input=node("input","music-track-input");
         input.type="text";input.maxLength=120;input.value=track[key]||"";input.placeholder=label;
@@ -293,14 +354,25 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
         input.addEventListener("input",()=>{track[key]=input.value;syncSaveButton();});
         fields.append(input);
       }
-      const move=step=>{const target=i+step;if(target<0||target>=draft.length)return;[draft[i],draft[target]]=[draft[target],draft[i]];drawManager();};
+      num.type="button";num.disabled=managerBusy;num.setAttribute("aria-label","拖曳第 "+(i+1)+" 首；也可按上下方向鍵移動");
+      const move=step=>{const target=i+step;if(!moveMusicTrack(draft,i,target))return;drawManager(true,target);};
+      num.addEventListener("keydown",event=>{
+        if(event.key!=="ArrowUp"&&event.key!=="ArrowDown")return;
+        event.preventDefault();move(event.key==="ArrowUp"?-1:1);
+      });
       const up=button("↑","button button-outline",()=>move(-1)),down=button("↓","button button-outline",()=>move(1)),remove=button("移除","button button-outline",()=>{removed.push(track.id);draft.splice(i,1);drawManager();});
       up.setAttribute("aria-label","將第 "+(i+1)+" 首往上移");down.setAttribute("aria-label","將第 "+(i+1)+" 首往下移");remove.setAttribute("aria-label","移除 "+track.title);
       up.disabled=managerBusy||i===0;down.disabled=managerBusy||i===draft.length-1;remove.disabled=managerBusy;
       actions.append(up,down,remove);row.append(num,fields,actions);root.append(row);
     }
+    root.scrollTop=scrollTop;
+    if(focusGrip)root.children[focusIndex]?.querySelector?.(".music-manager-grip")?.focus({preventScroll:true});
     syncSaveButton();
   }
+  installMusicOrderDrag($("musicManagerRows"),panel,doc.defaultView,(from,to)=>{
+    if(!managerBusy)moveMusicTrack(draft,from,to);
+    drawManager();
+  },()=>drawManager());
   async function showManager(){
     if(!canEdit()||managerOpen||managerBusy)return;
     managerOpen=true;manager.hidden=false;panel.classList.add("is-managing");
@@ -378,7 +450,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   function cancelPanel(){
     if(panel.hidden||(!player.closest("dialog")&&!player.contains(doc.activeElement)))return false;
     if(managerOpen){requestClose();return true;}
-    if(listOpen){listOpen=false;render();}else setPanel(false,true);
+    setPanel(false,true);
     return true;
   }
   syncMode();render();refresh().catch(()=>{});
