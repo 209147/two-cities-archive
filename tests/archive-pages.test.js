@@ -317,7 +317,7 @@ test("archive detail edit controls stay in the fixed profile footer, with inline
   assert.match(body,/mountDisplayTextTabs\(root,ARCHIVE_TEXT_TABS.industries,/);
   assert.match(body,/else section\(recordEnd,"詳細介紹",record.intro\);\s*appendIndustrySceneSection\(recordEnd,record\);/);
   assert.equal((body.match(/appendEditActions\(\);/g)||[]).length,1);
-  assert.ok(body.indexOf('archive-profile-footer')<body.indexOf('appendEditActions();'));
+  assert.doesNotMatch(body,/archive-profile-footer/);
   assert.match(body,/footer=dialog\?\.querySelector\("\.profile-action-footer"\)/);
   assert.match(body,/function appendEditActions\(\)\{\s*if\(canEdit\(\)\)/);
   assert.match(body,/if\(footer\)\{footer\.append\(edit\);footer\.hidden=false;\}/);
@@ -563,5 +563,14 @@ test("industry tabs stay visible beside the shared photo gallery without hiding 
   assert.match(body,/recordEnd=layout\?\.content\|\|root/);
   assert.match(body,/layout=inline\?null:mountProfileColumns\(root\)/);
   assert.match(body,/appendIndustrySceneSection\(recordEnd,record\)/);
-  assert.match(body,/recordEnd\.append\(node\("footer","archive-profile-footer"/);
+  assert.ok(body.indexOf("appendIndustrySceneSection(recordEnd,record)")<body.indexOf("appendEditActions();"));
+});
+
+test("only portraits and emblems share the navigation row; event titles keep the full width",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const css=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  assert.match(css,/\.profile-sidebar:has\(\.detail-top,\.faction-detail-emblem-trigger\)\{grid-template-columns:/);
+  assert.match(css,/\.event-entry-heading>\.entry-name\{\s*grid-column:1\/-1/);
+  assert.match(css,/\.event-entry-heading>\.event-comment-button\{grid-row:2/);
+  assert.match(css,/\.profile-sidebar \.faction-detail-emblem-trigger\{grid-area:1\/1;justify-self:start/);
 });

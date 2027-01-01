@@ -375,19 +375,45 @@ dialog.detail-dialog .character-profile-main>.archive-display-text-content{
   flex:0 0 min(125px,18dvh,calc((100% - 24px) / 4));
   aspect-ratio:1;
 }
-.character-profile-main>.archive-profile-footer{flex:none;margin-top:22px;padding:12px 0 3px}
-/* The name and aliases use the full sidebar width below the portrait and menu. */
+.detail-name .detail-alias-pair{display:inline-block;max-width:100%;overflow-wrap:anywhere}
+.detail-name .detail-alias-pair+.detail-alias-pair,.detail-role-pair{display:block}
+.detail-dialog .profile-sidebar .detail-meta{row-gap:5px}
+.detail-dialog .detail-meta>.detail-field{
+  grid-template-columns:2.4em minmax(0,1fr);column-gap:10px;align-items:baseline;
+}
+.detail-dialog .detail-meta>.detail-field>small{font-size:14px;white-space:nowrap}
+.detail-dialog .detail-meta>.detail-field>.rich-text{line-height:1.55}
+.detail-dialog .detail-affiliation-list{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:baseline}
+/* The event title gets the full sidebar; the comment shortcut shares the date row. */
+.profile-sidebar .event-entry-heading{
+  container-type:inline-size;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;
+}
+.profile-sidebar .event-entry-heading>.entry-name{
+  grid-column:1/-1;grid-row:1;letter-spacing:.02em;line-height:1.4;
+  white-space:normal;overflow-wrap:anywhere;
+}
+.profile-sidebar .event-entry-heading:has(.event-comment-button)>.entry-type{grid-column:1}
+.profile-sidebar .event-entry-heading>.event-comment-button{grid-row:2;top:0;padding-inline:5px}
 @media(min-width:701px){
-  .detail-dialog .profile-sidebar{grid-template-columns:minmax(0,1fr) 92px;column-gap:7px}
-  .detail-dialog .profile-sidebar-identity,.detail-dialog .profile-sidebar .detail-top{display:contents}
+  .profile-sidebar .event-entry-heading>.entry-name{font-size:clamp(18px,10cqi,26px)}
+}
+/* Only portraits and faction emblems sit beside the menu. Other headings span the sidebar. */
+@media(min-width:701px){
+  .profile-sidebar:has(.detail-top,.faction-detail-emblem-trigger){grid-template-columns:minmax(0,1fr) 92px;column-gap:7px}
+  .profile-sidebar:has(.detail-top,.faction-detail-emblem-trigger) .profile-sidebar-identity,
+  .profile-sidebar .detail-top,.profile-sidebar .faction-detail-heading:has(.faction-detail-emblem-trigger){display:contents}
+  .profile-sidebar .faction-detail-emblem-trigger{grid-area:1/1;justify-self:start;align-self:center}
+  .profile-sidebar .faction-detail-heading:has(.faction-detail-emblem-trigger)>.entry-heading{
+    grid-area:2/1/3/-1;padding-block:10px;max-height:min(24dvh,170px);overflow-y:auto;scrollbar-width:none;
+  }
   .detail-dialog .profile-sidebar .detail-top>:is(.detail-image-button,.portrait){
     grid-area:1/1;width:100%;max-width:150px;justify-self:start;
     height:auto;aspect-ratio:10/11;max-height:clamp(85px,23dvh,165px);
   }
-  .detail-dialog .profile-sidebar-nav{
+  .profile-sidebar:has(.detail-top,.faction-detail-emblem-trigger) .profile-sidebar-nav{
     grid-area:1/2;align-self:center;border:0;padding:0;
   }
-  dialog.detail-dialog .profile-sidebar-nav>.archive-display-tablist>button{
+  dialog.fixed-profile .profile-sidebar:has(.detail-top,.faction-detail-emblem-trigger) .profile-sidebar-nav>.archive-display-tablist>button{
     justify-content:center;text-align:center;padding-inline:0;min-height:clamp(28px,4.5dvh,36px);
     padding-block:4px;letter-spacing:0;
   }
@@ -396,20 +422,18 @@ dialog.detail-dialog .character-profile-main>.archive-display-text-content{
     overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
   }
   .detail-dialog .profile-sidebar .detail-name{white-space:normal;overflow-wrap:anywhere}
-  .detail-dialog .profile-sidebar-meta{grid-column:1/-1}
+  .profile-sidebar:has(.detail-top,.faction-detail-emblem-trigger) .profile-sidebar-meta{grid-column:1/-1}
 }
 @media(max-width:700px){
   .character-profile-main{grid-row:4;padding:10px 0 0;border-left:0;border-top:1px solid #74726d66}
   .character-photo-strip{padding-top:6px}
   .character-photo-strip h3{margin-bottom:5px;font-size:13px}
   .character-photo-strip .gallery button{flex-basis:min(72px,10dvh,calc((100% - 24px) / 4))}
-  .character-profile-main>.archive-profile-footer{margin-top:8px;padding-top:6px}
 }
 @media(max-height:650px){
   .character-photo-strip{padding-top:5px}
   .character-photo-strip h3{margin-bottom:4px}
   .character-photo-strip .gallery button{flex-basis:min(72px,11dvh,calc((100% - 24px) / 4))}
-  .character-profile-main>.archive-profile-footer{display:none}
 }
 .archive-display-text-panel>.rich-text{margin:0;line-height:1.9}
 .editor-text-tabs>.editor-text-panel :is(textarea,.markdown-editor){width:100%;min-width:0;max-width:100%}

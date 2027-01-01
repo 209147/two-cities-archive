@@ -1077,8 +1077,6 @@ dialog.dialog[open][data-dialog-closing="true"]::backdrop{opacity:0}
 @media(max-width:580px){.faction-editor-grid{gap:12px}}
 
 /* Quiet closing line for read-only character and archive profiles. */
-.archive-profile-footer{margin-top:24px;padding:14px 0 3px;border-top:1px solid var(--border);text-align:center;color:#9e9589;font-size:11px;font-weight:400;font-style:italic;letter-spacing:.13em;line-height:1.6;overflow-wrap:anywhere}
-@media(max-width:580px){.archive-profile-footer{margin-top:22px;padding:12px 0 3px;font-size:10px;letter-spacing:.13em}}
 
 /* Industry directory details: owner on its own line, followed by aligned hall and branch locations. */
 .entry-meta.industry-entry-meta{grid-template-columns:minmax(0,1fr);gap:14px}

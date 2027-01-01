@@ -1,6 +1,6 @@
 import {characterOriginal,setDisplayImage,makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,uploadWithProgress,stagePhotoBatch,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,preloadFullPhoto} from "./original-photos.js?v=20261231-photo-quality";
 import {characterAffiliations} from "./character-affiliations.js?v=20261230-affiliations";
-import {mountCharacterMultiField,splitCharacterField,formatCharacterField} from "./character-multi-fields.js?v=20261230-character-affiliations";
+import {mountCharacterMultiField,profileFieldPairs,formatCharacterField} from "./character-multi-fields.js?v=20270101-profile-pairs";
 import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-mention-style";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {mountEditorTextTabs,mountDisplayTextTabs,mountProfileColumns,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20270101-profile-scroll";
@@ -18,7 +18,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261231-stable-dialog";
 import {createProfileStack} from "./profile-stack.js?v=20270101-full-profile-columns";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-profile-scroll";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-profile-layout";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -400,9 +400,15 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     const title=el("h3","detail-name",c.name);
     const age=String(c.age??"").trim().replace(/^[（(]\s*|\s*[）)]$/gu,"").replace(/^(\d+)\s*[歲岁]$/u,"$1");
     if(hasArchiveValue(age))title.append(el("span","detail-name-extra","（"+age+"）"));
-    for(const [index,alias] of splitCharacterField("alias",c.alias).filter(hasArchiveValue).entries())title.append(el("span","detail-name-extra",(index===0?"．":" ⸝ ")+alias));
+    for(const [index,pair] of profileFieldPairs("alias",c.alias).entries()){
+      title.append(el("span","detail-name-extra detail-alias-pair",(index===0?"．":"")+pair));
+    }
     info.append(title);
-    if(showArchiveField(c.role,editable))info.append(el("p","detail-role",formatCharacterField("role",c.role)||"身分未設定"));
+    if(showArchiveField(c.role,editable)){
+      const role=el("p","detail-role"),pairs=profileFieldPairs("role",c.role);
+      for(const pair of pairs.length?pairs:["身分未設定"])role.append(el("span","detail-role-pair",pair));
+      info.append(role);
+    }
     const meta=el("div","detail-meta");
     for(const f of ["persona","city","family","faction"]){
       if(!showArchiveField(c[f],editable))continue;
@@ -446,7 +452,6 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       block.append(el("h3","","人物照片 · "+photos.length+" 張"),gallery);
       photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";applyFrame(img,p);b.append(img);gallery.append(b);b.addEventListener("pointerenter",()=>preloadFullPhoto(p));});main.append(block);
     }
-    main.append(el("footer","archive-profile-footer","— End of record. —"));
 
 
   }

@@ -15,6 +15,12 @@ export function splitCharacterField(kind,value){
 export function formatCharacterField(kind,value){
   return splitCharacterField(kind,value).join(kind==="alias"?" ⸝ ":CONFIG[kind].join);
 }
+// Group individual entries only in the profile. Stored and searchable values stay intact.
+export function profileFieldPairs(kind,value){
+  const entries=splitCharacterField(kind,value),pairs=[];
+  for(let i=0;i<entries.length;i+=2)pairs.push(entries.slice(i,i+2).join("．"));
+  return pairs;
+}
 export function serializeCharacterField(kind,values){
   const parts=values.flatMap(value=>splitCharacterField(kind,value));
   return (kind==="city"||kind==="faction"?[...new Set(parts)]:parts).join(CONFIG[kind].join);

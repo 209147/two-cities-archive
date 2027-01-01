@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {splitCharacterField,formatCharacterField,serializeCharacterField,mountCharacterMultiField} from "../public/character-multi-fields.js";
+import {profileFieldPairs,splitCharacterField,formatCharacterField,serializeCharacterField,mountCharacterMultiField} from "../public/character-multi-fields.js";
 
 test("legacy title punctuation and separate aliases are displayed with requested separators",()=>{
   assert.deepEqual(splitCharacterField("role","世盟會長 · HHG集團CEO ・ 霍家家主"),["世盟會長","HHG集團CEO","霍家家主"]);
@@ -9,6 +9,12 @@ test("legacy title punctuation and separate aliases are displayed with requested
   assert.equal(serializeCharacterField("role",["CEO/COO"," HK Ltd. ",""]),"CEO/COO．HK Ltd.");
   assert.equal(serializeCharacterField("alias",[" 小霍爺 ","","代號"]),"小霍爺⸝代號");
   assert.deepEqual(splitCharacterField("alias",null),[]);
+});
+test("profile pairs preserve order, lone entries and punctuation inside each item",()=>{
+  assert.deepEqual(profileFieldPairs("role","世盟會長．HHG集團CEO．霍家家主"),["世盟會長．HHG集團CEO","霍家家主"]);
+  assert.deepEqual(profileFieldPairs("alias","小霍爺⸝謹行⸝Mr. H⸝霍先生⸝H"),["小霍爺．謹行","Mr. H．霍先生","H"]);
+  assert.deepEqual(profileFieldPairs("role","CEO/COO"),["CEO/COO"]);
+  assert.deepEqual(profileFieldPairs("alias","  "),[]);
 });
 class Element {
   constructor(tag,doc){this.tagName=tag;this.ownerDocument=doc;this.children=[];this.handlers={};this.attrs={};this.value="";this.hidden=false;}

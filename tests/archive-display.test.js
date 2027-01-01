@@ -18,7 +18,9 @@ test("character alias is included in the shared form and search fields and shown
   const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
   assert.match(js,/const fields = \["name","role","alias","city"/);
   assert.match(js,/if\(hasArchiveValue\(age\)\)title\.append\(el\("span","detail-name-extra","（"\+age\+"）"\)\)/);
-  assert.match(js,/for\(const \[index,alias\] of splitCharacterField\("alias",c\.alias\)\.filter\(hasArchiveValue\)\.entries\(\)\)title\.append/);
+  assert.ok(js.includes('profileFieldPairs("alias",c.alias)'));
+  assert.ok(js.includes('profileFieldPairs("role",c.role)'));
+  assert.doesNotMatch(js,/archive-profile-footer/);
   const fields=html.match(/<form id="editForm"[^>]*>([^]*?)<label class="block-label">人物外貌/)?.[1];
   assert.deepEqual([...fields.matchAll(/name="([^"]+)"/g)].map(m=>m[1]),["name","age","family","persona","role","alias","city","faction"]);
   assert.match(js,/for\(const f of \["persona","city","family","faction"\]\)/);

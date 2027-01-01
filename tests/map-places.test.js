@@ -121,7 +121,7 @@ test("city profile returns when no district is selected and offers city editing"
   assert.ok(render.indexOf("mapContent.append(map)")<render.indexOf("mapContent.append(areas)"));
   assert.match(render,/const detailPlace=place\|\|current;/);
   assert.match(render,/if\(detailPlace\)mapContent.append\(placeDetail\(detailPlace,!detailPlace.city\)\)/);
-  assert.ok(source.indexOf('content.append(el("footer","archive-profile-footer"')<source.indexOf('detail.append(detailActions)'));
+  assert.ok(source.indexOf('appendMapBusinessRelations(content,place,directory(),data(),openRecord)')<source.indexOf('detail.append(detailActions)'));
   assert.match(source,/if\(remove\)actions.prepend\(remove\);\s*actions.append\(cancel\);/);
   assert.match(source,/城市介紹/);
   assert.match(source,/button\("刪除城市","button button-danger"/);
@@ -173,16 +173,16 @@ test("map editors retain fixed footer save and cancel plus header close",async()
   assert.match(js,/function mayClosePlace\(/);
 });
 
-test("map city and district introductions remain stacked with a shared profile footer",async()=>{
+test("map city and district introductions remain stacked without a decorative footer",async()=>{
  const {readFileSync}=await import("node:fs");
  const map=readFileSync(new URL("../public/map-places.js",import.meta.url),"utf8");
  const archive=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
  const profile=archive.slice(archive.indexOf("function renderPlaceProfile"),archive.indexOf("function lookupCity"));
  assert.match(map,/\[\[place\.city\?"區域介紹":"城市介紹",place\.intro\],\["地理環境／重要地標",place\.details\]\]/);
  assert.doesNotMatch(map,/mountDisplayTextTabs|mountEditorTextTabs/);
- assert.match(map,/content\.append\(el\("footer","archive-profile-footer","— End of record\. —"\)\)/);
+ assert.doesNotMatch(map,/archive-profile-footer/);
  assert.match(profile,/section\(layout.content,record\.city\?"區域介紹":"城市介紹",record\.intro\);\s*section\(layout.content,"地理環境／重要地標",record\.details\);/);
- assert.match(profile,/archive-profile-footer/);
+ assert.doesNotMatch(profile,/archive-profile-footer/);
 });
 
 test("saved city order takes priority and new cities append; hidden cities stay excluded",async()=>{

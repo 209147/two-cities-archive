@@ -553,7 +553,6 @@ export function initMapPlaces({api,canEdit,data,openRecord,richText,initMentionE
       const section=el("section","section-block");section.append(el("h3","",label),richText(value||"尚未設定"));content.append(section);
     }
     appendMapBusinessRelations(content,place,directory(),data(),openRecord);
-    content.append(el("footer","archive-profile-footer","— End of record. —"));
     if(detailActions.childElementCount)detail.append(detailActions);
     return detail;
   }

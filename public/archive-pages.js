@@ -8,7 +8,7 @@ import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
 import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20270101-profile-scroll";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20270101-welcome-stats";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20270101-profile-layout";
 import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
 import {compareNames} from "./format.js";
@@ -872,7 +872,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     section(layout.content,record.city?"區域介紹":"城市介紹",record.intro);
     section(layout.content,"地理環境／重要地標",record.details);
     appendMapBusinessRelations(layout.meta,record,map.directory(),allData(),showEntry);
-    layout.content.append(node("footer","archive-profile-footer","— End of record. —"));
   }
   function lookupCity(name){return map.directory().find(p=>!p.city&&p.name===String(name||"").trim());}
   function showEntry(kind,record){
@@ -993,7 +992,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     if(kind!=="events"&&record.type)heading.append(node("p","entry-type",record.type));
     if(kind==="events"){
       heading.append(node("p","entry-type",record.time));
-      if(canEdit()&&!inline){heading.classList.add("event-entry-heading");attachCommentButton(heading,record,dialog);}
+      if(!inline){
+        heading.classList.add("event-entry-heading");
+        if(canEdit())attachCommentButton(heading,record,dialog);
+      }
     }
     if(kind==="factions"){
       let trigger;
@@ -1062,7 +1064,6 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       }
       mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.events,record,richText,layout);
     }
-    recordEnd.append(node("footer","archive-profile-footer","— End of record. —"));
     appendEditActions();
   }
   function retireCommentProfile(dialog){
