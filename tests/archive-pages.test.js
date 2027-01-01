@@ -315,7 +315,7 @@ test("archive detail edit controls stay in the fixed profile footer, with inline
     "mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.events,record,richText)"
   ])assert.ok(body.includes(content),content);
   assert.match(body,/mountDisplayTextTabs\(root,ARCHIVE_TEXT_TABS.industries,/);
-  assert.match(body,/else section\(root,"詳細介紹",record.intro\);\s*appendIndustrySceneSection\(root,record\);/);
+  assert.match(body,/else section\(root,"詳細介紹",record.intro\);\s*appendIndustrySceneSection\(recordEnd,record\);/);
   assert.equal((body.match(/appendEditActions\(\);/g)||[]).length,1);
   assert.ok(body.indexOf('archive-profile-footer')<body.indexOf('appendEditActions();'));
   assert.match(body,/footer=dialog\?\.querySelector\("\.profile-action-footer"\)/);
@@ -553,4 +553,15 @@ test("directory reordering has no inner category frames and a square toolbar",as
   assert.match(order,/node\("section","order-category"\)/);
   assert.doesNotMatch(order,/group-panel archive-category-panel/);
   assert.match(theme,/\.order-panel\.group-panel,\.order-panel \.order-toolbar\{border-radius:0\}/);
+});
+
+
+test("industry tabs stay sticky through the shared photo gallery without hiding the gallery or moving edit controls",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
+  const body=source.slice(source.indexOf("function renderEntry("),source.indexOf("function retireCommentProfile("));
+  assert.match(body,/let recordEnd=root/);
+  assert.match(body,/if\(!inline&&chapter\?\.classList\.contains\("archive-display-text-tabs"\)\)recordEnd=chapter/);
+  assert.match(body,/appendIndustrySceneSection\(recordEnd,record\)/);
+  assert.match(body,/recordEnd\.append\(node\("footer","archive-profile-footer"/);
 });

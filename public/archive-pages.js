@@ -981,6 +981,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     else {retireCommentProfile(dialog);profileRecords.set(dialog,{kind,record});}
     container.replaceChildren();
     const root=inline?node("div","inline-entry-main"+(kind==="events"?" inline-event-main":"")):container;
+    let recordEnd=root;
     if(root!==container)container.append(root);
     const heading=node("div","entry-heading");heading.append(node("h3","entry-name",nameOf(kind,record)));
     if(inline){
@@ -1040,11 +1041,14 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         basics.hidden=false;
       }
       if(branches.length){
-        mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.industries,{
+        const chapter=mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.industries,{
           intro:record.intro?.trim()||"尚未設定",branchIntro:record.branchIntro?.trim()||"尚未設定"
         },richText);
+        // CSS sticky is bounded by its parent. Keep the following gallery and
+        // record end inside the reading section, without adding any spacer.
+        if(!inline&&chapter?.classList.contains("archive-display-text-tabs"))recordEnd=chapter;
       }else section(root,"詳細介紹",record.intro);
-      appendIndustrySceneSection(root,record);
+      appendIndustrySceneSection(recordEnd,record);
     }else{
       meta(root,[["地點",record.location],["涉及人物",autoLeaderMentions(record.people,characters())]]);
       if(showArchiveField(record.relatedEvents,canEdit())){
@@ -1059,7 +1063,7 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       }
       mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.events,record,richText);
     }
-    root.append(node("footer","archive-profile-footer","— End of record. —"));
+    recordEnd.append(node("footer","archive-profile-footer","— End of record. —"));
     appendEditActions();
   }
   function retireCommentProfile(dialog){
