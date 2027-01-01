@@ -398,7 +398,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     const editable=mode()&&state.authorized;
     const title=el("h3","detail-name",c.name);
     const age=String(c.age??"").trim().replace(/^[（(]\s*|\s*[）)]$/gu,"").replace(/^(\d+)\s*[歲岁]$/u,"$1");
-    if(hasArchiveValue(age))title.append(el("span","detail-name-extra","("+age+")"));
+    if(hasArchiveValue(age))title.append(el("span","detail-name-extra","（"+age+"）"));
     for(const [index,alias] of splitCharacterField("alias",c.alias).filter(hasArchiveValue).entries())title.append(el("span","detail-name-extra",(index===0?"．":" ⸝ ")+alias));
     info.append(title);
     if(showArchiveField(c.role,editable))info.append(el("p","detail-role",formatCharacterField("role",c.role)||"身分未設定"));
