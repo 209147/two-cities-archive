@@ -175,7 +175,7 @@ test("all photo arrows use geometrically centered chevrons rather than font glyp
   assert.match(css,/\.photo-stage \.photo-nav>svg\{display:block;width:22px;height:22px;pointer-events:none\}/);
 });
 
-test("mobile viewers share spare space above the photo and below its visible caption",async()=>{
+test("gallery captions reserve a fixed bottom row regardless of photo aspect ratio or missing caption",async()=>{
   const {readFileSync}=await import("node:fs");
   const read=name=>readFileSync(new URL("../public/"+name,import.meta.url),"utf8");
   const theme=read("noir-theme.css"),html=read("index.html");
@@ -188,12 +188,12 @@ test("mobile viewers share spare space above the photo and below its visible cap
     assert.ok(html.indexOf(stage)<html.indexOf(caption)&&html.indexOf(caption)<html.indexOf(preview));
   }
   assert.match(theme,/\.gallery-viewer-main\{[^}]*justify-content:flex-start/);
-  assert.match(theme,/\.gallery-viewer-main>\.photo-stage\{[^}]*flex:0 1 auto;height:min\(100cqh,calc\(100cqw[^}]*margin-block:auto/);
+  assert.match(theme,/\.gallery-viewer-main>\.photo-stage\{[^}]*flex:1 1 0;height:auto;[^}]*margin:0/);
   assert.match(theme,/#cgViewerTitle,#sceneViewerTitle\{[^}]*text-align:left/);
   assert.match(theme,/#sceneViewer \.scene-viewer-meta\{[^}]*justify-content:flex-start/);
   assert.match(theme,/#sceneViewerDescription\{[^}]*text-align:left/);
-  assert.match(theme,/#cgViewerDescription,#sceneViewerCaptionSlot\{[^}]*margin-block:auto;[^}]*text-align:center/);
-  assert.match(theme,/\.gallery-viewer-main:has\(>:is\(#cgViewerDescription,#sceneViewerCaptionSlot\):not\(\[hidden\]\)\)>\.photo-stage\{margin-bottom:0\}/);
+  assert.match(theme,/#cgViewerDescription,#sceneViewerCaptionSlot\{[^}]*flex:0 0 var\(--viewer-caption-height\);height:var\(--viewer-caption-height\);[^}]*align-content:safe center;[^}]*text-align:center/);
+  assert.match(theme,/\.gallery-viewer-main:has\(>:is\(#cgViewerDescription,#sceneViewerCaptionSlot\)\[hidden\]\)::after\{[^}]*flex:0 0 var\(--viewer-caption-height\)/);
 });
 
 test("desktop modal zoom is bounded and character preview has an independent side rail",async()=>{
