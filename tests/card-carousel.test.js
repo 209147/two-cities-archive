@@ -62,7 +62,7 @@ test("desktop hover works even with reduced animations and warms the next photo"
 test("transparent carousel slides have an opaque backing and GIFs share the normal fade",()=>{
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   const slide=css.match(/\.card-carousel \.card-carousel-image\{([^}]+)\}/)?.[1];
-  assert.match(slide,/background:radial-gradient\(ellipse at 50% 35%,#2c414d,#17252e 70%\)/);
+  assert.match(slide,/background:radial-gradient\(ellipse at 50% 35%,#404040,#252525 70%\)/);
   assert.match(slide,/transition:opacity \.32s ease/);
   assert.doesNotMatch(css,/\.card-carousel \.card-carousel-image\.is-gif\s*\{/);
   assert.match(css,/\.card-carousel \.card-carousel-image\.is-visible\{opacity:1\}/);
@@ -94,7 +94,7 @@ test("character carousel skips GIF previews and never starts if only one regular
 test("persona GIF slides inherit the regular fade while preserving the opaque persona background",()=>{
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   const rule=css.match(/\.persona-portrait\.card-carousel \.card-carousel-image\{([^}]+)\}/)?.[1];
-  assert.match(rule,/background:#101c24/);
+  assert.match(rule,/background:#1d1d1d;/);
   assert.match(rule,/object-fit:contain/);
   assert.doesNotMatch(rule,/transition\s*:/);
   assert.match(css,/transition:opacity \.32s ease/);

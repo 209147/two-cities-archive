@@ -35,18 +35,40 @@ test("all ordinary character photos expose framing controls and crop thumbnails 
   assert.match(html,/id="coverDialogTitle"/);
 });
 
+function luminance(hex){
+  assert.match(hex,/^#[0-9a-f]{6}$/i);
+  const [r,g,b]=hex.slice(1).match(/../g).map(pair=>{
+    const channel=parseInt(pair,16)/255;
+    return channel<=0.04045?channel/12.92:((channel+0.055)/1.055)**2.4;
+  });
+  return 0.2126*r+0.7152*g+0.0722*b;
+}
+
 test("Markdown heading colors are distinct from archive field headings and body text",async()=>{
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  assert.match(html,/href="\.\/styles\.css[^"]*"[\s\S]*href="\.\/noir-theme\.css/);
   assert.match(css,/\.rich-text h3\.rich-line,\.rich-text h4\.rich-line,\.rich-text h5\.rich-line\{[^}]*color:var\(--markdown-heading\)/);
-  assert.match(css,/\.section-block h3\{[^}]*color:var\(--gold2\)/);
-  assert.match(css,/\.rich-text\{[^}]*color:#d0d9dd/);
-  assert.match(css,/--markdown-heading:var\(--mention\);--mention:#B8A17B;/);
+  assert.match(theme,/\.section-block h3,[^{]*\{color:var\(--archive-muted-gold\)/);
+  // Resolve the final palette, not the fallback values before the theme loads.
+  const colors=new Map();
+  for(const [,root] of (css+theme).matchAll(/:root\{([^}]+)\}/g)){
+    for(const [,key,value] of root.matchAll(/--([\w-]+):([^;}]+)/g))colors.set(key,value.trim());
+  }
+  const body=css.match(/\.rich-text\{[^}]*color:(#[\da-f]{6});/i)?.[1];
+  const background=theme.match(/\.dialog\{background:(#[\da-f]{6});/i)?.[1];
+  const text=[body,colors.get("markdown-heading"),colors.get("archive-muted-gold")];
+  assert.equal(new Set(text).size,3);
+  for(const color of [...text,colors.get("mention"),colors.get("mention-hover"),colors.get("quote")]){
+    assert.ok((luminance(color)+0.05)/(luminance(background)+0.05)>=4.5,color+" lacks contrast on "+background);
+  }
   assert.match(css,/--mention-hover:var\(--mention\);/);
-  assert.match(css,/--quote:#899CA6;--quote-border:#536873/);
+  assert.match(theme,/--quote:#a1a09e;--quote-border:#5d5c5a/);
   assert.match(css,/\.character-mention\{[^}]*color:var\(--mention\)/);
   assert.match(css,/\.character-mention\{[^}]*text-decoration-color:var\(--mention-underline\)/);
-  assert.match(css,/--mention-underline:#dfc69b85;/);
+  assert.match(css,/--mention-underline:#d1c7b785;/);
   assert.match(css,/\.character-mention:hover,\.character-mention:focus-visible\{[^}]*text-decoration-color:var\(--gold2\)/);
   assert.doesNotMatch(css,/text-decoration-color:#5d91a28c/);
   assert.match(css,/\.character-mention:hover,\.character-mention:focus-visible\{[^}]*color:var\(--mention-hover\)/);

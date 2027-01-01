@@ -26,7 +26,8 @@ test("editor forms use explicit suggestions instead of native datalists",()=>{
 test("scene card non-button area opens viewer without intercepting separate edit controls",()=>{
   const scenes=source("scenes.js"),css=source("styles.css");
   assert.match(scenes,/card.addEventListener\("click",event=>\{if\(!event.target.closest\("button,a,input,select,textarea,\[role=button\]"\)\)openViewer\(record,0,regionalGroup\?\.key\)/);
-  assert.match(css,/\.scene-card-clickable:hover,\.faction-card:not\(:disabled\):hover,\.timeline-card:not\(:disabled\):hover\{border-color:#aa9475;transform:translateY\(-3px\)/);
+  assert.match(css,/\.scene-card-clickable:hover,\.faction-card:not\(:disabled\):hover,\.timeline-card:not\(:disabled\):hover\{border-color:#9e9589;transform:translateY\(-3px\)/);
+  assert.match(css,/\.scene-card-clickable:focus-within,\.faction-card:focus-visible,\.timeline-card:focus-visible\{border-color:#9e9589;/);
 });
 
 import {floatingMenuPlacement} from "../public/floating-menu.js";
@@ -148,6 +149,7 @@ test("chip removal control keeps a centered cross with theme-matched hover",()=>
   const css=source("styles.css");
   assert.match(css,/\.suggestion-chip-remove\{[^}]*display:inline-grid;place-items:center/);
   assert.match(css,/\.suggestion-chip-remove::before,\.suggestion-chip-remove::after\{[^}]*inset:0;margin:auto/);
-  assert.match(css,/\.suggestion-chip-remove:hover,\.suggestion-chip-remove:focus-visible\{background:#514b3b;color:var\(--gold2\)/);
+  assert.match(css,/\.suggestion-chip-remove:hover,\.suggestion-chip-remove:focus-visible\{background:#4b4b4b;color:var\(--gold2\)/);
+  assert.match(css,/\.suggestion-chip-remove:focus-visible\{opacity:1\}/);
 });
 

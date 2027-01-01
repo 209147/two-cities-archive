@@ -88,8 +88,14 @@ test("CG editor requires one of four named categories; legacy uncategorized CGs 
  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  assert.match(html,/<select name="category" aria-label="CG類別" required>/);
  assert.match(source,/categoryPlaceholder\.disabled=true;categoryPlaceholder\.hidden=true/);
- assert.match(source,/const categories=\[\["all","全部"\],\.\.\.CG_CATEGORIES\]/);
- assert.deepEqual(ids(filterCGEntries(entries)),["a","b","c","d","e","f"]);
+ assert.match(source,/for\s*\(const \[key,label\] of \[\["all","全部"\],\.\.\.CG_CATEGORIES\]\)/);
+ assert.match(source,/populateSelect\(form\.elements\.category,\[\["","選擇類別"\],\.\.\.CG_CATEGORIES\]\)/);
+ const legacy=[{id:"legacy",workId:"muse"},{id:"empty",workId:"muse",category:""}];
+ const rows=[...entries,...legacy];
+ assert.deepEqual(ids(filterCGEntries(rows,{work:"muse",category:"all"})),["a","c","e","legacy","empty"]);
+ for(const [category] of CG_CATEGORIES){
+   assert.deepEqual(filterCGEntries(rows,{category}),entries.filter(entry=>entry.category===category));
+ }
 });
 test("CG thumbnails use uniform 1600×980 crops without letterbox color and retain the original photo viewer",()=>{
  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
@@ -116,7 +122,12 @@ test("Only titled CGs get a frosted glass overlay inside the photo, while search
  assert.ok(source.includes('if(entry.title){const title=el("span","cg-card-title");renderCGSymbolText(title,entry.title);visual.append(title);}'));
  assert.ok(source.includes('card.append(visual);'));
  assert.match(css,/\.cg-card-photo\{[^}]*position:relative/);
- assert.match(css,/\.cg-card-title\{[^}]*position:absolute;inset:auto 0 0;[^}]*background:rgba\(15,25,33,\.58\);[^}]*backdrop-filter:blur\(10px\)/);
+ const title=css.match(/\.cg-card-title\{([^}]+)\}/)?.[1];
+ assert.match(title,/position:absolute;inset:auto 0 0;/);
+ assert.match(title,/background:rgba\(24,24,24,\.58\);/);
+ assert.match(title,/;backdrop-filter:blur\(10px\) saturate\(115%\);/);
+ assert.match(title,/;color:#f3f2f0;[^}]*text-shadow:/);
+ assert.match(source,/cgViewerTitleSlot"\)\.hidden=!entry\.title/);
 });
 
 test("CG thumbnail framing uses bounded focus and zoom, and never changes the viewer image",()=>{
