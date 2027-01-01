@@ -969,3 +969,29 @@ dialog.fixed-profile .industry-profile :is(.industry-entry-meta,.industry-main-s
   border-top:0;
   border-bottom:0;
 }
+
+
+/* Position portrait gallery controls against the image stage edges, not
+   the computed portrait-width inset (which can shift arrows to the centre). */
+#lightbox .lightbox-body.photo-stage{
+  --photo-inset:12px;
+}
+#lightbox .lightbox-body.photo-stage>#prevPhoto{
+  left:12px;right:auto;top:50%;transform:translateY(-50%);
+}
+#lightbox .lightbox-body.photo-stage>#nextPhoto{
+  right:12px;left:auto;top:50%;transform:translateY(-50%);
+}
+@media(max-width:700px){
+  #lightbox .lightbox-body.photo-stage>#prevPhoto{left:6px}
+  #lightbox .lightbox-body.photo-stage>#nextPhoto{right:6px}
+}
+/* Linked record names use the same display font as inline mentions. */
+:is(.detail-role,.detail-affiliation-list,.industry-site-name,.industry-branch-display-row)
+:is(.character-mention,a){font-family:var(--archive-display);font-weight:700}
+/* Remove decorative short separators from the industry site's metadata.
+   Keep the natural grid gaps and the branch scrolling behavior. */
+dialog.fixed-profile .industry-profile :is(.industry-main-site,.industry-branch-sites,.industry-location-grid,.industry-site-list,.industry-site-row){
+  border:0;
+}
+dialog.fixed-profile .industry-profile :is(.industry-main-site,.industry-branch-sites,.industry-location-grid,.industry-site-list,.industry-site-row)>:is(hr,.divider){display:none}
