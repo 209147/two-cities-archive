@@ -437,13 +437,16 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
         link.append(el("span","",record.title),el("small","",record.time||""));events.append(link);
       }
     }).catch(()=>{if(events.isConnected)events.replaceChildren(el("p","record-meta","事件暫時無法載入。"));});
+    // Only the chapter scrolls. The photo strip stays available on every tab.
+    const main=el("div","character-profile-main");
+    layout.content.replaceWith(main);main.append(layout.content);
     mountDisplayTextTabs(root,CHARACTER_TEXT_TABS,c,richText,layout);
     if(photos?.length){
-      const block=el("section","section-block"),gallery=el("div","gallery");
+      const block=el("section","section-block character-photo-strip"),gallery=el("div","gallery");
       block.append(el("h3","","人物照片 · "+photos.length+" 張"),gallery);
-      photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";applyFrame(img,p);b.append(img);gallery.append(b);b.addEventListener("pointerenter",()=>preloadFullPhoto(p));});layout.content.append(block);
+      photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";applyFrame(img,p);b.append(img);gallery.append(b);b.addEventListener("pointerenter",()=>preloadFullPhoto(p));});main.append(block);
     }
-    layout.content.append(el("footer","archive-profile-footer","— End of record. —"));
+    main.append(el("footer","archive-profile-footer","— End of record. —"));
 
 
   }

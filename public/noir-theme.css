@@ -358,6 +358,59 @@ dialog.fixed-profile .archive-display-text-panel{margin-top:0;padding-top:0;disp
   dialog.fixed-profile>.profile-action-footer,.viewer-action-footer,dialog.fixed-editor .editor-footer{padding-block:9px}
 }
 dialog.fixed-profile .archive-display-text-panel>.rich-text>:first-child{margin-block-start:0}
+/* Character records: the chapter alone scrolls above a single photo strip. */
+.character-profile-main{
+  min-width:0;min-height:0;display:flex;flex-direction:column;
+  border-left:1px solid #74726d66;padding:0 4px 0 22px;
+}
+dialog.detail-dialog .character-profile-main>.archive-display-text-content{
+  flex:1 1 0;border:0;padding:0;
+}
+.character-photo-strip{flex:none;margin:0;padding-top:12px}
+.character-photo-strip .gallery{
+  display:flex;align-items:flex-start;gap:8px;overflow-x:auto;overflow-y:hidden;
+  overscroll-behavior-inline:contain;scrollbar-width:none;
+}
+.character-photo-strip .gallery button{
+  flex:0 0 min(125px,18dvh,calc((100% - 24px) / 4));
+  aspect-ratio:1;
+}
+.character-profile-main>.archive-profile-footer{flex:none;margin-top:22px;padding:12px 0 3px}
+/* The name and aliases use the full sidebar width below the portrait and menu. */
+@media(min-width:701px){
+  .detail-dialog .profile-sidebar{grid-template-columns:minmax(0,1fr) 92px;column-gap:7px}
+  .detail-dialog .profile-sidebar-identity,.detail-dialog .profile-sidebar .detail-top{display:contents}
+  .detail-dialog .profile-sidebar .detail-top>:is(.detail-image-button,.portrait){
+    grid-area:1/1;width:100%;max-width:150px;justify-self:start;
+    height:auto;aspect-ratio:10/11;max-height:clamp(85px,23dvh,165px);
+  }
+  .detail-dialog .profile-sidebar-nav{
+    grid-area:1/2;align-self:center;border:0;padding:0;
+  }
+  dialog.detail-dialog .profile-sidebar-nav>.archive-display-tablist>button{
+    justify-content:center;text-align:center;padding-inline:0;min-height:clamp(28px,4.5dvh,36px);
+    padding-block:4px;letter-spacing:0;
+  }
+  .detail-dialog .profile-sidebar .detail-top>div:not(.portrait){
+    grid-area:2/1/3/-1;padding-block:10px;max-height:min(24dvh,170px);
+    overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
+  }
+  .detail-dialog .profile-sidebar .detail-name{white-space:normal;overflow-wrap:anywhere}
+  .detail-dialog .profile-sidebar-meta{grid-column:1/-1}
+}
+@media(max-width:700px){
+  .character-profile-main{grid-row:4;padding:10px 0 0;border-left:0;border-top:1px solid #74726d66}
+  .character-photo-strip{padding-top:6px}
+  .character-photo-strip h3{margin-bottom:5px;font-size:13px}
+  .character-photo-strip .gallery button{flex-basis:min(72px,10dvh,calc((100% - 24px) / 4))}
+  .character-profile-main>.archive-profile-footer{margin-top:8px;padding-top:6px}
+}
+@media(max-height:650px){
+  .character-photo-strip{padding-top:5px}
+  .character-photo-strip h3{margin-bottom:4px}
+  .character-photo-strip .gallery button{flex-basis:min(72px,11dvh,calc((100% - 24px) / 4))}
+  .character-profile-main>.archive-profile-footer{display:none}
+}
 dialog.fixed-profile .chapter-scroll-controls{
   position:sticky;inset:auto auto 0;margin:0 auto;height:0;transform:none;z-index:3;
 }
