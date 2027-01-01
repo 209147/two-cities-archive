@@ -15,7 +15,7 @@
   --photo-padding:12px;
   background:#111111;padding:var(--photo-padding);height:76vh;
   height:min(82dvh,calc((100cqw - 2 * var(--photo-padding)) * var(--photo-height-ratio,1.25) + 2 * var(--photo-padding)));
-  flex:0 1 auto;min-height:0
+  flex:1 1 0;min-height:0
 }
 /* The image and its overlay share the same bounds, including for tall portraits. */
 .photo-stage{
@@ -24,7 +24,7 @@
   --photo-inset:calc((100cqw - var(--photo-width)) / 2 + var(--photo-padding,0px) + 6px);
 }
 .photo-stage img{
-  display:block;width:var(--photo-width);height:100%;min-width:0;min-height:0;
+  display:block;width:var(--photo-width);height:min(100cqh,calc(100cqw * var(--photo-height-ratio,1)));min-width:0;min-height:0;
   object-fit:contain;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-drag:none
 }
 .photo-stage .photo-nav{
@@ -519,13 +519,13 @@ body :is(textarea:not([readonly]):not([disabled]),input:not([readonly]):not([dis
 :is(.scene-viewer,.cg-viewer,.lightbox)[open]{display:flex}
 :is(.scene-viewer,.cg-viewer,.lightbox)>.dialog-header{flex-shrink:0}
 :is(.scene-viewer,.cg-viewer)>.dialog-body{
-  display:flex;flex-direction:column;flex:0 1 auto;min-height:0;overflow-y:auto;
+  display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow-y:auto;
   background:inherit;padding:clamp(10px,2dvh,18px) clamp(12px,2vw,20px);container-type:inline-size;
   --caption-gap:clamp(6px,1dvh,10px);
 }
 :is(.scene-viewer,.cg-viewer)>.dialog-body>*{flex-shrink:0;min-width:0}
 :is(.scene-viewer,.cg-viewer)>.dialog-body>:is(.scene-viewer-image,.cg-viewer-image){
-  flex-shrink:1;min-height:min(48dvh,var(--stage-height));
+  flex:1 1 0;min-height:0;
 }
 
 .scene-viewer-image{
@@ -1375,7 +1375,7 @@ dialog.dialog{
 .scene-viewer-caption-slot:focus-visible,.scene-viewer-description:focus-visible,.cg-viewer-description:focus-visible{outline:1px solid var(--gold);outline-offset:2px}
 .scene-viewer-description,.cg-viewer-description,.scene-viewer-caption-slot{scrollbar-width:thin;scrollbar-color:var(--gold) var(--field)}
 .scene-viewer-footer{display:flex;flex-direction:column}
-.cg-viewer-description{max-height:clamp(48px,18dvh,200px);overflow-y:auto;overscroll-behavior:contain}
+.cg-viewer-description{max-height:clamp(48px,18dvh,200px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
 .photo-stage{min-width:0}
 .photo-nav{min-height:44px;padding:0}
 .scene-viewer-actions .button{min-height:38px}

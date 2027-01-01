@@ -157,8 +157,7 @@ test("reading profiles keep a stable viewport height without forcing short chapt
   const {readFileSync}=await import("node:fs");
   const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(theme,/dialog\.fixed-profile\{height:min\(760px,82vh\);height:min\(760px,82dvh\)\}/);
-  assert.match(theme,/@media\(max-width:580px\)\{dialog\.fixed-profile\{height:min\(760px,88vh\);height:min\(760px,88dvh\)\}\}/);
+  assert.match(theme,/dialog\.dialog,dialog\.fixed-editor\[data-stable-editor-size\]\{[^}]*width:min\(1100px,calc\(100% - 24px\)\);[^}]*height:min\(1100px,96dvh,100dvh - 20px\)/);
   assert.doesNotMatch(theme,/\.is-reading-tab/);
   assert.match(css,/\.dialog\{[^}]*max-height:min\(94dvh,100dvh - 24px\)/);
   assert.match(css,/dialog\.fixed-profile>\.dialog-body\{[^}]*overflow:auto/);

@@ -149,7 +149,7 @@ test("scene viewer overlays side arrows and scrolls sixteen thumbnails without m
   assert.match(markup,/id="scenePhotoCount">0 \/ 16 張/);
   assert.match(markup,/<div class="scene-viewer-image photo-stage"><button[^>]*id="scenePrev"[^>]*>‹<\/button><img id="sceneViewerImage"[^>]*><button[^>]*id="sceneNext"[^>]*>›<\/button><\/div>/);
   assert.match(css,/\.scene-viewer-image\{[^}]*flex:0 0 auto;min-height:0/);
-  assert.match(css,/\.photo-stage img\{[^}]*height:100%;[^}]*object-fit:contain/);
+  assert.match(css,/\.photo-stage img\{[^}]*height:min\(100cqh,calc\(100cqw \* var\(--photo-height-ratio,1\)\)\);[^}]*object-fit:contain/);
   assert.match(css,/\.scene-viewer\{[^}]*max-height:min\(96dvh,100dvh - 20px\);overflow:hidden/);
   assert.match(css,/\.scene-viewer-caption-slot\{max-height:clamp\(40px,14dvh,150px\);margin:var\(--caption-gap\) 0 0;[^}]*overflow-y:auto/);
   assert.match(css,/#sceneThumbnails\{[^}]*flex-wrap:nowrap;overflow-x:auto/);
@@ -185,7 +185,7 @@ test("scene heading and metadata align left while the plain photo caption is cen
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.match(css,/\.scene-viewer-heading\{text-align:left;padding:0 0 clamp\(/);
   assert.match(css,/\.scene-viewer\{[^}]*height:fit-content;[^}]*max-height:min\(96dvh/);
-  assert.match(css,/\.scene-viewer,\.cg-viewer\)>\.dialog-body\{[^}]*flex:0 1 auto;min-height:0;overflow-y:auto/);
+  assert.match(css,/\.scene-viewer,\.cg-viewer\)>\.dialog-body\{[^}]*flex:1 1 0;min-height:0;overflow-y:auto/);
   assert.match(css,/\.scene-viewer-image\{[^}]*margin:clamp\(7px,1.4dvh,16px\) 0/);
   assert.match(css,/\.scene-viewer-meta\{[^}]*justify-content:flex-start;[^}]*text-align:left/);
   assert.match(css,/\.scene-viewer-meta-item\{[^}]*justify-content:flex-start/);
@@ -214,7 +214,7 @@ test("scene file heading links to its stable industry association and ignores st
   assert.match(scene,/<h3 class="entry-name" id="sceneViewerTitle">/);
   assert.match(css,/\.scene-viewer-image\{[^}]*--stage-height:min\(78dvh,calc\(100cqw \* var\(--photo-height-ratio,\.6125\)\)\)/);
   assert.doesNotMatch(css,/90dvh - (?:350|390)px/);
-  assert.match(css,/\.scene-viewer-image,\.cg-viewer-image\)\{\s*flex-shrink:1;min-height:min\(48dvh,var\(--stage-height\)\)/);
+  assert.match(css,/\.scene-viewer-image,\.cg-viewer-image\)\{\s*flex:1 1 0;min-height:0/);
 });
 
 test("scene intro prioritizes custom text and inherited industry type, and its link underline remains steady",async()=>{

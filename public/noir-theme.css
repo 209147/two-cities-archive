@@ -153,14 +153,20 @@ dialog.fixed-editor .editor-footer-actions>:is(.button-danger,#mapArtReset){
   dialog.fixed-editor .editor-footer-actions>.button{padding-inline:7px;font-size:12px}
 }
 
-/* Keep the reading window stable when changing chapters. The body scrolls
-   naturally; short chapters must not gain artificial height or padding. */
-dialog.fixed-profile{height:min(760px,82vh);height:min(760px,82dvh)}
-@media(max-width:580px){dialog.fixed-profile{height:min(760px,88vh);height:min(760px,88dvh)}}
-dialog:is(.scene-viewer,.cg-viewer){
-  width:min(1100px,calc(100% - 24px));
-  height:fit-content;
+/* One responsive frame, based on the scene file's 1100px width and
+   viewport cap. Every popup keeps the same size across records and tabs. */
+dialog.dialog,dialog.fixed-editor[data-stable-editor-size]{
+  width:min(1100px,calc(100% - 24px));max-width:1100px;
+  height:min(1100px,94vh,100vh - 20px);max-height:min(1100px,94vh,100vh - 20px);
+  height:min(1100px,96dvh,100dvh - 20px);max-height:min(1100px,96dvh,100dvh - 20px);
 }
+/* An image consumes only the space left after headings, caption and actions.
+   No image may force a scroll or push its controls off the screen. */
+dialog.faction-emblem-dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+dialog.faction-emblem-dialog>.dialog-header{flex:0 0 auto}
+dialog.faction-emblem-dialog>.faction-emblem-viewer{flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr)}
+dialog.faction-emblem-dialog>.faction-emblem-viewer img{height:100%;max-height:500px;max-width:100%;object-fit:contain}
+.cover-editor{align-content:start}
 
 /* Other floating menus keep their lighter glass, separate from the navigation. */
 :is(.archive-select-menu,.suggestion-menu,.mention-menu){
