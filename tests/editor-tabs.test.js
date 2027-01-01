@@ -157,7 +157,7 @@ test("reading profiles keep the viewport cap but do not force short chapters to 
   const {readFileSync}=await import("node:fs");
   const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(theme,/dialog\.fixed-profile\{height:auto\}/);
+  assert.match(theme,/dialog\.fixed-profile\{height:fit-content\}/);
   assert.doesNotMatch(theme,/\.is-reading-tab/);
   assert.match(css,/\.dialog\{[^}]*max-height:min\(94dvh,100dvh - 24px\)/);
   assert.match(css,/dialog\.fixed-profile>\.dialog-body\{[^}]*overflow:auto/);
