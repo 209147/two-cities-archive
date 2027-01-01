@@ -3,11 +3,11 @@ import {sceneDisplayGroups,sceneBranchOptions,inferScenePhotoBranch,MAIN_SCENE_B
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {sceneLocation,sceneRegionNames,SCENE_PHOTO_LIMIT} from "./scene-regions.js?v=20270101-linked-scenes";
 export {sceneLocation};
-import {preserveTabPosition} from "./editor-tabs.js?v=20270101-tab-position";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-tab-position";
+import {preserveTabPosition} from "./editor-tabs.js?v=20270101-mobile-disclosure";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-mobile-disclosure";
 import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20270101-linked-scenes";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
-import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20270101-tab-position";
+import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20270101-mobile-disclosure";
 import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,mountPhotoThumbnails,selectPhotoThumbnail} from "./photo-viewer.js?v=20270101-photo-strips";

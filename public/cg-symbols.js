@@ -1,4 +1,4 @@
-import {preserveTabPosition,revealTab} from "./editor-tabs.js?v=20270101-tab-position";
+import {preserveTabPosition,revealTab} from "./editor-tabs.js?v=20270101-mobile-disclosure";
 // Keep these faces recognizable in older captions without offering them for insertion.
 const retiredFaces=[
   "(੭*ˊ꒳\u200bˋ)੭♡",

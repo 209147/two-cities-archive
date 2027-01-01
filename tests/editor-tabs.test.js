@@ -195,65 +195,47 @@ test("full profile columns keep identity and metadata separate from chapters, in
   assert.equal(layout.identity.childNodes[0],title);assert.equal(layout.meta.childNodes[0],meta);
 });
 
-test("event previews show the first location, a people count and the related event count",async()=>{
-  const {profileSummaryRows}=await import("../public/editor-tabs.js");
-  const field=(label,lines)=>({
-    querySelector:key=>key==="small,h3"?{textContent:label}:null,
-    querySelectorAll:key=>key===".rich-line"?lines.map(textContent=>({textContent})):[],
-    matches:()=>false
-  });
-  const meta={querySelectorAll:()=>[
-    field("地點",["京川市・雲麓","京川市・中城區","京川市・東城區"]),
-    field("涉及人物",["裴令儀、霍謹行、靳烈、黎宴臣","裴聿衡、姜韻、商祈"]),
-    field("關聯事件",["京川黑金風暴","臨港地下勢力之爭","京川龍蛇之爭"])
-  ]};
-  assert.deepEqual(profileSummaryRows(meta),[["地點","京川市・雲麓"],["涉及人物","裴令儀、霍謹行等 7 人"],["關聯事件","3 件"]]);
-});
-
-test("mobile disclosure responds to late content, keeps the original pane and resets on desktop",()=>{
+test("mobile profiles show only the disclosure for short and long metadata, keeping the original links",()=>{
   const root=fixture([]),doc=root.ownerDocument,media={matches:true,addEventListener(_,fn){this.change=fn;},removeEventListener(){}};
-  let resize,mutate;
-  doc.defaultView={matchMedia:()=>media,ResizeObserver:class{constructor(fn){resize=fn;}observe(){}disconnect(){}},
-    MutationObserver:class{constructor(fn){mutate=fn;}observe(){}disconnect(){}}};
+  let mutate;
+  doc.defaultView={matchMedia:()=>media,MutationObserver:class{constructor(fn){mutate=fn;}observe(){}disconnect(){}}};
   const create=doc.createElement;
   doc.createElement=tag=>{
     const e=create(tag);
     e.classList={toggle:(name,on)=>{e.expanded=on;}};
-    e.querySelectorAll=()=>[];e.replaceChildren=(...items)=>{e.childNodes=[];e.append(...items);};
+    e.children=e.childNodes;
     return e;
   };
-  const {frame,meta}=mountProfileColumns(root),summary=frame.childNodes[0].childNodes[3],toggle=summary.childNodes[1];
-  meta.clientHeight=100;meta.scrollHeight=80;resize();
-  assert.equal(summary.hidden,true);
-  meta.scrollHeight=250;mutate();
-  assert.equal(summary.hidden,false);assert.equal(toggle.textContent,"查看全部資料");
+  const {frame,meta}=mountProfileColumns(root),sidebar=frame.childNodes[0],toggle=sidebar.childNodes[3];
+  assert.equal(toggle.hidden,true);assert.equal(toggle.tagName,"button");
+  const info=doc.createElement("section");info.hidden=true;meta.append(info);
+  mutate();assert.equal(toggle.hidden,true);
+  info.hidden=false;info.textContent="城市 臨港市";mutate();
+  assert.equal(toggle.hidden,false);assert.equal(toggle.textContent,"查看全部資料");
+  assert.equal(sidebar.childNodes.length,4);assert.equal(toggle.childNodes.length,0);
+  assert.equal(toggle.attrs["aria-controls"],meta.id);
+  const link=doc.createElement("button");link.textContent="涉及事件";info.append(link);mutate();
   toggle.listeners.click();
   assert.equal(frame.expanded,true);assert.equal(toggle.attrs["aria-expanded"],"true");assert.equal(toggle.textContent,"收合");
-  assert.equal(doc.activeElement,meta);assert.equal(frame.childNodes[0].childNodes[2],meta);
+  assert.equal(doc.activeElement,meta);assert.equal(info.childNodes[0],link);
   root.scrollTop=120;toggle.listeners.click();
   assert.equal(frame.expanded,false);assert.equal(root.scrollTop,0);assert.equal(doc.activeElement,toggle);
   toggle.listeners.click();media.matches=false;media.change();
-  assert.equal(summary.hidden,true);assert.equal(frame.expanded,false);
-  media.matches=true;meta.scrollHeight=80;media.change();assert.equal(summary.hidden,true);
-  restoreProfileSummary(root,135);
-  assert.equal(frame.expanded,false);
-  meta.scrollHeight=250;mutate();
+  assert.equal(toggle.hidden,true);assert.equal(frame.expanded,false);
+  info.hidden=true;media.matches=true;media.change();assert.equal(toggle.hidden,true);
+  restoreProfileSummary(root,135);assert.equal(frame.expanded,false);
+  info.hidden=false;mutate();
   assert.equal(frame.expanded,true);assert.equal(root.scrollTop,135);
   assert.equal(toggle.attrs["aria-expanded"],"true");
+  info.remove();mutate();assert.equal(toggle.hidden,true);assert.equal(frame.expanded,false);
 });
 
-test("mobile metadata keeps the same separators as the full city and faction lists, including linked factions",async()=>{
-  const {profileSummaryRows}=await import("../public/editor-tabs.js");
-  const field=(label,textContent,links)=>({
-    querySelector:key=>key==="small,h3"?{textContent:label}:key.includes(".detail-affiliation-list")?{textContent}:null,
-    querySelectorAll:key=>key.includes(".character-mention")?links:[],
-    matches:()=>false
-  });
-  const meta={querySelectorAll:()=>[
-    field("城市","京川市｜青陵市",[]),
-    field("勢力","世鼎會｜霍家",[{textContent:"世鼎會"},{textContent:"霍家"}])
-  ]};
-  assert.deepEqual(profileSummaryRows(meta),[["城市","京川市｜青陵市"],["勢力","世鼎會｜霍家"]]);
+test("collapsed mobile metadata occupies no space and the desktop layout remains intact",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  assert.match(theme,/\.profile-mobile-toggle\{display:none\}\s*@media\(max-width:700px\)\{\s*\.profile-columns:not\(\.is-meta-expanded\) \.profile-sidebar-meta\{display:none\}/);
+  assert.doesNotMatch(theme,/profile-mobile-preview/);
+  assert.match(theme,/\.profile-columns.is-meta-expanded \.profile-mobile-toggle\{grid-row:3\}/);
 });
 
 test("wide editor tab rows reveal only the selected button horizontally",()=>{

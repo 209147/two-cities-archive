@@ -91,91 +91,54 @@ function stickyHeaderFor(section){
   }
   return header;
 }
-// Summarize rendered fields, not raw mention markup. The original links remain
-// in the metadata pane and are never cloned or replaced by the preview.
-export function profileSummaryRows(meta){
-  const rows=[];
-  for(const item of meta.querySelectorAll(".detail-field,.entry-meta-item,.industry-location-grid,.section-block")){
-    const label=item.querySelector("small,h3")?.textContent.trim();
-    if(!label)continue;
-    const links=[...item.querySelectorAll(".character-mention,.person-event-link")];
-    const lines=[...item.querySelectorAll(".rich-line")].map(line=>line.textContent.trim()).filter(Boolean);
-    const value=item.querySelector(".rich-text,.detail-affiliation-list,.record-meta")||item.lastElementChild;
-    let text=lines[0]||value?.textContent.trim()||"";
-    if(label==="涉及人物"||label==="勢力成員"){
-      const names=label==="勢力成員"?links.map(link=>link.textContent):lines.flatMap(line=>line.split(/[、，,／/｜]/u)).map(name=>name.trim()).filter(Boolean);
-      if(names.length>2)text=names.slice(0,2).join("、")+"等 "+names.length+" 人";
-      else if(names.length)text=names.join("、");
-    }else if(label==="涉及事件"||label==="關聯事件"){
-      const count=label==="涉及事件"?links.length:lines.flatMap(line=>line.split(/[、，,；;｜]/u)).filter(part=>part.trim()).length;
-      if(count)text=count+" 件";
-    }else if(item.matches(".industry-location-grid")){
-      const sites=item.querySelectorAll(".industry-site-name");
-      text=sites.length>1?sites.length+" 處":sites[0]?.textContent;
-    }else if(item.querySelector(".detail-affiliation-list"))text=value.textContent.trim();
-    else if(links.length>1)text=links[0].textContent+"等 "+links.length+" 筆";
-    if(text)rows.push([label,text]);
-  }
-  if(rows.length>3){
-    const last=rows.at(-1);
-    if(last[0]==="涉及事件"||last[0]==="勢力成員")rows[2]=last;
-  }
-  return rows.slice(0,3);
-}
-
 const profileObservers=new WeakMap();
 // Linked records may finish loading after the profile stack has restored its tab.
 export function restoreProfileSummary(root,scroll){
   profileObservers.get(root)?.restore(scroll);
 }
-function mountMobileSummary(root,frame,sidebar,meta){
+function mountMobileDisclosure(root,frame,sidebar,meta){
   const doc=root.ownerDocument,win=doc.defaultView;
-  if(!win?.matchMedia||!win.ResizeObserver||!win.MutationObserver)return;
+  if(!win?.matchMedia||!win.MutationObserver)return;
   profileObservers.get(root)?.dispose();
   const mobile=win.matchMedia("(max-width:700px)"),dialog=root.closest("dialog");
-  const summary=doc.createElement("div"),preview=doc.createElement("div"),toggle=doc.createElement("button");
-  summary.className="profile-mobile-summary";summary.hidden=true;
-  preview.className="profile-mobile-preview";toggle.type="button";toggle.className="profile-mobile-toggle";
+  const toggle=doc.createElement("button");
+  toggle.type="button";toggle.className="profile-mobile-toggle";toggle.hidden=true;
   meta.id="profile-metadata-"+(++sequence);toggle.setAttribute("aria-controls",meta.id);
-  summary.append(preview,toggle);sidebar.append(summary);
+  sidebar.append(toggle);
   let expanded=false,pendingScroll=null;
   function setExpanded(open){
     expanded=open;
     frame.classList.toggle("is-meta-expanded",open);
-    preview.hidden=open;toggle.setAttribute("aria-expanded",String(open));
+    toggle.setAttribute("aria-expanded",String(open));
     toggle.textContent=open?"收合":"查看全部資料";
   }
   setExpanded(false);
   function update(){
-    if(!mobile.matches){
-      pendingScroll=null;summary.hidden=true;setExpanded(false);return;
+    // A hidden or empty metadata section should not leave a dead button.
+    const available=mobile.matches&&[...meta.children].some(child=>!child.hidden);
+    toggle.hidden=!available;
+    if(!available){
+      if(!mobile.matches)pendingScroll=null;
+      if(expanded)setExpanded(false);
+      return;
     }
-    if(!meta.clientHeight||expanded)return;
-    const overflow=meta.scrollHeight>meta.clientHeight+1;
-    summary.hidden=!overflow;
-    if(!overflow)return;
     if(pendingScroll!==null){
-      setExpanded(true);root.scrollTop=pendingScroll;pendingScroll=null;return;
+      setExpanded(true);root.scrollTop=pendingScroll;pendingScroll=null;
     }
-    const rows=profileSummaryRows(meta);
-    preview.replaceChildren(...rows.map(([label,text])=>{
-      const line=doc.createElement("div"),key=doc.createElement("span"),value=doc.createElement("span");
-      key.textContent=label;value.textContent=text;line.append(key,value);return line;
-    }));
   }
   toggle.addEventListener("click",()=>{
     pendingScroll=null;
     if(!expanded)update();
-    if(summary.hidden)return;
+    if(toggle.hidden)return;
     setExpanded(!expanded);
     root.scrollTop=0;meta.scrollTop=0;
     if(expanded)meta.focus({preventScroll:true});
     else toggle.focus({preventScroll:true});
   });
-  const size=new win.ResizeObserver(update),changes=new win.MutationObserver(update);
-  size.observe(meta);changes.observe(meta,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["hidden"]});
+  const changes=new win.MutationObserver(update);
+  changes.observe(meta,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
   function dispose(){
-    size.disconnect();changes.disconnect();mobile.removeEventListener("change",update);
+    changes.disconnect();mobile.removeEventListener("change",update);
     dialog?.removeEventListener("close",onClose);profileObservers.delete(root);
   }
   function onClose(){if(!dialog.open)dispose();}
@@ -183,7 +146,7 @@ function mountMobileSummary(root,frame,sidebar,meta){
     if(!mobile.matches||expanded)return;
     pendingScroll=scroll;update();
   }});
-  dialog?.addEventListener("close",onClose);mobile.addEventListener("change",update);
+  dialog?.addEventListener("close",onClose);mobile.addEventListener("change",update);update();
 }
 
 // All profile types share one full-height reading layout, even without chapters.
@@ -197,7 +160,7 @@ export function mountProfileColumns(root){
     pane.tabIndex=0;pane.setAttribute("role","region");pane.setAttribute("aria-label",label);
   }
   sidebar.append(identity,nav,meta);frame.append(sidebar,content);root.append(frame);
-  mountMobileSummary(root,frame,sidebar,meta);
+  mountMobileDisclosure(root,frame,sidebar,meta);
   return {frame,identity,nav,meta,content};
 }
 // The read view uses the same definitions as editing, but never creates empty tabs.

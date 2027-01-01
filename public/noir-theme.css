@@ -335,7 +335,7 @@ dialog.fixed-profile .archive-display-text-panel{margin-top:0;padding-top:0;disp
   .profile-columns{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr)}
   .profile-sidebar{display:contents}
   .profile-sidebar-identity{grid-row:1;max-height:min(115px,18dvh);padding-bottom:8px}
-  .profile-sidebar-meta{grid-row:2;max-height:min(120px,16dvh);padding-block:8px}
+  .profile-sidebar-meta{grid-row:2;padding-block:8px}
   .profile-sidebar-nav{grid-row:3;padding-block:2px}
   .profile-sidebar .detail-top{flex-direction:row;align-items:center;gap:12px}
   .profile-sidebar .detail-top>:is(.detail-image-button,.portrait){width:72px;height:82px;flex-shrink:0}
@@ -349,20 +349,12 @@ dialog.fixed-profile .archive-display-text-panel{margin-top:0;padding-top:0;disp
   }
   dialog.fixed-profile .archive-display-text-content{grid-row:4;border-left:0;padding:10px 0 0;border-top:1px solid #74726d66}
 }
-/* The short preview occupies the metadata row. Keep the original pane at the
-   same width for overflow measurements, but out of the tab order when hidden. */
-.profile-mobile-summary{display:none}
+/* Mobile profiles show the original metadata only on request. */
+.profile-mobile-toggle{display:none}
 @media(max-width:700px){
-  .profile-columns{position:relative}
-  .profile-mobile-summary:not([hidden]){display:block;grid-row:2;min-width:0}
-  .profile-columns:not(.is-meta-expanded):has(.profile-mobile-summary:not([hidden])) .profile-sidebar-meta{
-    position:absolute;inset:0 0 auto;visibility:hidden;pointer-events:none;
-  }
-  .profile-mobile-preview{border-top:1px solid #74726d66;padding-top:5px;font-size:14px;line-height:1.5}
-  .profile-mobile-preview>div{display:flex;align-items:baseline;gap:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .profile-mobile-preview>div>span{flex:none;color:var(--muted)}
-  .profile-mobile-preview>div>span+span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:inherit}
-  .profile-mobile-toggle{
+  .profile-columns:not(.is-meta-expanded) .profile-sidebar-meta{display:none}
+  .profile-mobile-toggle:not([hidden]){
+    grid-row:2;min-width:0;
     display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;
     padding:4px 0;color:var(--gold);font-size:14px;background:none;border:0;box-shadow:none;
   }
@@ -374,7 +366,7 @@ dialog.fixed-profile .archive-display-text-panel{margin-top:0;padding-top:0;disp
   dialog.fixed-profile>.dialog-body:has(>.profile-columns.is-meta-expanded){display:block;overflow-y:auto}
   .profile-columns.is-meta-expanded{grid-template-rows:repeat(5,auto)}
   .profile-columns.is-meta-expanded :is(.profile-sidebar-identity,.profile-sidebar-meta){max-height:none;overflow:visible}
-  .profile-columns.is-meta-expanded .profile-mobile-summary{grid-row:3}
+  .profile-columns.is-meta-expanded .profile-mobile-toggle{grid-row:3}
   .profile-columns.is-meta-expanded .profile-sidebar-nav{grid-row:4}
   dialog.fixed-profile .profile-columns.is-meta-expanded>:is(.character-profile-main,.industry-profile-main,.archive-display-text-content){grid-row:5}
   dialog.fixed-profile .profile-columns.is-meta-expanded .archive-display-text-content{flex:auto;overflow:visible}

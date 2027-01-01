@@ -1,4 +1,4 @@
-import {preserveTabPosition,revealTab} from "./editor-tabs.js?v=20270101-tab-position";
+import {preserveTabPosition,revealTab} from "./editor-tabs.js?v=20270101-mobile-disclosure";
 import {sceneBranchKey,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH} from "./scene-branches.js?v=20270101-linked-scenes";
 import {attachSuggestedInput} from "./suggestion-input.js?v=20270101-linked-scenes";
 // Branches remain part of one industry record rather than separately counted entries.
