@@ -233,3 +233,17 @@ test("mobile disclosure responds to late content, keeps the original pane and re
   assert.equal(frame.expanded,true);assert.equal(root.scrollTop,135);
   assert.equal(toggle.attrs["aria-expanded"],"true");
 });
+
+test("mobile metadata keeps the same separators as the full city and faction lists, including linked factions",async()=>{
+  const {profileSummaryRows}=await import("../public/editor-tabs.js");
+  const field=(label,textContent,links)=>({
+    querySelector:key=>key==="small,h3"?{textContent:label}:key.includes(".detail-affiliation-list")?{textContent}:null,
+    querySelectorAll:key=>key.includes(".character-mention")?links:[],
+    matches:()=>false
+  });
+  const meta={querySelectorAll:()=>[
+    field("城市","京川市｜青陵市",[]),
+    field("勢力","世鼎會｜霍家",[{textContent:"世鼎會"},{textContent:"霍家"}])
+  ]};
+  assert.deepEqual(profileSummaryRows(meta),[["城市","京川市｜青陵市"],["勢力","世鼎會｜霍家"]]);
+});

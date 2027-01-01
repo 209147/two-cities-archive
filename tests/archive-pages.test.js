@@ -566,11 +566,14 @@ test("industry tabs stay visible beside the shared photo gallery without hiding 
   assert.ok(body.indexOf("appendIndustrySceneSection(recordEnd,record)")<body.indexOf("appendEditActions();"));
 });
 
-test("only portraits and emblems share the navigation row; event titles keep the full width",async()=>{
+test("faction titles share a row with the emblem, only portraits share the menu, event titles span the sidebar",async()=>{
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
-  assert.match(css,/\.profile-sidebar:has\(\.detail-top,\.faction-detail-emblem-trigger\)\{grid-template-columns:/);
+  assert.match(css,/\.profile-sidebar:has\(\.detail-top\)\{grid-template-columns:/);
+  assert.doesNotMatch(css,/\.profile-sidebar:has\(\.detail-top,\.faction-detail-emblem-trigger/);
+  assert.match(css,/\.profile-sidebar \.faction-detail-heading\{flex-direction:row;align-items:center/);
+  assert.match(css,/\.profile-sidebar:has\(\.faction-detail-heading\) \.profile-sidebar-nav\{padding-block:/);
   assert.match(css,/\.event-entry-heading>\.entry-name\{\s*grid-column:1\/-1/);
   assert.match(css,/\.event-entry-heading>\.event-comment-button\{grid-row:2/);
-  assert.match(css,/\.profile-sidebar \.faction-detail-emblem-trigger\{grid-area:1\/1;justify-self:start/);
+  assert.match(css,/\.profile-sidebar \.faction-detail-emblem-trigger\{width:min\(100px,43%\);margin:0 0 0 auto/);
 });

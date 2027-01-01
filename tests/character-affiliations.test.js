@@ -40,15 +40,17 @@ test("shared group sorting keeps a unique rank list and reorders only occupied g
  assert.deepEqual(sorted.map(p=>p.id),["q","r","p"]);
 });
 
-test("multi-city and multi-faction labels are stacked, and metadata columns align at the top",async()=>{
+test("city and faction lists use non-clickable separators only between entries, and metadata aligns at the top",async()=>{
  const {readFileSync}=await import("node:fs");
  const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8"),css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
  assert.match(app,/isList=f==="city"\|\|f==="faction"/);
- assert.match(app,/for\(const name of names.length\?names:\["未設定"\]\)/);
+ assert.match(app,/for\(const \[index,name\] of \(names.length\?names:\["未設定"\]\)\.entries\(\)\)/);
+ assert.match(app,/if\(index\)value.append\(document.createTextNode\("｜"\)\)/);
  assert.match(app,/if\(f==="city"\|\|!names.length\)continue/);
  assert.match(app,/item.replaceWith\(link\)/);
  assert.doesNotMatch(app,/join\(" ｜ "\)|createTextNode\(" ｜ "\)/);
- assert.match(css,/\.detail-affiliation-list\{display:grid;[^}]*align-content:start/);
+ const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+ assert.match(theme,/\.detail-dialog \.detail-affiliation-list\{display:block;[^}]*overflow-wrap:anywhere/);
  assert.match(css,/\.detail-meta\{align-items:start\}/);
  assert.match(css,/\.detail-meta>\.detail-field\{align-self:start;align-content:start\}/);
 });

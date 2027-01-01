@@ -307,8 +307,9 @@ dialog.fixed-profile>.dialog-body:has(>.profile-columns){
 .profile-sidebar .detail-meta>.detail-field{grid-column:auto;grid-row:auto}
 .profile-sidebar .entry-meta{grid-template-columns:minmax(0,1fr);gap:12px;padding-top:0;border-top:0;margin:0}
 .profile-sidebar .industry-location-grid{column-gap:8px;row-gap:5px}
-.profile-sidebar .faction-detail-heading{flex-direction:column;gap:10px}
-.profile-sidebar .faction-detail-emblem-trigger{width:min(100%,100px);margin:0;order:-1;align-self:center}
+.profile-sidebar .faction-detail-heading{flex-direction:row;align-items:center;gap:12px}
+.profile-sidebar .faction-detail-heading>.entry-heading{padding-bottom:0}
+.profile-sidebar .faction-detail-emblem-trigger{width:min(100px,43%);margin:0 0 0 auto;flex:none}
 .profile-sidebar .entry-name{font-size:26px}
 .profile-sidebar .section-block{margin-top:12px;padding-top:12px}
 .profile-sidebar-meta>.section-block:first-child{margin-top:0;padding-top:0;border-top:0}
@@ -336,7 +337,7 @@ dialog.fixed-profile .archive-display-text-panel{margin-top:0;padding-top:0;disp
   .profile-sidebar-identity{grid-row:1;max-height:min(115px,18dvh);padding-bottom:8px}
   .profile-sidebar-meta{grid-row:2;max-height:min(120px,16dvh);padding-block:8px}
   .profile-sidebar-nav{grid-row:3;padding-block:2px}
-  .profile-sidebar .detail-top,.profile-sidebar .faction-detail-heading{flex-direction:row;align-items:center;gap:12px}
+  .profile-sidebar .detail-top{flex-direction:row;align-items:center;gap:12px}
   .profile-sidebar .detail-top>:is(.detail-image-button,.portrait){width:72px;height:82px;flex-shrink:0}
   .profile-sidebar .faction-detail-emblem-trigger{width:65px;flex-shrink:0}
   .profile-sidebar .detail-name,.profile-sidebar .entry-name{font-size:22px}
@@ -413,7 +414,7 @@ dialog.detail-dialog .character-profile-main>.archive-display-text-content{
   grid-template-columns:2.4em minmax(0,1fr);column-gap:10px;align-items:baseline;
 }
 .detail-dialog .detail-meta>.detail-field>small{font-size:14px;white-space:nowrap}
-.detail-dialog .detail-affiliation-list{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:baseline}
+.detail-dialog .detail-affiliation-list{display:block;line-height:1.65;overflow-wrap:anywhere}
 /* The event title gets the full sidebar; the comment shortcut shares the date row. */
 .profile-sidebar .event-entry-heading{
   container-type:inline-size;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;
@@ -427,23 +428,21 @@ dialog.detail-dialog .character-profile-main>.archive-display-text-content{
 @media(min-width:701px){
   .profile-sidebar .event-entry-heading>.entry-name{font-size:clamp(18px,10cqi,26px)}
 }
-/* Only portraits and faction emblems sit beside the menu. Other headings span the sidebar. */
+/* Only character portraits share the menu row. Faction emblems sit beside their titles. */
 @media(min-width:701px){
-  .profile-sidebar:has(.detail-top,.faction-detail-emblem-trigger){grid-template-columns:minmax(0,1fr) 92px;column-gap:7px}
-  .profile-sidebar:has(.detail-top,.faction-detail-emblem-trigger) .profile-sidebar-identity,
-  .profile-sidebar .detail-top,.profile-sidebar .faction-detail-heading:has(.faction-detail-emblem-trigger){display:contents}
-  .profile-sidebar .faction-detail-emblem-trigger{grid-area:1/1;justify-self:start;align-self:center}
-  .profile-sidebar .faction-detail-heading:has(.faction-detail-emblem-trigger)>.entry-heading{
-    grid-area:2/1/3/-1;padding-block:10px;max-height:min(24dvh,170px);overflow-y:auto;scrollbar-width:none;
-  }
+  .profile-sidebar:has(.detail-top){grid-template-columns:minmax(0,1fr) 92px;column-gap:7px}
+  .profile-sidebar:has(.detail-top) .profile-sidebar-identity,
+  .profile-sidebar .detail-top{display:contents}
+  .profile-sidebar-identity:has(.faction-detail-heading){padding-block:5px 14px}
+  .profile-sidebar:has(.faction-detail-heading) .profile-sidebar-nav{padding-block:10px}
   .detail-dialog .profile-sidebar .detail-top>:is(.detail-image-button,.portrait){
     grid-area:1/1;width:100%;max-width:150px;justify-self:start;
     height:auto;aspect-ratio:10/11;max-height:clamp(85px,23dvh,165px);
   }
-  .profile-sidebar:has(.detail-top,.faction-detail-emblem-trigger) .profile-sidebar-nav{
+  .profile-sidebar:has(.detail-top) .profile-sidebar-nav{
     grid-area:1/2;align-self:center;border:0;padding:0;
   }
-  dialog.fixed-profile .profile-sidebar:has(.detail-top,.faction-detail-emblem-trigger) .profile-sidebar-nav>.archive-display-tablist>button{
+  dialog.fixed-profile .profile-sidebar:has(.detail-top) .profile-sidebar-nav>.archive-display-tablist>button{
     justify-content:center;text-align:center;padding-inline:0;min-height:clamp(28px,4.5dvh,36px);
     padding-block:4px;letter-spacing:0;
   }
@@ -452,7 +451,7 @@ dialog.detail-dialog .character-profile-main>.archive-display-text-content{
     overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
   }
   .detail-dialog .profile-sidebar .detail-name{white-space:normal;overflow-wrap:anywhere}
-  .profile-sidebar:has(.detail-top,.faction-detail-emblem-trigger) .profile-sidebar-meta{grid-column:1/-1}
+  .profile-sidebar:has(.detail-top) .profile-sidebar-meta{grid-column:1/-1}
 }
 @media(max-width:700px){
   .profile-sidebar-identity:has(.detail-top){max-height:min(184px,24dvh)}

@@ -110,8 +110,8 @@ export function profileSummaryRows(meta){
     }else if(item.matches(".industry-location-grid")){
       const sites=item.querySelectorAll(".industry-site-name");
       text=sites.length>1?sites.length+" 處":sites[0]?.textContent;
-    }else if(links.length>1)text=links[0].textContent+"等 "+links.length+" 筆";
-    else if(item.querySelector(".detail-affiliation-list"))text=[...value.children].map(el=>el.textContent).join("、");
+    }else if(item.querySelector(".detail-affiliation-list"))text=value.textContent.trim();
+    else if(links.length>1)text=links[0].textContent+"等 "+links.length+" 筆";
     if(text)rows.push([label,text]);
   }
   if(rows.length>3){

@@ -3,7 +3,7 @@ import {characterAffiliations} from "./character-affiliations.js?v=20261230-affi
 import {mountCharacterMultiField,profileFieldPairs,formatCharacterField} from "./character-multi-fields.js?v=20270101-mobile-summary";
 import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-mention-style";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
-import {mountEditorTextTabs,mountDisplayTextTabs,mountProfileColumns,restoreProfileSummary,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20270101-mobile-summary";
+import {mountEditorTextTabs,mountDisplayTextTabs,mountProfileColumns,restoreProfileSummary,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20270101-faction-heading";
 import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
 import {attachSuggestedInput} from "./suggestion-input.js?v=20270101-linked-scenes";
 import {initMusicPlayer} from "./music-player.js?v=20261228-play-ripple";
@@ -16,9 +16,9 @@ import {installCardCarousel} from "./card-carousel.js?v=20261231-persona-png";
 import {initScrollButtons} from "./back-to-top.js?v=20261230-scroll-fade";
 import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261231-stable-dialog";
-import {createProfileStack} from "./profile-stack.js?v=20270101-mobile-summary";
+import {createProfileStack} from "./profile-stack.js?v=20270101-faction-heading";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-mobile-summary";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-faction-heading";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -420,7 +420,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       if(isList||f==="family"&&c[f]){
         const names=isList?characterAffiliations(c[f]):[c[f]];
         value.replaceChildren();
-        for(const name of names.length?names:["未設定"]){
+        for(const [index,name] of (names.length?names:["未設定"]).entries()){
+          if(index)value.append(document.createTextNode("｜"));
           const item=el("span","",name);value.append(item);
           if(f==="city"||!names.length)continue;
           archivePages.lookupFaction(name).then(record=>{

@@ -1,4 +1,4 @@
-import {restoreProfileSummary} from "./editor-tabs.js?v=20270101-mobile-summary";
+import {restoreProfileSummary} from "./editor-tabs.js?v=20270101-faction-heading";
 import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
 
 // Keep only one reading dialog open. Histories contain render callbacks and
