@@ -17,8 +17,8 @@ export function formatCharacterField(kind,value){
 }
 // Group individual entries only in the profile. Stored and searchable values stay intact.
 export function profileFieldPairs(kind,value){
-  const entries=splitCharacterField(kind,value),pairs=[];
-  for(let i=0;i<entries.length;i+=2)pairs.push(entries.slice(i,i+2).join("．"));
+  const entries=splitCharacterField(kind,value).flatMap(item=>item.split("｜")).map(item=>item.trim()).filter(Boolean),pairs=[];
+  for(let i=0;i<entries.length;i+=2)pairs.push(entries.slice(i,i+2).join("｜"));
   return pairs;
 }
 export function serializeCharacterField(kind,values){

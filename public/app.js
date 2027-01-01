@@ -1,9 +1,9 @@
 import {characterOriginal,setDisplayImage,makeOriginalDraft,releaseOriginalDraft,draftPhotoSource,uploadWithProgress,stagePhotoBatch,showFullPhoto,clearFullPhoto,preloadNearbyPhotos,preloadFullPhoto} from "./original-photos.js?v=20261231-photo-quality";
 import {characterAffiliations} from "./character-affiliations.js?v=20261230-affiliations";
-import {mountCharacterMultiField,profileFieldPairs,formatCharacterField} from "./character-multi-fields.js?v=20270101-profile-pairs";
+import {mountCharacterMultiField,profileFieldPairs,formatCharacterField} from "./character-multi-fields.js?v=20270101-mobile-summary";
 import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-mention-style";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
-import {mountEditorTextTabs,mountDisplayTextTabs,mountProfileColumns,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20270101-profile-scroll";
+import {mountEditorTextTabs,mountDisplayTextTabs,mountProfileColumns,restoreProfileSummary,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20270101-mobile-summary";
 import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
 import {attachSuggestedInput} from "./suggestion-input.js?v=20270101-linked-scenes";
 import {initMusicPlayer} from "./music-player.js?v=20261228-play-ripple";
@@ -16,9 +16,9 @@ import {installCardCarousel} from "./card-carousel.js?v=20261231-persona-png";
 import {initScrollButtons} from "./back-to-top.js?v=20261230-scroll-fade";
 import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261231-stable-dialog";
-import {createProfileStack} from "./profile-stack.js?v=20270101-full-profile-columns";
+import {createProfileStack} from "./profile-stack.js?v=20270101-mobile-summary";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-profile-layout";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-mobile-summary";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -651,9 +651,10 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
         for(const dialog of [$("detailDialog"),$("detailDialog2")]){
           if(!dialog.open||dialog.dataset.profileId!==record.id)continue;
           const body=dialog.querySelector(".dialog-body"),scroll=body.scrollTop,paneScroll=body.querySelector(".archive-display-text-content")?.scrollTop||0,metaScroll=body.querySelector(".profile-sidebar-meta")?.scrollTop||0,identityScroll=body.querySelector(".profile-sidebar-identity")?.scrollTop||0;
-          const tab=body.querySelector(".archive-display-tablist [aria-selected=true]")?.textContent;
+          const expanded=!!body.querySelector(".profile-mobile-toggle[aria-expanded=true]"),tab=body.querySelector(".archive-display-tablist [aria-selected=true]")?.textContent;
           renderCharacterDetail(updated,dialog);
           if(tab)[...body.querySelectorAll(".archive-display-tablist button")].find(b=>b.textContent===tab)?.click();
+          if(expanded)restoreProfileSummary(body,scroll);
           body.scrollTop=scroll;const pane=body.querySelector(".archive-display-text-content");if(pane)pane.scrollTop=paneScroll;
       const metadata=body.querySelector(".profile-sidebar-meta"),identity=body.querySelector(".profile-sidebar-identity");if(metadata)metadata.scrollTop=metaScroll;if(identity)identity.scrollTop=identityScroll;
         }

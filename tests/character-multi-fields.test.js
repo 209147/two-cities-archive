@@ -11,8 +11,9 @@ test("legacy title punctuation and separate aliases are displayed with requested
   assert.deepEqual(splitCharacterField("alias",null),[]);
 });
 test("profile pairs preserve order, lone entries and punctuation inside each item",()=>{
-  assert.deepEqual(profileFieldPairs("role","世盟會長．HHG集團CEO．霍家家主"),["世盟會長．HHG集團CEO","霍家家主"]);
-  assert.deepEqual(profileFieldPairs("alias","小霍爺⸝謹行⸝Mr. H⸝霍先生⸝H"),["小霍爺．謹行","Mr. H．霍先生","H"]);
+  assert.deepEqual(profileFieldPairs("role","世盟會長．HHG集團CEO．霍家家主"),["世盟會長｜HHG集團CEO","霍家家主"]);
+  assert.deepEqual(profileFieldPairs("alias","小霍爺⸝謹行⸝Mr. H⸝霍先生⸝H"),["小霍爺｜謹行","Mr. H｜霍先生","H"]);
+  assert.deepEqual(profileFieldPairs("alias","小霍爺｜謹行｜霍先生｜H"),["小霍爺｜謹行","霍先生｜H"]);
   assert.deepEqual(profileFieldPairs("role","CEO/COO"),["CEO/COO"]);
   assert.deepEqual(profileFieldPairs("alias","  "),[]);
 });

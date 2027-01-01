@@ -1,3 +1,4 @@
+import {restoreProfileSummary} from "./editor-tabs.js?v=20270101-mobile-summary";
 import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
 
 // Keep only one reading dialog open. Histories contain render callbacks and
@@ -42,6 +43,7 @@ export function createProfileStack({limit=20,canClose=()=>true}={}){
     const {dialog}=entry,body=dialog.querySelector(".dialog-body");
     const tab=dialog.querySelector('.archive-display-tablist [aria-selected="true"]');
     return {scroll:dialog.scrollTop,bodyScroll:body?.scrollTop||0,
+      expanded:!!dialog.querySelector(".profile-mobile-toggle[aria-expanded=true]"),
       tab:tab?.textContent,paneScroll:dialog.querySelector(".archive-display-text-content")?.scrollTop||0,
       metaScroll:dialog.querySelector(".profile-sidebar-meta")?.scrollTop||0,identityScroll:dialog.querySelector(".profile-sidebar-identity")?.scrollTop||0,custom:entry.capture?.()};
   }
@@ -54,6 +56,7 @@ export function createProfileStack({limit=20,canClose=()=>true}={}){
     }
     const apply=()=>{
       if(current!==entry||!dialog.open)return;
+      if(saved.expanded)restoreProfileSummary(body,saved.bodyScroll);
       dialog.scrollTop=saved.scroll;
       if(body)body.scrollTop=saved.bodyScroll;
       const pane=dialog.querySelector(".archive-display-text-content");if(pane)pane.scrollTop=saved.paneScroll||0;

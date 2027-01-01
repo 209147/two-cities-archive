@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mountEditorTextTabs,mountDisplayTextTabs,mountProfileColumns,CHARACTER_TEXT_TABS,ARCHIVE_TEXT_TABS} from "../public/editor-tabs.js";
+import {mountEditorTextTabs,mountDisplayTextTabs,mountProfileColumns,restoreProfileSummary,CHARACTER_TEXT_TABS,ARCHIVE_TEXT_TABS} from "../public/editor-tabs.js";
 
 class Element {
   constructor(tagName,doc){this.tagName=tagName;this.ownerDocument=doc;this.childNodes=[];this.attrs={};this.listeners={};this.hidden=false;this.rows=3;this.nodeType=1;}
@@ -185,4 +185,51 @@ test("full profile columns keep identity and metadata separate from chapters, in
   buttons[1].listeners.click();assert.equal(another.content.scrollTop,0);assert.equal(another.meta.scrollTop,49);
   assert.equal(another.content.childNodes[1].hidden,false);
   assert.equal(layout.identity.childNodes[0],title);assert.equal(layout.meta.childNodes[0],meta);
+});
+
+test("event previews show the first location, a people count and the related event count",async()=>{
+  const {profileSummaryRows}=await import("../public/editor-tabs.js");
+  const field=(label,lines)=>({
+    querySelector:key=>key==="small,h3"?{textContent:label}:null,
+    querySelectorAll:key=>key===".rich-line"?lines.map(textContent=>({textContent})):[],
+    matches:()=>false
+  });
+  const meta={querySelectorAll:()=>[
+    field("地點",["京川市・雲麓","京川市・中城區","京川市・東城區"]),
+    field("涉及人物",["裴令儀、霍謹行、靳烈、黎宴臣","裴聿衡、姜韻、商祈"]),
+    field("關聯事件",["京川黑金風暴","臨港地下勢力之爭","京川龍蛇之爭"])
+  ]};
+  assert.deepEqual(profileSummaryRows(meta),[["地點","京川市・雲麓"],["涉及人物","裴令儀、霍謹行等 7 人"],["關聯事件","3 件"]]);
+});
+
+test("mobile disclosure responds to late content, keeps the original pane and resets on desktop",()=>{
+  const root=fixture([]),doc=root.ownerDocument,media={matches:true,addEventListener(_,fn){this.change=fn;},removeEventListener(){}};
+  let resize,mutate;
+  doc.defaultView={matchMedia:()=>media,ResizeObserver:class{constructor(fn){resize=fn;}observe(){}disconnect(){}},
+    MutationObserver:class{constructor(fn){mutate=fn;}observe(){}disconnect(){}}};
+  const create=doc.createElement;
+  doc.createElement=tag=>{
+    const e=create(tag);
+    e.classList={toggle:(name,on)=>{e.expanded=on;}};
+    e.querySelectorAll=()=>[];e.replaceChildren=(...items)=>{e.childNodes=[];e.append(...items);};
+    return e;
+  };
+  const {frame,meta}=mountProfileColumns(root),summary=frame.childNodes[0].childNodes[3],toggle=summary.childNodes[1];
+  meta.clientHeight=100;meta.scrollHeight=80;resize();
+  assert.equal(summary.hidden,true);
+  meta.scrollHeight=250;mutate();
+  assert.equal(summary.hidden,false);assert.equal(toggle.textContent,"查看全部資料");
+  toggle.listeners.click();
+  assert.equal(frame.expanded,true);assert.equal(toggle.attrs["aria-expanded"],"true");assert.equal(toggle.textContent,"收合");
+  assert.equal(doc.activeElement,meta);assert.equal(frame.childNodes[0].childNodes[2],meta);
+  root.scrollTop=120;toggle.listeners.click();
+  assert.equal(frame.expanded,false);assert.equal(root.scrollTop,0);assert.equal(doc.activeElement,toggle);
+  toggle.listeners.click();media.matches=false;media.change();
+  assert.equal(summary.hidden,true);assert.equal(frame.expanded,false);
+  media.matches=true;meta.scrollHeight=80;media.change();assert.equal(summary.hidden,true);
+  restoreProfileSummary(root,135);
+  assert.equal(frame.expanded,false);
+  meta.scrollHeight=250;mutate();
+  assert.equal(frame.expanded,true);assert.equal(root.scrollTop,135);
+  assert.equal(toggle.attrs["aria-expanded"],"true");
 });
