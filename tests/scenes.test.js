@@ -147,7 +147,7 @@ test("scene viewer overlays side arrows and scrolls sixteen thumbnails without m
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.equal(SCENE_PHOTO_LIMIT,16);
   assert.match(markup,/id="scenePhotoCount">0 \/ 16 張/);
-  assert.match(markup,/<div class="scene-viewer-image photo-stage"><button[^>]*id="scenePrev"[^>]*>‹<\/button><img id="sceneViewerImage"[^>]*><button[^>]*id="sceneNext"[^>]*>›<\/button><\/div>/);
+  assert.match(markup,/<div class="scene-viewer-image photo-stage"><button[^>]*id="scenePrev"[^>]*><svg[^>]*>[^<]*<polyline[^>]*\/><\/svg><\/button><img id="sceneViewerImage"[^>]*><button[^>]*id="sceneNext"[^>]*><svg[^>]*>[^<]*<polyline[^>]*\/><\/svg><\/button><\/div>/);
   assert.match(css,/\.scene-viewer-image\{[^}]*flex:0 0 auto;min-height:0/);
   assert.match(css,/\.photo-stage img\{[^}]*height:min\(100cqh,calc\(100cqw \* var\(--photo-height-ratio,1\)\)\);[^}]*object-fit:contain/);
   assert.match(css,/\.scene-viewer\{[^}]*max-height:min\(96dvh,100dvh - 20px\);overflow:hidden/);

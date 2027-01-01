@@ -165,3 +165,12 @@ test("image stages fit the shared modal frame without intrinsic image overflow",
   assert.match(css,/\.lightbox-body\{[^}]*flex:1 1 0;min-height:0/);
   assert.match(css,/\.cg-viewer-description\{max-height:[^}]*scrollbar-width:none/);
 });
+
+test("all photo arrows use geometrically centered chevrons rather than font glyphs",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8"),css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.equal((html.match(/class="photo-nav" aria-label="[^"]+"><svg/g)||[]).length,6);
+  assert.equal((html.match(/polyline points="15 6 9 12 15 18"/g)||[]).length,3);
+  assert.equal((html.match(/polyline points="9 6 15 12 9 18"/g)||[]).length,3);
+  assert.match(css,/\.photo-stage \.photo-nav>svg\{display:block;width:22px;height:22px;pointer-events:none\}/);
+});

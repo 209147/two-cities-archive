@@ -29,10 +29,11 @@
 }
 .photo-stage .photo-nav{
   position:absolute;top:50%;transform:translateY(-50%);width:44px;height:48px;
-  display:grid;place-items:center;line-height:1;font-size:30px;color:var(--gold2);
+  display:grid;place-items:center;padding:0;line-height:1;color:var(--gold2);
   background:#111111b8;border:1px solid #d1c7b766;border-radius:8px;
   opacity:0;pointer-events:none;transition:opacity .16s ease
 }
+.photo-stage .photo-nav>svg{display:block;width:22px;height:22px;pointer-events:none}
 .photo-stage .photo-nav:first-child{left:var(--photo-inset)}
 .photo-stage .photo-nav:last-child{right:var(--photo-inset)}
 .photo-stage[data-arrows="both"] .photo-nav,
