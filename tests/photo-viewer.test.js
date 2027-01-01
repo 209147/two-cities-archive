@@ -208,3 +208,11 @@ test("desktop modal dimensions are bounded without zoom and character preview ha
   assert.match(html,/id="lightboxImmersive"[^>]*aria-pressed="false"/);
   assert.match(app,/classList.toggle\("lightbox-immersive",enabled\)/);
 });
+
+test("roomy desktop main character portrait grows without resizing the gallery or mobile portrait",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  assert.match(theme,/@media\(min-width:1100px\) and \(min-height:820px\)\{\s*\.detail-dialog \.profile-sidebar \.detail-top>:is\(\.detail-image-button,\.portrait\)\{\s*width:100%;max-width:clamp\(150px,21dvh,205px\);\s*height:auto;aspect-ratio:10\/11;max-height:none/);
+  assert.match(theme,/\.profile-sidebar \.detail-top>:is\(\.detail-image-button,\.portrait\)\{width:72px;height:82px;flex-shrink:0\}/);
+  assert.match(theme,/--photo-row-height:min\(125px,18dvh,calc\(\(100cqi - 24px\) \/ 4\)\)/);
+});

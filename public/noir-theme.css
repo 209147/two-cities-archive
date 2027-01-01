@@ -1127,3 +1127,13 @@ dialog.fixed-profile .profile-sidebar-meta .linked-members{align-content:start}
     font-size:calc(16px + var(--reading-type-increase) * .5);
   }
 }
+
+/* Restore the prominence of the main portrait on roomy desktop profiles.
+   The first grid track limits its width, so the chapter navigation stays
+   beside it; compact and mobile viewport portrait rules remain unchanged. */
+@media(min-width:1100px) and (min-height:820px){
+  .detail-dialog .profile-sidebar .detail-top>:is(.detail-image-button,.portrait){
+    width:100%;max-width:clamp(150px,21dvh,205px);
+    height:auto;aspect-ratio:10/11;max-height:none;
+  }
+}
