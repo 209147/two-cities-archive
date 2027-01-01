@@ -224,14 +224,15 @@ test("the font check skips missing characters and keeps supported faces, includi
 test("all 15 requested faces appear once even with repeated captions, and the boxed face stays retired",()=>{
   const requested=["(ﾟДﾟ;)","Σ(ﾟДﾟ)","Σ(°△°|||)","(꒪꒫꒪|||)","(꒪ཫ꒪; )","(｡ŏ﹏ŏ)",
     "٩(๑˃̵ᴗ˂̵๑)۶","٩(｡˃ ᵕ ˂ )و","(灬ºωº灬)♡","(˶ᵔ ᵕ ᵔ˶)","(˶˃ ᵕ ˂˶)♡",
-    "( ˘•ω•˘ )","*(ಠ益ಠ)*","(╬•̀皿•́)ง","(੭ु `Д´ )੭ु⁾⁾"];
+    "( ˘•ω•˘ )","(ಠ益ಠ)","(╬•̀皿•́)ง","(੭ु `Д´ )੭ु⁾⁾"];
   const retired="ヽ(✿ﾟ▽ﾟ)ノ";
-  const text=[...requested,retired,"(｡♥︎‿♥︎｡)","(｡♥‿♥｡)"].join(" ");
+  const text=[...requested,retired,"*(ಠ益ಠ)*","(｡♥︎‿♥︎｡)","(｡♥‿♥｡)"].join(" ");
   for(const entries of [[],[{title:text,description:text}]]){
     const faces=mergeCGSymbolGroups(entries).find(g=>g.name==="顏文字").symbols;
     assert.equal(faces.length,new Set(faces.map(f=>f.replace(/\uFE0E/g,""))).size);
     for(const face of requested)assert.equal(faces.filter(f=>f===face).length,1,face);
     assert.ok(!faces.includes(retired));
+    assert.ok(!faces.includes("*(ಠ益ಠ)*"));
   }
   assert.deepEqual(cgTextParts(retired),[{text:retired,symbol:true}]);
 });
