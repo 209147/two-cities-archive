@@ -1072,3 +1072,18 @@ dialog.fixed-profile .profile-sidebar-meta .linked-members{align-content:start}
   :is(#lightbox,#sceneViewer,#cgViewer) .photo-stage>.photo-nav:first-child{left:6px}
   :is(#lightbox,#sceneViewer,#cgViewer) .photo-stage>.photo-nav:last-child{right:6px}
 }
+
+/* Match faction basics to the compact label/value rows in character files.
+   This leaves room for a visible member row at the usual desktop height. */
+@media(min-width:701px){
+  dialog.fixed-profile .profile-sidebar-meta>.entry-meta:has(.member-order-heading){gap:8px}
+  dialog.fixed-profile .profile-sidebar-meta:not(:has(>.order-panel))>.entry-meta:has(.member-order-heading)>.entry-meta-item:not(:has(>.member-order-heading)){
+    display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:baseline;
+  }
+  dialog.fixed-profile .profile-sidebar-meta>.entry-meta:has(.member-order-heading)>.entry-meta-item>small{white-space:nowrap}
+  dialog.fixed-profile .profile-sidebar:has(.member-order-heading) .profile-sidebar-nav{padding-block:5px}
+  dialog.fixed-profile .profile-sidebar:has(.member-order-heading) .profile-sidebar-nav>.archive-display-tablist>button{min-height:32px}
+  dialog.fixed-profile :is(.event-profile,.industry-profile) .profile-sidebar-meta{
+    overflow-y:auto;overflow-x:hidden;scrollbar-width:none;
+  }
+}
