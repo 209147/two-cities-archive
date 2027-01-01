@@ -735,51 +735,76 @@ dialog.fixed-editor .editor-scroll{overflow-anchor:none}
   .industry-profile-main .scene-gallery-branch-label+.industry-scene-gallery img{max-height:calc(var(--photo-row-height) - 20px)}
 }
 
-/* CG viewing only: a stable viewport-sized dialog with an independent preview rail. */
-dialog#cgViewer{
+/* Scene and CG share the fixed-size viewer. The title, photo and caption
+   form a centered stack; the image shrinks only to keep the text visible. */
+dialog:is(#cgViewer,#sceneViewer){
   width:min(1000px,96vw);max-width:1000px;height:min(820px,94dvh);max-height:min(820px,94dvh);
 }
-#cgViewer>.dialog-header{gap:10px;padding:6px 12px;flex:0 0 auto;position:relative}
-#cgViewerHeading{flex:0 0 auto;white-space:nowrap}
-#cgViewerTitleSlot{flex:1;min-width:0;padding:0;text-align:left;max-height:3.1em;overflow:auto;scrollbar-width:none}
-#cgViewerTitleSlot:not([hidden]){border-left:1px solid var(--border);padding-left:12px}
-#cgViewerTitle{font-size:clamp(15px,2.4dvh,22px);line-height:1.3;margin:0;overflow-wrap:anywhere}
-#cgImmersive[aria-pressed=true]{color:var(--gold2);border-color:var(--gold);background:var(--field)}
-#cgViewer>.dialog-body{
+:is(#cgViewer,#sceneViewer)>.dialog-header{gap:10px;padding:6px 12px;flex:0 0 auto;position:relative}
+:is(#cgViewer,#sceneViewer)>.dialog-header>h2{flex:0 0 auto;white-space:nowrap;margin-right:auto}
+:is(#cgImmersive,#sceneImmersive)[aria-pressed=true]{color:var(--gold2);border-color:var(--gold);background:var(--field)}
+:is(#cgViewer,#sceneViewer)>.dialog-body{
   display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
   min-height:0;min-width:0;padding:6px 10px;gap:8px;overflow:hidden;
 }
-#cgViewer:not(.cg-immersive)>.dialog-body:has(#cgThumbnails:not([hidden])){grid-template-columns:clamp(76px,10vw,144px) minmax(0,1fr)}
-#cgViewer .cg-viewer-image{grid-column:2;grid-row:1;height:100%;width:100%;min-height:0;margin:0;background:transparent}
-#cgViewer>.dialog-body:not(:has(#cgThumbnails:not([hidden])))>.cg-viewer-image,
-#cgViewer.cg-immersive>.dialog-body>.cg-viewer-image{grid-column:1}
-#cgViewer #cgThumbnails{
-  grid-column:1;grid-row:1;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+:is(#cgViewer,#sceneViewer):not(.cg-immersive,.scene-immersive)>.dialog-body:has(>:is(#cgThumbnails,#sceneThumbnails):not([hidden])){
+  grid-template-columns:clamp(76px,10vw,144px) minmax(0,1fr);
+}
+:is(#cgViewer,#sceneViewer) .gallery-viewer-main{
+  grid-column:2;grid-row:1;container-type:size;min-height:0;min-width:0;
+  display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:6px;overflow:hidden;
+}
+:is(#cgViewer,#sceneViewer)>.dialog-body:not(:has(>:is(#cgThumbnails,#sceneThumbnails):not([hidden])))>.gallery-viewer-main,
+:is(#cgViewer.cg-immersive,#sceneViewer.scene-immersive) .gallery-viewer-main{grid-column:1}
+:is(#cgViewer,#sceneViewer) .gallery-viewer-main>.photo-stage{
+  flex:0 1 auto;height:min(100cqh,calc(100cqw * var(--photo-height-ratio,.6125)));width:100%;
+  min-height:0;margin:0;background:transparent;
+}
+#cgViewerTitleSlot{flex:none;min-width:0;padding:0;text-align:center;max-height:clamp(35px,10dvh,90px);overflow:auto;scrollbar-width:none}
+#cgViewerTitle,#sceneViewerTitle{font-size:clamp(18px,3dvh,27px);line-height:1.3;margin:0;overflow-wrap:anywhere;text-align:center}
+#cgViewerDescription,#sceneViewerCaptionSlot{
+  flex:none;min-width:0;margin:0;max-height:clamp(34px,12dvh,110px);overflow-y:auto;scrollbar-width:none;
+  text-align:center;font-size:clamp(13px,2dvh,18px);line-height:1.4;
+}
+#sceneViewerCaption{font-size:clamp(13px,2dvh,18px);line-height:1.4}
+#sceneViewer .scene-viewer-summary{display:flex;flex-direction:column;gap:5px;flex:none;min-width:0}
+#sceneViewer .scene-viewer-heading{width:100%;padding:0;min-width:0;text-align:center}
+#sceneViewerDescription{margin:4px 0 0;max-height:clamp(28px,9dvh,80px);overflow:auto;scrollbar-width:none;text-align:center}
+#sceneViewer .scene-viewer-meta{max-width:100%;justify-content:center;gap:4px 14px;margin:0;max-height:clamp(26px,8dvh,65px);overflow:auto;scrollbar-width:none}
+#sceneViewer .scene-viewer-meta-item{line-height:1.4}
+#sceneViewer .scene-viewer-meta-label,#sceneViewer .scene-viewer-meta-value{font-size:clamp(12px,1.8dvh,15px)}
+#sceneViewerBranches{flex:none;min-width:0;margin:0;padding:0}
+#sceneViewerBranchList{width:100%;justify-content:flex-start;overflow-x:auto;scrollbar-width:none}
+#sceneViewerBranchList>button{min-height:32px;padding-block:4px}
+#sceneViewerEmpty{text-align:center;margin:0}
+:is(#cgViewer,#sceneViewer) :is(#cgThumbnails,#sceneThumbnails){
+  grid-column:1;grid-row:1;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:flex-start;
   padding:3px;gap:6px;margin:0;border:0;min-height:0;min-width:0;
   overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;
 }
-#cgViewer #cgThumbnails[hidden],#cgViewer.cg-immersive #cgThumbnails{display:none}
-#cgViewer #cgThumbnails::-webkit-scrollbar{display:none}
-#cgViewer #cgThumbnails>.scene-thumbnail{flex:0 0 auto;width:100%;max-width:none;margin:0;aspect-ratio:16/10;min-height:0}
-#cgViewer.cg-immersive>.dialog-body{grid-template-columns:minmax(0,1fr)}
-#cgViewer>.viewer-action-footer{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;padding:5px 12px}
-#cgViewerDescription{flex:1 1 0;min-width:0;margin:0;max-height:clamp(34px,12dvh,110px);font-size:clamp(13px,2dvh,18px);line-height:1.4;text-align:left}
-#cgViewer>.viewer-action-footer .scene-viewer-actions{flex:0 0 auto;min-width:0;margin-left:auto;gap:8px}
-#cgViewerCount{white-space:nowrap}
-#cgViewer>.viewer-action-footer .button{min-height:34px;padding:5px 12px}
+:is(#cgThumbnails,#sceneThumbnails)[hidden],#cgViewer.cg-immersive #cgThumbnails,#sceneViewer.scene-immersive #sceneThumbnails{display:none}
+:is(#cgViewer,#sceneViewer) :is(#cgThumbnails,#sceneThumbnails)::-webkit-scrollbar{display:none}
+:is(#cgViewer,#sceneViewer) :is(#cgThumbnails,#sceneThumbnails)>.scene-thumbnail{flex:0 0 auto;width:100%;max-width:none;margin:0;aspect-ratio:16/10;min-height:0}
+:is(#cgViewer.cg-immersive,#sceneViewer.scene-immersive)>.dialog-body{grid-template-columns:minmax(0,1fr)}
+:is(#cgViewer,#sceneViewer)>.viewer-action-footer{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;padding:5px 12px}
+:is(#cgViewer,#sceneViewer)>.viewer-action-footer .scene-viewer-actions{flex:1 1 auto;min-width:0;margin-left:auto;gap:8px}
+:is(#cgViewerCount,#sceneViewerCount){white-space:nowrap;margin-right:auto;order:-1}
+:is(#cgViewer,#sceneViewer)>.viewer-action-footer .button{min-height:34px;padding:5px 12px}
 @media(max-width:700px){
-  dialog#cgViewer{width:calc(100vw - 12px);max-width:calc(100vw - 12px);height:min(820px,96dvh);max-height:min(820px,96dvh)}
-  #cgViewer>.dialog-header{padding:5px 8px;gap:6px}
-  #cgViewerTitleSlot:not([hidden]){padding-left:6px}
-  #cgViewer>.dialog-body{padding:5px 6px;gap:5px}
-  #cgViewer:not(.cg-immersive)>.dialog-body:has(#cgThumbnails:not([hidden])){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
-  #cgViewer .cg-viewer-image{grid-column:1;grid-row:1;margin:0}
-  #cgViewer #cgThumbnails{grid-column:1;grid-row:2;flex-direction:row;align-items:center;overflow-x:auto;overflow-y:hidden;gap:5px}
-  #cgViewer #cgThumbnails>.scene-thumbnail{flex:0 0 clamp(58px,20vw,92px);width:auto}
-  #cgViewer.cg-immersive>.dialog-body{grid-template-rows:minmax(0,1fr)}
-  #cgViewer>.viewer-action-footer{flex-wrap:wrap;padding:5px 8px;gap:5px}
-  #cgViewerDescription:not([hidden]){flex:1 0 100%;max-height:clamp(30px,10dvh,80px)}
-  #cgViewer>.viewer-action-footer .scene-viewer-actions{flex:1 0 100%;gap:6px}
+  dialog:is(#cgViewer,#sceneViewer){width:calc(100vw - 12px);max-width:calc(100vw - 12px);height:min(820px,96dvh);max-height:min(820px,96dvh)}
+  :is(#cgViewer,#sceneViewer)>.dialog-header{padding:5px 8px;gap:6px}
+  :is(#cgViewer,#sceneViewer)>.dialog-body{padding:5px 6px;gap:5px}
+  :is(#cgViewer,#sceneViewer):not(.cg-immersive,.scene-immersive)>.dialog-body:has(>:is(#cgThumbnails,#sceneThumbnails):not([hidden])){
+    grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;
+  }
+  :is(#cgViewer,#sceneViewer) .gallery-viewer-main{grid-column:1;grid-row:1;gap:5px}
+  :is(#cgViewer,#sceneViewer) :is(#cgThumbnails,#sceneThumbnails){grid-column:1;grid-row:2;flex-direction:row;align-items:center;overflow-x:auto;overflow-y:hidden;gap:5px}
+  :is(#cgViewer,#sceneViewer) :is(#cgThumbnails,#sceneThumbnails)>.scene-thumbnail{flex:0 0 clamp(58px,20vw,92px);width:auto}
+  :is(#cgViewer.cg-immersive,#sceneViewer.scene-immersive)>.dialog-body{grid-template-rows:minmax(0,1fr)}
+  :is(#cgViewer,#sceneViewer)>.viewer-action-footer{padding:5px 8px;gap:5px}
+  :is(#cgViewer,#sceneViewer)>.viewer-action-footer .scene-viewer-actions{gap:6px}
+  #sceneViewerAffiliation{padding-left:0;border-left:0}
+  #sceneViewerBranchList>button{min-height:30px}
 }
 
 /* Character reading: only the related-event list scrolls in the desktop sidebar.

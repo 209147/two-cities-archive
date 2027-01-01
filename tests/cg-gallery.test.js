@@ -26,12 +26,12 @@ test("sorting one work or category only replaces its own slots in shared orderin
   assert.throws(()=>mergeCGOrder(entries,["a","c"],["c","b"]));
 });
 
-test("CG viewer combines gallery title and photo title in the header and description in the footer",()=>{
+test("CG title and description sit in the centered photo stack, not the toolbar or footer",()=>{
   const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
   const viewer=html.match(/<dialog id="cgViewer"[\s\S]*?<\/dialog>/)[0];
   assert.match(viewer,/<h2 id="cgViewerHeading">CG大賞<\/h2>/);
-  assert.ok(viewer.indexOf('id="cgViewerTitle"')<viewer.indexOf('class="dialog-body"'));
-  assert.ok(viewer.indexOf('id="cgViewerDescription"')>viewer.indexOf("<footer"));
+  assert.ok(viewer.indexOf('id="cgViewerTitle"')>viewer.indexOf('class="gallery-viewer-main"'));
+  assert.ok(viewer.indexOf('id="cgViewerDescription"')<viewer.indexOf("<footer"));
   assert.match(viewer,/id="cgImmersive"[^>]*aria-pressed="false"/);
   assert.ok(viewer.indexOf('id="cgViewerTitle"')<viewer.indexOf('id="cgViewerImage"'));
   assert.ok(viewer.indexOf('id="cgViewerDescription"')>viewer.indexOf('id="cgViewerImage"'));
@@ -224,8 +224,8 @@ test("CG previews follow the current filtered group and use the scene viewer's t
 
  test("CG viewer keeps fixed bounds with a desktop rail and mobile strip",()=>{
   const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
-  assert.match(theme,/dialog#cgViewer\{[^}]*width:min\(1000px,96vw\);[^}]*height:min\(820px,94dvh\)/);
-  assert.match(theme,/#cgViewer #cgThumbnails\{[^}]*flex-direction:column;[^}]*overflow-y:auto;[^}]*scrollbar-width:none/);
-  assert.match(theme,/#cgViewer\.cg-immersive #cgThumbnails\{display:none\}/);
-  assert.match(theme,/@media\(max-width:700px\)\{[\s\S]*#cgViewer #cgThumbnails\{[^}]*flex-direction:row;[^}]*overflow-x:auto/);
+  assert.match(theme,/dialog:is\(#cgViewer,#sceneViewer\)\{[^}]*width:min\(1000px,96vw\);[^}]*height:min\(820px,94dvh\)/);
+  assert.match(theme,/:is\(#cgViewer,#sceneViewer\) :is\(#cgThumbnails,#sceneThumbnails\)\{[^}]*flex-direction:column;[^}]*overflow-y:auto;[^}]*scrollbar-width:none/);
+  assert.match(theme,/#cgViewer\.cg-immersive #cgThumbnails,#sceneViewer\.scene-immersive #sceneThumbnails\{display:none\}/);
+  assert.match(theme,/@media\(max-width:700px\)\{[\s\S]*:is\(#cgViewer,#sceneViewer\) :is\(#cgThumbnails,#sceneThumbnails\)\{[^}]*flex-direction:row;[^}]*overflow-x:auto/);
  });

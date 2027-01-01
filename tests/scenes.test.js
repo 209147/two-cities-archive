@@ -91,6 +91,7 @@ test("scene photo paging yields to vertical reading when the viewer overflows",a
   assert.equal(shouldPageScenePhoto({deltaX:80,deltaY:5},overflow),true);
   const text={target:{closest:selector=>selector===".scene-viewer-description"?overflow:null},deltaX:0,deltaY:50};
   assert.equal(shouldPageScenePhoto(text,fitting),false);
+  assert.equal(shouldPageScenePhoto({target:{closest:s=>s==="#sceneThumbnails"},deltaX:0,deltaY:60},fitting),false);
   assert.equal(shouldPageScenePhoto({...text,deltaX:90},fitting),true);
 });
 
@@ -130,7 +131,7 @@ test("scene viewer edit sits beside download, including when no photo is availab
   const js=readFileSync(new URL("../public/scenes.js",import.meta.url),"utf8");
   const scene=html.split('<dialog id="sceneViewer"')[1].split("</dialog>")[0];
   assert.doesNotMatch(scene.split("</header>")[0],/sceneViewerEdit/);
-  assert.match(scene,/<div class="scene-viewer-actions"><button[^>]*id="sceneViewerEdit" hidden>編輯<\/button><button type="button" id="sceneDownload"/);
+  assert.match(scene,/<div class="scene-viewer-actions"><div class="record-meta" id="sceneViewerCount"><\/div><button[^>]*id="sceneViewerEdit" hidden>編輯<\/button><button type="button" id="sceneDownload"/);
   assert.match(css,/\.scene-viewer-actions\{margin-left:auto\}/);
   assert.match(js,/\$\("sceneDownload"\).hidden=!p;/);
   assert.match(js,/downloadScenePNG\(photo\.downloadUrl,fallbackName\)/);
@@ -157,16 +158,21 @@ test("scene viewer overlays side arrows and scrolls sixteen thumbnails without m
   const strip={children,clientWidth:300,scrollLeft:0,getBoundingClientRect(){return {left:0,right:300};}};
   selectSceneThumbnail(strip,15);
   assert.equal(strip.scrollLeft,1283);
+  const vertical={children:Array.from({length:16},(_,i)=>({setAttribute(){},getBoundingClientRect(){return {left:0,right:100,top:i*80,bottom:i*80+70};}})),clientWidth:110,clientHeight:300,scrollTop:0,scrollLeft:0,getBoundingClientRect(){return {left:0,right:110,top:0,bottom:300};}};
+  selectSceneThumbnail(vertical,15);
+  assert.equal(vertical.scrollTop,973);
 });
 
-test("scene viewer keeps the bottom count hidden while retaining thumbnail selection and navigation",async()=>{
+test("scene viewer keeps photo count with the download controls and supports immersive mode",async()=>{
   const {readFileSync}=await import("node:fs");
   const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   const js=readFileSync(new URL("../public/scenes.js",import.meta.url),"utf8");
-  assert.match(html,/class="scene-viewer-pager" hidden aria-hidden="true"/);
+  assert.match(html,/<div class="record-meta" id="sceneViewerCount"><\/div>/);
   assert.match(css,/\.scene-viewer-pager\{display:none\}/);
-  assert.match(js,/\$\("sceneViewerCount"\).parentElement.hidden=true/);
+  assert.match(js,/\$\("sceneViewerCount"\).hidden=!p/);
+  assert.match(html,/id="sceneImmersive"[^>]*aria-pressed="false"/);
+  assert.match(js,/viewer.classList.toggle\("scene-immersive",enabled\)/);
   assert.match(js,/selectSceneThumbnail\(\$\("sceneThumbnails"\),index\)/);
 });
 
