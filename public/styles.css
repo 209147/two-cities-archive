@@ -660,7 +660,9 @@ dialog.dialog[open][data-dialog-closing="true"]::backdrop{opacity:0}
 .music-line{display:block;overflow:hidden;white-space:nowrap;min-width:0}
 .music-line>span{display:block;width:max-content;max-width:none}
 @media(prefers-reduced-motion:no-preference){
-  .music-line.is-overflowing>span{animation:music-marquee var(--music-period) linear infinite alternate}
+  .music-list-item:not(.active) .music-track-name>span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .music-title-wrap .music-line.is-overflowing>span,
+  .music-list-item.active .music-track-name.is-overflowing>span{animation:music-marquee var(--music-period) linear infinite alternate}
   @keyframes music-marquee{
     0%,10%{transform:translateX(0)}
     90%,100%{transform:translateX(var(--music-travel))}

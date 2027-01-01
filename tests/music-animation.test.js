@@ -17,3 +17,9 @@ test("play and pause icons remain in the DOM and follow the current playback sta
   assert.doesNotMatch(js,/\$\("musicPlay"\)\.textContent/);
   assert.match(css,/\.music-player\.is-playing \.music-play \.music-pause-symbol\{opacity:1/);
 });
+test("only the current playlist row can scroll; inactive titles stay at the start",()=>{
+  const css=read("styles.css");
+  const selectors=css.match(/([^{}]+)\{animation:music-marquee/)[1].trim().split(/,\s*/);
+  assert.deepEqual(selectors,[".music-title-wrap .music-line.is-overflowing>span",".music-list-item.active .music-track-name.is-overflowing>span"]);
+  assert.match(css,/\.music-list-item:not\(\.active\) \.music-track-name>span\{[^}]*text-overflow:ellipsis/);
+});
