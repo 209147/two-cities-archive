@@ -26,11 +26,13 @@ test("sorting one work or category only replaces its own slots in shared orderin
   assert.throws(()=>mergeCGOrder(entries,["a","c"],["c","b"]));
 });
 
-test("CG viewer keeps a fixed gallery header, with CG title in the body and bold description below the image",()=>{
+test("CG viewer combines gallery title and photo title in the header and description in the footer",()=>{
   const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
   const viewer=html.match(/<dialog id="cgViewer"[\s\S]*?<\/dialog>/)[0];
   assert.match(viewer,/<h2 id="cgViewerHeading">CG大賞<\/h2>/);
-  assert.ok(viewer.indexOf('id="cgViewerTitle"')>viewer.indexOf('class="dialog-body"'));
+  assert.ok(viewer.indexOf('id="cgViewerTitle"')<viewer.indexOf('class="dialog-body"'));
+  assert.ok(viewer.indexOf('id="cgViewerDescription"')>viewer.indexOf("<footer"));
+  assert.match(viewer,/id="cgImmersive"[^>]*aria-pressed="false"/);
   assert.ok(viewer.indexOf('id="cgViewerTitle"')<viewer.indexOf('id="cgViewerImage"'));
   assert.ok(viewer.indexOf('id="cgViewerDescription"')>viewer.indexOf('id="cgViewerImage"'));
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
@@ -158,6 +160,7 @@ test("CG wheel paging works over photos and preserves vertical reading outside i
   assert.equal(shouldPageCGPhoto({target:target(false),deltaX:80,deltaY:5},overflow),true);
   const strip={closest:selector=>selector==="#cgThumbnails"};
   assert.equal(shouldPageCGPhoto({target:strip,deltaX:80,deltaY:0},fitting),false);
+  assert.equal(shouldPageCGPhoto({target:strip,deltaX:0,deltaY:80},fitting),false);
   assert.equal(shouldPageCGPhoto({target:strip,deltaX:0,deltaY:80,shiftKey:true},fitting),false);
   const text={target:{closest:selector=>selector===".cg-viewer-description"?overflow:null},deltaX:0,deltaY:80};
   assert.equal(shouldPageCGPhoto(text,fitting),false);
@@ -215,5 +218,14 @@ test("CG previews follow the current filtered group and use the scene viewer's t
   assert.match(js,/const photos=viewList.map\(id=>byId.get\(id\)\).filter\(Boolean\)/);
   assert.match(js,/mountPhotoThumbnails\(thumbnails,photos,index=>/);
   assert.match(js,/viewId=photos\[index\].id;renderViewer\(\)/);
-  assert.match(js,/selectPhotoThumbnail\(thumbnails,photos.findIndex/);
+  assert.match(js,/alignPreview\(photos.findIndex/);
+  assert.match(js,/selectPhotoThumbnail\(thumbnails,index\)/);
 });
+
+ test("CG viewer keeps fixed bounds with a desktop rail and mobile strip",()=>{
+  const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  assert.match(theme,/dialog#cgViewer\{[^}]*width:min\(1000px,96vw\);[^}]*height:min\(820px,94dvh\)/);
+  assert.match(theme,/#cgViewer #cgThumbnails\{[^}]*flex-direction:column;[^}]*overflow-y:auto;[^}]*scrollbar-width:none/);
+  assert.match(theme,/#cgViewer\.cg-immersive #cgThumbnails\{display:none\}/);
+  assert.match(theme,/@media\(max-width:700px\)\{[\s\S]*#cgViewer #cgThumbnails\{[^}]*flex-direction:row;[^}]*overflow-x:auto/);
+ });

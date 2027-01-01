@@ -43,7 +43,7 @@ export function applyCGFrame(img,record){
 // Wheel over the image pages even when a long description makes the dialog
 // scrollable; elsewhere, vertical scrolling can still reveal that description.
 export function shouldPageCGPhoto(event,viewer){
-  if(event.target?.closest?.("#cgThumbnails")&&(event.shiftKey||Math.abs(event.deltaX)>Math.abs(event.deltaY)))return false;
+  if(event.target?.closest?.("#cgThumbnails"))return false;
   if(event.target?.closest?.(".cg-viewer-image")||Math.abs(event.deltaX)>Math.abs(event.deltaY))return true;
   const description=event.target?.closest?.(".cg-viewer-description");
   if(description&&description.scrollHeight>description.clientHeight+2)return false;
@@ -256,7 +256,24 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
       preloadNearbyPhotos(viewList.map(id=>entries.find(e=>e.id===id)),viewList.indexOf(viewId));
     });
   }
-  const thumbnails=$("cgThumbnails");
+  const thumbnails=$("cgThumbnails"),immersiveButton=$("cgImmersive");
+  function alignPreview(index){
+    selectPhotoThumbnail(thumbnails,index);
+    const active=thumbnails.children[index];if(!active||!thumbnails.clientHeight)return;
+    const bounds=thumbnails.getBoundingClientRect(),rect=active.getBoundingClientRect();
+    if(rect.top<bounds.top)thumbnails.scrollTop+=rect.top-bounds.top-3;
+    else if(rect.bottom>bounds.bottom)thumbnails.scrollTop+=rect.bottom-bounds.bottom+3;
+  }
+  function setImmersive(enabled){
+    viewer.classList.toggle("cg-immersive",enabled);
+    immersiveButton.setAttribute("aria-pressed",String(enabled));
+    immersiveButton.setAttribute("aria-label",enabled?"顯示縮圖":"沉浸式瀏覽");
+    if(!enabled)alignPreview(viewList.indexOf(viewId));
+  }
+  immersiveButton.addEventListener("click",()=>setImmersive(!viewer.classList.contains("cg-immersive")));
+  if(typeof ResizeObserver!=="undefined")new ResizeObserver(()=>{
+    if(viewer.open)alignPreview(viewList.indexOf(viewId));
+  }).observe(thumbnails);
   let previewKey="";
   function syncPreviews(){
     const byId=new Map(entries.map(entry=>[entry.id,entry]));
@@ -268,11 +285,11 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
         viewId=photos[index].id;renderViewer();
       },{onHover:preloadFullPhoto,frame:applyCGFrame});
     }
-    selectPhotoThumbnail(thumbnails,photos.findIndex(p=>p.id===viewId));
+    alignPreview(photos.findIndex(p=>p.id===viewId));
   }
   viewer.addEventListener("close",()=>{if(!viewer.open){
     clearViewerImage();viewId=null;viewList=[];previewKey="";
-    thumbnails.replaceChildren();thumbnails.hidden=true;
+    thumbnails.replaceChildren();thumbnails.hidden=true;setImmersive(false);
   }});
   function renderViewer(){
     const entry=entries.find(e=>e.id===viewId);
@@ -280,9 +297,15 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
     updateViewerImage(entry);$("cgViewerEdit").hidden=!canEdit();
     photoNav.setCount(viewList.length);syncPreviews();
   }
+  thumbnails.addEventListener("wheel",event=>{
+    if(event.ctrlKey||event.metaKey||event.shiftKey||Math.abs(event.deltaX)>=Math.abs(event.deltaY))return;
+    if(thumbnails.scrollWidth>thumbnails.clientWidth&&thumbnails.scrollHeight<=thumbnails.clientHeight){
+      thumbnails.scrollLeft+=event.deltaY;event.preventDefault();
+    }
+  },{passive:false});
   const pager=createWheelPager(step);
   function openViewer(id){
-    pager.reset();photoNav.reset();if(!viewer.open)clearViewerImage();viewId=id;viewList=filtered().map(e=>e.id);renderViewer();if(!viewer.open){openEditorAtTop(viewer);viewer.querySelector(".dialog-body").scrollTop=0;selectPhotoThumbnail(thumbnails,viewList.indexOf(viewId));}
+    pager.reset();photoNav.reset();if(!viewer.open)clearViewerImage();viewId=id;viewList=filtered().map(e=>e.id);renderViewer();if(!viewer.open){openEditorAtTop(viewer);viewer.querySelector(".dialog-body").scrollTop=0;alignPreview(viewList.indexOf(viewId));}
   }
   function step(n){const items=viewList.filter(id=>entries.some(e=>e.id===id));if(items.length<2)return;viewList=items;viewId=items[(items.indexOf(viewId)+n+items.length)%items.length];renderViewer();}
   viewer.addEventListener("wheel",e=>{if(viewer.open&&!viewer.dataset.dialogClosing&&!editor.open&&viewList.length>1&&shouldPageCGPhoto(e,viewer))pager.handle(e);},{passive:false});

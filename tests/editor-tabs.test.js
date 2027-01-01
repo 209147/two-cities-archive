@@ -260,3 +260,15 @@ test("wide editor tab rows reveal only the selected button horizontally",()=>{
   revealTab(row,{getBoundingClientRect:()=>({left:10,right:110})});
   assert.equal(row.scrollLeft,60);assert.equal(row.scrollTop,126);
 });
+
+test("character profiles pin basic information and scroll only the related-event list on the left",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
+  assert.match(theme,/dialog\.detail-dialog \.person-event-list\{[^}]*overflow-y:auto;[^}]*scrollbar-width:none/);
+  assert.match(theme,/dialog\.detail-dialog \.profile-sidebar-meta\{\s*display:flex;flex-direction:column;min-height:0;overflow:visible/);
+  assert.match(theme,/dialog\.detail-dialog \.profile-sidebar-meta>\.detail-meta\{flex:0 0 auto\}/);
+  assert.match(theme,/dialog\.detail-dialog \.detail-events>\.person-event-list\{flex:1 1 0\}/);
+  assert.match(app,/capture:\(\)=>dialog.querySelector\("\.person-event-list"\)\?\.scrollTop\|\|0/);
+  assert.match(app,/if\(savedEventScroll\)events.scrollTop=savedEventScroll/);
+});

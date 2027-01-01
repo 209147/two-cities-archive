@@ -734,3 +734,87 @@ dialog.fixed-editor .editor-scroll{overflow-anchor:none}
   .industry-scene-scroll>.scene-gallery-branch-label{font-size:12px;line-height:1.25;margin-bottom:3px}
   .industry-profile-main .scene-gallery-branch-label+.industry-scene-gallery img{max-height:calc(var(--photo-row-height) - 20px)}
 }
+
+/* CG viewing only: a stable viewport-sized dialog with an independent preview rail. */
+dialog#cgViewer{
+  width:min(1000px,96vw);max-width:1000px;height:min(820px,94dvh);max-height:min(820px,94dvh);
+}
+#cgViewer>.dialog-header{gap:10px;padding:6px 12px;flex:0 0 auto;position:relative}
+#cgViewerHeading{flex:0 0 auto;white-space:nowrap}
+#cgViewerTitleSlot{flex:1;min-width:0;padding:0;text-align:left;max-height:3.1em;overflow:auto;scrollbar-width:none}
+#cgViewerTitleSlot:not([hidden]){border-left:1px solid var(--border);padding-left:12px}
+#cgViewerTitle{font-size:clamp(15px,2.4dvh,22px);line-height:1.3;margin:0;overflow-wrap:anywhere}
+#cgImmersive[aria-pressed=true]{color:var(--gold2);border-color:var(--gold);background:var(--field)}
+#cgViewer>.dialog-body{
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+  min-height:0;min-width:0;padding:6px 10px;gap:8px;overflow:hidden;
+}
+#cgViewer:not(.cg-immersive)>.dialog-body:has(#cgThumbnails:not([hidden])){grid-template-columns:clamp(76px,10vw,144px) minmax(0,1fr)}
+#cgViewer .cg-viewer-image{grid-column:2;grid-row:1;height:100%;width:100%;min-height:0;margin:0;background:transparent}
+#cgViewer>.dialog-body:not(:has(#cgThumbnails:not([hidden])))>.cg-viewer-image,
+#cgViewer.cg-immersive>.dialog-body>.cg-viewer-image{grid-column:1}
+#cgViewer #cgThumbnails{
+  grid-column:1;grid-row:1;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+  padding:3px;gap:6px;margin:0;border:0;min-height:0;min-width:0;
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;
+}
+#cgViewer #cgThumbnails[hidden],#cgViewer.cg-immersive #cgThumbnails{display:none}
+#cgViewer #cgThumbnails::-webkit-scrollbar{display:none}
+#cgViewer #cgThumbnails>.scene-thumbnail{flex:0 0 auto;width:100%;max-width:none;margin:0;aspect-ratio:16/10;min-height:0}
+#cgViewer.cg-immersive>.dialog-body{grid-template-columns:minmax(0,1fr)}
+#cgViewer>.viewer-action-footer{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;padding:5px 12px}
+#cgViewerDescription{flex:1 1 0;min-width:0;margin:0;max-height:clamp(34px,12dvh,110px);font-size:clamp(13px,2dvh,18px);line-height:1.4;text-align:left}
+#cgViewer>.viewer-action-footer .scene-viewer-actions{flex:0 0 auto;min-width:0;margin-left:auto;gap:8px}
+#cgViewerCount{white-space:nowrap}
+#cgViewer>.viewer-action-footer .button{min-height:34px;padding:5px 12px}
+@media(max-width:700px){
+  dialog#cgViewer{width:calc(100vw - 12px);max-width:calc(100vw - 12px);height:min(820px,96dvh);max-height:min(820px,96dvh)}
+  #cgViewer>.dialog-header{padding:5px 8px;gap:6px}
+  #cgViewerTitleSlot:not([hidden]){padding-left:6px}
+  #cgViewer>.dialog-body{padding:5px 6px;gap:5px}
+  #cgViewer:not(.cg-immersive)>.dialog-body:has(#cgThumbnails:not([hidden])){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  #cgViewer .cg-viewer-image{grid-column:1;grid-row:1;margin:0}
+  #cgViewer #cgThumbnails{grid-column:1;grid-row:2;flex-direction:row;align-items:center;overflow-x:auto;overflow-y:hidden;gap:5px}
+  #cgViewer #cgThumbnails>.scene-thumbnail{flex:0 0 clamp(58px,20vw,92px);width:auto}
+  #cgViewer.cg-immersive>.dialog-body{grid-template-rows:minmax(0,1fr)}
+  #cgViewer>.viewer-action-footer{flex-wrap:wrap;padding:5px 8px;gap:5px}
+  #cgViewerDescription:not([hidden]){flex:1 0 100%;max-height:clamp(30px,10dvh,80px)}
+  #cgViewer>.viewer-action-footer .scene-viewer-actions{flex:1 0 100%;gap:6px}
+}
+
+/* Character reading: only the related-event list scrolls in the desktop sidebar.
+   Keep the portrait, tab menu and basic information anchored in their current rows. */
+dialog.detail-dialog .person-event-list{
+  min-height:0;min-width:0;align-content:start;
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;
+}
+dialog.detail-dialog .person-event-list::-webkit-scrollbar,
+dialog.detail-dialog .character-profile-main>.archive-display-text-content::-webkit-scrollbar{display:none}
+dialog.detail-dialog .person-event-list:focus-visible{outline:1px solid var(--gold);outline-offset:-1px}
+@media(min-width:701px){
+  dialog.detail-dialog .profile-sidebar:has(.detail-top){grid-template-rows:auto auto minmax(0,1fr)}
+  dialog.detail-dialog .profile-sidebar .detail-top>div:not(.portrait){
+    max-height:none;overflow:visible;
+  }
+  dialog.detail-dialog .profile-sidebar-meta{
+    display:flex;flex-direction:column;min-height:0;overflow:visible;
+  }
+  dialog.detail-dialog .profile-sidebar-meta>.detail-meta{flex:0 0 auto}
+  dialog.detail-dialog .profile-sidebar-meta>.detail-events{
+    display:flex;flex-direction:column;flex:1 1 0;min-height:0;
+  }
+  dialog.detail-dialog .detail-events>h3{flex:0 0 auto}
+  dialog.detail-dialog .detail-events>.person-event-list{flex:1 1 0}
+}
+@media(min-width:701px) and (max-height:650px){
+  dialog.detail-dialog .profile-sidebar .detail-top>div:not(.portrait){padding-block:5px}
+  dialog.detail-dialog .profile-sidebar .detail-top>:is(.detail-image-button,.portrait){max-height:clamp(66px,19dvh,110px)}
+  dialog.detail-dialog .profile-sidebar .detail-name{font-size:clamp(18px,3.5dvh,24px)}
+  dialog.detail-dialog .profile-sidebar .detail-alias{font-size:14px;line-height:1.3}
+  dialog.detail-dialog .profile-sidebar-meta{padding-top:6px}
+  dialog.detail-dialog .profile-sidebar .detail-meta{row-gap:3px}
+  dialog.detail-dialog .profile-sidebar .detail-events{margin-top:6px;padding-top:6px}
+}
+@media(max-width:700px){
+  dialog.detail-dialog .profile-columns.is-meta-expanded .person-event-list{max-height:26dvh}
+}

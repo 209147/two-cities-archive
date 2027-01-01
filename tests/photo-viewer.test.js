@@ -184,7 +184,8 @@ test("mobile viewers share spare space above the photo and below its visible cap
   assert.match(mobile,/\.photo-stage:not\(\[hidden\]\)\{\s*margin-block:auto;/);
   assert.match(mobile,/:has\(>:is\(\.scene-viewer-caption-slot,\.cg-viewer-description\):not\(\[hidden\]\)\)>\.photo-stage\{\s*margin-bottom:0;/);
   assert.match(mobile,/:is\(\.scene-viewer-caption-slot,\.cg-viewer-description\)\{\s*margin-block:var\(--caption-gap\) auto;/);
-  for(const [stage,caption,preview] of [["scene-viewer-image","sceneViewerCaptionSlot","sceneThumbnails"],["cg-viewer-image","cgViewerDescription","cgThumbnails"]]){
+  for(const [stage,caption,preview] of [["scene-viewer-image","sceneViewerCaptionSlot","sceneThumbnails"]]){
     assert.ok(html.indexOf(stage)<html.indexOf(caption)&&html.indexOf(caption)<html.indexOf(preview));
   }
+  assert.ok(html.indexOf("cg-viewer-image")<html.indexOf("cgThumbnails")&&html.indexOf("cgThumbnails")<html.indexOf("cgViewerDescription"));
 });

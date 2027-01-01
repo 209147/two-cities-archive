@@ -18,7 +18,7 @@ import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20270101-photo-strips";
 import {createProfileStack} from "./profile-stack.js?v=20270101-read-top";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-read-top";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-cg-immersive";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -383,9 +383,9 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   }
   function showDetail(c){
     const dialog=$("detailDialog");
-    profileStack.open(dialog,()=>renderCharacterDetail(state.characters.find(item=>item.id===c.id)||c,dialog),{key:"character:"+c.id,label:c.name});
+    profileStack.open(dialog,savedScroll=>renderCharacterDetail(state.characters.find(item=>item.id===c.id)||c,dialog,savedScroll),{key:"character:"+c.id,label:c.name,capture:()=>dialog.querySelector(".person-event-list")?.scrollTop||0});
   }
-  function renderCharacterDetail(c,dialog){
+  function renderCharacterDetail(c,dialog,savedEventScroll=0){
     dialog.dataset.profileId=c.id;
     const root=dialog.querySelector(".dialog-body"),footer=dialog.querySelector(".profile-action-footer");root.replaceChildren();footer.replaceChildren();footer.hidden=true;
     const layout=mountProfileColumns(root);
@@ -436,6 +436,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     if(editable){footer.append(button("編輯人物","button button-gold",()=>openEditor(c)));footer.hidden=false;}
     top.append(info);layout.identity.append(top);
     const eventBlock=el("section","section-block detail-events"),events=el("div","person-event-list");
+    events.tabIndex=0;events.setAttribute("role","region");events.setAttribute("aria-label","涉及事件清單");
     eventBlock.append(el("h3","","涉及事件"),events);layout.meta.append(eventBlock);
     events.append(el("p","record-meta","正在載入事件…"));
     archivePages.relatedEvents(c).then(records=>{
@@ -445,6 +446,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
         const link=button("","person-event-link",()=>archivePages.showEntry("events",record));
         link.append(el("span","",record.title),el("small","",record.time||""));events.append(link);
       }
+      if(savedEventScroll)events.scrollTop=savedEventScroll;
     }).catch(()=>{if(events.isConnected)events.replaceChildren(el("p","record-meta","事件暫時無法載入。"));});
     // Only the chapter scrolls. The photo strip stays available on every tab.
     const main=el("div","character-profile-main");
