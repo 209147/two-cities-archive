@@ -14,8 +14,10 @@ let sequence=0;
 export function showTabStart(tabs,section=null){
   const viewport=tabs.closest?.(".dialog-body");
   if(!viewport||!viewport.clientHeight)return;
-  if(section)section.classList.add("is-reading-tab");
-  viewport.scrollTop=tabPosition(viewport,section||tabs,section,viewportInset(viewport));
+  // Align to the new chapter only as far as real content permits.
+  // Never add artificial height to the panel just to reach this anchor.
+  const target=tabPosition(viewport,section||tabs,section,viewportInset(viewport));
+  viewport.scrollTop=Math.max(0,Math.min(target,viewport.scrollHeight-viewport.clientHeight));
 }
 // A sticky row starts at the padding edge, not at the outer border of
 // the scrollport. The padding varies with screen size and orientation.
@@ -160,8 +162,9 @@ export function mountDisplayTextTabs(container,definitions,record,renderValue){
   function select(index,fromUser=false){
     selected=(index+entries.length)%entries.length;
     buttons.forEach((button,i)=>{const active=i===selected;button.setAttribute("aria-selected",String(active));button.tabIndex=active?0:-1;panels[i].hidden=!active;});
-    if(fromUser)showTabStart(tabs,section);
+    // Recalculate chapter controls before measuring the final scroll range.
     updateControls?.();
+    if(fromUser){showTabStart(tabs,section);updateControls?.();}
   }
   entries.forEach(({name,label,value},i)=>{
     const button=doc.createElement("button"),panel=doc.createElement("div");

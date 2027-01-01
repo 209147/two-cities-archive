@@ -153,12 +153,9 @@ dialog.fixed-editor .editor-footer-actions>:is(.button-danger,#mapArtReset){
   dialog.fixed-editor .editor-footer-actions>.button{padding-inline:7px;font-size:12px}
 }
 
-/* Match the long-record window size even on an empty chapter.
-   Only the body scrolls. Image viewers keep CG's content-driven height. */
-dialog.fixed-profile{
-  height:90vh;
-  height:min(94dvh,100dvh - 24px);
-}
+/* Reading windows fit their current content, up to the existing viewport cap.
+   Only the body scrolls when the record actually overflows. */
+dialog.fixed-profile{height:auto}
 dialog:is(.scene-viewer,.cg-viewer){
   width:min(1100px,calc(100% - 24px));
   height:fit-content;
@@ -263,8 +260,6 @@ dialog:is(.fixed-profile,.fixed-editor) :is(.editor-text-tabs,.archive-display-t
   color:#ded6c9;
 }
 :is(.editor-text-tabs,.archive-display-text-tabs)>.editor-text-tablist>button:hover{color:#d8d0c3}
-/* Allow short chapters to reach the reading edge without shifting the dialog. */
-dialog.fixed-profile>.dialog-body>.archive-display-text-tabs.is-reading-tab{min-height:calc(100% - 32px)}
 dialog.fixed-profile>.dialog-body:has(.archive-display-text-tabs){overflow-anchor:none;scroll-padding-top:64px}
 dialog.fixed-profile .archive-display-text-panel{margin-top:0;padding-top:20px;display:flow-root}
 dialog.fixed-profile .archive-display-text-panel>.rich-text>:first-child{margin-block-start:0}

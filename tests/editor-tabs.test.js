@@ -92,9 +92,9 @@ test("switching a pinned read tab returns to the beginning of its new content",(
   assert.deepEqual(dialog.offset,["--archive-sticky-header","57px"]);
   const [tabs]=section.childNodes,[first,second]=tabs.childNodes;
   doc.defaultView={getComputedStyle:node=>({paddingTop:node===root?"22px":"15px"})};
-  root.clientHeight=500;root.clientTop=0;root.scrollTop=0;
+  root.clientHeight=500;root.scrollHeight=1500;root.clientTop=0;root.scrollTop=0;
   root.getBoundingClientRect=()=>({top:57});
-  section.clientTop=1;section.classList={add(){}};
+  section.clientTop=1;section.classList={add(){assert.fail("reading tabs must not add a layout-expanding class");}};
   section.getBoundingClientRect=()=>({top:341-root.scrollTop});
   tabs.closest=()=>root;
   second.listeners.click();
@@ -111,6 +111,13 @@ test("switching a pinned read tab returns to the beginning of its new content",(
   doc.defaultView.getComputedStyle=node=>({paddingTop:node===root?"14px":"15px"});
   second.listeners.click();
   assert.equal(root.scrollTop,286);
+  // Short content can only scroll as far as its real end.
+  root.scrollHeight=620;
+  second.listeners.click();
+  assert.equal(root.scrollTop,120);
+  root.scrollHeight=500;
+  second.listeners.click();
+  assert.equal(root.scrollTop,0);
 });
 
 test("editor tab clicks, keyboard navigation and reset preserve the scroll position",()=>{
@@ -143,4 +150,16 @@ test("up returns to the entire profile, down stops at the active chapter",()=>{
   assert.deepEqual(at(1004),{top:0,bottom:1004,up:true,down:false});
   const short=chapterRange(300,44,80,500,60);
   assert.deepEqual(profileNavigation(300,short),{top:0,bottom:300,up:false,down:false});
+});
+
+
+test("reading profiles keep the viewport cap but do not force short chapters to fill it",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(theme,/dialog\.fixed-profile\{height:auto\}/);
+  assert.doesNotMatch(theme,/\.is-reading-tab/);
+  assert.match(css,/\.dialog\{[^}]*max-height:min\(94dvh,100dvh - 24px\)/);
+  assert.match(css,/dialog\.fixed-profile>\.dialog-body\{[^}]*overflow:auto/);
+  assert.match(css,/dialog\.fixed-profile>\.profile-action-footer,\.viewer-action-footer\{flex:0 0 auto/);
 });
