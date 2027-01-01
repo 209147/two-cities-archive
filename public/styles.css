@@ -71,7 +71,6 @@ textarea[name="persona"]{height:40px;min-height:40px;line-height:1.4;padding:9px
  *,*::before,*::after,*::backdrop,*::file-selector-button{cursor:var(--archive-cursor),auto!important}
 }
 
-.detail-meta .detail-persona span{white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* Keep the controls without a separate header bar or brand area. */
 .topbar{background:none;border:0}.nav{height:auto;min-height:50px;justify-content:flex-end}.hero{padding-top:24px}
@@ -165,7 +164,6 @@ textarea[name="persona"]{height:40px;min-height:40px;line-height:1.4;padding:9px
 .rich-text .rich-subtext{font-size:.84em;color:var(--muted)}
 .rich-text blockquote.rich-line{border-left:2px solid var(--quote-border);padding-left:10px;color:var(--quote)}
 .rich-text .rich-list{padding-left:12px}
-.detail-meta .rich-text,.detail-meta .rich-line{display:block}
 
 /* Cover zoom stays inside each image frame. */
 .photo-crop{overflow:hidden;aspect-ratio:1;position:relative}
@@ -845,10 +843,6 @@ dialog.dialog[open][data-dialog-closing="true"]::backdrop{opacity:0}
 .detail-name-extra{font-size:.68em;letter-spacing:.02em;color:var(--muted)}
 .detail-meta{grid-template-columns:repeat(2,minmax(0,1fr))}
 .detail-meta>.detail-field{min-width:0}
-.detail-meta>.detail-persona{grid-column:1;grid-row:1}
-.detail-meta>.detail-city{grid-column:2;grid-row:1}
-.detail-meta>.detail-family{grid-column:1;grid-row:2}
-.detail-meta>.detail-faction{grid-column:2;grid-row:2}
 
 .gif-upload[hidden]{display:none}
 

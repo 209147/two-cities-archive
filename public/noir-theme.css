@@ -375,14 +375,13 @@ dialog.detail-dialog .character-profile-main>.archive-display-text-content{
   flex:0 0 min(125px,18dvh,calc((100% - 24px) / 4));
   aspect-ratio:1;
 }
-.detail-name .detail-alias-pair{display:inline-block;max-width:100%;overflow-wrap:anywhere}
-.detail-name .detail-alias-pair+.detail-alias-pair,.detail-role-pair{display:block}
+.profile-sidebar .detail-alias{margin:0 0 4px;color:var(--muted);font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+.detail-alias-pair,.detail-role-pair{display:block}
 .detail-dialog .profile-sidebar .detail-meta{row-gap:5px}
 .detail-dialog .detail-meta>.detail-field{
   grid-template-columns:2.4em minmax(0,1fr);column-gap:10px;align-items:baseline;
 }
 .detail-dialog .detail-meta>.detail-field>small{font-size:14px;white-space:nowrap}
-.detail-dialog .detail-meta>.detail-field>.rich-text{line-height:1.55}
 .detail-dialog .detail-affiliation-list{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:baseline}
 /* The event title gets the full sidebar; the comment shortcut shares the date row. */
 .profile-sidebar .event-entry-heading{
@@ -418,13 +417,15 @@ dialog.detail-dialog .character-profile-main>.archive-display-text-content{
     padding-block:4px;letter-spacing:0;
   }
   .detail-dialog .profile-sidebar .detail-top>div:not(.portrait){
-    grid-area:2/1/3/-1;padding-block:10px;max-height:min(24dvh,170px);
+    grid-area:2/1/3/-1;padding-block:10px;max-height:min(33dvh,230px);
     overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
   }
   .detail-dialog .profile-sidebar .detail-name{white-space:normal;overflow-wrap:anywhere}
   .profile-sidebar:has(.detail-top,.faction-detail-emblem-trigger) .profile-sidebar-meta{grid-column:1/-1}
 }
 @media(max-width:700px){
+  .profile-sidebar-identity:has(.detail-top){max-height:min(184px,24dvh)}
+  .profile-sidebar .detail-alias{font-size:14px}
   .character-profile-main{grid-row:4;padding:10px 0 0;border-left:0;border-top:1px solid #74726d66}
   .character-photo-strip{padding-top:6px}
   .character-photo-strip h3{margin-bottom:5px;font-size:13px}

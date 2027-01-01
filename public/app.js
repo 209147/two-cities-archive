@@ -201,7 +201,6 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     }
     const info=el("div","card-info");
     info.append(el("h3","card-name",c.name));
-    if(persona&&hasArchiveValue(c.persona))info.append(el("div","card-meta",decodeMentions(c.persona,mentionTargets()).text));
     b.append(info);
     if(!reorder)b.addEventListener("click",()=>persona?openLightbox(personaPhotos,0):showDetail(c));return b;
   }
@@ -400,20 +399,23 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     const title=el("h3","detail-name",c.name);
     const age=String(c.age??"").trim().replace(/^[（(]\s*|\s*[）)]$/gu,"").replace(/^(\d+)\s*[歲岁]$/u,"$1");
     if(hasArchiveValue(age))title.append(el("span","detail-name-extra","（"+age+"）"));
-    for(const [index,pair] of profileFieldPairs("alias",c.alias).entries()){
-      title.append(el("span","detail-name-extra detail-alias-pair",(index===0?"．":"")+pair));
-    }
     info.append(title);
+    const aliases=profileFieldPairs("alias",c.alias);
+    if(aliases.length){
+      const alias=el("p","detail-alias");
+      for(const pair of aliases)alias.append(el("span","detail-alias-pair",pair));
+      info.append(alias);
+    }
     if(showArchiveField(c.role,editable)){
       const role=el("p","detail-role"),pairs=profileFieldPairs("role",c.role);
       for(const pair of pairs.length?pairs:["身分未設定"])role.append(el("span","detail-role-pair",pair));
       info.append(role);
     }
     const meta=el("div","detail-meta");
-    for(const f of ["persona","city","family","faction"]){
+    for(const f of ["city","family","faction"]){
       if(!showArchiveField(c[f],editable))continue;
       const d=el("div","detail-field detail-"+f),isList=f==="city"||f==="faction";
-      const value=f==="persona"?richText(c[f]||"未設定"):el("span",isList?"detail-affiliation-list":"",isList?"":c[f]||"未設定");
+      const value=el("span",isList?"detail-affiliation-list":"",isList?"":c[f]||"未設定");
       d.append(el("small","",labels[f]),value);meta.append(d);
       if(isList||f==="family"&&c[f]){
         const names=isList?characterAffiliations(c[f]):[c[f]];

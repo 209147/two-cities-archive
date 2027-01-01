@@ -12,7 +12,7 @@ test("member names reserve three characters without changing their stored text",
   assert.match(css,/\.linked-members>\.character-mention\{[^}]*min-inline-size:3em;[^}]*text-align-last:justify/);
 });
 
-test("character alias is included in the shared form and search fields and shown next to the character name only when set",async()=>{
+test("profile identity uses separate paired rows and keeps persona text in the editor only",async()=>{
   const {readFileSync}=await import("node:fs");
   const js=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
   const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
@@ -23,7 +23,16 @@ test("character alias is included in the shared form and search fields and shown
   assert.doesNotMatch(js,/archive-profile-footer/);
   const fields=html.match(/<form id="editForm"[^>]*>([^]*?)<label class="block-label">人物外貌/)?.[1];
   assert.deepEqual([...fields.matchAll(/name="([^"]+)"/g)].map(m=>m[1]),["name","age","family","persona","role","alias","city","faction"]);
-  assert.match(js,/for\(const f of \["persona","city","family","faction"\]\)/);
+  assert.match(js,/for\(const f of \["city","family","faction"\]\)/);
+  const profile=js.slice(js.indexOf("function renderCharacterDetail("),js.indexOf("const eventBlock=",js.indexOf("function renderCharacterDetail(")));
+  assert.ok(profile.indexOf("info.append(title)")<profile.indexOf("info.append(alias)"));
+  assert.ok(profile.indexOf("info.append(alias)")<profile.indexOf("info.append(role)"));
+  assert.doesNotMatch(profile,/title\.append\([^\n]*alias|persona/);
+  assert.doesNotMatch(js,/c\.persona\b/);
+  assert.match(html,/data-character-group="persona"/);
+  assert.match(js,/persona\?openLightbox\(personaPhotos,0\)/);
+  const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  assert.match(theme,/\.detail-alias-pair,\.detail-role-pair\{display:block\}/);
 });
 
 test("character narratives use the shared tabs and hide empty sections; standalone introductions retain their placeholder",async()=>{

@@ -46,7 +46,8 @@ test("character profile city stays plain text while faction and family may link"
   const {readFileSync}=await import("node:fs");
   const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
   const profile=app.split("function renderCharacterDetail(c,dialog){")[1].split("if(meta.childElementCount)")[0];
-  assert.match(profile,/\["persona","city","family","faction"\]/);
+  assert.match(profile,/\["city","family","faction"\]/);
+  assert.doesNotMatch(profile,/persona/);
   assert.doesNotMatch(profile,/lookupCity|showEntry\("map"/);
   assert.match(profile,/isList=f==="city"\|\|f==="faction"/);
   assert.match(profile,/if\(isList\|\|f==="family"&&c\[f\]\)/);
