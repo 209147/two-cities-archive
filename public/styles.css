@@ -175,7 +175,9 @@ body .cover-preview.dragging{cursor:grabbing}
 /* Cover zoom stays inside each image frame. */
 .photo-crop{overflow:hidden;aspect-ratio:1;position:relative}
 .photo-crop img{width:100%;height:100%;object-fit:cover}
-.detail-image-button{overflow:hidden;border-radius:5px;display:block}
+.detail-image-button{overflow:hidden;border-radius:5px;display:block;position:relative;isolation:isolate}
+.detail-image-button>.detail-image{border-color:transparent}
+.detail-image-button::after{content:"";position:absolute;inset:0;box-sizing:border-box;border:1px solid #636363;border-radius:inherit;pointer-events:none;z-index:1}
 .cover-zoom{display:grid;gap:5px}
 .cover-zoom output{color:var(--gold2);font-variant-numeric:tabular-nums}
 .zoom-controls{display:flex;align-items:center;gap:8px}
