@@ -451,10 +451,15 @@ dialog.fixed-profile .chapter-scroll-controls.has-overflow{height:60px}
 }
 .welcome-page .welcome-inner .stats>div{min-width:0;padding:2px 0;text-align:center;white-space:nowrap}
 @media(max-width:520px){
-  .welcome-page .welcome-inner .stats{grid-template-columns:repeat(8,minmax(0,1fr))}
-  .welcome-page .welcome-inner .stats>div{grid-column:span 2}
+  .welcome-page .welcome-inner .stats{
+    width:94%;
+    grid-template-columns:repeat(8,minmax(0,1fr));
+    row-gap:10px;
+  }
+  .welcome-page .welcome-inner .stats>div{grid-column:span 2;padding:1px 0}
   .welcome-page .welcome-inner .stats>div:nth-child(5){grid-column:2 / span 2;border-left:0}
-  .welcome-page .welcome-inner .stats b{font-size:21px}
+  .welcome-page .welcome-inner .stats b{font-size:18px;line-height:1.15}
+  .welcome-page .welcome-inner .stats span{display:block;font-size:10px;line-height:1.4;margin-top:4px}
 }
 @media(max-width:580px){
   .welcome-page{padding-inline:17px}
