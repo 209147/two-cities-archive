@@ -284,6 +284,15 @@ dialog.fixed-profile .chapter-scroll-controls.has-overflow{height:60px}
 .editor-text-tabs>span{color:#b7b7b6;font-size:14px;font-weight:650}
 @media(max-width:580px){
   .archive-group-switch,.cg-category-tabs{--group-button-width:min(92px,calc((100vw - 48px)/5));gap:1px}
+  /* Distribute the space between the labels, including the wider first one. */
+  #characterGrouping:not([hidden]){
+    display:flex;
+    justify-content:space-between;
+    width:min(100%,380px);
+    margin-inline:auto;
+    padding-inline:clamp(4px,calc(18vw - 54px),14px);
+  }
+  #characterGrouping>button{flex:0 0 auto;width:auto}
   :is(.archive-group-switch,.cg-category-tabs,.city-region-tablist,.industry-branch-tablist)>button{
     font-size:12px;min-height:44px;padding-block:9px;letter-spacing:0;
   }
