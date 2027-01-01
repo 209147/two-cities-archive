@@ -153,13 +153,25 @@ test("up returns to the entire profile, down stops at the active chapter",()=>{
 });
 
 
-test("reading profiles keep the viewport cap but do not force short chapters to fill it",async()=>{
+test("reading profiles keep a stable viewport height without forcing short chapters to fill it",async()=>{
   const {readFileSync}=await import("node:fs");
   const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(theme,/dialog\.fixed-profile\{height:fit-content\}/);
+  assert.match(theme,/dialog\.fixed-profile\{height:90vh;height:min\(94dvh,100dvh - 24px\)\}/);
   assert.doesNotMatch(theme,/\.is-reading-tab/);
   assert.match(css,/\.dialog\{[^}]*max-height:min\(94dvh,100dvh - 24px\)/);
   assert.match(css,/dialog\.fixed-profile>\.dialog-body\{[^}]*overflow:auto/);
+  assert.match(css,/\*\{scrollbar-width:none/);
   assert.match(css,/dialog\.fixed-profile>\.profile-action-footer,\.viewer-action-footer\{flex:0 0 auto/);
+});
+
+
+test("both clickable faction emblems use the original compass cursor",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
+  assert.match(css,/--archive-click-cursor:var\(--archive-pointer\),pointer/);
+  const rule=css.match(/\.faction-card-emblem-trigger,\.faction-detail-emblem-trigger\{([^}]+)\}/);
+  assert.ok(rule);
+  assert.match(rule[1],/cursor:var\(--archive-click-cursor,pointer\)/);
+  assert.doesNotMatch(rule[1],/zoom-in/);
 });

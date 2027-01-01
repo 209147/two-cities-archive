@@ -153,9 +153,9 @@ dialog.fixed-editor .editor-footer-actions>:is(.button-danger,#mapArtReset){
   dialog.fixed-editor .editor-footer-actions>.button{padding-inline:7px;font-size:12px}
 }
 
-/* Reading windows fit their current content, up to the existing viewport cap.
-   Only the body scrolls when the record actually overflows. */
-dialog.fixed-profile{height:fit-content}
+/* Keep the reading window stable when changing chapters. The body scrolls
+   naturally; short chapters must not gain artificial height or padding. */
+dialog.fixed-profile{height:90vh;height:min(94dvh,100dvh - 24px)}
 dialog:is(.scene-viewer,.cg-viewer){
   width:min(1100px,calc(100% - 24px));
   height:fit-content;
