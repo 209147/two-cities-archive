@@ -3,7 +3,7 @@ import {sceneDisplayGroups,sceneBranchOptions,inferScenePhotoBranch,MAIN_SCENE_B
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {sceneLocation,sceneRegionNames,SCENE_PHOTO_LIMIT} from "./scene-regions.js?v=20270101-linked-scenes";
 export {sceneLocation};
-import {showTabStart} from "./editor-tabs.js?v=20270101-natural-tab-height";
+import {showTabStart} from "./editor-tabs.js?v=20270101-split-reading-pane";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-linked-scenes";
 import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20270101-linked-scenes";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";

@@ -76,7 +76,7 @@ for(const [kind,definitions] of Object.entries({characters:CHARACTER_TEXT_TABS,.
     let section=mountDisplayTextTabs(root,definitions,{[one[0]]:"  ",[two[0]]:"原本的 Markdown"},rich);
     assert.equal(section.childNodes[0].tagName,"h3");assert.equal(section.childNodes[0].textContent,two[1]);assert.equal(section.childNodes[1].textContent,"原本的 Markdown");section.remove();
     section=mountDisplayTextTabs(root,definitions,{[one[0]]:"", [two[0]]:"## 第一段",[three[0]]:"#人物"},rich);
-    const buttons=section.childNodes[0].childNodes,panels=section.childNodes.slice(1);
+    const buttons=section.childNodes[0].childNodes,panels=section.childNodes[1].childNodes;
     assert.deepEqual(buttons.map(b=>b.textContent),[two[1],three[1]]);assert.equal(root.childNodes[0],basics);
     assert.equal(panels[0].hidden,false);assert.equal(panels[1].hidden,true);assert.equal(panels[0].childNodes[0].textContent,"## 第一段");
     buttons[1].listeners.click();assert.equal(panels[0].hidden,true);assert.equal(panels[1].childNodes[0].textContent,"#人物");
@@ -84,40 +84,21 @@ for(const [kind,definitions] of Object.entries({characters:CHARACTER_TEXT_TABS,.
   });
 }
 
-test("switching a pinned read tab returns to the beginning of its new content",()=>{
+test("switching read tabs resets only the independent pane and never the outer profile",()=>{
   const root=fixture([]),doc=root.ownerDocument,dialog=doc.createElement("dialog"),header=doc.createElement("header");
-  dialog.style={setProperty(key,value){dialog.offset=[key,value];}};dialog.querySelector=()=>header;header.getBoundingClientRect=()=>({height:57,bottom:57});
+  dialog.style={setProperty(){}};dialog.querySelector=()=>header;header.getBoundingClientRect=()=>({height:57});
   dialog.append(root);
   const section=mountDisplayTextTabs(root,CHARACTER_TEXT_TABS,{appearance:"長內容",personality:"另一頁"},value=>{const el=doc.createElement("div");el.textContent=value;return el;});
-  assert.deepEqual(dialog.offset,["--archive-sticky-header","57px"]);
-  const [tabs]=section.childNodes,[first,second]=tabs.childNodes;
-  doc.defaultView={getComputedStyle:node=>({paddingTop:node===root?"22px":"15px"})};
-  root.clientHeight=500;root.scrollHeight=1500;root.clientTop=0;root.scrollTop=0;
-  root.getBoundingClientRect=()=>({top:57});
-  section.clientTop=1;section.classList={add(){assert.fail("reading tabs must not add a layout-expanding class");}};
-  section.getBoundingClientRect=()=>({top:341-root.scrollTop});
-  tabs.closest=()=>root;
+  const [tabs,pane]=section.childNodes,[first,second]=tabs.childNodes;
+  root.scrollTop=278;pane.scrollTop=720;
   second.listeners.click();
-  assert.equal(root.scrollTop,278);
-  assert.equal(dialog.scrollTop,undefined);
-  root.scrollTop=720;
-  first.listeners.click();
-  assert.equal(root.scrollTop,278);
-  assert.equal(section.childNodes[1].hidden,false);
-  root.scrollTop=600;
-  first.listeners.keydown({key:"ArrowRight",preventDefault(){},stopPropagation(){}});
-  assert.equal(root.scrollTop,278);
+  assert.equal(root.scrollTop,278);assert.equal(pane.scrollTop,0);
+  assert.equal(pane.childNodes[1].hidden,false);
+  pane.scrollTop=100;second.listeners.click();assert.equal(pane.scrollTop,100);
+  second.listeners.keydown({key:"ArrowUp",preventDefault(){},stopPropagation(){}});
+  assert.equal(root.scrollTop,278);assert.equal(pane.scrollTop,0);assert.equal(doc.activeElement,first);
+  first.listeners.keydown({key:"ArrowDown",preventDefault(){},stopPropagation(){}});
   assert.equal(doc.activeElement,second);
-  doc.defaultView.getComputedStyle=node=>({paddingTop:node===root?"14px":"15px"});
-  second.listeners.click();
-  assert.equal(root.scrollTop,286);
-  // Short content can only scroll as far as its real end.
-  root.scrollHeight=620;
-  second.listeners.click();
-  assert.equal(root.scrollTop,120);
-  root.scrollHeight=500;
-  second.listeners.click();
-  assert.equal(root.scrollTop,0);
 });
 
 test("editor tab clicks, keyboard navigation and reset preserve the scroll position",()=>{
@@ -159,6 +140,9 @@ test("reading profiles keep a stable viewport height without forcing short chapt
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.match(theme,/dialog\.dialog,dialog\.fixed-editor\[data-stable-editor-size\]\{[^}]*width:min\(1100px,calc\(100% - 24px\)\);[^}]*height:min\(1100px,96dvh,100dvh - 20px\)/);
   assert.doesNotMatch(theme,/\.is-reading-tab/);
+  assert.match(theme,/grid-template-columns:146px minmax\(0,1fr\)/);
+  assert.match(theme,/\.archive-display-text-content\{[^}]*overflow-y:auto/);
+  assert.match(theme,/@media\(max-width:700px\)\{\s*dialog.fixed-profile>\.dialog-body>\.archive-display-text-tabs\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
   assert.match(css,/\.dialog\{[^}]*max-height:min\(94dvh,100dvh - 24px\)/);
   assert.match(css,/dialog\.fixed-profile>\.dialog-body\{[^}]*overflow:auto/);
   assert.match(css,/\*\{scrollbar-width:none/);

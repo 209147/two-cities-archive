@@ -214,7 +214,7 @@ test("scene file heading links to its stable industry association and ignores st
   assert.match(scene,/<h3 class="entry-name" id="sceneViewerTitle">/);
   assert.match(css,/\.scene-viewer-image\{[^}]*--stage-height:min\(78dvh,calc\(100cqw \* var\(--photo-height-ratio,\.6125\)\)\)/);
   assert.doesNotMatch(css,/90dvh - (?:350|390)px/);
-  assert.match(css,/\.scene-viewer-image,\.cg-viewer-image\)\{\s*flex:1 1 0;min-height:0/);
+  assert.match(css,/\.scene-viewer-image,\.cg-viewer-image\)\{\s*flex:0 1 auto;min-height:0/);
 });
 
 test("scene intro prioritizes custom text and inherited industry type, and its link underline remains steady",async()=>{

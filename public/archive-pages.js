@@ -1,7 +1,7 @@
 import {preparePhotoUpload,stagePhotoBatch,releaseOriginalDraft,makeOriginalDraft,draftPhotoSource,displayPhoto,showFullPhoto,clearFullPhoto} from "./original-photos.js?v=20261231-photo-quality";
 import {characterFieldGroups,characterMemberships} from "./character-affiliations.js?v=20261230-affiliations";
 import {sceneDisplayGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH,inferScenePhotoBranch} from "./scene-branches.js?v=20270101-linked-scenes";
-import {mountEditorTextTabs,mountDisplayTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20270101-natural-tab-height";
+import {mountEditorTextTabs,mountDisplayTextTabs,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20270101-split-reading-pane";
 import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20270101-linked-scenes";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-linked-scenes";
@@ -891,11 +891,12 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       const current=profileRecords.get(dialog);
       if(!dialog.open||current?.kind!==kind||current.record.id!==updated.id)continue;
       const body=dialog.querySelector(".dialog-body"),scroll=body.scrollTop,comment=profileComments.get(dialog)?.field,draft=comment?getMentionValue(comment):"";
-      const tab=body.querySelector(".archive-display-tablist [aria-selected=true]")?.textContent;
+      const tab=body.querySelector(".archive-display-tablist [aria-selected=true]")?.textContent,paneScroll=body.querySelector(".archive-display-text-content")?.scrollTop||0;
       renderEntry(kind,updated,body,false);
       if(tab)[...body.querySelectorAll(".archive-display-tablist button")].find(button=>button.textContent===tab)?.click();
       const field=profileComments.get(dialog)?.field;if(field&&draft)setMentionValue(field,draft);
       body.scrollTop=scroll;
+      const pane=body.querySelector(".archive-display-text-content");if(pane)pane.scrollTop=paneScroll;
     }
   }
   async function refreshLinkedIndustry(id){
@@ -1024,7 +1025,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         });
         memberHeading.append(reorder);
       }
-      mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.factions,record,richText);
+      const chapter=mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.factions,record,richText);
+      if(!inline)recordEnd=chapter?.querySelector(".archive-display-text-content")||root;
     }else if(kind==="industries"){
       const branches=industryBranches(record);
       const basics=meta(root,[["所屬集團／勢力",record.owner,value=>industryOwnerValue(value,record)],...(!branches.length?[["所在地",record.location]]:[])]);
@@ -1044,9 +1046,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
         const chapter=mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.industries,{
           intro:record.intro?.trim()||"尚未設定",branchIntro:record.branchIntro?.trim()||"尚未設定"
         },richText);
-        // CSS sticky is bounded by its parent. Keep the following gallery and
-        // record end inside the reading section, without adding any spacer.
-        if(!inline&&chapter?.classList.contains("archive-display-text-tabs"))recordEnd=chapter;
+        // Shared photos and the record footer belong to the reading pane.
+        if(!inline)recordEnd=chapter?.querySelector(".archive-display-text-content")||root;
       }else section(root,"詳細介紹",record.intro);
       appendIndustrySceneSection(recordEnd,record);
     }else{
@@ -1061,7 +1062,8 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       }).join("");
       related.append(richText(relatedText));
       }
-      mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.events,record,richText);
+      const chapter=mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.events,record,richText);
+      if(!inline)recordEnd=chapter?.querySelector(".archive-display-text-content")||root;
     }
     recordEnd.append(node("footer","archive-profile-footer","— End of record. —"));
     appendEditActions();

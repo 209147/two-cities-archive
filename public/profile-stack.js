@@ -42,7 +42,7 @@ export function createProfileStack({limit=20,canClose=()=>true}={}){
     const {dialog}=entry,body=dialog.querySelector(".dialog-body");
     const tab=dialog.querySelector('.archive-display-tablist [aria-selected="true"]');
     return {scroll:dialog.scrollTop,bodyScroll:body?.scrollTop||0,
-      tab:tab?.textContent,custom:entry.capture?.()};
+      tab:tab?.textContent,paneScroll:dialog.querySelector(".archive-display-text-content")?.scrollTop||0,custom:entry.capture?.()};
   }
   function restore(entry,saved){
     if(!saved)return;
@@ -55,6 +55,7 @@ export function createProfileStack({limit=20,canClose=()=>true}={}){
       if(current!==entry||!dialog.open)return;
       dialog.scrollTop=saved.scroll;
       if(body)body.scrollTop=saved.bodyScroll;
+      const pane=dialog.querySelector(".archive-display-text-content");if(pane)pane.scrollTop=saved.paneScroll||0;
     };
     apply();
     // Restore again after layout, unless the reader has already begun interacting.

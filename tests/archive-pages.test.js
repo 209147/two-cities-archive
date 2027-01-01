@@ -556,12 +556,12 @@ test("directory reordering has no inner category frames and a square toolbar",as
 });
 
 
-test("industry tabs stay sticky through the shared photo gallery without hiding the gallery or moving edit controls",async()=>{
+test("industry tabs stay visible beside the shared photo gallery without hiding the gallery or moving edit controls",async()=>{
   const {readFileSync}=await import("node:fs");
   const source=readFileSync(new URL("../public/archive-pages.js",import.meta.url),"utf8");
   const body=source.slice(source.indexOf("function renderEntry("),source.indexOf("function retireCommentProfile("));
   assert.match(body,/let recordEnd=root/);
-  assert.match(body,/if\(!inline&&chapter\?\.classList\.contains\("archive-display-text-tabs"\)\)recordEnd=chapter/);
+  assert.match(body,/if\(!inline\)recordEnd=chapter\?\.querySelector\("\.archive-display-text-content"\)\|\|root/);
   assert.match(body,/appendIndustrySceneSection\(recordEnd,record\)/);
   assert.match(body,/recordEnd\.append\(node\("footer","archive-profile-footer"/);
 });

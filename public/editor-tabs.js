@@ -90,7 +90,7 @@ function stickyHeaderFor(section){
   }
   return header;
 }
-// Each profile has one scrolling viewport. Calculate the range from the
+// Calculate the range of the independent reading pane from the
 // selected panel, not the photos, comments or other sections below it.
 export function chapterRange(start,tabHeight,panelHeight,viewHeight,clearance){
   const overflow=tabHeight+panelHeight-viewHeight;
@@ -104,10 +104,10 @@ export function profileNavigation(position,{start,end}){
   return {top,bottom,up:end>start&&visible.up,down:end>start&&visible.down};
 }
 const readingControls=new WeakMap();
-function mountReadingControls(section,tabs,getPanel){
-  const viewport=section.closest?.(".dialog-body"),doc=section.ownerDocument,win=doc.defaultView;
-  if(!viewport?.matches?.("dialog.fixed-profile > .dialog-body"))return;
-  readingControls.get(viewport)?.();
+function mountReadingControls(section,viewport,getPanel){
+  const outer=section.closest?.(".dialog-body"),doc=section.ownerDocument,win=doc.defaultView;
+  if(!outer?.matches?.("dialog.fixed-profile > .dialog-body"))return;
+  readingControls.get(outer)?.();
   const controls=doc.createElement("div");
   controls.className="page-scroll-controls chapter-scroll-controls";
   const button=(label,down)=>{
@@ -117,19 +117,18 @@ function mountReadingControls(section,tabs,getPanel){
     b.append(icon);controls.append(b);
     b.addEventListener("click",()=>{
       const {top,bottom}=profileNavigation(viewport.scrollTop,range());
-      viewport.scrollTo({top:down?bottom:top,behavior:win.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+      const behavior=win.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth";
+      viewport.scrollTo({top:down?bottom:top,behavior});
+      if(!down)outer.scrollTo({top:0,behavior});
     });
     return b;
   };
   const up=button("回到內頁最上方",false),down=button("前往分頁最底部",true);
-  section.append(controls);
-  const range=()=>{
-    const padding=viewportInset(viewport),start=tabPosition(viewport,section,true,padding);
-    return chapterRange(start,tabs.offsetHeight,getPanel().offsetHeight,viewport.clientHeight-padding,controls.offsetHeight);
-  };
+  viewport.append(controls);
+  const range=()=>chapterRange(0,0,getPanel().offsetHeight,viewport.clientHeight,controls.offsetHeight);
   const update=()=>{
     const bounds=range(),{start,end}=bounds,position=viewport.scrollTop;
-    const visible=viewport.clientHeight>0&&position+viewport.clientHeight>start+tabs.offsetHeight&&position<end+viewport.clientHeight-controls.offsetHeight;
+    const visible=viewport.clientHeight>0&&position+viewport.clientHeight>start&&position<end+viewport.clientHeight-controls.offsetHeight;
     const state=profileNavigation(position,bounds);
     for(const [b,show] of [[up,state.up],[down,state.down]]){
       const active=visible&&show;
@@ -142,7 +141,7 @@ function mountReadingControls(section,tabs,getPanel){
   observer.observe(viewport);observer.observe(section);
   for(const panel of section.querySelectorAll(".archive-display-text-panel"))observer.observe(panel);
   viewport.addEventListener("scroll",update,{passive:true});
-  readingControls.set(viewport,()=>{observer.disconnect();viewport.removeEventListener("scroll",update);controls.remove();});
+  readingControls.set(outer,()=>{observer.disconnect();viewport.removeEventListener("scroll",update);controls.remove();});
   update();return update;
 }
 // The read view uses the same definitions as editing, but never creates empty tabs.
@@ -156,29 +155,30 @@ export function mountDisplayTextTabs(container,definitions,record,renderValue){
     section.append(title,renderValue(entries[0].value));container.append(section);return section;
   }
   section.className+=" archive-display-text-tabs";
-  const id="archive-display-text-"+(++sequence),tabs=doc.createElement("div"),buttons=[],panels=[];
+  const id="archive-display-text-"+(++sequence),tabs=doc.createElement("div"),content=doc.createElement("div"),buttons=[],panels=[];
   tabs.className="editor-text-tablist archive-display-tablist";tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","檔案內容分頁");
-  section.append(tabs);let selected=0,updateControls;
+  content.className="archive-display-text-content";content.tabIndex=0;content.setAttribute("role","region");content.setAttribute("aria-label","檔案閱讀區");
+  section.append(tabs,content);let selected=0,updateControls;
   function select(index,fromUser=false){
-    selected=(index+entries.length)%entries.length;
+    const next=(index+entries.length)%entries.length,changed=next!==selected;selected=next;
     buttons.forEach((button,i)=>{const active=i===selected;button.setAttribute("aria-selected",String(active));button.tabIndex=active?0:-1;panels[i].hidden=!active;});
-    // Recalculate chapter controls before measuring the final scroll range.
+    // Only the new chapter starts at its beginning. Never move the outer dialog.
+    if(fromUser&&changed)content.scrollTop=0;
     updateControls?.();
-    if(fromUser){showTabStart(tabs,section);updateControls?.();}
   }
   entries.forEach(({name,label,value},i)=>{
     const button=doc.createElement("button"),panel=doc.createElement("div");
     button.type="button";button.textContent=label;button.id=id+"-tab-"+name;button.setAttribute("role","tab");button.setAttribute("aria-controls",id+"-panel-"+name);
     panel.id=id+"-panel-"+name;panel.className="archive-display-text-panel";panel.setAttribute("role","tabpanel");panel.setAttribute("aria-labelledby",button.id);
-    panel.append(renderValue(value));tabs.append(button);section.append(panel);buttons.push(button);panels.push(panel);
+    panel.append(renderValue(value));tabs.append(button);content.append(panel);buttons.push(button);panels.push(panel);
     button.addEventListener("click",()=>select(i,true));
     button.addEventListener("keydown",e=>{
-      const next=e.key==="ArrowRight"?selected+1:e.key==="ArrowLeft"?selected-1:e.key==="Home"?0:e.key==="End"?entries.length-1:null;
+      const next=(e.key==="ArrowRight"||e.key==="ArrowDown")?selected+1:(e.key==="ArrowLeft"||e.key==="ArrowUp")?selected-1:e.key==="Home"?0:e.key==="End"?entries.length-1:null;
       if(next===null||e.isComposing)return;
       e.preventDefault();e.stopPropagation();select(next,true);buttons[selected].focus({preventScroll:true});
     });
   });
   select(0);container.append(section);stickyHeaderFor(section);
-  updateControls=mountReadingControls(section,tabs,()=>panels[selected]);
+  updateControls=mountReadingControls(section,content,()=>panels[selected]);
   return section;
 }

@@ -3,7 +3,7 @@ import {characterAffiliations} from "./character-affiliations.js?v=20261230-affi
 import {mountCharacterMultiField,splitCharacterField,formatCharacterField} from "./character-multi-fields.js?v=20261230-character-affiliations";
 import {createMarkdownEditor} from "./markdown-editor.js?v=20261229-live-mention-style";
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
-import {mountEditorTextTabs,mountDisplayTextTabs,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20270101-natural-tab-height";
+import {mountEditorTextTabs,mountDisplayTextTabs,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20270101-split-reading-pane";
 import {positionFloatingMenu} from "./floating-menu.js?v=20261228-mobile-picker";
 import {attachSuggestedInput} from "./suggestion-input.js?v=20270101-linked-scenes";
 import {initMusicPlayer} from "./music-player.js?v=20261228-play-ripple";
@@ -16,9 +16,9 @@ import {installCardCarousel} from "./card-carousel.js?v=20261231-persona-png";
 import {initScrollButtons} from "./back-to-top.js?v=20261230-scroll-fade";
 import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261231-stable-dialog";
-import {createProfileStack} from "./profile-stack.js?v=20261231-stable-dialog";
+import {createProfileStack} from "./profile-stack.js?v=20270101-split-reading-pane";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-sticky-industry-gallery";
+import {initArchivePages,orderCharactersByDimension,characterDirectoryGroups,characterPersonaPhoto,characterPersonaPhotos,characterPortraitPhotos,isPersonaPhoto,factionEmblemUrl} from "./archive-pages.js?v=20270101-split-reading-pane";
 import {initArchiveNavigation,initAccountAction} from "./archive-navigation.js?v=20261230-account-action";
 import {compareNames,zoomValue,coverGeometry,parseInline} from "./format.js";
 import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,findPlainLeaderMentions,leaderSuggestionQuery} from "./mentions.js?v=20261229-leader-name-auto";
@@ -441,8 +441,8 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       block.append(el("h3","","人物照片 · "+photos.length+" 張"),gallery);
       photos.forEach((p,i)=>{const url=safePhotoUrl(p.url);if(!url)return;const b=button("","",()=>openLightbox(photos,i)),img=el("img");img.alt=c.name+" 照片 "+(i+1);img.src=url;img.loading="lazy";applyFrame(img,p);b.append(img);gallery.append(b);b.addEventListener("pointerenter",()=>preloadFullPhoto(p));});root.append(block);
     }
-    mountDisplayTextTabs(root,CHARACTER_TEXT_TABS,c,richText);
-    root.append(el("footer","archive-profile-footer","— End of record. —"));
+    const chapter=mountDisplayTextTabs(root,CHARACTER_TEXT_TABS,c,richText);
+    (chapter?.querySelector(".archive-display-text-content")||root).append(el("footer","archive-profile-footer","— End of record. —"));
 
 
   }
@@ -639,7 +639,11 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
         const updated=state.characters.find(c=>c.id===record.id)||record;
         for(const dialog of [$("detailDialog"),$("detailDialog2")]){
           if(!dialog.open||dialog.dataset.profileId!==record.id)continue;
-          const body=dialog.querySelector(".dialog-body"),scroll=body.scrollTop;renderCharacterDetail(updated,dialog);body.scrollTop=scroll;
+          const body=dialog.querySelector(".dialog-body"),scroll=body.scrollTop,paneScroll=body.querySelector(".archive-display-text-content")?.scrollTop||0;
+          const tab=body.querySelector(".archive-display-tablist [aria-selected=true]")?.textContent;
+          renderCharacterDetail(updated,dialog);
+          if(tab)[...body.querySelectorAll(".archive-display-tablist button")].find(b=>b.textContent===tab)?.click();
+          body.scrollTop=scroll;const pane=body.querySelector(".archive-display-text-content");if(pane)pane.scrollTop=paneScroll;
         }
       }
       await closeDialog($("editDialog"));state.editing=null;state.editBaseline=null;
