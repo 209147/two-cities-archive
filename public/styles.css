@@ -67,10 +67,10 @@ textarea[name="persona"]{height:40px;min-height:40px;line-height:1.4;padding:9px
 @media(max-width:580px){.brand-mark{width:29px;height:29px}.brand-mark img{width:100%;height:100%}}
 /* Keep the same compass and hotspot across all controls, including hybrid devices. */
 @media (any-pointer:fine){
- :root{--archive-cursor:url("./cursor-graphite-active.svg") 3 3;--archive-pointer:var(--archive-cursor);--archive-click-cursor:var(--archive-pointer),pointer}
- /* Rebind the same compass after the native file picker, without changing its hotspot. */
- :root[data-picker-returned]{--archive-cursor:url("./cursor-graphite-active.svg?picker=1") 3 3,url("./cursor-graphite-active.svg") 3 3}
- *,*::before,*::after,*::backdrop,*::file-selector-button{cursor:var(--archive-cursor),auto!important}
+ :root{--archive-cursor:url("./cursor-graphite-active.svg") 3 3;--archive-pointer:var(--archive-cursor);--archive-click-cursor:var(--archive-pointer),pointer;--archive-cursor-style:var(--archive-cursor),auto}
+ /* Invalidate the native cursor once, including the active dialog backdrop. */
+ *,*::before,*::after,*::backdrop,*::file-selector-button{cursor:var(--archive-cursor-style)!important}
+ :root[data-picker-reset]{--archive-cursor-style:none}
 }
 
 
