@@ -735,8 +735,8 @@ dialog.fixed-editor .editor-scroll{overflow-anchor:none}
   .industry-profile-main .scene-gallery-branch-label+.industry-scene-gallery img{max-height:calc(var(--photo-row-height) - 20px)}
 }
 
-/* Scene and CG share the fixed-size viewer. The title, photo and caption
-   form a centered stack; the image shrinks only to keep the text visible. */
+/* Scene and CG share the fixed-size viewer: title and metadata anchor at
+   the upper left of the main column; the photo and caption stay together. */
 dialog:is(#cgViewer,#sceneViewer){
   width:min(1000px,96vw);max-width:1000px;height:min(820px,94dvh);max-height:min(820px,94dvh);
 }
@@ -752,25 +752,26 @@ dialog:is(#cgViewer,#sceneViewer){
 }
 :is(#cgViewer,#sceneViewer) .gallery-viewer-main{
   grid-column:2;grid-row:1;container-type:size;min-height:0;min-width:0;
-  display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:6px;overflow:hidden;
+  display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:6px;overflow:hidden;padding-top:clamp(3px,1dvh,10px);
 }
 :is(#cgViewer,#sceneViewer)>.dialog-body:not(:has(>:is(#cgThumbnails,#sceneThumbnails):not([hidden])))>.gallery-viewer-main,
 :is(#cgViewer.cg-immersive,#sceneViewer.scene-immersive) .gallery-viewer-main{grid-column:1}
 :is(#cgViewer,#sceneViewer) .gallery-viewer-main>.photo-stage{
   flex:0 1 auto;height:min(100cqh,calc(100cqw * var(--photo-height-ratio,.6125)));width:100%;
-  min-height:0;margin:0;background:transparent;
+  min-height:0;margin-block:auto;background:transparent;
 }
-#cgViewerTitleSlot{flex:none;min-width:0;padding:0;text-align:center;max-height:clamp(35px,10dvh,90px);overflow:auto;scrollbar-width:none}
-#cgViewerTitle,#sceneViewerTitle{font-size:clamp(18px,3dvh,27px);line-height:1.3;margin:0;overflow-wrap:anywhere;text-align:center}
+:is(#cgViewer,#sceneViewer) .gallery-viewer-main:has(>:is(#cgViewerDescription,#sceneViewerCaptionSlot):not([hidden]))>.photo-stage{margin-bottom:0}
+#cgViewerTitleSlot{flex:none;min-width:0;padding:0 4px;text-align:left;max-height:clamp(35px,10dvh,90px);overflow:auto;scrollbar-width:none}
+#cgViewerTitle,#sceneViewerTitle{font-size:clamp(18px,3dvh,27px);line-height:1.3;margin:0;overflow-wrap:anywhere;text-align:left}
 #cgViewerDescription,#sceneViewerCaptionSlot{
-  flex:none;min-width:0;margin:0;max-height:clamp(34px,12dvh,110px);overflow-y:auto;scrollbar-width:none;
+  flex:none;min-width:0;margin-block:clamp(4px,2dvh,20px) auto;max-height:clamp(34px,12dvh,110px);overflow-y:auto;scrollbar-width:none;
   text-align:center;font-size:clamp(13px,2dvh,18px);line-height:1.4;
 }
 #sceneViewerCaption{font-size:clamp(13px,2dvh,18px);line-height:1.4}
-#sceneViewer .scene-viewer-summary{display:flex;flex-direction:column;gap:5px;flex:none;min-width:0}
-#sceneViewer .scene-viewer-heading{width:100%;padding:0;min-width:0;text-align:center}
-#sceneViewerDescription{margin:4px 0 0;max-height:clamp(28px,9dvh,80px);overflow:auto;scrollbar-width:none;text-align:center}
-#sceneViewer .scene-viewer-meta{max-width:100%;justify-content:center;gap:4px 14px;margin:0;max-height:clamp(26px,8dvh,65px);overflow:auto;scrollbar-width:none}
+#sceneViewer .scene-viewer-summary{display:flex;flex-direction:column;gap:5px;flex:none;min-width:0;padding-inline:4px;align-items:stretch}
+#sceneViewer .scene-viewer-heading{width:100%;padding:0;min-width:0;text-align:left;flex:none}
+#sceneViewerDescription{margin:4px 0 0;max-height:clamp(28px,9dvh,80px);overflow:auto;scrollbar-width:none;text-align:left}
+#sceneViewer .scene-viewer-meta{max-width:100%;justify-content:flex-start;gap:4px 14px;text-align:left;margin:0;max-height:clamp(26px,8dvh,65px);overflow:auto;scrollbar-width:none}
 #sceneViewer .scene-viewer-meta-item{line-height:1.4}
 #sceneViewer .scene-viewer-meta-label,#sceneViewer .scene-viewer-meta-value{font-size:clamp(12px,1.8dvh,15px)}
 #sceneViewerBranches{flex:none;min-width:0;margin:0;padding:0}
@@ -797,7 +798,8 @@ dialog:is(#cgViewer,#sceneViewer){
   :is(#cgViewer,#sceneViewer):not(.cg-immersive,.scene-immersive)>.dialog-body:has(>:is(#cgThumbnails,#sceneThumbnails):not([hidden])){
     grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;
   }
-  :is(#cgViewer,#sceneViewer) .gallery-viewer-main{grid-column:1;grid-row:1;gap:5px}
+  :is(#cgViewer,#sceneViewer) .gallery-viewer-main{grid-column:1;grid-row:1;gap:5px;padding-top:3px}
+  :is(#cgViewerDescription,#sceneViewerCaptionSlot){margin-top:5px}
   :is(#cgViewer,#sceneViewer) :is(#cgThumbnails,#sceneThumbnails){grid-column:1;grid-row:2;flex-direction:row;align-items:center;overflow-x:auto;overflow-y:hidden;gap:5px}
   :is(#cgViewer,#sceneViewer) :is(#cgThumbnails,#sceneThumbnails)>.scene-thumbnail{flex:0 0 clamp(58px,20vw,92px);width:auto}
   :is(#cgViewer.cg-immersive,#sceneViewer.scene-immersive)>.dialog-body{grid-template-rows:minmax(0,1fr)}

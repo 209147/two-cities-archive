@@ -187,6 +187,11 @@ test("mobile viewers share spare space above the photo and below its visible cap
   for(const [stage,caption,preview] of [["scene-viewer-image","sceneViewerCaptionSlot","sceneThumbnails"],["cg-viewer-image","cgViewerDescription","cgThumbnails"]]){
     assert.ok(html.indexOf(stage)<html.indexOf(caption)&&html.indexOf(caption)<html.indexOf(preview));
   }
-  assert.match(theme,/\.gallery-viewer-main\{[^}]*justify-content:center/);
-  assert.match(theme,/\.gallery-viewer-main>\.photo-stage\{[^}]*flex:0 1 auto;height:min\(100cqh,calc\(100cqw/);
+  assert.match(theme,/\.gallery-viewer-main\{[^}]*justify-content:flex-start/);
+  assert.match(theme,/\.gallery-viewer-main>\.photo-stage\{[^}]*flex:0 1 auto;height:min\(100cqh,calc\(100cqw[^}]*margin-block:auto/);
+  assert.match(theme,/#cgViewerTitle,#sceneViewerTitle\{[^}]*text-align:left/);
+  assert.match(theme,/#sceneViewer \.scene-viewer-meta\{[^}]*justify-content:flex-start/);
+  assert.match(theme,/#sceneViewerDescription\{[^}]*text-align:left/);
+  assert.match(theme,/#cgViewerDescription,#sceneViewerCaptionSlot\{[^}]*margin-block:clamp\([^)]*\) auto;[^}]*text-align:center/);
+  assert.match(theme,/\.gallery-viewer-main:has\(>:is\(#cgViewerDescription,#sceneViewerCaptionSlot\):not\(\[hidden\]\)\)>\.photo-stage\{margin-bottom:0\}/);
 });
