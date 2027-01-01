@@ -130,8 +130,9 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     music.syncMode();setAccountAuthorized(mode()&&state.authorized);render();archivePages.render();
   }
   function updateStats(){
-    for(const n of $("stats").querySelectorAll("[data-count]")){
-      const kind=n.dataset.count;
+    for(const button of $("welcome").querySelectorAll(".compass-links [data-enter]")){
+      const n=button.querySelector(".compass-count");
+      const kind=button.dataset.enter;
       const value=kind==="characters"?(state.loading?"—":state.characters.length):archivePages.count(kind);
       if(n.textContent!==String(value))n.textContent=value;
     }

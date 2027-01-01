@@ -9,8 +9,8 @@
 <title>雙城之下｜世界圖鑑</title>
 <link rel="stylesheet" href="./styles.css?v=20270101-touch-order">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400..700&amp;family=Noto+Serif+TC:wght@700..900&amp;display=swap" crossorigin="anonymous" referrerpolicy="no-referrer">
-<link rel="stylesheet" href="./noir-theme.css?v=20270101-character-inset">
-<script type="module" src="./app.js?v=20270101-welcome-stats"></script>
+<link rel="stylesheet" href="./noir-theme.css?v=20270101-compass-counts">
+<script type="module" src="./app.js?v=20270101-compass-counts"></script>
 </head>
 <body spellcheck="false">
 <main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
@@ -25,25 +25,16 @@
 </div>
 </div>
 <nav class="welcome-links compass-links" aria-label="選擇圖鑑">
-<button type="button" data-enter="characters">人物圖鑑</button>
-<button type="button" data-enter="map">地圖圖鑑</button>
-<button type="button" data-enter="factions">勢力圖鑑</button>
-<button type="button" data-enter="industries">產業圖鑑</button>
-<button type="button" data-enter="scenes">場景圖鑑</button>
-<button type="button" data-enter="events">事件紀錄</button>
-<button type="button" data-enter="cg">CG大賞</button>
+<button type="button" data-enter="characters">人物圖鑑<b class="compass-count">—</b></button>
+<button type="button" data-enter="map">地圖圖鑑<b class="compass-count">—</b></button>
+<button type="button" data-enter="factions">勢力圖鑑<b class="compass-count">—</b></button>
+<button type="button" data-enter="industries">產業圖鑑<b class="compass-count">—</b></button>
+<button type="button" data-enter="scenes">場景圖鑑<b class="compass-count">—</b></button>
+<button type="button" data-enter="events">事件紀錄<b class="compass-count">—</b></button>
+<button type="button" data-enter="cg">CG大賞<b class="compass-count">—</b></button>
 </nav>
 </div>
 <p class="intro welcome-intro">臨港與京川，家族、勢力與人物的共同世界。</p>
-<div class="stats" id="stats" aria-label="圖鑑統計">
-  <div><b data-count="characters">—</b><span>人物檔案</span></div>
-  <div><b data-count="map">—</b><span>城市</span></div>
-  <div><b data-count="factions">—</b><span>勢力</span></div>
-  <div><b data-count="industries">—</b><span>產業</span></div>
-  <div><b data-count="scenes">—</b><span>場景</span></div>
-  <div><b data-count="events">—</b><span>事件</span></div>
-  <div><b data-count="cg">—</b><span>CG</span></div>
-</div>
 </div>
 </main>
 <div id="archiveShell" hidden>
