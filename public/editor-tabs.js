@@ -8,26 +8,25 @@ export const ARCHIVE_TEXT_TABS={
 };
 let sequence=0;
 
-// Scroll only the reading area. A sticky tab bar's visible rectangle
-// is not its original position, so use the section's normal flow position.
-export function showTabStart(tabs,section=null){
-  const viewport=tabs.closest?.(".dialog-body");
-  if(!viewport||!viewport.clientHeight)return;
-  // Align to the new chapter only as far as real content permits.
-  // Never add artificial height to the panel just to reach this anchor.
-  const target=tabPosition(viewport,section||tabs,section,viewportInset(viewport));
-  viewport.scrollTop=Math.max(0,Math.min(target,viewport.scrollHeight-viewport.clientHeight));
+// Switch panels without scrolling their parent. In particular, replacing the
+// browser's scroll anchor in a long form must not move the clicked tab.
+export function preserveTabPosition(tabs,change,pane=null){
+  const viewport=tabs.closest?.(".editor-scroll, .dialog-body");
+  const positions=[viewport,pane].filter(el=>Number.isFinite(el?.scrollTop)).map(el=>[el,el.scrollTop]);
+  change();
+  for(const [el,top] of positions){
+    // Reading scrollTop flushes layout. Shorter chapters clamp to their real end.
+    if(el.scrollTop!==top)el.scrollTop=top;
+  }
 }
-// A sticky row starts at the padding edge, not at the outer border of
-// the scrollport. The padding varies with screen size and orientation.
-function viewportInset(viewport){
-  return parseFloat(viewport.ownerDocument.defaultView.getComputedStyle(viewport).paddingTop)||0;
-}
-function tabPosition(viewport,anchor,section,padding){
-  const style=anchor.ownerDocument.defaultView.getComputedStyle(anchor);
-  const inset=section?anchor.clientTop+parseFloat(style.paddingTop):0;
-  const top=anchor.getBoundingClientRect().top+inset-viewport.getBoundingClientRect().top-viewport.clientTop-padding;
-  return viewport.scrollTop+top;
+// Only the tab row may pan horizontally. scrollIntoView can also scroll a
+// dialog or the page on browsers that ignore its container option.
+export function revealTab(tabs,tab){
+  if(!(tabs.scrollWidth>tabs.clientWidth))return;
+  const row=tabs.getBoundingClientRect(),button=tab.getBoundingClientRect();
+  const left=row.left+tabs.clientLeft,right=left+tabs.clientWidth;
+  if(button.left<left)tabs.scrollLeft+=button.left-left;
+  else if(button.right>right)tabs.scrollLeft+=button.right-right;
 }
 export function mountEditorTextTabs(form,definitions){
   const entries=(definitions||[]).map(([name,label])=>{
@@ -41,8 +40,11 @@ export function mountEditorTextTabs(form,definitions){
   let selected=0;
   const buttons=[],panels=[];
   function select(index){
-    selected=(index+entries.length)%entries.length;
-    buttons.forEach((button,i)=>{button.setAttribute("aria-selected",String(i===selected));button.tabIndex=i===selected?0:-1;panels[i].hidden=i!==selected;});
+    preserveTabPosition(tabs,()=>{
+      selected=(index+entries.length)%entries.length;
+      panels[selected].hidden=false;
+      buttons.forEach((button,i)=>{button.setAttribute("aria-selected",String(i===selected));button.tabIndex=i===selected?0:-1;panels[i].hidden=i!==selected;});
+    });
   }
   entries.forEach(({name,label,field,wrapper},i)=>{
     const button=doc.createElement("button"),panel=doc.createElement("div");
@@ -213,22 +215,24 @@ export function mountDisplayTextTabs(container,definitions,record,renderValue,la
   tabs.className="editor-text-tablist archive-display-tablist";tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","檔案內容分頁");
   content.className="archive-display-text-content";content.tabIndex=0;content.setAttribute("role","region");content.setAttribute("aria-label","檔案閱讀區");
   if(layout){layout.nav.append(tabs);layout.nav.hidden=false;}else section.append(tabs,content);let selected=0;
-  function select(index,fromUser=false){
-    const next=(index+entries.length)%entries.length,changed=next!==selected;selected=next;
-    buttons.forEach((button,i)=>{const active=i===selected;button.setAttribute("aria-selected",String(active));button.tabIndex=active?0:-1;panels[i].hidden=!active;});
-    // Only the new chapter starts at its beginning. Never move the outer dialog.
-    if(fromUser&&changed)content.scrollTop=0;
+  function select(index){
+    preserveTabPosition(tabs,()=>{
+      selected=(index+entries.length)%entries.length;
+      panels[selected].hidden=false;
+      buttons.forEach((button,i)=>{const active=i===selected;button.setAttribute("aria-selected",String(active));button.tabIndex=active?0:-1;panels[i].hidden=!active;});
+      revealTab(tabs,buttons[selected]);
+    },content);
   }
   entries.forEach(({name,label,value},i)=>{
     const button=doc.createElement("button"),panel=doc.createElement("div");
     button.type="button";button.textContent=label;button.id=id+"-tab-"+name;button.setAttribute("role","tab");button.setAttribute("aria-controls",id+"-panel-"+name);
     panel.id=id+"-panel-"+name;panel.className="archive-display-text-panel";panel.setAttribute("role","tabpanel");panel.setAttribute("aria-labelledby",button.id);
     panel.append(renderValue(value));tabs.append(button);content.append(panel);buttons.push(button);panels.push(panel);
-    button.addEventListener("click",()=>select(i,true));
+    button.addEventListener("click",()=>select(i));
     button.addEventListener("keydown",e=>{
       const next=(e.key==="ArrowRight"||e.key==="ArrowDown")?selected+1:(e.key==="ArrowLeft"||e.key==="ArrowUp")?selected-1:e.key==="Home"?0:e.key==="End"?entries.length-1:null;
       if(next===null||e.isComposing)return;
-      e.preventDefault();e.stopPropagation();select(next,true);buttons[selected].focus({preventScroll:true});
+      e.preventDefault();e.stopPropagation();select(next);buttons[selected].focus({preventScroll:true});
     });
   });
   select(0);if(!layout)container.append(section);

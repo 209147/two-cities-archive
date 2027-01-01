@@ -376,7 +376,7 @@ dialog.fixed-profile .archive-display-text-panel{margin-top:0;padding-top:0;disp
   .profile-columns.is-meta-expanded :is(.profile-sidebar-identity,.profile-sidebar-meta){max-height:none;overflow:visible}
   .profile-columns.is-meta-expanded .profile-mobile-summary{grid-row:3}
   .profile-columns.is-meta-expanded .profile-sidebar-nav{grid-row:4}
-  dialog.fixed-profile .profile-columns.is-meta-expanded>:is(.character-profile-main,.archive-display-text-content){grid-row:5}
+  dialog.fixed-profile .profile-columns.is-meta-expanded>:is(.character-profile-main,.industry-profile-main,.archive-display-text-content){grid-row:5}
   dialog.fixed-profile .profile-columns.is-meta-expanded .archive-display-text-content{flex:auto;overflow:visible}
   dialog.fixed-profile .profile-columns.is-meta-expanded .profile-sidebar-nav>.archive-display-tablist{flex-wrap:wrap}
 }
@@ -391,11 +391,12 @@ dialog.fixed-profile .archive-display-text-panel{margin-top:0;padding-top:0;disp
 }
 dialog.fixed-profile .archive-display-text-panel>.rich-text>:first-child{margin-block-start:0}
 /* Character records: the chapter alone scrolls above a single photo strip. */
-.character-profile-main{
+:is(.character-profile-main,.industry-profile-main){
   min-width:0;min-height:0;display:flex;flex-direction:column;
   border-left:1px solid #74726d66;padding:0 4px 0 22px;
 }
-dialog.detail-dialog .character-profile-main>.archive-display-text-content{
+dialog.detail-dialog .character-profile-main>.archive-display-text-content,
+dialog.fixed-profile .industry-profile-main>.archive-display-text-content{
   flex:1 1 0;border:0;padding:0;
 }
 .character-photo-strip{flex:none;margin:0;padding-top:12px}
@@ -456,7 +457,7 @@ dialog.detail-dialog .character-profile-main>.archive-display-text-content{
 @media(max-width:700px){
   .profile-sidebar-identity:has(.detail-top){max-height:min(184px,24dvh)}
   .profile-sidebar .detail-alias{font-size:14px}
-  .character-profile-main{grid-row:4;padding:10px 0 0;border-left:0;border-top:1px solid #74726d66}
+  :is(.character-profile-main,.industry-profile-main){grid-row:4;padding:10px 0 0;border-left:0;border-top:1px solid #74726d66}
   .character-photo-strip{padding-top:6px}
   .character-photo-strip h3{margin-bottom:5px;font-size:13px}
   .character-photo-strip .gallery button{flex-basis:min(72px,10dvh,calc((100% - 24px) / 4))}
@@ -694,3 +695,28 @@ body:has(#welcome:not([hidden]) #welcomeLoading:not([hidden])) #musicPlayer{visi
 @media(max-width:580px){#characters .card-name{font-size:17px}}
 /* Keep the nameplate height stable in the four-column desktop directory. */
 @media(min-width:851px){#characters .card-name{font-size:22px;line-height:30.72px}}
+
+/* Keep the form anchored to the same row when a tab swaps the editable field. */
+dialog.fixed-editor .editor-scroll{overflow-anchor:none}
+/* Fixed gallery header, independent vertical scrolling for the grouped photos. */
+.industry-profile-main>.industry-scene-section:not([hidden]){
+  display:flex;flex-direction:column;flex:0 1 auto;min-height:0;
+  max-height:min(42%,32dvh);margin:0;padding:10px 0 0;
+}
+.industry-profile-main .industry-scene-heading{flex:none;margin-bottom:6px}
+.industry-profile-main .industry-scene-heading h3{margin:0}
+.industry-profile-main .industry-scene-scroll{
+  min-height:0;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;
+  padding:2px 6px 2px 0;scrollbar-width:thin;scrollbar-color:#8b8174 transparent;
+}
+.industry-scene-scroll:focus-visible{outline:1px solid var(--gold);outline-offset:-1px}
+.industry-scene-scroll>.scene-gallery-branch-label{margin:10px 0 5px;color:var(--gold2);font-size:13px;line-height:1.5}
+.industry-scene-scroll>.scene-gallery-branch-label:first-child{margin-top:0}
+.industry-profile-main .industry-scene-actions{margin-top:6px}
+@media(max-width:700px){
+  .industry-profile-main>.industry-scene-section:not([hidden]){max-height:min(44%,24dvh);padding-top:6px}
+  .industry-profile-main .industry-scene-heading{margin-bottom:4px}
+  .industry-profile-main .industry-scene-heading h3{font-size:13px}
+  .industry-profile-main .industry-scene-gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .profile-columns.is-meta-expanded .industry-profile-main>.industry-scene-section:not([hidden]){max-height:32dvh}
+}

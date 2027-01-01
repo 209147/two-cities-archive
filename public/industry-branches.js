@@ -1,3 +1,4 @@
+import {preserveTabPosition,revealTab} from "./editor-tabs.js?v=20270101-tab-position";
 import {sceneBranchKey,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH} from "./scene-branches.js?v=20270101-linked-scenes";
 import {attachSuggestedInput} from "./suggestion-input.js?v=20270101-linked-scenes";
 // Branches remain part of one industry record rather than separately counted entries.
@@ -59,10 +60,12 @@ export function createIndustryBranchEditor({container,form,branches=[],locations
     if(includeCommon){const active=commonAvailable()&&activeKey()===COMMON_SCENE_BRANCH;common.hidden=!active;commonTab.hidden=!commonAvailable();commonTab.tabIndex=active?0:-1;commonTab.setAttribute("aria-selected",String(active));if(tabs.lastElementChild!==commonTab)tabs.append(commonTab);}
   }
   function select(index,focusTab=false){
-    const count=allTabs().length;selected=(index+count)%count;sync();
-    const tab=allTabs()[selected];
-    if(count>1){tab.scrollIntoView({block:"nearest",inline:"nearest",container:"nearest"});if(focusTab)tab.focus({preventScroll:true});}
-    changed();
+    preserveTabPosition(tabs,()=>{
+      const count=allTabs().length;selected=(index+count)%count;sync();
+      const tab=allTabs()[selected];
+      if(count>1){revealTab(tabs,tab);if(focusTab)tab.focus({preventScroll:true});}
+      changed();
+    });
   }
   function append(branch={},focus=false){
     if(rows.length>=MAX_INDUSTRY_BRANCHES)return;

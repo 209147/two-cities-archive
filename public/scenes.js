@@ -3,11 +3,11 @@ import {sceneDisplayGroups,sceneBranchOptions,inferScenePhotoBranch,MAIN_SCENE_B
 import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {sceneLocation,sceneRegionNames,SCENE_PHOTO_LIMIT} from "./scene-regions.js?v=20270101-linked-scenes";
 export {sceneLocation};
-import {showTabStart} from "./editor-tabs.js?v=20270101-faction-heading";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-linked-scenes";
+import {preserveTabPosition} from "./editor-tabs.js?v=20270101-tab-position";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-tab-position";
 import {attachSuggestedInput,locationSuggestions} from "./suggestion-input.js?v=20270101-linked-scenes";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
-import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20270101-welcome-stats";
+import {MAP_SEEDS,regionDirectoryOrder} from "./map-places.js?v=20270101-tab-position";
 import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
 import {wrapPhotoIndex,createWheelPager,installPhotoNavigation} from "./photo-viewer.js?v=20261231-stable-dialog";
@@ -477,7 +477,7 @@ export function initScenes({api,canEdit,compressPhoto,status,onUnauthorized,orde
       mountSceneThumbnails($("sceneThumbnails"),group.photos,i=>{index=i;updateViewer();});updateViewer();
     }
     for(const group of groups){
-      const tab=button(group.name+"（"+group.photos.length+"）","",()=>{selectGroup(group);showTabStart(branchList);});tab.dataset.branchKey=group.key;branchList.append(tab);
+      const tab=button(group.name+"（"+group.photos.length+"）","",()=>preserveTabPosition(branchList,()=>selectGroup(group)));tab.dataset.branchKey=group.key;branchList.append(tab);
     }
     selectGroup(initial,Math.max(0,initial.photos.indexOf(target)));
     selectSceneThumbnail($("sceneThumbnails"),index);

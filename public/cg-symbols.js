@@ -1,3 +1,4 @@
+import {preserveTabPosition,revealTab} from "./editor-tabs.js?v=20270101-tab-position";
 // Keep these faces recognizable in older captions without offering them for insertion.
 const retiredFaces=[
   "(੭*ˊ꒳\u200bˋ)੭♡",
@@ -533,12 +534,12 @@ export function attachCGSymbolPickers(form){
         else if(event.key==="Home")next=0;
         else if(event.key==="End")next=tabs.length-1;
         else return;
-        event.preventDefault();selectGroup(next);tabs[next].focus({preventScroll:true});tabs[next].scrollIntoView?.({block:"nearest",inline:"nearest"});
+        event.preventDefault();selectGroup(next);tabs[next].focus({preventScroll:true});revealTab(categories,tabs[next]);
       });
       categories.append(tab);return tab;
     });
     const reveal=()=>{if(active===control&&panel.offsetParent)panel.scrollIntoView?.({block:"nearest",inline:"nearest"});};
-    const renderGroup=()=>{
+    const renderGroup=(showPicker=true)=>{
       const group=pickerGroups[selected];
       tabs.forEach((tab,index)=>{tab.setAttribute("aria-selected",String(index===selected));tab.tabIndex=index===selected?0:-1;});
       grid.setAttribute("aria-labelledby",tabs[selected].id);
@@ -556,9 +557,12 @@ export function attachCGSymbolPickers(form){
         });
         grid.append(option);
       }
-      reveal();
+      if(showPicker)reveal();
     };
-    function selectGroup(index){if(index===selected)return;selected=index;renderGroup();}
+    function selectGroup(index){
+      if(index===selected)return;
+      preserveTabPosition(categories,()=>{selected=index;renderGroup(false);});
+    }
     control.refreshUsed=()=>{renderGroup();};
     panel.append(categories,grid,status);renderGroup();
     toggle.addEventListener("click",()=>{

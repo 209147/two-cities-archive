@@ -1,21 +1,21 @@
 import {preparePhotoUpload,stagePhotoBatch,releaseOriginalDraft,makeOriginalDraft,draftPhotoSource,displayPhoto,showFullPhoto,clearFullPhoto} from "./original-photos.js?v=20261231-photo-quality";
 import {characterFieldGroups,characterMemberships} from "./character-affiliations.js?v=20261230-affiliations";
 import {sceneDisplayGroups,sceneBranchOptions,MAIN_SCENE_BRANCH,COMMON_SCENE_BRANCH,inferScenePhotoBranch} from "./scene-branches.js?v=20270101-linked-scenes";
-import {mountEditorTextTabs,mountDisplayTextTabs,mountProfileColumns,restoreProfileSummary,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20270101-faction-heading";
+import {mountEditorTextTabs,mountDisplayTextTabs,mountProfileColumns,restoreProfileSummary,ARCHIVE_TEXT_TABS} from "./editor-tabs.js?v=20270101-tab-position";
 import {attachSuggestedInput,locationSuggestions,appendMultiValue,normalizeLocationChoices} from "./suggestion-input.js?v=20270101-linked-scenes";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
-import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-linked-scenes";
+import {industryBranches,industryBranchSearch,createIndustryBranchEditor} from "./industry-branches.js?v=20270101-tab-position";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
-import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20270101-faction-heading";
+import {initScenes,sceneLocation,readScenePhotoFiles,renderScenePhotoDrafts} from "./scenes.js?v=20270101-tab-position";
 import {showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
-import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20270101-profile-layout";
+import {initMapPlaces,placeKey,appendMapBusinessRelations,mapCityOptions,mapBusinessRelations,orderedRegionPlaces,regionDirectoryOrder} from "./map-places.js?v=20270101-tab-position";
 import {openEditorAtTop} from "./editor-position.js?v=20261231-stable-dialog";
 import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
 import {compareNames} from "./format.js";
 import {decodeMentions,findMentions,encodeMentions} from "./mentions.js?v=20261229-leader-name-auto";
 import {resolveIndustryOwner,industryOwnerOptions} from "./industry-ownership.js?v=20261229-industry-ownership";
 
-import {initCGGallery} from "./cg-gallery.js?v=20270101-welcome-stats";
+import {initCGGallery} from "./cg-gallery.js?v=20270101-tab-position";
 import {createOrderDragScroll,attachOrderTouchHandle} from "./order-drag-scroll.js?v=20270101-touch-order";
 
 const PAGE_NAMES={cg:"CG大賞",characters:"人物圖鑑",factions:"勢力圖鑑",industries:"產業圖鑑",scenes:"場景圖鑑",events:"事件紀錄",map:"地圖圖鑑"};
@@ -890,13 +890,14 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
       const current=profileRecords.get(dialog);
       if(!dialog.open||current?.kind!==kind||current.record.id!==updated.id)continue;
       const body=dialog.querySelector(".dialog-body"),scroll=body.scrollTop,comment=profileComments.get(dialog)?.field,draft=comment?getMentionValue(comment):"";
-      const expanded=!!body.querySelector(".profile-mobile-toggle[aria-expanded=true]"),tab=body.querySelector(".archive-display-tablist [aria-selected=true]")?.textContent,paneScroll=body.querySelector(".archive-display-text-content")?.scrollTop||0,metaScroll=body.querySelector(".profile-sidebar-meta")?.scrollTop||0,identityScroll=body.querySelector(".profile-sidebar-identity")?.scrollTop||0;
+      const expanded=!!body.querySelector(".profile-mobile-toggle[aria-expanded=true]"),tab=body.querySelector(".archive-display-tablist [aria-selected=true]")?.textContent,paneScroll=body.querySelector(".archive-display-text-content")?.scrollTop||0,photoScroll=body.querySelector(".industry-scene-scroll")?.scrollTop||0,metaScroll=body.querySelector(".profile-sidebar-meta")?.scrollTop||0,identityScroll=body.querySelector(".profile-sidebar-identity")?.scrollTop||0;
       renderEntry(kind,updated,body,false);
       if(tab)[...body.querySelectorAll(".archive-display-tablist button")].find(button=>button.textContent===tab)?.click();
       const field=profileComments.get(dialog)?.field;if(field&&draft)setMentionValue(field,draft);
       if(expanded)restoreProfileSummary(body,scroll);
       body.scrollTop=scroll;
       const pane=body.querySelector(".archive-display-text-content");if(pane)pane.scrollTop=paneScroll;
+      const gallery=body.querySelector(".industry-scene-scroll");if(gallery)gallery.scrollTop=photoScroll;
       const metadata=body.querySelector(".profile-sidebar-meta"),identity=body.querySelector(".profile-sidebar-identity");if(metadata)metadata.scrollTop=metaScroll;if(identity)identity.scrollTop=identityScroll;
     }
   }
@@ -917,15 +918,18 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
     const scene=scenes.forIndustry(record.id),photos=scene?.photos||[],editable=canEdit();
     const footer=host.closest("dialog.fixed-profile")?.querySelector(".profile-action-footer");
     footer?.querySelector(".industry-scene-footer-edit")?.remove();
+    const scroll=host.querySelector(".industry-scene-scroll")?.scrollTop||0;
     host.replaceChildren();host.hidden=!editable&&!photos.length;
     const heading=node("div","industry-scene-heading");
     heading.append(node("h3","","場景照片"+(photos.length?"（"+photos.length+" 張）":"")));
     host.append(heading);
     if(photos.length){
-      const groups=sceneDisplayGroups(scene);
+      const groups=sceneDisplayGroups(scene),strip=node("div","industry-scene-scroll");
+      strip.setAttribute("role","region");strip.setAttribute("aria-label","場景照片");strip.tabIndex=0;
+      host.append(strip);
       for(const group of groups){
         if(!group.photos.length)continue;
-        if(groups.length>1)host.append(node("p","scene-gallery-branch-label",group.name+"（"+group.photos.length+" 張）"));
+        if(groups.length>1)strip.append(node("p","scene-gallery-branch-label",group.name+"（"+group.photos.length+" 張）"));
         const gallery=node("div","industry-scene-gallery");
         for(const photo of group.photos){
           const i=photos.indexOf(photo),thumb=btn("","industry-scene-thumb",()=>scenes.openViewer(scene,i,group.key));
@@ -933,8 +937,9 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
           const img=node("img");img.src=photo.url;img.alt=record.name+" 場景 "+(i+1);img.loading="lazy";img.draggable=false;
           thumb.append(img);gallery.append(thumb);
         }
-        if(group.photos.length)host.append(gallery);
+        if(group.photos.length)strip.append(gallery);
       }
+      strip.scrollTop=scroll;
     }else if(editable)host.append(node("p","record-meta","尚無場景照片。"));
     if(editable){
       const edit=btn(scene?"編輯場景照片":"＋ 添加場景照片","button button-outline",()=>openIndustrySceneEditor(record));
@@ -1050,7 +1055,10 @@ export function initArchivePages({api,canEdit,characters,richText,initMentionEdi
           intro:record.intro?.trim()||"尚未設定",branchIntro:record.branchIntro?.trim()||"尚未設定"
         },richText,layout);
       }else section(recordEnd,"詳細介紹",record.intro);
-      appendIndustrySceneSection(recordEnd,record);
+      // Keep the gallery outside the reading pane, including on single-section records.
+      const main=layout?node("div","industry-profile-main"):root;
+      if(layout){recordEnd.replaceWith(main);main.append(recordEnd);}
+      appendIndustrySceneSection(main,record);
     }else{
       meta(metadata,[["地點",record.location],["涉及人物",autoLeaderMentions(record.people,characters())]]);
       if(showArchiveField(record.relatedEvents,canEdit())){

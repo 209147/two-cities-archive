@@ -315,7 +315,7 @@ test("archive detail edit controls stay in the fixed profile footer, with inline
     "mountDisplayTextTabs(root,ARCHIVE_TEXT_TABS.events,record,richText,layout)"
   ])assert.ok(body.includes(content),content);
   assert.match(body,/mountDisplayTextTabs\(root,ARCHIVE_TEXT_TABS.industries,/);
-  assert.match(body,/else section\(recordEnd,"詳細介紹",record.intro\);\s*appendIndustrySceneSection\(recordEnd,record\);/);
+  assert.match(body,/else section\(recordEnd,"詳細介紹",record.intro\);[\s\S]*?appendIndustrySceneSection\(main,record\);/);
   assert.equal((body.match(/appendEditActions\(\);/g)||[]).length,1);
   assert.doesNotMatch(body,/archive-profile-footer/);
   assert.match(body,/footer=dialog\?\.querySelector\("\.profile-action-footer"\)/);
@@ -562,8 +562,13 @@ test("industry tabs stay visible beside the shared photo gallery without hiding 
   const body=source.slice(source.indexOf("function renderEntry("),source.indexOf("function retireCommentProfile("));
   assert.match(body,/recordEnd=layout\?\.content\|\|root/);
   assert.match(body,/layout=inline\?null:mountProfileColumns\(root\)/);
-  assert.match(body,/appendIndustrySceneSection\(recordEnd,record\)/);
-  assert.ok(body.indexOf("appendIndustrySceneSection(recordEnd,record)")<body.indexOf("appendEditActions();"));
+  assert.match(body,/recordEnd.replaceWith\(main\);main.append\(recordEnd\)/);
+  assert.match(body,/appendIndustrySceneSection\(main,record\)/);
+  const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  assert.match(theme,/\.industry-profile-main>\.archive-display-text-content\{\s*flex:1 1 0/);
+  assert.match(theme,/\.industry-profile-main>\.industry-scene-section:not\(\[hidden\]\)\{[^}]*max-height:/);
+  assert.match(theme,/\.industry-profile-main \.industry-scene-scroll\{[^}]*overflow-y:auto/);
+  assert.ok(body.indexOf("appendIndustrySceneSection(main,record)")<body.indexOf("appendEditActions();"));
 });
 
 test("faction titles share a row with the emblem, only portraits share the menu, event titles span the sidebar",async()=>{

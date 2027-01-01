@@ -1,4 +1,4 @@
-import {restoreProfileSummary} from "./editor-tabs.js?v=20270101-faction-heading";
+import {restoreProfileSummary} from "./editor-tabs.js?v=20270101-tab-position";
 import {archiveModalScroll,closeDialog} from "./modal-scroll.js?v=20261231-stable-dialog";
 
 // Keep only one reading dialog open. Histories contain render callbacks and
@@ -45,6 +45,7 @@ export function createProfileStack({limit=20,canClose=()=>true}={}){
     return {scroll:dialog.scrollTop,bodyScroll:body?.scrollTop||0,
       expanded:!!dialog.querySelector(".profile-mobile-toggle[aria-expanded=true]"),
       tab:tab?.textContent,paneScroll:dialog.querySelector(".archive-display-text-content")?.scrollTop||0,
+      photoScroll:dialog.querySelector(".industry-scene-scroll")?.scrollTop||0,
       metaScroll:dialog.querySelector(".profile-sidebar-meta")?.scrollTop||0,identityScroll:dialog.querySelector(".profile-sidebar-identity")?.scrollTop||0,custom:entry.capture?.()};
   }
   function restore(entry,saved){
@@ -60,6 +61,7 @@ export function createProfileStack({limit=20,canClose=()=>true}={}){
       dialog.scrollTop=saved.scroll;
       if(body)body.scrollTop=saved.bodyScroll;
       const pane=dialog.querySelector(".archive-display-text-content");if(pane)pane.scrollTop=saved.paneScroll||0;
+      const gallery=dialog.querySelector(".industry-scene-scroll");if(gallery)gallery.scrollTop=saved.photoScroll||0;
       const metadata=dialog.querySelector(".profile-sidebar-meta"),identity=dialog.querySelector(".profile-sidebar-identity");
       if(metadata)metadata.scrollTop=saved.metaScroll||0;if(identity)identity.scrollTop=saved.identityScroll||0;
     };
