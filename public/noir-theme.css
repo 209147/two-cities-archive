@@ -499,3 +499,6 @@ body:has(#welcome:not([hidden]) #welcomeLoading:not([hidden])) #musicPlayer{visi
 .cg-symbol-editor::highlight(cg-title-gold),.cg-symbol-editor::highlight(cg-description-gold){color:var(--archive-text-gold)}
 .section-block h3,.detail-role,.group-title,.cg-expanded-title h3,.scene-affiliation-link{color:var(--archive-muted-gold)}
 .card-role{color:#b8a78a}
+
+/* Compact character names in the phone directory only. */
+@media(max-width:580px){#characters .card-name{font-size:17px}}
