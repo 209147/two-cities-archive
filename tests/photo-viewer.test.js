@@ -159,7 +159,7 @@ test("image stages fit the shared modal frame without intrinsic image overflow",
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
-  assert.match(theme,/dialog\.dialog,dialog\.fixed-editor\[data-stable-editor-size\]\{[^}]*width:min\(1100px,calc\(100% - 24px\)\);[^}]*height:min\(1100px,96dvh,100dvh - 20px\)/);
+  assert.match(theme,/dialog\.dialog,dialog\.fixed-editor\[data-stable-editor-size\]\{[^}]*width:min\(1000px,90vw\);[^}]*height:min\(820px,86dvh\)/);
   assert.match(css,/\.scene-viewer,\.cg-viewer\)>.dialog-body>\s*:is\(\.scene-viewer-image,\.cg-viewer-image\)\{\s*flex:0 1 auto;min-height:0/);
   assert.match(css,/\.photo-stage img\{[^}]*height:min\(100cqh,calc\(100cqw \* var\(--photo-height-ratio,1\)\)\);[^}]*object-fit:contain/);
   assert.match(css,/\.lightbox-body\{[^}]*flex:1 1 0;min-height:0/);

@@ -138,7 +138,7 @@ test("reading profiles keep a stable viewport height without forcing short chapt
   const {readFileSync}=await import("node:fs");
   const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
-  assert.match(theme,/dialog\.dialog,dialog\.fixed-editor\[data-stable-editor-size\]\{[^}]*width:min\(1100px,calc\(100% - 24px\)\);[^}]*height:min\(1100px,96dvh,100dvh - 20px\)/);
+  assert.match(theme,/dialog\.dialog,dialog\.fixed-editor\[data-stable-editor-size\]\{[^}]*width:min\(1000px,90vw\);[^}]*height:min\(820px,86dvh\)/);
   assert.doesNotMatch(theme,/\.is-reading-tab/);
   assert.match(theme,/grid-template-columns:146px minmax\(0,1fr\)/);
   assert.match(theme,/\.archive-display-text-content\{[^}]*overflow-y:auto/);
@@ -158,4 +158,11 @@ test("both clickable faction emblems use the original compass cursor",async()=>{
   assert.ok(rule);
   assert.match(rule[1],/cursor:var\(--archive-click-cursor,pointer\)/);
   assert.doesNotMatch(rule[1],/zoom-in/);
+});
+test("vertical and mobile reading tabs inherit the paired animated selection marks",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
+  assert.doesNotMatch(theme,/\.archive-display-tablist>button::(?:before|after)/);
+  assert.match(theme,/\.editor-text-tablist\)>button:is\(\[aria-selected=true\],\[aria-pressed=true\],:hover,:focus-visible\)::before\{\s*left:calc\(0px - var\(--mark-gap\)\)/);
+  assert.match(theme,/\.editor-text-tablist\)>button:is\(\[aria-selected=true\],\[aria-pressed=true\],:hover,:focus-visible\)::after\{\s*left:calc\(100% \+ var\(--mark-gap\)\)/);
 });

@@ -153,12 +153,18 @@ dialog.fixed-editor .editor-footer-actions>:is(.button-danger,#mapArtReset){
   dialog.fixed-editor .editor-footer-actions>.button{padding-inline:7px;font-size:12px}
 }
 
-/* One responsive frame, based on the scene file's 1100px width and
-   viewport cap. Every popup keeps the same size across records and tabs. */
+/* Keep breathing room around every popup, even on smaller desktop displays. */
 dialog.dialog,dialog.fixed-editor[data-stable-editor-size]{
-  width:min(1100px,calc(100% - 24px));max-width:1100px;
-  height:min(1100px,94vh,100vh - 20px);max-height:min(1100px,94vh,100vh - 20px);
-  height:min(1100px,96dvh,100dvh - 20px);max-height:min(1100px,96dvh,100dvh - 20px);
+  width:min(1000px,90vw);max-width:1000px;
+  height:min(820px,86vh);max-height:min(820px,86vh);
+  height:min(820px,86dvh);max-height:min(820px,86dvh);
+}
+@media(max-width:700px){
+  dialog.dialog,dialog.fixed-editor[data-stable-editor-size]{
+    width:calc(100% - 20px);
+    height:min(820px,94vh);max-height:min(820px,94vh);
+    height:min(820px,94dvh);max-height:min(820px,94dvh);
+  }
 }
 /* An image consumes only the space left after headings, caption and actions.
    No image may force a scroll or push its controls off the screen. */
@@ -283,10 +289,6 @@ dialog.fixed-profile .archive-display-text-tabs>.archive-display-tablist{
 dialog.fixed-profile .archive-display-text-tabs>.archive-display-tablist>button{
   flex:0 0 auto;justify-content:start;text-align:left;padding-inline:16px 4px;
 }
-dialog.fixed-profile .archive-display-text-tabs>.archive-display-tablist>button::before{
-  left:0;transform:translateY(-50%);
-}
-dialog.fixed-profile .archive-display-text-tabs>.archive-display-tablist>button::after{display:none}
 dialog.fixed-profile .archive-display-text-content{
   min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
   scrollbar-width:none;overflow-anchor:none;border-left:1px solid #74726d66;padding-left:22px;padding-right:4px;
@@ -301,10 +303,19 @@ dialog.fixed-profile .archive-display-text-panel{margin-top:0;padding-top:0;disp
     flex-direction:row;padding-right:0;overflow-x:auto;
   }
   dialog.fixed-profile .archive-display-text-tabs>.archive-display-tablist>button{
-    flex:1 0 auto;justify-content:center;text-align:center;padding-inline:10px;
+    flex:1 0 auto;justify-content:center;text-align:center;padding-inline:calc(var(--mark-gap) + 1px);
   }
-  dialog.fixed-profile .archive-display-text-tabs>.archive-display-tablist>button::before{left:0}
   dialog.fixed-profile .archive-display-text-content{border-left:0;padding-left:0;padding-right:0}
+}
+/* Recover reading space on short desktop viewports without reducing type size. */
+@media(max-height:800px) and (min-width:701px){
+  dialog.dialog>.dialog-header{padding:10px 20px}
+  dialog.fixed-profile>.dialog-body{padding:16px 20px}
+  dialog.fixed-profile>.dialog-body>.entry-heading{padding-bottom:9px}
+  dialog.fixed-profile>.dialog-body>.entry-meta{padding-top:12px;gap:9px}
+  dialog.fixed-profile>.dialog-body>.section-block{margin-top:12px;padding-top:12px}
+  dialog.fixed-profile>.dialog-body>.archive-display-text-tabs{flex-basis:min(230px,42dvh)}
+  dialog.fixed-profile>.profile-action-footer,.viewer-action-footer,dialog.fixed-editor .editor-footer{padding-block:9px}
 }
 dialog.fixed-profile .archive-display-text-panel>.rich-text>:first-child{margin-block-start:0}
 dialog.fixed-profile .chapter-scroll-controls{
