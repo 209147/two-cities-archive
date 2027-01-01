@@ -948,3 +948,24 @@ dialog#lightbox{width:min(1000px,96vw);height:min(820px,94dvh);max-height:min(82
 /* Auto-linked faction members use the same typography as rich-text mentions. */
 .linked-members{font-size:14px;line-height:1.85}
 .linked-members>.character-mention{font-family:var(--archive-display);font-size:inherit;font-weight:700;line-height:inherit}
+
+
+/* Unified display typography for marked/linked text across the archive. */
+:is(.character-mention,.markdown-editor-mention,.mention-name,.scene-affiliation-link,
+    .detail-affiliation-list a,.detail-role a,.detail-meta a,
+    .entry-meta a,.industry-location-grid a,.industry-site-name a,
+    .industry-branch-display-row a,.map-related-links a,.cross-relations a,
+    .linked-members a){
+  font-family:var(--archive-display);
+  font-weight:700;
+}
+/* Keep industry profile groups separated by spacing, not short horizontal rules. */
+dialog.fixed-profile .industry-profile :is(.industry-entry-meta,.industry-main-site,.industry-branch-sites,.industry-location-grid,.industry-site-list,.industry-site-row){
+  border-top:0;
+  border-bottom:0;
+}
+dialog.fixed-profile .industry-profile :is(.industry-entry-meta,.industry-main-site,.industry-branch-sites,.industry-location-grid,.industry-site-list,.industry-site-row)::before,
+dialog.fixed-profile .industry-profile :is(.industry-entry-meta,.industry-main-site,.industry-branch-sites,.industry-location-grid,.industry-site-list,.industry-site-row)::after{
+  border-top:0;
+  border-bottom:0;
+}
