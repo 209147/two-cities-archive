@@ -152,7 +152,7 @@ test("scene viewer overlays side arrows and scrolls sixteen thumbnails without m
   assert.match(css,/\.photo-stage img\{[^}]*height:min\(100cqh,calc\(100cqw \* var\(--photo-height-ratio,1\)\)\);[^}]*object-fit:contain/);
   assert.match(css,/\.scene-viewer\{[^}]*max-height:min\(96dvh,100dvh - 20px\);overflow:hidden/);
   assert.match(css,/\.scene-viewer-caption-slot\{max-height:clamp\(40px,14dvh,150px\);margin:var\(--caption-gap\) 0 0;[^}]*overflow-y:auto/);
-  assert.match(css,/#sceneThumbnails\{[^}]*flex-wrap:nowrap;overflow-x:auto/);
+  assert.match(css,/:is\(#sceneThumbnails,#cgThumbnails\)\{[^}]*flex-wrap:nowrap;overflow-x:auto/);
   const children=Array.from({length:16},(_,i)=>({setAttribute(){},getBoundingClientRect(){return {left:i*100,right:i*100+80};}}));
   const strip={children,clientWidth:300,scrollLeft:0,getBoundingClientRect(){return {left:0,right:300};}};
   selectSceneThumbnail(strip,15);
@@ -177,7 +177,7 @@ test("scene and character viewers use the same dark surface with no inset scene 
   assert.match(css,/\.scene-viewer,\.cg-viewer\)>\.dialog-body\{[^}]*background:inherit;[^}]*container-type:inline-size/);
   assert.match(css,/\.scene-viewer-image\{[^}]*background:transparent;border-radius:0/);
   assert.match(css,/\.scene-viewer-caption\{[^}]*background:transparent/);
-  assert.match(css,/#sceneThumbnails\{[^}]*border-top:1px solid var\(--border\)/);
+  assert.match(css,/:is\(#sceneThumbnails,#cgThumbnails\)\{[^}]*border-top:1px solid var\(--border\)/);
 });
 
 test("scene heading and metadata align left while the plain photo caption is centered",async()=>{
@@ -230,12 +230,15 @@ test("scene intro prioritizes custom text and inherited industry type, and its l
   assert.match(html,/id="sceneViewerTitle"[^>]*><\/h3><p id="sceneViewerDescription"[^>]*><\/p><\/div><div class="scene-viewer-location scene-viewer-meta"/);
 });
 
-test("horizontal photo galleries stay scrollable even with hidden scrollbar chrome",async()=>{
+test("only overflowing scene and CG thumbnails may show a horizontal scrollbar",async()=>{
   const {readFileSync}=await import("node:fs");
   const css=readFileSync(new URL("../public/styles.css",import.meta.url),"utf8");
   assert.match(css,/\*\{scrollbar-width:none;/);
+  assert.equal(css.match(/scrollbar-width:thin/g).length,1);
+  assert.match(css,/:is\(#sceneThumbnails,#cgThumbnails\)\{[^}]*overflow-x:auto;overflow-y:hidden;[^}]*scrollbar-width:thin/);
+  assert.doesNotMatch(css,/overflow-x:scroll/);
   assert.match(css,/\.lightbox-thumbnails\{[^}]*flex-wrap:nowrap;overflow-x:auto/);
-  assert.match(css,/#sceneThumbnails\{[^}]*overflow-x:auto/);
+  assert.match(css,/:is\(#sceneThumbnails,#cgThumbnails\)\{[^}]*overflow-x:auto/);
 });
 
 

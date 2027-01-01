@@ -566,7 +566,9 @@ test("industry tabs stay visible beside the shared photo gallery without hiding 
   assert.match(body,/appendIndustrySceneSection\(main,record\)/);
   const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
   assert.match(theme,/\.industry-profile-main>\.archive-display-text-content\{\s*flex:1 1 0/);
-  assert.match(theme,/\.industry-profile-main>\.industry-scene-section:not\(\[hidden\]\)\{[^}]*max-height:/);
+  assert.match(theme,/\.character-photo-strip,\.industry-profile-main>\.industry-scene-section\)\{[^}]*--photo-row-height:/);
+  assert.match(theme,/\.character-photo-strip \.gallery button\{[^}]*flex:0 0 var\(--photo-row-height\)/);
+  assert.match(theme,/\.industry-profile-main \.industry-scene-scroll\{[^}]*height:var\(--photo-row-height\);[^}]*scrollbar-width:none/);
   assert.match(theme,/\.industry-profile-main \.industry-scene-scroll\{[^}]*overflow-y:auto/);
   assert.ok(body.indexOf("appendIndustrySceneSection(main,record)")<body.indexOf("appendEditActions();"));
 });

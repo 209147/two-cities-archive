@@ -145,6 +145,9 @@ test("CG wheel paging works over photos and preserves vertical reading outside i
  assert.equal(shouldPageCGPhoto({target:target(false),deltaX:0,deltaY:80},overflow),false);
  assert.equal(shouldPageCGPhoto({target:target(false),deltaX:0,deltaY:80},fitting),true);
   assert.equal(shouldPageCGPhoto({target:target(false),deltaX:80,deltaY:5},overflow),true);
+  const strip={closest:selector=>selector==="#cgThumbnails"};
+  assert.equal(shouldPageCGPhoto({target:strip,deltaX:80,deltaY:0},fitting),false);
+  assert.equal(shouldPageCGPhoto({target:strip,deltaX:0,deltaY:80,shiftKey:true},fitting),false);
   const text={target:{closest:selector=>selector===".cg-viewer-description"?overflow:null},deltaX:0,deltaY:80};
   assert.equal(shouldPageCGPhoto(text,fitting),false);
   assert.equal(shouldPageCGPhoto({target:target(false),deltaX:0,deltaY:50},{...fitting,querySelector:()=>overflow}),false);
@@ -192,4 +195,14 @@ test("mobile CG titles fit on one line, retaining the full accessible label and 
   assert.match(css,/\.cg-card-title:has\(\.cg-text-symbol ~ \.cg-text-symbol\)\{font-size:clamp\(10.5px,6.8cqw,12.5px\)/);
   assert.ok(js.includes('card.setAttribute("aria-label","查看 "+(entry.title||"CG"))'));
   assert.ok(js.includes('renderCGSymbolText($("cgViewerTitle"),entry.title||"")'));
+});
+
+test("CG previews follow the current filtered group and use the scene viewer's thumbnail navigation",()=>{
+  const js=readFileSync(new URL("../public/cg-gallery.js",import.meta.url),"utf8");
+  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+  assert.match(html,/id="cgThumbnails" class="scene-thumbnails"[^>]* hidden/);
+  assert.match(js,/const photos=viewList.map\(id=>byId.get\(id\)\).filter\(Boolean\)/);
+  assert.match(js,/mountPhotoThumbnails\(thumbnails,photos,index=>/);
+  assert.match(js,/viewId=photos\[index\].id;renderViewer\(\)/);
+  assert.match(js,/selectPhotoThumbnail\(thumbnails,photos.findIndex/);
 });

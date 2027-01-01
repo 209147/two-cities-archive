@@ -5,7 +5,7 @@ import {attachCGSymbolPickers,renderCGSymbolText} from "./cg-symbols.js?v=202701
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270101-draft-reset";
 import {createGroupTransition} from "./group-transition.js?v=20261228-directory-groups";
 import {coverGeometry,zoomValue} from "./format.js";
-import {createWheelPager,installPhotoNavigation,downloadPhoto} from "./photo-viewer.js?v=20261231-stable-dialog";
+import {createWheelPager,installPhotoNavigation,downloadPhoto,mountPhotoThumbnails,selectPhotoThumbnail} from "./photo-viewer.js?v=20270101-photo-strips";
 
 const $=id=>document.getElementById(id);
 const el=(tag,cls="",text)=>{const node=document.createElement(tag);node.className=cls;if(text!==undefined)node.textContent=text;return node;};
@@ -43,6 +43,7 @@ export function applyCGFrame(img,record){
 // Wheel over the image pages even when a long description makes the dialog
 // scrollable; elsewhere, vertical scrolling can still reveal that description.
 export function shouldPageCGPhoto(event,viewer){
+  if(event.target?.closest?.("#cgThumbnails")&&(event.shiftKey||Math.abs(event.deltaX)>Math.abs(event.deltaY)))return false;
   if(event.target?.closest?.(".cg-viewer-image")||Math.abs(event.deltaX)>Math.abs(event.deltaY))return true;
   const description=event.target?.closest?.(".cg-viewer-description");
   if(description&&description.scrollHeight>description.clientHeight+2)return false;
@@ -255,16 +256,33 @@ export function initCGGallery({api,canEdit,compressPhoto,status,onUnauthorized,o
       preloadNearbyPhotos(viewList.map(id=>entries.find(e=>e.id===id)),viewList.indexOf(viewId));
     });
   }
-  viewer.addEventListener("close",()=>{if(!viewer.open){clearViewerImage();viewId=null;viewList=[];}});
+  const thumbnails=$("cgThumbnails");
+  let previewKey="";
+  function syncPreviews(){
+    const byId=new Map(entries.map(entry=>[entry.id,entry]));
+    const photos=viewList.map(id=>byId.get(id)).filter(Boolean);
+    const key=JSON.stringify(photos.map(p=>[p.id,p.url,p.thumbnailUrl,p.frameX,p.frameY,p.frameZoom]));
+    if(key!==previewKey){
+      previewKey=key;
+      mountPhotoThumbnails(thumbnails,photos,index=>{
+        viewId=photos[index].id;renderViewer();
+      },{onHover:preloadFullPhoto,frame:applyCGFrame});
+    }
+    selectPhotoThumbnail(thumbnails,photos.findIndex(p=>p.id===viewId));
+  }
+  viewer.addEventListener("close",()=>{if(!viewer.open){
+    clearViewerImage();viewId=null;viewList=[];previewKey="";
+    thumbnails.replaceChildren();thumbnails.hidden=true;
+  }});
   function renderViewer(){
     const entry=entries.find(e=>e.id===viewId);
     if(!entry){if(viewer.open)viewer.close();return;}
     updateViewerImage(entry);$("cgViewerEdit").hidden=!canEdit();
-    photoNav.setCount(viewList.length);
+    photoNav.setCount(viewList.length);syncPreviews();
   }
   const pager=createWheelPager(step);
   function openViewer(id){
-    pager.reset();photoNav.reset();if(!viewer.open)clearViewerImage();viewId=id;viewList=filtered().map(e=>e.id);renderViewer();if(!viewer.open){openEditorAtTop(viewer);viewer.querySelector(".dialog-body").scrollTop=0;}
+    pager.reset();photoNav.reset();if(!viewer.open)clearViewerImage();viewId=id;viewList=filtered().map(e=>e.id);renderViewer();if(!viewer.open){openEditorAtTop(viewer);viewer.querySelector(".dialog-body").scrollTop=0;selectPhotoThumbnail(thumbnails,viewList.indexOf(viewId));}
   }
   function step(n){const items=viewList.filter(id=>entries.some(e=>e.id===id));if(items.length<2)return;viewList=items;viewId=items[(items.indexOf(viewId)+n+items.length)%items.length];renderViewer();}
   viewer.addEventListener("wheel",e=>{if(viewer.open&&!viewer.dataset.dialogClosing&&!editor.open&&viewList.length>1&&shouldPageCGPhoto(e,viewer))pager.handle(e);},{passive:false});

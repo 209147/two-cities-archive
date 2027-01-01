@@ -390,7 +390,7 @@ dialog.fixed-profile .archive-display-text-panel{margin-top:0;padding-top:0;disp
   dialog.fixed-profile>.profile-action-footer,.viewer-action-footer,dialog.fixed-editor .editor-footer{padding-block:9px}
 }
 dialog.fixed-profile .archive-display-text-panel>.rich-text>:first-child{margin-block-start:0}
-/* Character records: the chapter alone scrolls above a single photo strip. */
+/* The reading pane and the photo strip scroll independently. */
 :is(.character-profile-main,.industry-profile-main){
   min-width:0;min-height:0;display:flex;flex-direction:column;
   border-left:1px solid #74726d66;padding:0 4px 0 22px;
@@ -399,13 +399,19 @@ dialog.detail-dialog .character-profile-main>.archive-display-text-content,
 dialog.fixed-profile .industry-profile-main>.archive-display-text-content{
   flex:1 1 0;border:0;padding:0;
 }
-.character-photo-strip{flex:none;margin:0;padding-top:12px}
+/* Use the same strip and heading measurements for both kinds of profile. */
+:is(.character-photo-strip,.industry-profile-main>.industry-scene-section){
+  container-type:inline-size;flex:none;margin:0;padding-top:12px;
+  --photo-row-height:min(125px,18dvh,calc((100cqi - 24px) / 4));
+}
+.industry-profile-main .industry-scene-heading{margin:0}
+:is(.character-photo-strip,.industry-profile-main>.industry-scene-section) h3{margin-bottom:8px}
 .character-photo-strip .gallery{
   display:flex;align-items:flex-start;gap:8px;overflow-x:auto;overflow-y:hidden;
   overscroll-behavior-inline:contain;scrollbar-width:none;
 }
 .character-photo-strip .gallery button{
-  flex:0 0 min(125px,18dvh,calc((100% - 24px) / 4));
+  flex:0 0 var(--photo-row-height);
   aspect-ratio:1;
 }
 .profile-sidebar .detail-alias{margin:0 0 4px;color:var(--muted);font-size:16px;line-height:1.45;overflow-wrap:anywhere}
@@ -458,14 +464,16 @@ dialog.fixed-profile .industry-profile-main>.archive-display-text-content{
   .profile-sidebar-identity:has(.detail-top){max-height:min(184px,24dvh)}
   .profile-sidebar .detail-alias{font-size:14px}
   :is(.character-profile-main,.industry-profile-main){grid-row:4;padding:10px 0 0;border-left:0;border-top:1px solid #74726d66}
-  .character-photo-strip{padding-top:6px}
-  .character-photo-strip h3{margin-bottom:5px;font-size:13px}
-  .character-photo-strip .gallery button{flex-basis:min(72px,10dvh,calc((100% - 24px) / 4))}
+  :is(.character-photo-strip,.industry-profile-main>.industry-scene-section){
+    padding-top:6px;--photo-row-height:min(72px,10dvh,calc((100cqi - 24px) / 4));
+  }
+  :is(.character-photo-strip,.industry-profile-main>.industry-scene-section) h3{margin-bottom:5px;font-size:13px}
 }
 @media(max-height:650px){
-  .character-photo-strip{padding-top:5px}
-  .character-photo-strip h3{margin-bottom:4px}
-  .character-photo-strip .gallery button{flex-basis:min(72px,11dvh,calc((100% - 24px) / 4))}
+  :is(.character-photo-strip,.industry-profile-main>.industry-scene-section){
+    padding-top:5px;--photo-row-height:min(72px,11dvh,calc((100cqi - 24px) / 4));
+  }
+  :is(.character-photo-strip,.industry-profile-main>.industry-scene-section) h3{margin-bottom:4px}
 }
 .archive-display-text-panel>.rich-text{margin:0;line-height:1.9}
 .editor-text-tabs>.editor-text-panel :is(textarea,.markdown-editor){width:100%;min-width:0;max-width:100%}
@@ -698,25 +706,24 @@ body:has(#welcome:not([hidden]) #welcomeLoading:not([hidden])) #musicPlayer{visi
 
 /* Keep the form anchored to the same row when a tab swaps the editable field. */
 dialog.fixed-editor .editor-scroll{overflow-anchor:none}
-/* Fixed gallery header, independent vertical scrolling for the grouped photos. */
-.industry-profile-main>.industry-scene-section:not([hidden]){
-  display:flex;flex-direction:column;flex:0 1 auto;min-height:0;
-  max-height:min(42%,32dvh);margin:0;padding:10px 0 0;
-}
-.industry-profile-main .industry-scene-heading{flex:none;margin-bottom:6px}
-.industry-profile-main .industry-scene-heading h3{margin:0}
+/* The group label and one landscape row fit in the portrait strip's height. */
 .industry-profile-main .industry-scene-scroll{
-  min-height:0;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;
-  padding:2px 6px 2px 0;scrollbar-width:thin;scrollbar-color:#8b8174 transparent;
+  height:var(--photo-row-height);overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior:contain;overflow-anchor:none;scrollbar-width:none;
 }
 .industry-scene-scroll:focus-visible{outline:1px solid var(--gold);outline-offset:-1px}
 .industry-scene-scroll>.scene-gallery-branch-label{margin:10px 0 5px;color:var(--gold2);font-size:13px;line-height:1.5}
 .industry-scene-scroll>.scene-gallery-branch-label:first-child{margin-top:0}
+.industry-profile-main .industry-scene-gallery{grid-template-columns:repeat(4,minmax(0,1fr))}
+.industry-profile-main .industry-scene-thumb img{
+  max-height:calc(var(--photo-row-height) - 2px);object-fit:contain;
+}
+.industry-profile-main .scene-gallery-branch-label+.industry-scene-gallery img{
+  max-height:calc(var(--photo-row-height) - 26.5px);
+}
 .industry-profile-main .industry-scene-actions{margin-top:6px}
 @media(max-width:700px){
-  .industry-profile-main>.industry-scene-section:not([hidden]){max-height:min(44%,24dvh);padding-top:6px}
-  .industry-profile-main .industry-scene-heading{margin-bottom:4px}
-  .industry-profile-main .industry-scene-heading h3{font-size:13px}
   .industry-profile-main .industry-scene-gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-  .profile-columns.is-meta-expanded .industry-profile-main>.industry-scene-section:not([hidden]){max-height:32dvh}
+  .industry-scene-scroll>.scene-gallery-branch-label{font-size:12px;line-height:1.25;margin-bottom:3px}
+  .industry-profile-main .scene-gallery-branch-label+.industry-scene-gallery img{max-height:calc(var(--photo-row-height) - 20px)}
 }

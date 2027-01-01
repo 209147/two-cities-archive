@@ -1,3 +1,27 @@
+// Build once per opened group so changing photos preserves keyboard focus.
+export function mountPhotoThumbnails(container,photos,onSelect,{onHover,frame}={}){
+  container.replaceChildren();container.hidden=photos.length<2;
+  if(container.hidden)return;
+  photos.forEach((photo,i)=>{
+    const thumb=container.ownerDocument.createElement("button");
+    thumb.type="button";thumb.className="scene-thumbnail";
+    thumb.setAttribute("aria-label","查看第 "+(i+1)+" 張照片");
+    const img=container.ownerDocument.createElement("img");
+    img.src=photo.thumbnailUrl||photo.url;img.alt="";img.draggable=false;img.loading="lazy";
+    frame?.(img,photo);
+    thumb.append(img);
+    if(onHover)thumb.addEventListener("pointerenter",()=>onHover(photo));
+    thumb.addEventListener("click",()=>onSelect(i));container.append(thumb);
+  });
+}
+export function selectPhotoThumbnail(container,index){
+  [...container.children].forEach((thumb,i)=>thumb.setAttribute("aria-pressed",String(i===index)));
+  const active=container.children[index];if(!active||!container.clientWidth)return;
+  const bounds=container.getBoundingClientRect(),rect=active.getBoundingClientRect();
+  if(rect.left<bounds.left)container.scrollLeft+=rect.left-bounds.left-3;
+  else if(rect.right>bounds.right)container.scrollLeft+=rect.right-bounds.right+3;
+}
+
 // Wrap around the ends without changing the stored photo order.
 export function wrapPhotoIndex(index,step,count){
   return count>0?((index+step)%count+count)%count:0;
