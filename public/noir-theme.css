@@ -155,7 +155,8 @@ dialog.fixed-editor .editor-footer-actions>:is(.button-danger,#mapArtReset){
 
 /* Keep the reading window stable when changing chapters. The body scrolls
    naturally; short chapters must not gain artificial height or padding. */
-dialog.fixed-profile{height:90vh;height:min(94dvh,100dvh - 24px)}
+dialog.fixed-profile{height:min(760px,82vh);height:min(760px,82dvh)}
+@media(max-width:580px){dialog.fixed-profile{height:min(760px,88vh);height:min(760px,88dvh)}}
 dialog:is(.scene-viewer,.cg-viewer){
   width:min(1100px,calc(100% - 24px));
   height:fit-content;
