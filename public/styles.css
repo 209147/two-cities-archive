@@ -1717,3 +1717,11 @@ dialog#gate{position:fixed;inset:0;margin:auto;width:min(430px,calc(100% - 32px)
 .persona-card .card-info .card-name{margin-bottom:3px}
 .persona-card .persona-character-name{margin:0;font-size:14px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
 @media(max-width:580px){.persona-card .persona-character-name{font-size:12px}}
+
+/* Preserve the dark password field even when the browser fills saved credentials. */
+#gate #password:is(:autofill,:-webkit-autofill){
+  -webkit-box-shadow:0 0 0 1000px #1b1b1b inset!important;
+  box-shadow:0 0 0 1000px #1b1b1b inset!important;
+  -webkit-text-fill-color:var(--text)!important;
+  caret-color:var(--text);
+}

@@ -40,12 +40,23 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     if(root.hasAttribute("title"))root.removeAttribute("title");
     for(const element of root.querySelectorAll("[title]"))element.removeAttribute("title");
   };
+  // Keep the archive's own suggestion menus; only disable browser form history.
+  // The login's current-password field must remain available to password managers.
+  const historyFields='form:not(#loginForm),textarea,input:not([type]),input:is([type="text"],[type="search"],[type="email"],[type="tel"],[type="url"],[type="number"])';
+  function disableFormHistory(root){
+    if(root.nodeType!==1)return;
+    if(root.matches(historyFields)&&!root.closest("#loginForm"))root.setAttribute("autocomplete","off");
+    for(const field of root.querySelectorAll(historyFields)){
+      if(!field.closest("#loginForm"))field.setAttribute("autocomplete","off");
+    }
+  }
   removeHoverTitles(document.documentElement);
+  disableFormHistory(document.documentElement);
   new MutationObserver(records=>{
     for(const record of records){
       if(record.type==="attributes"){
         if(record.target.hasAttribute("title"))record.target.removeAttribute("title");
-      }else for(const node of record.addedNodes)removeHoverTitles(node);
+      }else for(const node of record.addedNodes){removeHoverTitles(node);disableFormHistory(node);}
     }
   }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["title"]});
   installArchiveContextMenu();

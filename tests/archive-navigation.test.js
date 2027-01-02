@@ -156,3 +156,17 @@ test("management login is a native modal, preserves the visible archive and disp
   assert.match(app,/if\(mode\(\)\)location\.hash="";\s*void closeDialog\(loginDialog\)/);
   assert.match(css,/dialog#gate\{[^}]*margin:auto;[^}]*width:min\(430px,[^}]*height:fit-content;[^}]*max-height:calc\(100dvh - 32px\)/);
 });
+
+test("archive form history is disabled without disabling saved login passwords",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const read=name=>readFileSync(new URL("../public/"+name,import.meta.url),"utf8");
+  const html=read("index.html"),app=read("app.js"),css=read("styles.css");
+  assert.match(html,/<form id="loginForm">/);
+  assert.match(html,/<input id="password"[^>]*autocomplete="current-password"/);
+  assert.match(html,/<form id="editForm"[^>]*autocomplete="off"/);
+  assert.match(html,/<input[^>]*name="name"[^>]*autocomplete="off"/);
+  assert.match(app,/disableFormHistory\(document\.documentElement\)/);
+  assert.match(app,/disableFormHistory\(node\)/);
+  assert.match(app,/!field\.closest\("#loginForm"\)/);
+  assert.match(css,/#gate #password:is\(:autofill,:-webkit-autofill\)\{[^}]*#1b1b1b inset!important/);
+});
