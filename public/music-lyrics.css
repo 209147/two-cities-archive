@@ -8,13 +8,13 @@
 }
 .music-lyrics[hidden],.music-lyric-translation[hidden]{display:none!important}
 .music-lyrics[data-placement="hidden"]{visibility:hidden}
+dialog>.music-lyrics{max-height:none;overflow:visible}
 .music-lyrics::backdrop{background:transparent;pointer-events:none}
 .music-lyric-original,.music-lyric-translation{white-space:pre-wrap;overflow-wrap:anywhere}
 .music-lyric-original{font-size:clamp(13px,1.05vw,16px);font-weight:550;line-height:1.45}
 .music-lyric-translation{font-size:clamp(10px,.85vw,12px);font-weight:400;color:#c9c2b7;line-height:1.45;margin-top:2px}
 .music-lyrics-toggle{flex:0 0 auto;width:auto;min-width:43px;padding:0 7px;font-size:12px;white-space:nowrap}
-body:has(#welcome:not([hidden]) #welcomeLoading:not([hidden])) .music-lyrics,
-body:has(#musicManager[open]) :is(#musicPlayer,.music-lyrics){visibility:hidden;pointer-events:none}
+body:has(#welcome:not([hidden]) #welcomeLoading:not([hidden])) .music-lyrics{visibility:hidden;pointer-events:none}
 
 /* An independent management window with fixed controls and a single scrolling list. */
 dialog#musicManager{
@@ -47,7 +47,7 @@ dialog#musicManager{
 .music-lyric-import .button{min-height:34px;font-size:12px;padding:4px 9px}
 #musicManager .music-manager-footer-actions{justify-content:flex-end}
 @media(max-width:620px){
-  dialog#musicManager{width:calc(100vw - 20px);max-width:calc(100vw - 20px);height:min(690px,calc(100dvh - 20px))}
+  dialog#musicManager{width:calc(100vw - 20px);max-width:calc(100vw - 20px);height:min(690px,calc(100dvh - 132px))}
   #musicManager .music-manager-top{padding:10px 14px 8px}
   #musicManagerRows.editor-scroll{padding:10px 12px;gap:8px}
   #musicManager .music-manager-row{grid-template-columns:28px minmax(0,1fr);gap:6px;padding:7px}
@@ -55,4 +55,14 @@ dialog#musicManager{
   #musicManager .music-manager-actions{grid-column:2;justify-content:flex-end}
   .music-lyric-columns{grid-template-columns:minmax(0,1fr);gap:5px}
   .music-lyric-input{min-height:90px}
+}
+
+/* Leave a subtitle strip above a fully expanded player on narrow viewports. */
+@media(max-width:510px){
+  .music-player>.music-panel,dialog>.music-player>.music-panel{
+    max-height:min(max(100px,calc(var(--music-safe-height,100dvh) - 88px)),calc(100dvh - 104px));
+  }
+}
+@media(max-width:620px) and (max-height:440px){
+  dialog#musicManager{height:calc(100dvh - 24px)}
 }

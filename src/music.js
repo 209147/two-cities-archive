@@ -1,7 +1,6 @@
 // D1 is the default for new uploads. Optional R2 support remains for earlier uploads.
 import {musicKey,removeMediaObjects} from "./media.js";
 import {MUSIC_LYRIC_LIMIT} from "../public/music-lrc.js";
-import {translateAndSaveLyrics} from "./music-translate.js";
 export {MUSIC_LYRIC_LIMIT};
 export const MUSIC_CHUNK_BYTES=512*1024;
 export const MUSIC_MAX_BYTES=20*1024*1024;
@@ -33,14 +32,7 @@ async function ensureMusic(db){
     track_id TEXT PRIMARY KEY REFERENCES music_tracks(id) ON DELETE CASCADE,
     lyrics TEXT NOT NULL DEFAULT '', translation TEXT NOT NULL DEFAULT ''
   )`).run();
-  await db.prepare(`CREATE TABLE IF NOT EXISTS music_translation_cache (
-    track_id TEXT PRIMARY KEY REFERENCES music_tracks(id) ON DELETE CASCADE,
-    source_hash TEXT NOT NULL, translation TEXT,
-    lock_token TEXT NOT NULL DEFAULT '', locked_at INTEGER NOT NULL DEFAULT 0
-  )`).run();
-  await db.prepare(`CREATE TABLE IF NOT EXISTS music_translation_quota (
-    day TEXT PRIMARY KEY, neurons INTEGER NOT NULL DEFAULT 0
-  )`).run();
+  // Previously deployed translation cache/quota tables are left untouched.
   ready.add(db);
 }
 const titleOf=(value,fail)=>{
@@ -151,11 +143,6 @@ export async function handleMusicApi(req,env,path,helpers){
   const audio=path.match(/^\/api\/music\/audio\/([^/]+)$/);
   if(audio&&["GET","HEAD"].includes(method))return streamAudio(req,env,audio[1],helpers);
   if(!await validSession(req,env))fail(401,"請先輸入編輯密碼。");
-  if(path==="/api/music/lyrics/translate"&&method==="POST"){
-    const body=await parseJson(req);
-    validId(body?.id,fail);
-    return json(await translateAndSaveLyrics(env,body.id,body,fail));
-  }
   if(path==="/api/music/uploads"&&method==="POST"){
     const body=await parseJson(req),title=titleOf(body?.title,fail),artist=artistOf(body?.artist,fail),format=body?.format,size=body?.size;
     if(!Object.hasOwn(FORMATS,format)||!Number.isInteger(size)||size<12||size>MUSIC_MAX_BYTES)fail(400,"支援 MP3、M4A、WAV、OGG，每首最多 20 MB。");

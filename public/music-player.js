@@ -263,7 +263,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=di
   let lyricTrack=null,lyricCues=[],lastCue=null;
   function positionLyrics(){
     const win=doc.defaultView;
-    if(!win||lyricsBox.hidden||managerOpen)return;
+    if(!win||lyricsBox.hidden)return;
     const rect=player.getBoundingClientRect();
     if(!rect.width||!rect.height)return;
     const width=doc.documentElement.clientWidth||win.innerWidth,height=win.innerHeight;
@@ -289,7 +289,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=di
       set("--lyrics-bottom",size(bottom));
       box=lyricsBox.getBoundingClientRect();
     }
-    for(const control of doc.querySelectorAll(".back-to-top.is-visible")){
+    for(const control of player.closest("dialog")?[]:doc.querySelectorAll(".back-to-top.is-visible")){
       const key=control.getBoundingClientRect();
       if(key.width&&key.height&&box.right>key.left&&box.left<key.right&&box.bottom>key.top&&box.top<key.bottom){
         const adjusted=height-key.top+8;
@@ -301,7 +301,6 @@ export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=di
   }
   const fitPlayer=installMusicDrag(player,doc.defaultView,positionLyrics);
   function hostIn(dialog){
-    if(dialog===manager)dialog=null;
     const host=dialog||home;
     if(!host||player.parentNode===host)return;
     if(player.showPopover&&player.matches(":popover-open"))player.hidePopover();
@@ -331,7 +330,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=di
       lyricTrack=current;lyricCues=musicLyricCues(current?.lyrics,current?.translation);lastCue=null;
     }
     const cue=activeMusicLyric(lyricCues,audio.currentTime);
-    const visible=!!(!managerOpen&&prefs.lyricsVisible&&current&&cue?.text&&(playing()||audio.currentTime>0)&&!audio.ended);
+    const visible=!!(prefs.lyricsVisible&&current&&cue?.text&&(playing()||audio.currentTime>0)&&!audio.ended);
     lyricsBox.hidden=!visible;
     if(lyricsBox.hasAttribute?.("popover")&&lyricsBox.showPopover){
       if(visible&&!lyricsBox.matches(":popover-open"))lyricsBox.showPopover();
@@ -462,7 +461,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=di
   $("musicCollapse").addEventListener("click",()=>setPanel(false,true));
   // Capture clicks outside the player without stealing the clicked control's focus/action.
   doc.addEventListener("click",event=>{
-    if(!managerOpen&&!panel.hidden&&!player.contains(event.target))setPanel(false);
+    if(!panel.hidden&&!player.contains(event.target))setPanel(false);
   },true);
   $("musicPlay").addEventListener("click",()=>{
     if(!current)return;
@@ -488,35 +487,6 @@ export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=di
   const trackSignature=t=>[t.id,t.title,t.artist||"",t.lyrics||"",t.translation||""];
   const signature=()=>JSON.stringify([draft.map(trackSignature),removed]);
   const syncSaveButton=()=>{$("musicSave").disabled=managerBusy;};
-  async function autoTranslate(track){
-    if(managerBusy||!managerOpen||!canEdit()||!draft.includes(track))return;
-    const original=(track.lyrics||"").trim().replace(/\r\n/g,"\n"),error=validateMusicLyrics(original,"");
-    if(!original||error){status(error||"請先匯入原文 LRC 歌詞。",true);return;}
-    const saved=JSON.parse(baseline),previous=saved[0].find(row=>row[0]===track.id);
-    if(!previous){status("請先完成音樂上傳。",true);return;}
-    if(original===previous[3]&&track.translation){
-      status("這首歌已有翻譯，不需再次翻譯；手動修改請儲存清單。");return;
-    }
-    if(track.translation&&original!==previous[3]){
-      if(!confirm("原文已變更，是否以新原文重新產生翻譯？已儲存的版本會保留至翻譯成功。"))return;
-      track.translation="";
-    }
-    openLyricEditors.add(track.id);managerBusy=true;drawManager();
-    status("正在辨識語言並翻譯 "+track.title+"…");
-    try{
-      const result=await api("/api/music/lyrics/translate",{method:"POST",body:{id:track.id,lyrics:original,expectedLyrics:previous[3]||"",expectedTranslation:previous[4]||""}});
-      if(typeof result?.lyrics!=="string"||typeof result?.translation!=="string")throw Error("翻譯服務回傳資料不正確。");
-      track.lyrics=result.lyrics;track.translation=result.translation;
-      // The server committed lyrics immediately. Keep unrelated title/order
-      // edits in the draft and update the cancellation baseline for lyrics only.
-      previous[3]=result.lyrics;previous[4]=result.translation;baseline=JSON.stringify(saved);
-      setTracks(tracks.map(t=>t.id===track.id?{...t,lyrics:result.lyrics,translation:result.translation}:t));
-      status(result.skipped?"原文已儲存，不需要重複顯示中文翻譯。":result.reused?"已載入並儲存既有翻譯，未再次使用 AI。":"已完成繁體中文翻譯並自動儲存。");
-    }catch(e){
-      status("原文已保留於編輯草稿。"+e.message+" 可稍後重試或手動儲存。",true);
-      if(e.status===401)onUnauthorized?.();
-    }finally{managerBusy=false;drawManager();}
-  }
   function drawManager(focusGrip=false,focusIndex=-1){
     const root=$("musicManagerRows"),scrollTop=root.scrollTop;root.replaceChildren();
     $("musicTrackCount").textContent=draft.length+" / 50 首";
@@ -548,7 +518,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=di
       lyricEditor.open=openLyricEditors.has(track.id);
       lyricEditor.addEventListener("toggle",()=>{if(lyricEditor.open)openLyricEditors.add(track.id);else openLyricEditors.delete(track.id);});
       const lyricGrid=node("div","music-lyric-columns");
-      lyricEditor.append(summary,node("p","photo-help","匯入原文 .lrc 後，外語歌詞會由 Cloudflare AI 翻成繁體中文並自動儲存。也可以手動匯入或修改翻譯。"),lyricGrid);
+      lyricEditor.append(summary,node("p","photo-help","原文需包含 LRC 時間標記；翻譯可匯入對應的 .lrc，或依原文順序逐行輸入。儲存清單後套用。"),lyricGrid);
       for(const [key,label] of [["lyrics","原文歌詞（LRC）"],["translation","翻譯歌詞（LRC 或逐行文字）"]]){
         const field=node("label","music-lyric-field",label),input=node("textarea","music-lyric-input");
         input.value=track[key]||"";input.rows=6;input.maxLength=MUSIC_LYRIC_LIMIT;input.disabled=managerBusy;
@@ -564,26 +534,11 @@ export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=di
           try{
             const text=await readMusicLrcFile(file);
             if(!managerOpen||!draft.includes(track)||managerBusy)return;
-            if(key==="lyrics"){
-              const changed=(track.lyrics||"").trim()!==text.trim();
-              if(changed&&track.translation){
-                if(!confirm("更換原文歌詞並重新翻譯？已儲存的翻譯會保留到新翻譯成功。"))return;
-                track.translation="";
-              }
-              track.lyrics=text;input.value=text;syncSaveButton();
-              await autoTranslate(track);
-            }else{
-              track[key]=text;input.value=text;syncSaveButton();
-              status("已匯入 "+file.name+"，儲存清單後套用。");
-            }
+            track[key]=text;input.value=text;syncSaveButton();
+            status("已匯入 "+file.name+"，儲存清單後套用。");
           }catch(error){status(error.message,true);}
         });
         importRow.append(importButton,upload);
-        if(key==="lyrics"){
-          const translateButton=button("自動翻譯","button button-gold",()=>autoTranslate(track));
-          translateButton.disabled=managerBusy;translateButton.setAttribute("aria-label","自動翻譯第 "+(i+1)+" 首歌詞並儲存");
-          importRow.append(translateButton);
-        }
         const column=node("div","music-lyric-column");
         field.append(input);column.append(field,importRow);lyricGrid.append(column);
       }
@@ -600,7 +555,10 @@ export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=di
   async function showManager(){
     if(!canEdit()||managerOpen||managerBusy||managerClosing)return;
     openLyricEditors.clear();managerOpen=true;
+    // Keep the compact player visible outside the manager; it can be expanded again.
+    setPanel(false);
     $("musicManage").setAttribute("aria-expanded","true");
+    $("musicManage").disabled=true;
     render();draft=tracks.map(t=>({...t}));removed=[];baseline=signature();status("正在載入清單…");managerBusy=true;drawManager();
     $("musicManagerRows").scrollTop=0;openManagerDialog(manager);
     manager.focus({preventScroll:true});
@@ -614,13 +572,14 @@ export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=di
     Promise.resolve(closeManagerDialog(manager)).finally(()=>{
       managerOpen=false;managerClosing=false;
       $("musicManage").setAttribute("aria-expanded","false");
+      $("musicManage").disabled=false;
       render();fitPlayer();
       if(focus&&!panel.hidden&&canEdit())$("musicManage").focus({preventScroll:true});
     });
   }
   function requestClose(){
     if(!managerOpen||managerBusy||managerClosing)return false;
-    if(signature()!==baseline&&!confirm("播放清單尚未儲存，確定取消修改？已上傳的音樂及自動儲存的歌詞仍會保留。"))return false;
+    if(signature()!==baseline&&!confirm("播放清單尚未儲存，確定取消修改？已上傳的音樂與先前儲存的歌詞仍會保留。"))return false;
     closeManager();return true;
   }
   async function putChunk(id,part,blob){
@@ -662,7 +621,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=di
   $("musicFiles").addEventListener("change",event=>{const files=[...event.target.files];event.target.value="";uploadFiles(files);});
   $("musicSave").addEventListener("click",async()=>{
     if(managerBusy||!canEdit()||!managerOpen)return;
-    if(signature()===baseline){closeManager();return;}
+    if(signature()===baseline){status("目前沒有尚未儲存的變更。");return;}
     if(draft.some(t=>!t.title.trim())){status("曲名不得空白。",true);return;}
     for(const track of draft){
       const error=validateMusicLyrics(track.lyrics,track.translation);
@@ -679,7 +638,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=di
       });
       await api("/api/music/playlist",{method:"POST",body:{tracks:payload,removed}});
       setTracks(saved);
-      draft=tracks.map(t=>({...t}));removed=[];baseline=signature();closeManager();
+      draft=tracks.map(t=>({...t}));removed=[];baseline=signature();status("已儲存播放清單。");
     }catch(e){status(e.message,true);if(e.status===401)onUnauthorized?.();}
     finally{managerBusy=false;drawManager();}
   });
@@ -688,7 +647,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=di
     if(!canEdit()&&managerOpen)closeManager(false);
   }
   function cancelPanel(){
-    if(managerOpen||panel.hidden||(!player.closest("dialog")&&!player.contains(doc.activeElement)))return false;
+    if(panel.hidden||(!player.closest("dialog")&&!player.contains(doc.activeElement)))return false;
     setPanel(false,true);
     return true;
   }

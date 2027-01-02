@@ -62,6 +62,8 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
     emit(type,event={}){for(const fn of this.handlers[type]||[])fn({target:this,isTrusted:true,...event});}
     setAttribute(name,value){this[name]=value;}
     removeAttribute(name){delete this[name];}
+    hasAttribute(name){return Object.hasOwn(this,name);}
+    insertBefore(node,anchor){node.parentNode=this;this.anchor=anchor;}
     append(...items){this.children.push(...items);}
     replaceChildren(){this.children=[];}
     focus(){}
@@ -81,20 +83,24 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   doc.getElementById=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
   doc.createElement=()=>new Element();
   const get=id=>doc.getElementById(id),audio=get("archiveAudio");
-  let editor=false,savedPlaylist,autoRequest;
-  const player=get("musicPlayer"),panel=get("musicPanel");
+  let editor=false,savedPlaylist;const apiPaths=[];
+  const player=get("musicPlayer"),panel=get("musicPanel"),lyrics=get("musicLyrics"),manager=get("musicManager");
   const host=()=>({insertBefore(node,anchor){node.parentNode=this;this.anchor=anchor;}});
   const home=host(),dialog=host();
-  player.parentNode=home;player.nextSibling=audio;
-  player.closest=s=>s==="dialog"&&player.parentNode===dialog?dialog:null;
+  player.parentNode=home;player.nextSibling=audio;lyrics.parentNode=home;
+  player.closest=s=>s==="dialog"&&[dialog,manager].includes(player.parentNode)?player.parentNode:null;
   player.matches=s=>s===":popover-open"&&!!player.showing;
   player.showPopover=()=>{player.showing=true;};
   player.hidePopover=()=>{player.showing=false;};
+  lyrics.matches=s=>s===":popover-open"&&!!lyrics.showing;
+  lyrics.showPopover=()=>{lyrics.showing=true;};
+  lyrics.hidePopover=()=>{lyrics.showing=false;};
   const controller=initMusicPlayer({api:async(path,options)=>{
+    apiPaths.push(path);
     if(path==="/api/music/playlist"){savedPlaylist=options.body;return {ok:true};}
-    if(path==="/api/music/lyrics/translate"){autoRequest=options.body;return {lyrics:options.body.lyrics,translation:"[00:01.000]測試已翻譯",reused:false,skipped:false};}
+    assert.equal(path,"/api/music","the client must not call a translation service");
     return {tracks:[{id:"a",title:"A",url:"/api/music/audio/a",lyrics:"[00:01] First\n[00:15] Second",translation:"第一句\n第二句"},{id:"b",title:"B",artist:"歌手乙",url:"/api/music/audio/b"}]};
-  },canEdit:()=>editor},doc);
+  },canEdit:()=>editor,openManagerDialog:modal=>{modal.showModal();controller.hostIn(modal);},closeManagerDialog:modal=>{modal.close();controller.hostIn(null);}},doc);
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(audio.plays,1);assert.equal(audio.paused,true);assert.equal(audio.src,"/api/music/audio/a");
   doc.emit("click");await new Promise(resolve=>setImmediate(resolve));
@@ -118,6 +124,8 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   assert.equal(player.parentNode,dialog);
   assert.equal(dialog.anchor,null);
   assert.equal(player.showing,true);
+  assert.equal(lyrics.parentNode,dialog);assert.equal(lyrics.showing,true);
+  assert.equal(get("musicLyricTranslation").textContent,"第二句");
   get("musicVolume").value=60;get("musicVolume").emit("input");
   assert.equal(audio.volume,0.6);
   get("musicSeek").value=500;get("musicSeek").emit("input");
@@ -128,8 +136,9 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   get("musicToggle").emit("click");
   controller.hostIn(null);
   assert.equal(player.parentNode,home);
-  assert.equal(home.anchor,audio);
+  assert.equal(home.anchor,player);
   assert.equal(player.showing,false);
+  assert.equal(lyrics.parentNode,home);assert.equal(lyrics.hidden,false);
   assert.equal(audio.currentTime,30);
   assert.equal(audio.loads,1);
   assert.equal(audio.paused,false);
@@ -151,11 +160,18 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   get("musicManage").emit("click");
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(get("musicManager").open,true,"management opens in an independent native modal");
+  assert.equal(player.parentNode,manager);assert.equal(player.showing,true);
+  assert.equal(lyrics.parentNode,manager);assert.equal(panel.hidden,true,"manager opens with compact visible player");
+  get("musicPrev").emit("click");audio.currentTime=18;audio.emit("timeupdate");
+  assert.equal(lyrics.hidden,false);assert.equal(lyrics.showing,true);
+  assert.equal(get("musicLyricTranslation").textContent,"第二句");
+  get("musicNext").emit("click");
   assert.equal(get("musicList").hidden,false,"manager does not replace the playback list");
   assert.equal(get("musicSave").disabled,false,"unchanged playlists can be confirmed");
   get("musicSave").emit("click");await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(get("musicManager").open,false);
+  assert.equal(get("musicManager").open,true,"no-op save keeps the manager open");
   assert.equal(savedPlaylist,undefined,"no-op confirmation skips database write");
+  get("musicCancel").emit("click");await new Promise(resolve=>setImmediate(resolve));
   get("musicManage").emit("click");await new Promise(resolve=>setImmediate(resolve));
   const [singer,title]=get("musicManagerRows").children[0].children[1].children;
   assert.equal(singer.placeholder,"歌手");assert.equal(title.placeholder,"歌名");
@@ -163,7 +179,7 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   title.value="編輯曲名";title.emit("input");
   assert.equal(get("musicSave").disabled,false);
   doc.emit("click",{target:new Element()});
-  assert.equal(panel.hidden,false);assert.equal(get("musicManager").open,true,"modal interaction preserves the player and draft");
+  assert.equal(panel.hidden,true);assert.equal(get("musicManager").open,true,"modal interaction preserves the compact player and draft");
   assert.equal(get("musicManagerRows").children[0].children[1].children[1].value,"編輯曲名");
   get("musicSave").emit("click");await new Promise(resolve=>setImmediate(resolve));
   assert.equal(savedPlaylist.tracks[0].title,"編輯曲名");
@@ -174,17 +190,42 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   assert.equal(get("musicList").hidden,false,"playlist is always shown outside management");
   assert.equal(get("musicList").children[0].children[1].children[0].textContent,"歌手甲．編輯曲名");
   assert.equal(get("musicList").children[1].children[1].children[0].textContent,"歌手乙．B");
+  assert.equal(get("musicManager").open,true,"successful save leaves the manager open");
+  assert.equal(get("musicManagerStatus").textContent,"已儲存播放清單。");
+  get("musicCancel").emit("click");await new Promise(resolve=>setImmediate(resolve));
   assert.equal(get("musicManager").open,false);
   assert.equal(audio.src,"/api/music/audio/b");assert.equal(audio.paused,true);
   get("musicManage").emit("click");await new Promise(resolve=>setImmediate(resolve));
   const lyricDetails=get("musicManagerRows").children[1].children[3];
-  const importRow=lyricDetails.children[2].children[0].children[1],fileInput=importRow.children[1];
+  lyricDetails.open=true;lyricDetails.emit("toggle");
+  get("musicManagerRows").scrollTop=125;
+  const [sourceColumn,translatedColumn]=lyricDetails.children[2].children;
+  const sourceInput=sourceColumn.children[0].children[0],translatedInput=translatedColumn.children[0].children[0];
+  const importRow=sourceColumn.children[1],fileInput=importRow.children[1],translationFileInput=translatedColumn.children[1].children[1];
+  assert.equal(importRow.children.length,2,"only the LRC picker is present");
+  const savedBefore=savedPlaylist;
   fileInput.files=[new File(["[00:01] Test line"],"test.lrc")];fileInput.emit("change");
-  await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(autoRequest.id,"b");assert.equal(autoRequest.lyrics,"[00:01] Test line");
-  assert.equal(get("musicManagerStatus").textContent,"已完成繁體中文翻譯並自動儲存。");
-  const savedBefore=savedPlaylist;get("musicSave").emit("click");await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(savedPlaylist,savedBefore,"automatic translation updates the save baseline without a second write");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(sourceInput.value,"[00:01] Test line");
+  assert.equal(translatedInput.value,"","importing original lyrics does not generate translation");
+  assert.equal(savedPlaylist,savedBefore,"imports remain editable until explicit save");
+  translatedInput.value="手動輸入";translatedInput.emit("input");
+  translationFileInput.files=[new File(["[00:01] 匯入測試"],"translation.lrc")];translationFileInput.emit("change");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(translatedInput.value,"[00:01] 匯入測試");
+  // Replacing original lyrics does not delete the existing translation.
+  fileInput.files=[new File(["[00:01] Updated test line"],"updated.lrc")];fileInput.emit("change");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(translatedInput.value,"[00:01] 匯入測試");
+  get("musicSave").emit("click");await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(savedPlaylist.tracks[1],{id:"b",title:"B",artist:"歌手乙",lyrics:"[00:01] Updated test line",translation:"[00:01] 匯入測試"});
+  assert.ok(apiPaths.every(path=>["/api/music","/api/music/playlist"].includes(path)));
+  assert.equal(manager.open,true);assert.equal(get("musicManagerRows").scrollTop,125);
+  assert.equal(get("musicManagerRows").children[1].children[3].open,true,"save preserves the open lyric editor");
+  const savedAfter=savedPlaylist;get("musicSave").emit("click");await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(savedPlaylist,savedAfter,"a repeat save skips a redundant write");
+  get("musicCancel").emit("click");await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(manager.open,false);
   editor=false;controller.syncMode();assert.equal(get("musicManageEntry").hidden,true);
 });
 
@@ -340,7 +381,8 @@ test("lyrics storage upgrades an existing playlist, protects edits, and preserve
   },async batch(stmts){sqlite.exec("BEGIN");try{for(const stmt of stmts)await stmt.all();sqlite.exec("COMMIT");}catch(e){sqlite.exec("ROLLBACK");throw e;}}};
   let authorized=true;
   const helpers={json:(object,status=200)=>Response.json(object,{status}),parseJson:req=>req.json(),fail:(status,message)=>{throw Object.assign(Error(message),{status});},validSession:async()=>authorized};
-  const env={DB:db};
+  let aiCalls=0;
+  const env={DB:db,AI:{run(){aiCalls++;throw Error("AI disabled");}}};
   const call=async(path,body)=>handleMusicApi(new Request("https://example.test"+path,body?{method:"POST",body:JSON.stringify(body)}:{}),env,path,helpers);
   await call("/api/music");
   const id=crypto.randomUUID();
@@ -352,6 +394,8 @@ test("lyrics storage upgrades an existing playlist, protects edits, and preserve
   await save({lyrics:"[00:01] Test",translation:"[00:01] 測試"});
   assert.equal((await read()).lyrics,"[00:01] Test");
   assert.equal((await read()).translation,"[00:01] 測試");
+  await assert.rejects(call("/api/music/lyrics/translate",{id,lyrics:"[00:02] Another test"}),{status:404});
+  assert.equal(aiCalls,0);assert.equal((await read()).translation,"[00:01] 測試");
   await save({title:"Updated"});
   assert.equal((await read()).translation,"[00:01] 測試");
   await save({lyrics:"[00:01] Changed"});
@@ -376,65 +420,6 @@ test("LRC file imports support Unicode, reject invalid formats and detect invali
   await assert.rejects(readMusicLrcFile(new File([lrc],"lyrics.txt")),/\.lrc/);
   await assert.rejects(readMusicLrcFile(new File(["無時間標記"],"bad.lrc")),/有效/);
   await assert.rejects(readMusicLrcFile(new File([new Uint8Array([0x80,0x80])],"bad.lrc")),/UTF-8/);
-});
-
-test("automatic lyrics translation persists results, reuses existing translations, and enforces a daily quota",async()=>{
-  const {DatabaseSync}=await import("node:sqlite");
-  const {handleMusicApi}=await import("../src/music.js");
-  const {DAILY_TRANSLATION_NEURONS,TRANSLATION_MODEL}=await import("../src/music-translate.js");
-  const sqlite=new DatabaseSync(":memory:");sqlite.exec("PRAGMA foreign_keys=ON");
-  const db={prepare(sql){
-    const build=(params=[])=>({bind:(...p)=>build(p),first:async()=>sqlite.prepare(sql).get(...params),all:async()=>({results:sqlite.prepare(sql).all(...params)}),run:async()=>sqlite.prepare(sql).run(...params)});
-    return build();
-  },async batch(stmts){sqlite.exec("BEGIN");try{for(const stmt of stmts)await stmt.all();sqlite.exec("COMMIT");}catch(e){sqlite.exec("ROLLBACK");throw e;}}};
-  let authorized=true,calls=0,badOutput=false;
-  const helpers={json:(object,status=200)=>Response.json(object,{status}),parseJson:req=>req.json(),fail:(status,message)=>{throw Object.assign(Error(message),{status});},validSession:async()=>authorized};
-  const env={DB:db,AI:{async run(model,body){
-    assert.equal(model,TRANSLATION_MODEL);calls++;
-    const lines=JSON.parse(body.messages[1].content);
-    assert.ok(lines.every(line=>!/^\[\d+:/.test(line)),"time tags do not go to the AI");
-    return {response:{translations:badOutput?[]:lines.map(line=>line==="Testing sky"?"測試天空":"測試街道")},usage:{prompt_tokens:100,completion_tokens:20}};
-  }}};
-  const call=async(path,body)=>handleMusicApi(new Request("https://example.test"+path,body?{method:"POST",body:JSON.stringify(body)}:{}),env,path,helpers);
-  await call("/api/music");
-  const id=crypto.randomUUID(),chinese=crypto.randomUUID(),duplicate=crypto.randomUUID();
-  for(const track of [id,chinese,duplicate])sqlite.prepare("INSERT INTO music_tracks(id,title,format,size,ready,created_at) VALUES(?,?,?,?,1,1)").run(track,"Track","mp3",12);
-  const list=async()=>(await (await call("/api/music")).json()).tracks;
-  const find=async track=>(await list()).find(t=>t.id===track);
-  const translate=async(track,lyrics,expectedLyrics="",expectedTranslation="")=>(await call("/api/music/lyrics/translate",{id:track,lyrics,expectedLyrics,expectedTranslation})).json();
-  const source="[offset:100]\n[00:01.00][00:04.50] Testing sky\n[00:03] Testing road\n[00:06]";
-  authorized=false;await assert.rejects(translate(id,source),{status:401});authorized=true;
-  const result=await translate(id,source);
-  assert.equal(calls,1);
-  assert.equal(result.translation,"[00:01.100]測試天空\n[00:03.100]測試街道\n[00:04.600]測試天空");
-  assert.equal((await find(id)).translation,result.translation,"the response is persisted, not just returned to the editor");
-  assert.equal((await translate(id,source,source,result.translation)).reused,true);
-  assert.equal(calls,1);
-  await translate(duplicate,source);
-  assert.equal(calls,1,"a second track with identical LRC uses the saved translation");
-  const zh="[00:01] 測試天空\n[00:03] 測試街道";
-  assert.equal((await translate(chinese,zh)).skipped,true);
-  assert.equal((await find(chinese)).lyrics,zh);
-  assert.equal(calls,1,"Chinese lyrics do not call AI");
-  const manual="[00:01.100]手動修改";
-  const playlist=(await list()).map(t=>t.id===id?{id:t.id,title:t.title,translation:manual}:{id:t.id,title:t.title});
-  await call("/api/music/playlist",{tracks:playlist,removed:[]});
-  assert.equal((await translate(id,source,source,manual)).translation,manual);
-  assert.equal(calls,1,"manual edits are preserved on identical source import");
-  badOutput=true;
-  await assert.rejects(translate(id,"[00:02] Changed text",source,manual),{status:502});
-  assert.equal((await find(id)).translation,manual,"failed AI output does not overwrite saved translation");
-  assert.equal((await find(id)).lyrics,source);
-  sqlite.prepare("UPDATE music_translation_quota SET neurons=?").run(DAILY_TRANSLATION_NEURONS);
-  badOutput=false;const before=calls;
-  await assert.rejects(translate(id,"[00:02] New test text",source,manual),{status:429});
-  assert.equal(calls,before,"quota is enforced before AI runs");
-  await assert.rejects(translate(id,"[00:03] Other change","stale",""),{status:409});
-  assert.equal((await find(id)).translation,manual);
-  const remaining=(await list()).filter(t=>t.id!==id).map(t=>({id:t.id,title:t.title}));
-  await call("/api/music/playlist",{tracks:remaining,removed:[id]});
-  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM music_translation_cache WHERE track_id=?").get(id).n,0);
-  sqlite.close();
 });
 
 test("lyrics prioritize the actual player's left side and avoid overlapping the controls",async()=>{

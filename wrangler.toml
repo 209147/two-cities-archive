@@ -20,7 +20,3 @@ bucket_name = "two-cities-archive-originals"
 
 [observability]
 enabled = false
-
-
-[ai]
-binding = "AI"
