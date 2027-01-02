@@ -1,21 +1,30 @@
-/* The subtitle follows the actual movable player instead of the center of the page. */
+/* A permanent, full-width footer. Cue wrapping never changes its height. */
+:root{--music-lyrics-height:64px;--music-mobile-dock-space:72px}
 .music-lyrics{
-  position:fixed;z-index:8;inset:auto var(--lyrics-right,76px) var(--lyrics-bottom,18px) var(--lyrics-left,auto);
-  width:max-content;max-width:var(--lyrics-width,min(68vw,490px));margin:0 auto;
-  padding:5px 11px;box-sizing:border-box;border:0;border-radius:6px;
-  text-align:center;color:#f0ebe2;background:linear-gradient(90deg,transparent,#141413b8 12%,#141413d9 50%,#141413b8 88%,transparent);
-  text-shadow:0 1px 4px #000,0 1px 10px #000;pointer-events:none;
+  position:fixed;z-index:8;inset:auto 0 0 0;width:auto;max-width:none;
+  height:calc(var(--music-lyrics-height) + env(safe-area-inset-bottom));min-height:0;max-height:none;margin:0;
+  padding:5px max(12px,env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:safe center;
+  text-align:center;color:#f0ebe2;background:#202020f5;
+  backdrop-filter:blur(10px);border:0;border-top:1px solid #57534b;border-radius:0;
+  box-shadow:0 -3px 12px #0003;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;
+  text-shadow:0 1px 3px #0008;pointer-events:auto;touch-action:pan-y;
 }
 .music-lyrics[hidden],.music-lyric-translation[hidden]{display:none!important}
-.music-lyrics[data-placement="hidden"]{visibility:hidden}
-dialog>.music-lyrics{max-height:none;overflow:visible}
+dialog>.music-lyrics{margin:0;max-width:none;max-height:none}
 .music-lyrics::backdrop{background:transparent;pointer-events:none}
-.music-lyric-original,.music-lyric-translation{white-space:pre-wrap;overflow-wrap:anywhere}
-.music-lyric-original{font-size:clamp(13px,1.05vw,16px);font-weight:550;line-height:1.45}
-.music-lyric-translation{font-size:clamp(10px,.85vw,12px);font-weight:400;color:#c9c2b7;line-height:1.45;margin-top:2px}
+.music-lyric-original,.music-lyric-translation{flex:0 0 auto;max-width:min(100%,1000px);white-space:pre-wrap;overflow-wrap:anywhere}
+.music-lyric-original{font-size:16px;font-weight:550;line-height:1.4}
+.music-lyric-translation{font-size:13px;font-weight:400;color:#c9c2b7;line-height:1.4;margin-top:2px}
+.music-lyrics[data-state="brand"] .music-lyric-original{font-size:14px;letter-spacing:.16em}
+.music-lyrics[data-state="brand"] .music-lyric-translation{font-size:10px;letter-spacing:.18em}
+.music-lyrics[data-state="paused"] .music-lyric-original,.music-lyrics[data-state="paused"] .music-lyric-translation{color:#b9b4aa}
 .music-lyrics-toggle{flex:0 0 auto;width:auto;min-width:43px;padding:0 7px;font-size:12px;white-space:nowrap}
-body:has(#welcome:not([hidden]) #welcomeLoading:not([hidden])) .music-lyrics{visibility:hidden;pointer-events:none}
-
+@media(max-width:580px){
+  .music-lyric-original{font-size:12px;font-weight:500}
+  .music-lyric-translation{font-size:10px}
+  .music-lyrics[data-state="brand"] .music-lyric-original{font-size:12px}
+}
 /* An independent management window with fixed controls and a single scrolling list. */
 dialog#musicManager{
   width:min(840px,calc(100vw - 32px));max-width:calc(100vw - 32px);
@@ -57,37 +66,22 @@ dialog#musicManager{
   .music-lyric-input{min-height:90px}
 }
 
-/* Phone-only subtitle dock: the entire line has room, with the player and
-   page shortcuts in their own row above it. The desktop anchor is unchanged. */
-@media(max-width:580px){
-  :root{--music-mobile-dock-space:0px}
-  .music-lyrics[data-placement="mobile"]{
-    inset:auto 0 env(safe-area-inset-bottom) 0;width:auto;max-width:none;
-    min-height:56px;max-height:max(56px,min(144px,25dvh));margin:0;
-    padding:5px max(12px,env(safe-area-inset-right)) 5px max(12px,env(safe-area-inset-left));
-    display:flex;flex-direction:column;justify-content:safe center;
-    background:#202020f5;border:0;border-top:1px solid #57534b;border-radius:0;
-    box-shadow:0 -3px 12px #0003;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;text-shadow:0 1px 3px #0008;
-  }
-  .music-lyrics[data-placement="mobile"][data-overflow="true"]{pointer-events:auto;touch-action:pan-y}
-  .music-lyrics[data-placement="mobile"] .music-lyric-original{font-size:12px;font-weight:500;line-height:1.4}
-  .music-lyrics[data-placement="mobile"] .music-lyric-translation{font-size:10px;line-height:1.4;margin-top:2px}
-  .music-player,.page-scroll-controls{
-    bottom:calc(10px + env(safe-area-inset-bottom) + var(--music-mobile-dock-space));
-  }
-  .music-player>.music-panel,dialog>.music-player>.music-panel{
-    max-height:min(var(--music-safe-height,100dvh),calc(100dvh - 24px - env(safe-area-inset-bottom) - var(--music-mobile-dock-space)));
-  }
-  body:has(#archiveShell:not([hidden])) .footer{
-    padding-bottom:calc(72px + env(safe-area-inset-bottom) + var(--music-mobile-dock-space));
-  }
-  /* Reserve the control and subtitle rows before the native dialog is pinned.
-     This keeps editor/profile footers above the floating controls. */
-  :root[data-music-mobile-dock] dialog:is(#musicManager,.fixed-editor,.fixed-profile):not([data-dialog-pinned]){
-    max-height:calc(100dvh - 80px - env(safe-area-inset-bottom) - var(--music-mobile-dock-space));
-    margin-top:auto;
-    margin-bottom:calc(64px + env(safe-area-inset-bottom) + var(--music-mobile-dock-space));
-  }
+/* Controls stay above the footer whether playing, paused or hidden. */
+.music-player,.page-scroll-controls{
+  bottom:calc(10px + env(safe-area-inset-bottom) + var(--music-mobile-dock-space));
+}
+.music-player>.music-panel,dialog>.music-player>.music-panel{
+  max-height:min(var(--music-safe-height,100dvh),calc(100dvh - 24px - env(safe-area-inset-bottom) - var(--music-mobile-dock-space)));
+}
+body:has(#archiveShell:not([hidden])) .footer{
+  padding-bottom:calc(72px + env(safe-area-inset-bottom) + var(--music-mobile-dock-space));
+}
+.welcome-page{padding-bottom:calc(36px + var(--music-mobile-dock-space) + env(safe-area-inset-bottom))}
+.welcome-page .welcome-policy-links{bottom:calc(9px + var(--music-mobile-dock-space) + env(safe-area-inset-bottom))}
+dialog:is(#musicManager,.dialog):not([data-dialog-pinned]){
+  max-height:calc(100dvh - 80px - env(safe-area-inset-bottom) - var(--music-mobile-dock-space));
+  margin-top:auto;
+  margin-bottom:calc(64px + env(safe-area-inset-bottom) + var(--music-mobile-dock-space));
 }
 @media(max-width:620px) and (max-height:440px){
   dialog#musicManager{height:calc(100dvh - 24px)}

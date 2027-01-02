@@ -76,11 +76,10 @@ const supported=["mp3","m4a","wav","ogg"];
 const fileTitle=file=>String(file.name||"").replace(/\.[^.]+$/,"").trim().slice(0,120)||"未命名音樂";
 // Keep displacement relative to the site's original bottom-right anchor.
 // The audio element, playlist, and saved preferences never participate in a drag.
-// Phones get a dedicated subtitle strip instead of sharing the controls' row.
-export const MOBILE_LYRICS_BREAKPOINT=580;
-export const MOBILE_LYRICS_DOCK_SPACE=64;
-export function musicMobileDockSpace(width,root){
-  return width<=MOBILE_LYRICS_BREAKPOINT?Math.max(0,Number(root?.dataset?.musicMobileDock)||0):0;
+// The permanent footer reserves the same space on every screen.
+export const MUSIC_LYRICS_DOCK_SPACE=72;
+export function musicLyricsDockSpace(root){
+  return Math.max(0,Number(root?.dataset?.musicLyricsDock)||0);
 }
 export function installMusicDrag(player,win,onPosition=()=>{}){
   if(!win)return ()=>{};
@@ -93,7 +92,7 @@ export function installMusicDrag(player,win,onPosition=()=>{}){
     const navBox=nav?.getBoundingClientRect();
     const safeTop=navBox?.width&&navBox.height?Math.max(8,navBox.bottom+8):8;
     const height=win.innerHeight,width=win.document.documentElement.clientWidth||win.innerWidth;
-    const dock=musicMobileDockSpace(width,win.document.documentElement)*zoom;
+    const dock=musicLyricsDockSpace(win.document.documentElement)*zoom;
     // Account for a device's bottom safe area as well as the reserved lyrics.
     const bottomInset=dock?Math.max(dock,((parseFloat(win.getComputedStyle?.(player)?.bottom)||0)-10)*zoom):0;
     const available=Math.max(0,(height-safeTop-8-bottomInset)/zoom)+"px";
@@ -236,20 +235,6 @@ export function installMusicOrderDrag(root,panel,win,onMove,onCancel){
     if(event.key==="Escape"&&drag){event.preventDefault();event.stopPropagation();finish({type:"pointercancel",pointerId:drag.id});}
   });
 }
-// Prefer the left edge of the actual player, including when it is dragged.
-// A narrow screen with the controls expanded can use the nearby free vertical space.
-export function musicLyricsPlacement(box,width,height,safeTop=8){
-  if(width<=MOBILE_LYRICS_BREAKPOINT)return {side:"mobile",left:0,right:0,bottom:0,maxWidth:width};
-  const gap=10,edge=8,minimum=Math.min(155,width-2*edge);
-  const left=box.left-gap-edge,right=width-box.right-gap-edge;
-  const bottom=Math.max(edge,Math.min(height-safeTop-48,height-box.bottom));
-  if(left>=minimum)return {side:"left",left:"auto",right:width-box.left+gap,bottom,maxWidth:Math.min(490,left)};
-  if(right>=minimum)return {side:"right",left:box.right+gap,right:"auto",bottom,maxWidth:Math.min(490,right)};
-  const above=box.top-gap-safeTop,below=height-box.bottom-gap-edge;
-  if(above>=50&&above>=below)return {side:"above",left:edge,right:edge,bottom:height-box.top+gap,maxWidth:width-edge*2};
-  if(below>=50)return {side:"below",left:edge,right:edge,bottom:Math.max(edge,height-box.bottom-gap-50),maxWidth:width-edge*2};
-  return {side:"hidden",left:edge,right:edge,bottom:edge,maxWidth:width-edge*2};
-}
 export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=dialog=>dialog.showModal(),closeManagerDialog=dialog=>dialog.close()},doc=document){
   const $=id=>doc.getElementById(id),audio=$("archiveAudio"),manager=$("musicManager");
   const player=$("musicPlayer"),panel=$("musicPanel"),lyricsBox=$("musicLyrics"),lyricOriginal=$("musicLyricOriginal"),lyricTranslation=$("musicLyricTranslation"),lyricsToggle=$("musicLyricsToggle");
@@ -269,68 +254,10 @@ export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=di
   // showModal makes everything outside the top dialog inert. Move only the
   // controls, leaving the audio element and its playback state untouched.
   const home=player.parentNode,anchor=player.nextSibling,lyricsHome=lyricsBox.parentNode;
-  let lyricTrack=null,lyricCues=[],lastCue=null,dockSpace=0;
-  function setDockSpace(space){
-    const root=doc.documentElement;
-    if(space===dockSpace||!root?.dataset||!root.style)return false;
-    dockSpace=space;
-    if(space){
-      root.dataset.musicMobileDock=String(space);
-      root.style.setProperty("--music-mobile-dock-space",space+"px");
-    }else{
-      delete root.dataset.musicMobileDock;
-      root.style.removeProperty("--music-mobile-dock-space");
-    }
-    return true;
-  }
-  function positionLyrics(){
-    const win=doc.defaultView;
-    if(!win||lyricsBox.hidden)return;
-    const rect=player.getBoundingClientRect();
-    if(!rect.width||!rect.height)return;
-    const width=doc.documentElement.clientWidth||win.innerWidth,height=win.innerHeight;
-    const nav=doc.querySelector("#archiveShell .topbar")?.getBoundingClientRect();
-    const safeTop=nav?.height&&nav.width?Math.max(8,nav.bottom+8):8;
-    const position=musicLyricsPlacement(rect,width,height,safeTop),zoom=lyricsBox.currentCSSZoom||1;
-    const size=value=>typeof value==="number"?value/zoom+"px":value;
-    const set=(key,value)=>{if(lyricsBox.style.getPropertyValue(key)!==value)lyricsBox.style.setProperty(key,value);};
-    lyricsBox.dataset.placement=position.side;
-    if(position.side==="mobile"){
-      // The stylesheet docks the subtitle below both controls; reserve a little
-      // more room for exceptionally long wrapped cues without shrinking again
-      // between successive lines of the same song.
-      const required=Math.max(MOBILE_LYRICS_DOCK_SPACE,Math.ceil(lyricsBox.getBoundingClientRect().height/zoom)+8);
-      lyricsBox.dataset.overflow=String(lyricsBox.scrollHeight>lyricsBox.clientHeight+1);
-      if(required>dockSpace&&setDockSpace(required))fitPlayer();
-      return;
-    }
-    set("--lyrics-left",size(position.left));set("--lyrics-right",size(position.right));
-    set("--lyrics-bottom",size(position.bottom));set("--lyrics-width",size(position.maxWidth));
-    if(position.side==="hidden")return;
-    // Avoid the archive's bottom/top shortcuts without losing the left-of-player anchor.
-    let box=lyricsBox.getBoundingClientRect(),bottom=position.bottom;
-    if(position.side==="below"){
-      bottom=height-rect.bottom-10-box.height;
-      if(bottom<8){lyricsBox.dataset.placement="hidden";return;}
-    }else if(box.top<safeTop){
-      if(position.side==="above"||height-safeTop-box.height<8){lyricsBox.dataset.placement="hidden";return;}
-      bottom=height-safeTop-box.height;
-    }
-    if(bottom!==position.bottom){
-      set("--lyrics-bottom",size(bottom));
-      box=lyricsBox.getBoundingClientRect();
-    }
-    for(const control of player.closest("dialog")?[]:doc.querySelectorAll(".back-to-top.is-visible")){
-      const key=control.getBoundingClientRect();
-      if(key.width&&key.height&&box.right>key.left&&box.left<key.right&&box.bottom>key.top&&box.top<key.bottom){
-        const adjusted=height-key.top+8;
-        if(height-adjusted-box.height>=safeTop&&position.side!=="below")bottom=Math.max(bottom,adjusted);
-        else lyricsBox.dataset.placement="hidden";
-      }
-    }
-    set("--lyrics-bottom",size(bottom));
-  }
-  const fitPlayer=installMusicDrag(player,doc.defaultView,positionLyrics);
+  let lyricTrack=null,lyricCues=[],lastDisplayed=null;
+  const root=doc.documentElement;
+  if(root?.dataset)root.dataset.musicLyricsDock=String(MUSIC_LYRICS_DOCK_SPACE);
+  const fitPlayer=installMusicDrag(player,doc.defaultView);
   function hostIn(dialog){
     const host=dialog||home;
     if(!host||player.parentNode===host)return;
@@ -357,34 +284,31 @@ export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=di
   }
   setPanel(prefs.expanded);
   function syncLyrics(){
-    const trackChanged=lyricTrack!==current;
-    if(trackChanged){
-      lyricTrack=current;lyricCues=musicLyricCues(current?.lyrics,current?.translation);lastCue=null;
+    if(lyricTrack!==current){
+      lyricTrack=current;lyricCues=musicLyricCues(current?.lyrics,current?.translation);
     }
-    // Keep the dock stable even through instrumental gaps. Disabling lyrics or
-    // selecting a song without lyrics immediately gives the space back.
-    const withDock=prefs.lyricsVisible&&current&&lyricCues.some(cue=>cue.text);
-    const dockChanged=setDockSpace(withDock?(trackChanged?MOBILE_LYRICS_DOCK_SPACE:Math.max(MOBILE_LYRICS_DOCK_SPACE,dockSpace)):0);
     const cue=activeMusicLyric(lyricCues,audio.currentTime);
     const visible=!!(prefs.lyricsVisible&&current&&cue?.text&&(playing()||audio.currentTime>0)&&!audio.ended);
-    lyricsBox.hidden=!visible;
-    if(lyricsBox.hasAttribute?.("popover")&&lyricsBox.showPopover){
-      if(visible&&!lyricsBox.matches(":popover-open"))lyricsBox.showPopover();
-      else if(!visible&&lyricsBox.matches(":popover-open"))lyricsBox.hidePopover();
-    }
-    if(cue!==lastCue){
-      lyricOriginal.textContent=cue?.text||"";
-      lyricTranslation.textContent=cue?.translation||"";
-      lyricTranslation.hidden=!cue?.translation;
-      lastCue=cue;
+    const original=visible?cue.text:"雙城之下",translation=visible?(cue.translation||""):"WORLD ARCHIVE";
+    const state=visible?(playing()?"playing":"paused"):"brand";
+    lyricsBox.hidden=false;
+    if(lyricsBox.dataset)lyricsBox.dataset.state=state;
+    if(lyricsBox.hasAttribute?.("popover")&&lyricsBox.showPopover&&!lyricsBox.matches(":popover-open"))lyricsBox.showPopover();
+    const displayKey=JSON.stringify([original,translation]);
+    if(displayKey!==lastDisplayed){
+      lyricOriginal.textContent=original;
+      lyricTranslation.textContent=translation;
+      lyricTranslation.hidden=!translation;
+      lastDisplayed=displayKey;
       lyricsBox.scrollTop=0;
-      if(visible&&!doc.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches){
-        for(const animation of lyricsBox.getAnimations?.()||[])animation.cancel();
-        lyricsBox.animate?.([{opacity:.15,transform:"translateY(3px)"},{opacity:1,transform:"translateY(0)"}],{duration:220,easing:"ease-out"});
+      // Fade the text alone. Never animate the fixed footer or change its height.
+      if(!doc.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches){
+        for(const line of [lyricOriginal,lyricTranslation]){
+          for(const animation of line.getAnimations?.()||[])animation.cancel();
+          if(!line.hidden)line.animate?.([{opacity:.15},{opacity:1}],{duration:220,easing:"ease-out"});
+        }
       }
     }
-    if(visible)positionLyrics();
-    if(dockChanged)fitPlayer();
     lyricsToggle.setAttribute("aria-pressed",String(prefs.lyricsVisible));
     lyricsToggle.setAttribute("aria-label",prefs.lyricsVisible?"隱藏同步歌詞":"顯示同步歌詞");
   }

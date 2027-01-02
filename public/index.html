@@ -10,8 +10,8 @@
 <link rel="stylesheet" href="./styles.css?v=20270102-autofill">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400..700&amp;family=Noto+Serif+TC:wght@700..900&amp;display=swap" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="./noir-theme.css?v=20270102-main-portrait-size">
-<link rel="stylesheet" href="./music-lyrics.css?v=20270102-mobile-lyrics-dock">
-<script type="module" src="./app.js?v=20270102-mobile-lyrics-dock"></script>
+<link rel="stylesheet" href="./music-lyrics.css?v=20270103-fixed-lyrics-footer">
+<script type="module" src="./app.js?v=20270103-fixed-lyrics-footer"></script>
 </head>
 <body spellcheck="false">
 <main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
@@ -100,7 +100,7 @@
 <form id="loginForm"><label for="password">編輯密碼</label><input id="password" type="password" required autocomplete="current-password" placeholder="輸入密碼" maxlength="512" autofocus><button type="submit" class="button button-gold">進入編輯後台</button><p id="loginStatus" class="form-status" role="alert" hidden></p></form>
 <button type="button" class="quiet-link" id="backToRead">返回唯讀圖鑑</button>
 </dialog>
-<div id="musicLyrics" class="music-lyrics" aria-label="同步歌詞" hidden><div id="musicLyricOriginal" class="music-lyric-original"></div><div id="musicLyricTranslation" class="music-lyric-translation" hidden></div></div>
+<div id="musicLyrics" class="music-lyrics" aria-label="音樂歌詞與頁尾" data-state="brand"><div id="musicLyricOriginal" class="music-lyric-original">雙城之下</div><div id="musicLyricTranslation" class="music-lyric-translation">WORLD ARCHIVE</div></div>
 <aside id="musicPlayer" class="music-player" aria-label="背景音樂">
 <button type="button" id="musicToggle" class="music-toggle" aria-label="展開音樂播放器" aria-expanded="false" aria-controls="musicPanel"><span class="music-vinyl" aria-hidden="true"><span class="music-vinyl-label"></span></span><span class="music-playing-dot" aria-hidden="true"></span></button>
 <section id="musicPanel" class="music-panel" hidden>
