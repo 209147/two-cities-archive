@@ -154,5 +154,5 @@ test("management login is a native modal, preserves the visible archive and disp
   assert.match(app,/archiveModalScroll\.open\(loginDialog\)/);
   assert.match(app,/if\(dialog===loginDialog\)\{dismissLogin\(\);return;\}/);
   assert.match(app,/if\(mode\(\)\)location\.hash="";\s*void closeDialog\(loginDialog\)/);
-  assert.match(css,/dialog\.login-panel\{[^}]*margin:auto/);
+  assert.match(css,/dialog#gate\{[^}]*margin:auto;[^}]*width:min\(430px,[^}]*height:fit-content;[^}]*max-height:calc\(100dvh - 32px\)/);
 });

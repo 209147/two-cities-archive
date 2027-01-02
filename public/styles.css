@@ -1708,7 +1708,7 @@ dialog[data-dialog-closing]>.music-player{pointer-events:none}
 dialog>.music-player>.music-panel{max-height:min(var(--music-safe-height,100dvh),calc(100dvh - 24px - env(safe-area-inset-bottom)));overflow:auto;overscroll-behavior:contain}
 
 /* A viewport-centered login modal, without replacing the current archive. */
-dialog.login-panel{position:fixed;inset:0;margin:auto;width:min(430px,calc(100% - 32px));max-height:calc(100dvh - 32px);padding:clamp(20px,5vw,30px);overflow:auto}
+dialog#gate{position:fixed;inset:0;margin:auto;width:min(430px,calc(100% - 32px));max-width:calc(100% - 32px);height:fit-content;max-height:calc(100dvh - 32px);padding:clamp(20px,5vw,30px);border-radius:9px;overflow:auto}
 .login-close{position:absolute;top:10px;right:12px}
 .login-panel #loginStatus{margin:12px 0 0;color:#e9a6a6;white-space:pre-line;text-align:left;overflow-wrap:anywhere}
 .login-panel #loginStatus[hidden]{display:none}
