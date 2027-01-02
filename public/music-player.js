@@ -28,6 +28,19 @@ export function nextMusicTrack(ids,current,{direction=1,shuffle=false,played=[],
   return ids[(next+ids.length)%ids.length];
 }
 export const MUSIC_LYRIC_LIMIT=12000;
+// Accept standard UTF-8 LRC and BOM-marked UTF-16 files without introducing garbled text.
+export async function readMusicLrcFile(file){
+  if(!/\.lrc$/i.test(file?.name||""))throw Error("請選擇 .lrc 歌詞檔。");
+  if(file.size>100*1024)throw Error("歌詞檔不得超過 100 KB。");
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const encoding=bytes[0]===0xff&&bytes[1]===0xfe?"utf-16le":bytes[0]===0xfe&&bytes[1]===0xff?"utf-16be":"utf-8";
+  let text;
+  try{text=new TextDecoder(encoding,{fatal:true}).decode(bytes).replace(/^\uFEFF/,"").trim();}
+  catch{throw Error("無法讀取歌詞編碼，請將 .lrc 另存為 UTF-8。");}
+  if(text.length>MUSIC_LYRIC_LIMIT)throw Error("歌詞最多 "+MUSIC_LYRIC_LIMIT+" 個字。");
+  if(!parseMusicLrc(text).some(cue=>cue.text))throw Error("檔案沒有有效的 LRC 歌詞時間標記。");
+  return text;
+}
 export function parseMusicLrc(value){
   const text=typeof value==="string"?value.replace(/^\uFEFF/,""):"";
   const offset=Number(text.match(/^\s*\[offset:([+-]?\d+)\]\s*$/mi)?.[1]||0);
@@ -469,7 +482,20 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
         input.setAttribute("aria-label","第 "+(i+1)+" 首"+label);
         input.placeholder=key==="lyrics"?"[00:12.50] 歌詞":"[00:12.50] 翻譯";
         input.addEventListener("input",()=>{track[key]=input.value;syncSaveButton();});
-        field.append(input);lyricEditor.append(field);
+        const importRow=node("div","music-lyric-import"),upload=node("input",""),importButton=button("匯入 .lrc","button button-outline",()=>upload.click());
+        upload.type="file";upload.accept=".lrc,text/plain";upload.hidden=true;upload.disabled=managerBusy;
+        importButton.disabled=managerBusy;importButton.setAttribute("aria-label","匯入第 "+(i+1)+" 首"+label+"的 LRC 檔");
+        upload.addEventListener("change",async()=>{
+          const file=upload.files?.[0];upload.value="";
+          if(!file||managerBusy||!managerOpen)return;
+          try{
+            const text=await readMusicLrcFile(file);
+            if(!managerOpen||!draft.includes(track)||managerBusy)return;
+            track[key]=text;input.value=text;syncSaveButton();
+            status("已匯入 "+file.name+"，儲存清單後套用。");
+          }catch(error){status(error.message,true);}
+        });
+        importRow.append(importButton,upload);field.append(input);lyricEditor.append(field,importRow);
       }
       row.append(lyricEditor);root.append(row);
     }

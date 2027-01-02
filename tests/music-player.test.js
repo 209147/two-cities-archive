@@ -353,3 +353,14 @@ test("lyrics storage upgrades an existing playlist, protects edits, and preserve
   assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM music_lyrics").get().n,0);
   sqlite.close();
 });
+
+
+test("LRC file imports support Unicode, reject invalid formats and detect invalid encoding",async()=>{
+  const {readMusicLrcFile}=await import("../public/music-player.js");
+  const lrc="[00:01.50] 測試歌詞";
+  assert.equal(await readMusicLrcFile(new File([lrc],"lyrics.lrc")),lrc);
+  assert.equal(await readMusicLrcFile(new File([Buffer.concat([Buffer.from([0xff,0xfe]),Buffer.from(lrc,"utf16le")])],"翻譯.LRC")),lrc);
+  await assert.rejects(readMusicLrcFile(new File([lrc],"lyrics.txt")),/\.lrc/);
+  await assert.rejects(readMusicLrcFile(new File(["無時間標記"],"bad.lrc")),/有效/);
+  await assert.rejects(readMusicLrcFile(new File([new Uint8Array([0x80,0x80])],"bad.lrc")),/UTF-8/);
+});
