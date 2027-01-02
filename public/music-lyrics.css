@@ -57,10 +57,36 @@ dialog#musicManager{
   .music-lyric-input{min-height:90px}
 }
 
-/* Leave a subtitle strip above a fully expanded player on narrow viewports. */
-@media(max-width:510px){
+/* Phone-only subtitle dock: the entire line has room, with the player and
+   page shortcuts in their own row above it. The desktop anchor is unchanged. */
+@media(max-width:580px){
+  :root{--music-mobile-dock-space:0px}
+  .music-lyrics[data-placement="mobile"]{
+    inset:auto 0 env(safe-area-inset-bottom) 0;width:auto;max-width:none;
+    min-height:56px;max-height:max(56px,min(144px,25dvh));margin:0;
+    padding:5px max(12px,env(safe-area-inset-right)) 5px max(12px,env(safe-area-inset-left));
+    display:flex;flex-direction:column;justify-content:safe center;
+    background:#202020f5;border:0;border-top:1px solid #57534b;border-radius:0;
+    box-shadow:0 -3px 12px #0003;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;text-shadow:0 1px 3px #0008;
+  }
+  .music-lyrics[data-placement="mobile"][data-overflow="true"]{pointer-events:auto;touch-action:pan-y}
+  .music-lyrics[data-placement="mobile"] .music-lyric-original{font-size:12px;font-weight:500;line-height:1.4}
+  .music-lyrics[data-placement="mobile"] .music-lyric-translation{font-size:10px;line-height:1.4;margin-top:2px}
+  .music-player,.page-scroll-controls{
+    bottom:calc(10px + env(safe-area-inset-bottom) + var(--music-mobile-dock-space));
+  }
   .music-player>.music-panel,dialog>.music-player>.music-panel{
-    max-height:min(max(100px,calc(var(--music-safe-height,100dvh) - 88px)),calc(100dvh - 104px));
+    max-height:min(var(--music-safe-height,100dvh),calc(100dvh - 24px - env(safe-area-inset-bottom) - var(--music-mobile-dock-space)));
+  }
+  body:has(#archiveShell:not([hidden])) .footer{
+    padding-bottom:calc(72px + env(safe-area-inset-bottom) + var(--music-mobile-dock-space));
+  }
+  /* Reserve the control and subtitle rows before the native dialog is pinned.
+     This keeps editor/profile footers above the floating controls. */
+  :root[data-music-mobile-dock] dialog:is(#musicManager,.fixed-editor,.fixed-profile):not([data-dialog-pinned]){
+    max-height:calc(100dvh - 80px - env(safe-area-inset-bottom) - var(--music-mobile-dock-space));
+    margin-top:auto;
+    margin-bottom:calc(64px + env(safe-area-inset-bottom) + var(--music-mobile-dock-space));
   }
 }
 @media(max-width:620px) and (max-height:440px){

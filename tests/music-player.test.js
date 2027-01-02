@@ -79,7 +79,8 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
     }
     pause(){this.paused=true;this.emit("pause");}
   }
-  const elements=new Map(),doc=new Element();
+  const elements=new Map(),doc=new Element(),dockCss={};
+  doc.documentElement={dataset:{},style:{setProperty(k,v){dockCss[k]=v;},removeProperty(k){delete dockCss[k];}}};
   doc.getElementById=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
   doc.createElement=()=>new Element();
   const get=id=>doc.getElementById(id),audio=get("archiveAudio");
@@ -103,6 +104,8 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   },canEdit:()=>editor,openManagerDialog:modal=>{modal.showModal();controller.hostIn(modal);},closeManagerDialog:modal=>{modal.close();controller.hostIn(null);}},doc);
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(audio.plays,1);assert.equal(audio.paused,true);assert.equal(audio.src,"/api/music/audio/a");
+  assert.equal(doc.documentElement.dataset.musicMobileDock,"64","lyric dock stays reserved before the first cue");
+  assert.equal(dockCss["--music-mobile-dock-space"],"64px");
   doc.emit("click");await new Promise(resolve=>setImmediate(resolve));
   assert.equal(audio.plays,2);assert.equal(audio.paused,false);
   assert.equal(get("musicRepeat")["aria-pressed"],"false");
@@ -116,7 +119,9 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   assert.equal(get("musicLyricOriginal").textContent,"Second");
   assert.equal(get("musicLyricTranslation").textContent,"第二句");
   get("musicLyricsToggle").emit("click");assert.equal(get("musicLyrics").hidden,true);
+  assert.equal(doc.documentElement.dataset.musicMobileDock,undefined,"disabling lyrics returns the dock space");
   get("musicLyricsToggle").emit("click");assert.equal(get("musicLyrics").hidden,false);
+  assert.equal(doc.documentElement.dataset.musicMobileDock,"64");
   audio.currentTime=2;audio.emit("seeked");
   assert.equal(get("musicLyricOriginal").textContent,"First");
   audio.currentTime=18;audio.emit("seeked");
@@ -154,6 +159,7 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   get("musicPlay").emit("click");doc.emit("click");await new Promise(resolve=>setImmediate(resolve));
   assert.equal(audio.plays,2);assert.equal(audio.paused,true);
   get("musicNext").emit("click");assert.equal(audio.src,"/api/music/audio/b");assert.equal(audio.paused,true);assert.equal(get("musicLyrics").hidden,true);
+  assert.equal(doc.documentElement.dataset.musicMobileDock,undefined,"a song without lyrics does not reserve a dock");
   assert.equal(get("musicManageEntry").hidden,true,"read-only mode hides management");
   editor=true;get("musicToggle").emit("click");
   assert.equal(get("musicManageEntry").hidden,false,"opening player rechecks edit mode");
@@ -422,15 +428,39 @@ test("LRC file imports support Unicode, reject invalid formats and detect invali
   await assert.rejects(readMusicLrcFile(new File([new Uint8Array([0x80,0x80])],"bad.lrc")),/UTF-8/);
 });
 
-test("lyrics prioritize the actual player's left side and avoid overlapping the controls",async()=>{
-  const {musicLyricsPlacement}=await import("../public/music-player.js");
+test("desktop lyrics follow the player; phones use a full-width subtitle dock",async()=>{
+  const {musicLyricsPlacement,musicMobileDockSpace}=await import("../public/music-player.js");
   const desktop=musicLyricsPlacement({left:1534,right:1582,top:834,bottom:882},1600,900);
   assert.equal(desktop.side,"left");assert.equal(desktop.right,76);assert.equal(desktop.bottom,18);
   assert.ok(desktop.maxWidth<=490);
-  const mobile=musicLyricsPlacement({left:300,right:348,top:578,bottom:626},360,640);
-  assert.equal(mobile.side,"left");assert.ok(mobile.maxWidth<=282);
-  const expanded=musicLyricsPlacement({left:40,right:348,top:310,bottom:626},360,640,60);
-  assert.equal(expanded.side,"above");assert.equal(expanded.bottom,340);
-  assert.equal(musicLyricsPlacement({left:8,right:56,top:100,bottom:148},360,640).side,"right");
-  assert.equal(musicLyricsPlacement({left:10,right:350,top:68,bottom:630},360,640,60).side,"hidden");
+  for(const width of [320,360,390,430,580]){
+    const mobile=musicLyricsPlacement({left:width-60,right:width-12,top:578,bottom:626},width,640);
+    assert.deepEqual(mobile,{side:"mobile",left:0,right:0,bottom:0,maxWidth:width});
+    const expanded=musicLyricsPlacement({left:8,right:width-8,top:68,bottom:630},width,640,60);
+    assert.equal(expanded.side,"mobile","the subtitle does not shift or disappear when the player expands");
+  }
+  assert.equal(musicLyricsPlacement({left:8,right:56,top:100,bottom:148},900,640).side,"right");
+  assert.equal(musicLyricsPlacement({left:85,right:610,top:310,bottom:626},700,640,60).side,"above");
+  assert.equal(musicLyricsPlacement({left:10,right:690,top:68,bottom:630},700,640,60).side,"hidden");
+  assert.equal(musicMobileDockSpace(390,{dataset:{musicMobileDock:"64"}}),64);
+  assert.equal(musicMobileDockSpace(900,{dataset:{musicMobileDock:"64"}}),0);
+  assert.equal(musicMobileDockSpace(390,{dataset:{}}),0);
+});
+
+test("dragged mobile player cannot enter the dedicated subtitle row",()=>{
+  const handlers={},root={clientWidth:390,dataset:{musicMobileDock:"64"}};
+  const player={dataset:{},style:{},addEventListener(type,fn){handlers[type]=fn;}};
+  const win={innerHeight:844,innerWidth:390,document:{documentElement:root},addEventListener(){}};
+  player.getBoundingClientRect=()=>{
+    const [x,y]=(player.style.translate||"0 0").split(" ").map(parseFloat);
+    const right=win.innerWidth-12+x,bottom=win.innerHeight-10-Number(root.dataset.musicMobileDock||0)+y;
+    return {width:48,height:48,left:right-48,top:bottom-48,right,bottom};
+  };
+  const grip={closest(s){return s.startsWith(".music-toggle")?this:null;},setPointerCapture(){}};
+  const send=(type,x,y)=>handlers[type]({type,target:grip,isPrimary:true,button:0,pointerId:1,clientX:x,clientY:y});
+  const fit=installMusicDrag(player,win);fit();
+  send("pointerdown",350,740);send("pointermove",350,840);send("pointerup",350,840);
+  assert.ok(player.getBoundingClientRect().bottom<=844-64-8);
+  root.dataset.musicMobileDock="96";fit();
+  assert.ok(player.getBoundingClientRect().bottom<=844-96-8);
 });
