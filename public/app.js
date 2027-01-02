@@ -100,7 +100,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   function mode(){return location.hash==="#edit";}
   const setAccountAuthorized=initAccountAction($("accountAction"),{
     onManage:()=>{
-      if(mode())$("password").focus();
+      if(mode()){if($("gate").open)$("password").focus({preventScroll:true});else void syncMode();}
       else location.hash="#edit";
     },
     onLogout:async()=>{
@@ -111,10 +111,21 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     },
     onError:error=>status(error.message,true)
   });
+  const loginDialog=$("gate");
+  function loginStatus(message=""){
+    const node=$("loginStatus");node.textContent=message;node.hidden=!message;
+  }
+  function dismissLogin(){
+    if($("loginForm").querySelector('button[type="submit"]').disabled)return;
+    if(mode())location.hash="";
+    void closeDialog(loginDialog);
+  }
+  loginDialog.addEventListener("close",()=>{if(!loginDialog.open){$("password").value="";loginStatus();}});
   let sessionRequest=0;
   async function syncMode(){
     const request=++sessionRequest;
     status();
+    let sessionError="";
     if(mode()){
       try{
         const result=await api("/api/session");
@@ -123,13 +134,18 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       }catch(e){
         if(request!==sessionRequest)return;
         state.authorized=false;
-        if(mode())status(e.message,true);
+        if(mode())sessionError=e.message;
       }
     }else state.authorized=false;
-    $("gate").hidden=!(mode()&&!state.authorized);
-    $("archive").hidden=mode()&&!state.authorized;
+    const needsLogin=mode()&&!state.authorized;
+    const wasEditing=!$("adminbar").hidden;
     $("adminbar").hidden=!(mode()&&state.authorized);
-    music.syncMode();setAccountAuthorized(mode()&&state.authorized);render();archivePages.render();
+    music.syncMode();setAccountAuthorized(mode()&&state.authorized);
+    if(!needsLogin||wasEditing){render();archivePages.render();}
+    if(needsLogin){
+      if(!loginDialog.open||isDialogClosing(loginDialog)){loginStatus(sessionError);archiveModalScroll.open(loginDialog);}
+      else if(sessionError)loginStatus(sessionError);
+    }else if(loginDialog.open)void closeDialog(loginDialog);
   }
   let welcomeTimeout;
   function welcomeFailed(){
@@ -202,7 +218,11 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
       installCardCarousel(b,picture,photos,{prepareImage:applyFrame,excludeGif:true});
     }
     const info=el("div","card-info");
-    info.append(el("h3","card-name",c.name));
+    if(persona){
+      b.classList.add("persona-card");
+      const personaName=decodeMentions(c.persona||"",mentionTargets()).text.trim();
+      info.append(el("h3","card-name",personaName||"未設定人素名"),el("p","persona-character-name",c.name));
+    }else info.append(el("h3","card-name",c.name));
     b.append(info);
     if(!reorder)b.addEventListener("click",()=>persona?openLightbox(personaPhotos,0):showDetail(c));return b;
   }
@@ -709,11 +729,19 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     characterTransition.run(()=>{characterGrouping=next;render();});
   });
   $("reset").addEventListener("click",()=>{$("search").value="";syncSearchIndicator();render();$("search").focus();});
-  $("backToRead").addEventListener("click",()=>{location.hash="";});
+  $("backToRead").addEventListener("click",dismissLogin);
   $("loginForm").addEventListener("submit",async e=>{
-    e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;
-    try{await api("/api/login",{method:"POST",body:{password:$("password").value}});$("password").value="";await syncMode();await refresh();}
-    catch(e){status(e.message,true);}finally{b.disabled=false;}
+    e.preventDefault();const b=e.target.querySelector('button[type="submit"]');if(b.disabled)return;
+    b.disabled=true;loginStatus();
+    const controls=[$("backToRead"),loginDialog.querySelector(".login-close")];controls.forEach(control=>control.disabled=true);
+    $("password").readOnly=true;
+    try{
+      await api("/api/login",{method:"POST",body:{password:$("password").value}});
+      $("password").value="";
+      await syncMode();
+      await refresh();
+    }catch(e){if(loginDialog.open&&!isDialogClosing(loginDialog))loginStatus(e.message);else status(e.message,true);}
+    finally{b.disabled=false;$("password").readOnly=false;controls.forEach(control=>control.disabled=false);}
   });
   for(const f of ["role","alias"])mountCharacterMultiField($("editForm").elements[f],f);
   for(const f of ["persona","appearance","personality","bio","relations"])initMentionEditor($("editForm").elements[f]);
@@ -738,7 +766,9 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     return JSON.stringify([fields.map(f=>getMentionValue($("editForm").elements[f])),state.photos.map(p=>[p.id||"new",frameValue(p.frameX),frameValue(p.frameY),zoomValue(p.frameZoom)]),state.gifs.map(p=>p.id||p.data||"new")]);
   }
   function requestClose(dialog){
-    if(!dialog.open||isDialogClosing(dialog)||!archivePages.mayClose(dialog.id))return;
+    if(!dialog.open||isDialogClosing(dialog))return;
+    if(dialog===loginDialog){dismissLogin();return;}
+    if(!archivePages.mayClose(dialog.id))return;
     if(dialog.id==="editDialog"){
       if(state.uploading||state.saving)return;
       if(editSignature()!==state.editBaseline&&!confirm("尚有未正式儲存的修改，確定離開？文字草稿將保留，照片變更不會保留。"))return;
@@ -797,10 +827,6 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
     },
     ()=>navigation.cancelMenu(),
     ()=>archivePages.cancelCategoryMenu(),
-    ()=>{
-      if($("archiveShell").hidden||$("gate").hidden)return false;
-      if(!$("loginForm").querySelector("button").disabled){$("password").value="";location.hash="";}return true;
-    },
     ()=>archivePages.cancelOrder(),
     ()=>archivePages.cancelPageAction(),
     ()=>{

@@ -142,3 +142,17 @@ test("welcome background covers the changing mobile viewport without a taller bo
   assert.match(css,/\.welcome-page\{[^}]*min-height:100vh;min-height:100dvh/);
   assert.match(css,/\.welcome-page::before\{[^}]*inset:0/);
 });
+
+test("management login is a native modal, preserves the visible archive and displays errors inside",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const read=name=>readFileSync(new URL("../public/"+name,import.meta.url),"utf8");
+  const html=read("index.html"),app=read("app.js"),css=read("styles.css");
+  assert.match(html,/<dialog id="gate" class="dialog login-panel"/);
+  assert.match(html,/id="loginStatus"[^>]*role="alert"/);
+  assert.match(html,/data-close="gate"/);
+  assert.doesNotMatch(app,/\$\("archive"\)\.hidden\s*=/);
+  assert.match(app,/archiveModalScroll\.open\(loginDialog\)/);
+  assert.match(app,/if\(dialog===loginDialog\)\{dismissLogin\(\);return;\}/);
+  assert.match(app,/if\(mode\(\)\)location\.hash="";\s*void closeDialog\(loginDialog\)/);
+  assert.match(css,/dialog\.login-panel\{[^}]*margin:auto/);
+});

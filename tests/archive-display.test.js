@@ -12,7 +12,7 @@ test("member names reserve three characters without changing their stored text",
   assert.match(css,/\.linked-members>\.character-mention\{[^}]*min-inline-size:3em;[^}]*text-align-last:justify/);
 });
 
-test("profile identity uses separate paired rows and keeps persona text in the editor only",async()=>{
+test("profile identity uses separate paired rows and keeps persona text out of the profile identity",async()=>{
   const {readFileSync}=await import("node:fs");
   const js=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
   const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
@@ -28,7 +28,9 @@ test("profile identity uses separate paired rows and keeps persona text in the e
   assert.ok(profile.indexOf("info.append(title)")<profile.indexOf("info.append(alias)"));
   assert.ok(profile.indexOf("info.append(alias)")<profile.indexOf("info.append(role)"));
   assert.doesNotMatch(profile,/title\.append\([^\n]*alias|persona/);
-  assert.doesNotMatch(js,/c\.persona\b/);
+  assert.match(js,/const personaName=decodeMentions\(c\.persona/);
+  assert.match(js,/info\.append\(el\("h3","card-name",personaName\|\|"未設定人素名"\),el\("p","persona-character-name",c\.name\)\)/);
+  assert.match(js,/else info\.append\(el\("h3","card-name",c\.name\)\)/);
   assert.match(html,/data-character-group="persona"/);
   assert.match(js,/persona\?openLightbox\(personaPhotos,0\)/);
   const theme=readFileSync(new URL("../public/noir-theme.css",import.meta.url),"utf8");
