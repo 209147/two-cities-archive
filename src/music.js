@@ -26,6 +26,10 @@ async function ensureMusic(db){
     track_id TEXT PRIMARY KEY REFERENCES music_tracks(id) ON DELETE CASCADE,
     artist TEXT NOT NULL DEFAULT ''
   )`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS music_lyrics (
+    track_id TEXT PRIMARY KEY REFERENCES music_tracks(id) ON DELETE CASCADE,
+    lyrics TEXT NOT NULL DEFAULT '', translation TEXT NOT NULL DEFAULT ''
+  )`).run();
   ready.add(db);
 }
 const titleOf=(value,fail)=>{
@@ -37,7 +41,13 @@ const artistOf=(value,fail)=>{
   if(typeof value!=="string"||value.trim().length>120)fail(400,"歌手名稱最多 120 個字。");
   return value.trim();
 };
-const trackView=t=>({id:t.id,title:t.title,artist:t.artist||"",format:t.format,size:t.size,url:"/api/music/audio/"+t.id});
+export const MUSIC_LYRIC_LIMIT=12000;
+export function musicLyricsOf(value,fail){
+  if(value===undefined)return undefined;
+  if(typeof value!=="string"||value.length>MUSIC_LYRIC_LIMIT)fail(400,"原文與翻譯歌詞各最多 "+MUSIC_LYRIC_LIMIT+" 個字。");
+  return value.trim();
+}
+const trackView=t=>({id:t.id,title:t.title,artist:t.artist||"",lyrics:t.lyrics||"",translation:t.translation||"",format:t.format,size:t.size,url:"/api/music/audio/"+t.id});
 const validId=(id,fail)=>{if(!UUID.test(id||""))fail(404,"找不到音樂。");};
 const bytesToBase64=bytes=>{let text="";for(let i=0;i<bytes.length;i+=0x4000)text+=String.fromCharCode(...bytes.subarray(i,i+0x4000));return btoa(text);};
 const base64ToBytes=text=>Uint8Array.from(atob(text),c=>c.charCodeAt(0));
@@ -124,7 +134,7 @@ export async function handleMusicApi(req,env,path,helpers){
   const {json,parseJson,fail,validSession}=helpers,db=env.DB,method=req.method;
   await ensureMusic(db);
   if(path==="/api/music"&&method==="GET"){
-    const rows=(await db.prepare("SELECT id,title,format,size,artist FROM music_tracks LEFT JOIN music_artists ON track_id=id WHERE ready=1 ORDER BY position,created_at,id").all()).results||[];
+    const rows=(await db.prepare("SELECT id,title,format,size,artist,lyrics,translation FROM music_tracks LEFT JOIN music_artists ON music_artists.track_id=id LEFT JOIN music_lyrics ON music_lyrics.track_id=id WHERE ready=1 ORDER BY position,created_at,id").all()).results||[];
     return json({tracks:rows.map(trackView)});
   }
   const audio=path.match(/^\/api\/music\/audio\/([^/]+)$/);
@@ -199,13 +209,25 @@ export async function handleMusicApi(req,env,path,helpers){
   if(path==="/api/music/playlist"&&method==="POST"){
     const body=await parseJson(req);
     if(!Array.isArray(body?.tracks)||!Array.isArray(body?.removed)||body.tracks.length+body.removed.length>MUSIC_MAX_TRACKS)fail(400,"播放清單資料不正確。");
-    const tracks=body.tracks.map(t=>{if(!t||typeof t.id!=="string"||!UUID.test(t.id))fail(400,"音樂識別碼不正確。");return {id:t.id,title:titleOf(t.title,fail),artist:artistOf(t.artist,fail)};});
+    const tracks=body.tracks.map(t=>{if(!t||typeof t.id!=="string"||!UUID.test(t.id))fail(400,"音樂識別碼不正確。");return {id:t.id,title:titleOf(t.title,fail),artist:artistOf(t.artist,fail),lyrics:musicLyricsOf(t.lyrics,fail),translation:musicLyricsOf(t.translation,fail)};});
     const ids=[...tracks.map(t=>t.id),...body.removed];
     if(ids.some(id=>typeof id!=="string"||!UUID.test(id))||new Set(ids).size!==ids.length)fail(400,"播放清單資料不正確。");
     const rows=(await db.prepare("SELECT id FROM music_tracks WHERE ready=1").all()).results||[];
     if(rows.length!==ids.length||rows.some(row=>!ids.includes(row.id)))fail(409,"播放清單已變更，請重新開啟管理視窗。");
     const external=(await db.prepare("SELECT track_id FROM music_r2_tracks WHERE track_id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(body.removed)).all()).results||[];
-    const encoded=JSON.stringify(tracks);
+    const encoded=JSON.stringify(tracks.map(({id,title,artist})=>({id,title,artist})));
+    // Keep each bound JSON chunk comfortably below D1's value limits.
+    // Old clients omitting lyrics must not overwrite saved lyrics.
+    const lyricTracks=tracks.filter(t=>t.lyrics!==undefined||t.translation!==undefined);
+    const lyricWrites=[];
+    for(let i=0;i<lyricTracks.length;i+=5){
+      const chunk=JSON.stringify(lyricTracks.slice(i,i+5).map(({id,lyrics,translation})=>({id,lyrics,translation})));
+      lyricWrites.push(db.prepare(`INSERT INTO music_lyrics(track_id,lyrics,translation)
+        SELECT json_extract(value,'$.id'),COALESCE(json_extract(value,'$.lyrics'),''),COALESCE(json_extract(value,'$.translation'),'') FROM json_each(?) WHERE true
+        ON CONFLICT(track_id) DO UPDATE SET
+          lyrics=COALESCE((SELECT json_extract(value,'$.lyrics') FROM json_each(?) WHERE json_extract(value,'$.id')=excluded.track_id),music_lyrics.lyrics),
+          translation=COALESCE((SELECT json_extract(value,'$.translation') FROM json_each(?) WHERE json_extract(value,'$.id')=excluded.track_id),music_lyrics.translation)`).bind(chunk,chunk,chunk));
+    }
     await db.batch([
       db.prepare(`UPDATE music_tracks SET
         title=(SELECT json_extract(value,'$.title') FROM json_each(?) WHERE json_extract(value,'$.id')=music_tracks.id),
@@ -216,6 +238,7 @@ export async function handleMusicApi(req,env,path,helpers){
         SELECT json_extract(value,'$.id'),json_extract(value,'$.artist') FROM json_each(?)
         WHERE json_type(value,'$.artist')='text'
         ON CONFLICT(track_id) DO UPDATE SET artist=excluded.artist`).bind(encoded),
+      ...lyricWrites,
       db.prepare("DELETE FROM music_tracks WHERE ready=1 AND id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(body.removed))
     ]);
     await removeMediaObjects(env,external.map(t=>musicKey(t.track_id)));
@@ -223,3 +246,4 @@ export async function handleMusicApi(req,env,path,helpers){
   }
   fail(404,"找不到音樂功能。");
 }
+

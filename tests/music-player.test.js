@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {normalizeMusicPrefs,musicTime,nextMusicTrack,installMusicDrag,musicLabel,musicMarquee,moveMusicTrack,installMusicOrderDrag} from "../public/music-player.js";
+import {normalizeMusicPrefs,musicTime,nextMusicTrack,installMusicDrag,musicLabel,musicMarquee,moveMusicTrack,installMusicOrderDrag,parseMusicLrc,musicLyricCues,activeMusicLyric,validateMusicLyrics} from "../public/music-player.js";
 import {musicRange,isMusicHeader,MUSIC_CHUNK_BYTES} from "../src/music.js";
 test("playlist labels omit the separator without an artist and scroll only the overflow distance",()=>{
   assert.equal(musicLabel({artist:"賀宗源",title:"一身風流債"}),"賀宗源．一身風流債");
@@ -12,11 +12,12 @@ test("playlist labels omit the separator without an artist and scroll only the o
   assert.ok(musicMarquee(220,600).period>musicMarquee(220,300).period);
 });
 test("music preferences remember song, volume and modes with safe defaults",()=>{
-  assert.deepEqual(normalizeMusicPrefs(),{trackId:"",volume:.35,shuffle:false,repeat:"all",expanded:false});
-  assert.deepEqual(normalizeMusicPrefs({trackId:"track",volume:.7,repeat:"one",shuffle:true,expanded:true}),{trackId:"track",volume:.7,repeat:"one",shuffle:true,expanded:true});
+  assert.deepEqual(normalizeMusicPrefs(),{trackId:"",volume:.35,shuffle:false,repeat:"all",expanded:false,lyricsVisible:true});
+  assert.deepEqual(normalizeMusicPrefs({trackId:"track",volume:.7,repeat:"one",shuffle:true,expanded:true}),{trackId:"track",volume:.7,repeat:"one",shuffle:true,expanded:true,lyricsVisible:true});
   assert.equal(normalizeMusicPrefs({volume:3}).volume,1);
   assert.equal(normalizeMusicPrefs({volume:-1}).volume,0);
   assert.equal(normalizeMusicPrefs(null).repeat,"all");
+  assert.equal(normalizeMusicPrefs({lyricsVisible:false}).lyricsVisible,false);
   assert.equal(normalizeMusicPrefs({repeat:"off"}).repeat,"all");
   assert.equal(musicTime(65.2),"1:05");assert.equal(musicTime(Infinity),"0:00");
 });
@@ -89,7 +90,7 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   player.hidePopover=()=>{player.showing=false;};
   const controller=initMusicPlayer({api:async(path,options)=>{
     if(path==="/api/music/playlist"){savedPlaylist=options.body;return {ok:true};}
-    return {tracks:[{id:"a",title:"A",url:"/api/music/audio/a"},{id:"b",title:"B",artist:"歌手乙",url:"/api/music/audio/b"}]};
+    return {tracks:[{id:"a",title:"A",url:"/api/music/audio/a",lyrics:"[00:01] First\n[00:15] Second",translation:"第一句\n第二句"},{id:"b",title:"B",artist:"歌手乙",url:"/api/music/audio/b"}]};
   },canEdit:()=>editor},doc);
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(audio.plays,1);assert.equal(audio.paused,true);assert.equal(audio.src,"/api/music/audio/a");
@@ -101,7 +102,15 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   player.contains=target=>[player,panel,get("musicToggle"),get("musicPlay"),get("musicCollapse")].includes(target);
   get("musicToggle").emit("click");
   assert.equal(panel.hidden,false);
-  audio.currentTime=18;
+  audio.currentTime=18;audio.emit("timeupdate");
+  assert.equal(get("musicLyrics").hidden,false);
+  assert.equal(get("musicLyricOriginal").textContent,"Second");
+  assert.equal(get("musicLyricTranslation").textContent,"第二句");
+  get("musicLyricsToggle").emit("click");assert.equal(get("musicLyrics").hidden,true);
+  get("musicLyricsToggle").emit("click");assert.equal(get("musicLyrics").hidden,false);
+  audio.currentTime=2;audio.emit("seeked");
+  assert.equal(get("musicLyricOriginal").textContent,"First");
+  audio.currentTime=18;audio.emit("seeked");
   controller.hostIn(dialog);
   assert.equal(player.parentNode,dialog);
   assert.equal(dialog.anchor,null);
@@ -132,7 +141,7 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   assert.equal(audio.loads,1);assert.equal(audio.paused,false);
   get("musicPlay").emit("click");doc.emit("click");await new Promise(resolve=>setImmediate(resolve));
   assert.equal(audio.plays,2);assert.equal(audio.paused,true);
-  get("musicNext").emit("click");assert.equal(audio.src,"/api/music/audio/b");assert.equal(audio.paused,true);
+  get("musicNext").emit("click");assert.equal(audio.src,"/api/music/audio/b");assert.equal(audio.paused,true);assert.equal(get("musicLyrics").hidden,true);
   assert.equal(get("musicManageEntry").hidden,true,"read-only mode hides management");
   editor=true;get("musicToggle").emit("click");
   assert.equal(get("musicManageEntry").hidden,false,"opening player rechecks edit mode");
@@ -176,7 +185,10 @@ test("player controls have accessibility labels instead of mouse-hover preview t
   assert.doesNotMatch(player,/archiveAudio/);
   assert.match(html,/<\/aside>\s*<audio id="archiveAudio"/);
   const dialogs=html.match(/<dialog\b[^>]*>[\s\S]*?<\/dialog>/g);
-  for(const dialog of dialogs)assert.match(dialog,/<header class="dialog-header">[^]*?data-close="[^"]+"[^]*?<\/header>/);
+  for(const dialog of dialogs){
+    if(dialog.startsWith('<dialog id="gate"'))assert.match(dialog,/data-close="gate"/);
+    else assert.match(dialog,/<header class="dialog-header">[^]*?data-close="[^"]+"[^]*?<\/header>/);
+  }
   assert.match(player,/id="musicRepeat"[^>]*aria-label="重複循環"/);
 });
 
@@ -284,4 +296,60 @@ test("player reserves the visible navigation bar on welcome-to-archive transitio
   assert.equal(player.getBoundingClientRect().bottom,492);
   navHeight=0;resizeCallback();
   assert.equal(player.getBoundingClientRect().top,8);
+});
+
+
+test("LRC supports repeated time tags, offsets, blank instrumental cues and bilingual timing",()=>{
+  const source="[offset:100]\n[00:01.25][00:04.25] First test line\n[00:02.00] Second test line\n[00:06]";
+  const translated="[00:01.350] 第一測試句\n[00:02.100] 第二測試句\n[00:04.350] 重複測試句";
+  const cues=musicLyricCues(source,translated);
+  assert.equal(validateMusicLyrics(source,translated),"");
+  assert.equal(activeMusicLyric(cues,1.2),null);
+  assert.equal(activeMusicLyric(cues,1.35).translation,"第一測試句");
+  assert.equal(activeMusicLyric(cues,2.1).text,"Second test line");
+  assert.equal(activeMusicLyric(cues,4.35).translation,"重複測試句");
+  assert.equal(activeMusicLyric(cues,6.1).text,"");
+  assert.equal(activeMusicLyric(cues,1.4).text,"First test line","seeking backwards");
+  assert.equal(parseMusicLrc("[00:02.1] Two")[0].time,2100);
+  assert.equal(musicLyricCues("[00:01] One\n[00:02] Two","一\n二")[1].translation,"二");
+  assert.notEqual(validateMusicLyrics("[00:01] One","[00:02] 二"),"");
+  assert.notEqual(validateMusicLyrics("untimed","翻譯"),"");
+  assert.notEqual(validateMusicLyrics("[00:01] One\n[00:02] Two","只有一行"),"");
+});
+
+test("lyrics storage upgrades an existing playlist, protects edits, and preserves legacy clients",async()=>{
+  const {DatabaseSync}=await import("node:sqlite");
+  const {handleMusicApi}=await import("../src/music.js");
+  const sqlite=new DatabaseSync(":memory:");sqlite.exec("PRAGMA foreign_keys=ON");
+  const db={prepare(sql){
+    const build=(params=[])=>({bind:(...p)=>build(p),first:async()=>sqlite.prepare(sql).get(...params),all:async()=>({results:sqlite.prepare(sql).all(...params)}),run:async()=>sqlite.prepare(sql).run(...params)});
+    return build();
+  },async batch(stmts){sqlite.exec("BEGIN");try{for(const stmt of stmts)await stmt.all();sqlite.exec("COMMIT");}catch(e){sqlite.exec("ROLLBACK");throw e;}}};
+  let authorized=true;
+  const helpers={json:(object,status=200)=>Response.json(object,{status}),parseJson:req=>req.json(),fail:(status,message)=>{throw Object.assign(Error(message),{status});},validSession:async()=>authorized};
+  const env={DB:db};
+  const call=async(path,body)=>handleMusicApi(new Request("https://example.test"+path,body?{method:"POST",body:JSON.stringify(body)}:{}),env,path,helpers);
+  await call("/api/music");
+  const id=crypto.randomUUID();
+  sqlite.prepare("INSERT INTO music_tracks(id,title,format,size,ready,created_at) VALUES(?,?,?,?,1,1)").run(id,"Track","mp3",12);
+  const read=async()=>((await (await call("/api/music")).json()).tracks[0]);
+  const save=fields=>call("/api/music/playlist",{tracks:[{id,title:"Track",...fields}],removed:[]});
+  assert.equal((await read()).lyrics,"");
+  authorized=false;await assert.rejects(save({lyrics:"[00:01] Test"}),{status:401});authorized=true;
+  await save({lyrics:"[00:01] Test",translation:"[00:01] 測試"});
+  assert.equal((await read()).lyrics,"[00:01] Test");
+  assert.equal((await read()).translation,"[00:01] 測試");
+  await save({title:"Updated"});
+  assert.equal((await read()).translation,"[00:01] 測試");
+  await save({lyrics:"[00:01] Changed"});
+  assert.equal((await read()).lyrics,"[00:01] Changed");
+  assert.equal((await read()).translation,"[00:01] 測試");
+  await assert.rejects(save({translation:42}),{status:400});
+  await save({lyrics:"",translation:""});
+  assert.equal((await read()).lyrics,"");
+  assert.equal((await read()).translation,"");
+  await save({lyrics:"[00:01] Test"});
+  await call("/api/music/playlist",{tracks:[],removed:[id]});
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM music_lyrics").get().n,0);
+  sqlite.close();
 });

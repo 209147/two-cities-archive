@@ -5,7 +5,7 @@ export function normalizeMusicPrefs(value={}){
     trackId:typeof value?.trackId==="string"?value.trackId:"",
     volume:Number.isFinite(value?.volume)?Math.min(1,Math.max(0,value.volume)):.35,
     shuffle:value?.shuffle===true,repeat:MODES.includes(value?.repeat)?value.repeat:"all",
-    expanded:value?.expanded===true
+    expanded:value?.expanded===true,lyricsVisible:value?.lyricsVisible!==false
   };
 }
 export function musicTime(seconds){
@@ -26,6 +26,51 @@ export function nextMusicTrack(ids,current,{direction=1,shuffle=false,played=[],
   const i=ids.indexOf(current),next=i<0?0:i+direction;
   if(automatic&&repeat==="off"&&next>=ids.length)return null;
   return ids[(next+ids.length)%ids.length];
+}
+export const MUSIC_LYRIC_LIMIT=12000;
+export function parseMusicLrc(value){
+  const text=typeof value==="string"?value.replace(/^\uFEFF/,""):"";
+  const offset=Number(text.match(/^\s*\[offset:([+-]?\d+)\]\s*$/mi)?.[1]||0);
+  const cues=new Map();
+  for(const raw of text.split(/\r?\n/)){
+    let line=raw.trim(),times=[];
+    const tag=/^\[(\d{1,4}):([0-5]\d)(?:[.:](\d{1,3}))?\]/;
+    for(let match; (match=tag.exec(line));){
+      const [,min,sec,fraction=""]=match;
+      times.push(Math.max(0,(Number(min)*60+Number(sec))*1000+Number(fraction.padEnd(3,"0"))+offset));
+      line=line.slice(match[0].length);
+    }
+    for(const time of times)cues.set(time,line.trim());
+  }
+  return [...cues].sort((a,b)=>a[0]-b[0]).map(([time,text])=>({time,text}));
+}
+export function musicLyricCues(original,translation){
+  const lyrics=parseMusicLrc(original),translated=parseMusicLrc(translation);
+  const byTime=new Map(translated.map(cue=>[cue.time,cue.text]));
+  const plain=translated.length?[]:String(translation||"").split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+  let line=0;
+  return lyrics.map(cue=>({...cue,translation:cue.text?(translated.length?(byTime.get(cue.time)||""):(plain[line++]||"")):""}));
+}
+export function activeMusicLyric(cues,seconds){
+  if(!Number.isFinite(seconds)||seconds<0)return null;
+  let lo=0,hi=cues.length;
+  while(lo<hi){const mid=(lo+hi)>>>1;if(cues[mid].time<=seconds*1000+0.0001)lo=mid+1;else hi=mid;}
+  return lo?cues[lo-1]:null;
+}
+export function validateMusicLyrics(original,translation){
+  const lyrics=String(original||"").trim(),translated=String(translation||"").trim();
+  if(lyrics.length>MUSIC_LYRIC_LIMIT||translated.length>MUSIC_LYRIC_LIMIT)return "原文與翻譯各最多 "+MUSIC_LYRIC_LIMIT+" 個字。";
+  if(!lyrics)return translated?"請先輸入有時間標記的原文歌詞。":"";
+  const cues=parseMusicLrc(lyrics);
+  if(!cues.some(cue=>cue.text))return "原文請使用 LRC 時間標記，例如 [00:12.50] 歌詞。";
+  if(translated){
+    const timed=parseMusicLrc(translated);
+    if(timed.length){
+      const times=new Set(cues.map(cue=>cue.time));
+      if(timed.some(cue=>!times.has(cue.time)))return "翻譯的時間標記必須與原文相同。";
+    }else if(translated.split(/\r?\n/).filter(line=>line.trim()).length!==cues.filter(cue=>cue.text).length)return "未加時間標記的翻譯須與原文有效歌詞行數一致。";
+  }
+  return "";
 }
 const formatOf=file=>String(file.name||"").split(".").at(-1).toLowerCase();
 const supported=["mp3","m4a","wav","ogg"];
@@ -185,7 +230,7 @@ export function installMusicOrderDrag(root,panel,win,onMove,onCancel){
 }
 export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   const $=id=>doc.getElementById(id),audio=$("archiveAudio"),manager=$("musicManager");
-  const player=$("musicPlayer"),panel=$("musicPanel");
+  const player=$("musicPlayer"),panel=$("musicPanel"),lyricsBox=$("musicLyrics"),lyricOriginal=$("musicLyricOriginal"),lyricTranslation=$("musicLyricTranslation"),lyricsToggle=$("musicLyricsToggle");
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}");}catch{}
   const prefs=normalizeMusicPrefs(saved);
@@ -200,7 +245,8 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   audio.volume=prefs.volume;
   // showModal makes everything outside the top dialog inert. Move only the
   // controls, leaving the audio element and its playback state untouched.
-  const home=player.parentNode,anchor=player.nextSibling;
+  const home=player.parentNode,anchor=player.nextSibling,lyricsHome=lyricsBox.parentNode;
+  let lyricTrack=null,lyricCues=[],lastCue=null;
   const fitPlayer=installMusicDrag(player,doc.defaultView);
   function hostIn(dialog){
     const host=dialog||home;
@@ -212,6 +258,13 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
       player.setAttribute("popover","manual");
       player.showPopover();
     }
+    if(lyricsHome){
+      if(lyricsBox.matches?.(":popover-open"))lyricsBox.hidePopover();
+      lyricsBox.removeAttribute("popover");
+      (dialog||lyricsHome).insertBefore(lyricsBox,dialog?null:player);
+      if(dialog&&lyricsBox.showPopover)lyricsBox.setAttribute("popover","manual");
+      syncLyrics();
+    }
     fitPlayer();
   }
   function setPanel(open,focus=false){
@@ -220,12 +273,37 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
     if(focus)(open?$("musicCollapse"):$("musicToggle")).focus({preventScroll:true});
   }
   setPanel(prefs.expanded);
+  function syncLyrics(){
+    if(lyricTrack!==current){
+      lyricTrack=current;lyricCues=musicLyricCues(current?.lyrics,current?.translation);lastCue=null;
+    }
+    const cue=activeMusicLyric(lyricCues,audio.currentTime);
+    const visible=!!(prefs.lyricsVisible&&current&&cue?.text&&(playing()||audio.currentTime>0)&&!audio.ended);
+    lyricsBox.hidden=!visible;
+    if(lyricsBox.hasAttribute?.("popover")&&lyricsBox.showPopover){
+      if(visible&&!lyricsBox.matches(":popover-open"))lyricsBox.showPopover();
+      else if(!visible&&lyricsBox.matches(":popover-open"))lyricsBox.hidePopover();
+    }
+    if(cue!==lastCue){
+      lyricOriginal.textContent=cue?.text||"";
+      lyricTranslation.textContent=cue?.translation||"";
+      lyricTranslation.hidden=!cue?.translation;
+      lastCue=cue;
+      if(visible&&!doc.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches){
+        for(const animation of lyricsBox.getAnimations?.()||[])animation.cancel();
+        lyricsBox.animate?.([{opacity:.15,transform:"translateY(3px)"},{opacity:1,transform:"translateY(0)"}],{duration:220,easing:"ease-out"});
+      }
+    }
+    lyricsToggle.setAttribute("aria-pressed",String(prefs.lyricsVisible));
+    lyricsToggle.setAttribute("aria-label",prefs.lyricsVisible?"隱藏同步歌詞":"顯示同步歌詞");
+  }
   function updateTime(){
     const finite=Number.isFinite(audio.duration)&&audio.duration>0;
     $("musicElapsed").textContent=musicTime(audio.currentTime);
     $("musicDuration").textContent=musicTime(audio.duration);
     $("musicSeek").disabled=!current||!finite;
     $("musicSeek").value=finite?Math.round(1000*audio.currentTime/audio.duration):0;
+    syncLyrics();
   }
   const watchLine=observeMusicLines(doc.defaultView);
   const title=$("musicTitle"),artist=$("musicArtist");
@@ -312,7 +390,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
     select(next,automatic?true:desired);
   }
   function setTracks(value){
-    tracks=Array.isArray(value)?value.filter(t=>t&&typeof t.id==="string"&&typeof t.title==="string"&&t.url==="/api/music/audio/"+t.id).map(t=>({...t,artist:typeof t.artist==="string"?t.artist.trim():""})):[];
+    tracks=Array.isArray(value)?value.filter(t=>t&&typeof t.id==="string"&&typeof t.title==="string"&&t.url==="/api/music/audio/"+t.id).map(t=>({...t,artist:typeof t.artist==="string"?t.artist.trim():"",lyrics:typeof t.lyrics==="string"?t.lyrics:"",translation:typeof t.translation==="string"?t.translation:""})):[];
     if(!tracks.length){
       generation++;playPending=false;current=null;sourceReady=false;audio.pause();audio.removeAttribute("src");audio.load();
     }else{
@@ -338,13 +416,14 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
     if(playing()||playPending&&desired){desired=false;blocked=false;audio.pause();render();}
     else{desired=true;attemptPlay();}
   });
+  lyricsToggle.addEventListener("click",()=>{prefs.lyricsVisible=!prefs.lyricsVisible;setPrefs();syncLyrics();});
   $("musicPrev").addEventListener("click",()=>advance(-1));
   $("musicNext").addEventListener("click",()=>advance(1));
   $("musicShuffle").addEventListener("click",()=>{prefs.shuffle=!prefs.shuffle;played=current?[current.id]:[];history=[];setPrefs();render();});
   $("musicRepeat").addEventListener("click",()=>{prefs.repeat=MODES[(MODES.indexOf(prefs.repeat)+1)%MODES.length];audio.loop=prefs.repeat==="one";setPrefs();render();});
   $("musicVolume").addEventListener("input",()=>{prefs.volume=Number($("musicVolume").value)/100;audio.volume=prefs.volume;setPrefs();$("musicVolumeValue").textContent=Math.round(prefs.volume*100)+"%";});
   $("musicSeek").addEventListener("input",()=>{if(current&&Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=Number($("musicSeek").value)/1000*audio.duration;updateTime();});
-  audio.addEventListener("timeupdate",updateTime);audio.addEventListener("durationchange",updateTime);
+  for(const type of ["timeupdate","durationchange","loadedmetadata","seeking","seeked","emptied"])audio.addEventListener(type,updateTime);
   audio.addEventListener("play",render);audio.addEventListener("pause",render);audio.addEventListener("ended",()=>advance(1,true));
   audio.addEventListener("error",()=>{if(current){playError="無法播放此曲，請選擇其他音樂。";render();}});
   // Browsers may decline autoplay until a trusted user gesture. A manual pause is never overridden.
@@ -353,7 +432,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
     if(blocked&&desired)attemptPlay();
   }
   doc.addEventListener("pointerup",gesture,true);doc.addEventListener("click",gesture,true);doc.addEventListener("keydown",gesture,true);
-  const trackSignature=t=>[t.id,t.title,t.artist||""];
+  const trackSignature=t=>[t.id,t.title,t.artist||"",t.lyrics||"",t.translation||""];
   const signature=()=>JSON.stringify([draft.map(trackSignature),removed]);
   const syncSaveButton=()=>{$("musicSave").disabled=managerBusy;};
   function drawManager(focusGrip=false,focusIndex=-1){
@@ -381,7 +460,18 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
       const up=button("↑","button button-outline",()=>move(-1)),down=button("↓","button button-outline",()=>move(1)),remove=button("移除","button button-outline",()=>{removed.push(track.id);draft.splice(i,1);drawManager();});
       up.setAttribute("aria-label","將第 "+(i+1)+" 首往上移");down.setAttribute("aria-label","將第 "+(i+1)+" 首往下移");remove.setAttribute("aria-label","移除 "+track.title);
       up.disabled=managerBusy||i===0;down.disabled=managerBusy||i===draft.length-1;remove.disabled=managerBusy;
-      actions.append(up,down,remove);row.append(num,fields,actions);root.append(row);
+      actions.append(up,down,remove);row.append(num,fields,actions);
+      const lyricEditor=node("details","music-lyric-editor"),summary=node("summary","","同步歌詞");
+      lyricEditor.append(summary,node("p","photo-help","原文使用 LRC（例如 [00:12.50] 歌詞）。翻譯可使用相同時間標記，或依原文順序每行一句。"));
+      for(const [key,label] of [["lyrics","原文歌詞（LRC）"],["translation","翻譯歌詞（LRC 或逐行文字）"]]){
+        const field=node("label","music-lyric-field",label),input=node("textarea","music-lyric-input");
+        input.value=track[key]||"";input.rows=4;input.maxLength=MUSIC_LYRIC_LIMIT;input.disabled=managerBusy;
+        input.setAttribute("aria-label","第 "+(i+1)+" 首"+label);
+        input.placeholder=key==="lyrics"?"[00:12.50] 歌詞":"[00:12.50] 翻譯";
+        input.addEventListener("input",()=>{track[key]=input.value;syncSaveButton();});
+        field.append(input);lyricEditor.append(field);
+      }
+      row.append(lyricEditor);root.append(row);
     }
     root.scrollTop=scrollTop;
     if(focusGrip)root.children[focusIndex]?.querySelector?.(".music-manager-grip")?.focus({preventScroll:true});
@@ -451,11 +541,15 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
     if(managerBusy||!canEdit()||!managerOpen)return;
     if(signature()===baseline){closeManager();return;}
     if(draft.some(t=>!t.title.trim())){status("曲名不得空白。",true);return;}
+    for(const track of draft){
+      const error=validateMusicLyrics(track.lyrics,track.translation);
+      if(error){status(track.title+"："+error,true);return;}
+    }
     if(removed.length&&!confirm("確定移除 "+removed.length+" 首音樂？儲存後將從播放清單及雲端刪除。"))return;
     managerBusy=true;drawManager();status("正在儲存播放清單…");
     try{
-      const saved=draft.map(t=>({...t,title:t.title.trim(),artist:(t.artist||"").trim()}));
-      await api("/api/music/playlist",{method:"POST",body:{tracks:saved.map(({id,title,artist})=>({id,title,artist})),removed}});
+      const saved=draft.map(t=>({...t,title:t.title.trim(),artist:(t.artist||"").trim(),lyrics:(t.lyrics||"").trim(),translation:(t.translation||"").trim()}));
+      await api("/api/music/playlist",{method:"POST",body:{tracks:saved.map(({id,title,artist,lyrics,translation})=>({id,title,artist,lyrics,translation})),removed}});
       setTracks(saved);
       draft=tracks.map(t=>({...t}));removed=[];baseline=signature();closeManager();
     }catch(e){status(e.message,true);if(e.status===401)onUnauthorized?.();}
@@ -474,3 +568,4 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   syncMode();render();refresh().catch(()=>{});
   return {syncMode,requestClose,cancelPanel,hostIn};
 }
+
