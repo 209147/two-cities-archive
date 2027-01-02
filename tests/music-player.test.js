@@ -65,6 +65,8 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
     append(...items){this.children.push(...items);}
     replaceChildren(){this.children=[];}
     focus(){}
+    showModal(){this.open=true;}
+    close(){this.open=false;this.emit("close");}
     closest(){return null;}
     contains(){return false;}
     load(){this.loads++;this.paused=true;}
@@ -148,11 +150,11 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   assert.equal(get("musicManageEntry").hidden,false,"opening player rechecks edit mode");
   get("musicManage").emit("click");
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(get("musicManager").hidden,false,"management opens inside the player");
-  assert.equal(get("musicList").hidden,true,"manager temporarily replaces the playback list");
+  assert.equal(get("musicManager").open,true,"management opens in an independent native modal");
+  assert.equal(get("musicList").hidden,false,"manager does not replace the playback list");
   assert.equal(get("musicSave").disabled,false,"unchanged playlists can be confirmed");
   get("musicSave").emit("click");await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(get("musicManager").hidden,true);
+  assert.equal(get("musicManager").open,false);
   assert.equal(savedPlaylist,undefined,"no-op confirmation skips database write");
   get("musicManage").emit("click");await new Promise(resolve=>setImmediate(resolve));
   const [singer,title]=get("musicManagerRows").children[0].children[1].children;
@@ -161,8 +163,7 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   title.value="編輯曲名";title.emit("input");
   assert.equal(get("musicSave").disabled,false);
   doc.emit("click",{target:new Element()});
-  assert.equal(panel.hidden,true);assert.equal(get("musicManager").hidden,false,"outside click preserves the draft");
-  get("musicToggle").emit("click");
+  assert.equal(panel.hidden,false);assert.equal(get("musicManager").open,true,"modal interaction preserves the player and draft");
   assert.equal(get("musicManagerRows").children[0].children[1].children[1].value,"編輯曲名");
   get("musicSave").emit("click");await new Promise(resolve=>setImmediate(resolve));
   assert.equal(savedPlaylist.tracks[0].title,"編輯曲名");
@@ -173,11 +174,11 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   assert.equal(get("musicList").hidden,false,"playlist is always shown outside management");
   assert.equal(get("musicList").children[0].children[1].children[0].textContent,"歌手甲．編輯曲名");
   assert.equal(get("musicList").children[1].children[1].children[0].textContent,"歌手乙．B");
-  assert.equal(get("musicManager").hidden,true);
+  assert.equal(get("musicManager").open,false);
   assert.equal(audio.src,"/api/music/audio/b");assert.equal(audio.paused,true);
   get("musicManage").emit("click");await new Promise(resolve=>setImmediate(resolve));
   const lyricDetails=get("musicManagerRows").children[1].children[3];
-  const importRow=lyricDetails.children[3],fileInput=importRow.children[1];
+  const importRow=lyricDetails.children[2].children[0].children[1],fileInput=importRow.children[1];
   fileInput.files=[new File(["[00:01] Test line"],"test.lrc")];fileInput.emit("change");
   await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve));
   assert.equal(autoRequest.id,"b");assert.equal(autoRequest.lyrics,"[00:01] Test line");
@@ -194,6 +195,8 @@ test("player controls have accessibility labels instead of mouse-hover preview t
   assert.doesNotMatch(player,/ title="/);
   assert.doesNotMatch(player,/archiveAudio/);
   assert.match(html,/<\/aside>\s*<audio id="archiveAudio"/);
+  assert.doesNotMatch(player,/id="musicManager"/);
+  assert.match(html,/<dialog id="musicManager"[^>]*aria-labelledby="musicManagerTitle"/);
   const dialogs=html.match(/<dialog\b[^>]*>[\s\S]*?<\/dialog>/g);
   for(const dialog of dialogs){
     if(dialog.startsWith('<dialog id="gate"'))assert.match(dialog,/data-close="gate"/);
@@ -432,4 +435,17 @@ test("automatic lyrics translation persists results, reuses existing translation
   await call("/api/music/playlist",{tracks:remaining,removed:[id]});
   assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM music_translation_cache WHERE track_id=?").get(id).n,0);
   sqlite.close();
+});
+
+test("lyrics prioritize the actual player's left side and avoid overlapping the controls",async()=>{
+  const {musicLyricsPlacement}=await import("../public/music-player.js");
+  const desktop=musicLyricsPlacement({left:1534,right:1582,top:834,bottom:882},1600,900);
+  assert.equal(desktop.side,"left");assert.equal(desktop.right,76);assert.equal(desktop.bottom,18);
+  assert.ok(desktop.maxWidth<=490);
+  const mobile=musicLyricsPlacement({left:300,right:348,top:578,bottom:626},360,640);
+  assert.equal(mobile.side,"left");assert.ok(mobile.maxWidth<=282);
+  const expanded=musicLyricsPlacement({left:40,right:348,top:310,bottom:626},360,640,60);
+  assert.equal(expanded.side,"above");assert.equal(expanded.bottom,340);
+  assert.equal(musicLyricsPlacement({left:8,right:56,top:100,bottom:148},360,640).side,"right");
+  assert.equal(musicLyricsPlacement({left:10,right:350,top:68,bottom:630},360,640,60).side,"hidden");
 });

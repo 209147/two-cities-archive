@@ -10,8 +10,8 @@
 <link rel="stylesheet" href="./styles.css?v=20270102-autofill">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400..700&amp;family=Noto+Serif+TC:wght@700..900&amp;display=swap" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="./noir-theme.css?v=20270102-main-portrait-size">
-<link rel="stylesheet" href="./music-lyrics.css?v=20270102-auto-translate">
-<script type="module" src="./app.js?v=20270102-auto-translate"></script>
+<link rel="stylesheet" href="./music-lyrics.css?v=20270102-music-manager-modal">
+<script type="module" src="./app.js?v=20270102-music-manager-modal"></script>
 </head>
 <body spellcheck="false">
 <main id="welcome" class="welcome-page" aria-labelledby="welcomeTitle">
@@ -115,18 +115,22 @@
 </div>
 <div class="music-bottom"><label class="music-volume"><span aria-hidden="true">音量</span><input type="range" id="musicVolume" min="0" max="100" value="35" step="1" aria-label="音量"><span id="musicVolumeValue">35%</span></label><button type="button" id="musicLyricsToggle" class="music-lyrics-toggle music-icon" aria-label="顯示同步歌詞" aria-pressed="true" aria-controls="musicLyrics">歌詞</button></div>
 <p id="musicStatus" class="music-status" role="status" hidden></p>
-<div class="music-manage-entry" id="musicManageEntry" hidden><button id="musicManage" type="button" class="button button-outline" aria-expanded="false" aria-controls="musicManager">音樂管理</button></div>
+<div class="music-manage-entry" id="musicManageEntry" hidden><button id="musicManage" type="button" class="button button-outline" aria-haspopup="dialog" aria-expanded="false" aria-controls="musicManager">音樂管理</button></div>
 <div id="musicList" class="music-list" aria-label="歌曲清單"></div>
-<section id="musicManager" class="music-manager" aria-label="音樂管理" tabindex="-1" hidden>
-<div class="music-manager-toolbar"><label for="musicFiles" class="button button-gold" id="musicUploadLabel">＋ 上傳音樂</label><input type="file" id="musicFiles" accept=".mp3,.m4a,.wav,.ogg,audio/mpeg,audio/mp4,audio/wav,audio/ogg" multiple hidden><span id="musicTrackCount" class="record-meta"></span></div>
-<p class="photo-help">支援 MP3、M4A、WAV、OGG，每首最多 20 MB，最多 50 首，總容量 150 MB。請上傳你有權使用的音樂。</p>
-<div id="musicManagerRows" class="music-manager-rows"></div>
-<p id="musicManagerStatus" class="form-status" role="status"></p>
-<div class="form-actions"><button type="button" id="musicSave" class="button button-gold">儲存清單</button><button type="button" id="musicCancel" class="button button-outline">取消</button></div>
-</section>
 </section>
 </aside>
 <audio id="archiveAudio" preload="metadata" hidden></audio>
+<dialog id="musicManager" class="dialog fixed-editor music-manager-dialog" aria-labelledby="musicManagerTitle">
+<header class="dialog-header"><h2 id="musicManagerTitle">音樂管理</h2><button type="button" class="icon-button" id="musicManagerClose" data-close="musicManager" aria-label="關閉音樂管理">×</button></header>
+<div class="dialog-body">
+<div class="music-manager-top">
+<div class="music-manager-toolbar"><label for="musicFiles" class="button button-gold" id="musicUploadLabel">＋ 上傳音樂</label><input type="file" id="musicFiles" accept=".mp3,.m4a,.wav,.ogg,audio/mpeg,audio/mp4,audio/wav,audio/ogg" multiple hidden><span id="musicTrackCount" class="record-meta"></span></div>
+<p class="photo-help">MP3、M4A、WAV、OGG，每首最多 20 MB，最多 50 首，總容量 150 MB。請上傳你有權使用的音樂。</p>
+</div>
+<div id="musicManagerRows" class="editor-scroll music-manager-rows" role="region" aria-label="歌曲管理清單"></div>
+<footer class="editor-footer"><p id="musicManagerStatus" class="form-status" role="status"></p><div class="editor-footer-actions music-manager-footer-actions"><button type="button" id="musicSave" class="button button-gold">儲存清單</button><button type="button" id="musicCancel" class="button button-outline">取消</button></div></footer>
+</div>
+</dialog>
 <dialog id="detailDialog" class="dialog detail-dialog fixed-profile"><header class="dialog-header"><h2>人物檔案</h2><button class="icon-button" data-close="detailDialog" aria-label="關閉">×</button></header><div id="detailContent" class="dialog-body"></div><footer class="editor-footer profile-action-footer" hidden></footer></dialog>
 <dialog id="detailDialog2" class="dialog detail-dialog fixed-profile"><header class="dialog-header"><h2>人物檔案</h2><button class="icon-button" data-close="detailDialog2" aria-label="關閉">×</button></header><div id="detailContent2" class="dialog-body"></div><footer class="editor-footer profile-action-footer" hidden></footer></dialog>
 <dialog id="editDialog" class="dialog fixed-editor"><header class="dialog-header"><h2 id="editTitle">新增人物</h2><button class="icon-button" data-close="editDialog" aria-label="關閉">×</button></header>

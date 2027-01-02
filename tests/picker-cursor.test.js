@@ -56,16 +56,20 @@ test("a new picker or pagehide cannot leave a stale cursor reset",()=>{
   f.send("pagehide");assert.equal(f.reset(),false);
   f.flush();assert.equal(f.reset(),false);
 });
-test("non-image inputs and touch-only devices leave the cursor unchanged",()=>{
-  for(const f of [fixture(),fixture(false)]){
-    for(const field of [{type:"file",accept:"audio/mpeg"},{type:"text"},{}]){
-      f.send("click",field);f.send("change",field);f.send("focus");f.flush();
-    }
-    assert.equal(f.count(),0);
+test("audio and LRC file pickers also restore the custom cursor",()=>{
+  const f=fixture();
+  for(const field of [{type:"file",accept:"audio/mpeg"},{type:"file",accept:".lrc,text/plain"}]){
+    f.send("click",field);f.send("change",field);f.flush();f.flush();
   }
+  assert.equal(f.count(),2);
+  const file={type:"file",accept:".lrc,text/plain"};
+  f.send("click",file);f.send("blur");f.send("cancel",file);assert.equal(f.count(),2);
+  f.send("focus");f.flush();f.flush();assert.equal(f.count(),3);assert.equal(f.reset(),false);
+  for(const field of [{type:"text"},{}]){f.send("click",field);f.send("change",field);f.send("focus");f.flush();}
+  assert.equal(f.count(),3);
   const touch=fixture(false);touch.send("click",image);touch.send("change",image);assert.equal(touch.count(),0);
 });
-test("all static image inputs and dynamically inserted image fields refresh the same compass",()=>{
+test("all static file inputs and dynamically inserted image fields refresh the same compass",()=>{
   const read=path=>readFileSync(new URL("../public/"+path,import.meta.url),"utf8");
   const html=read("index.html"),css=read("styles.css"),fields=read("archive-pages.js");
   const f=fixture();
@@ -73,12 +77,13 @@ test("all static image inputs and dynamically inserted image fields refresh the 
     const accept=field.match(/accept="([^"]+)"/)[1];
     f.send("change",{type:"file",accept});f.flush();f.flush();
   }
-  assert.equal(f.count(),6);
+  assert.equal(f.count(),7);
   for(const [,accept] of fields.matchAll(/input.type="file";input.accept="([^"]+)"/g)){
     f.send("change",{type:"file",accept});f.flush();f.flush();
   }
-  assert.equal(f.count(),8);
+  assert.equal(f.count(),9);
   assert.match(css,/--archive-cursor:url\("\.\/cursor-graphite-active\.svg"\) 3 3/);
   assert.match(css,/:root\[data-picker-reset\]\{--archive-cursor-style:none\}/);
   assert.match(read("app.js"),/installPickerCursor\(\);/);
 });
+

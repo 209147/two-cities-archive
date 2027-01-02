@@ -76,7 +76,7 @@ const supported=["mp3","m4a","wav","ogg"];
 const fileTitle=file=>String(file.name||"").replace(/\.[^.]+$/,"").trim().slice(0,120)||"未命名音樂";
 // Keep displacement relative to the site's original bottom-right anchor.
 // The audio element, playlist, and saved preferences never participate in a drag.
-export function installMusicDrag(player,win){
+export function installMusicDrag(player,win,onPosition=()=>{}){
   if(!win)return ()=>{};
   let x=0,y=0,gesture=null,ignoreClick=false,safeHeight="";
   const nav=win.document.querySelector?.("#archiveShell .topbar");
@@ -101,6 +101,7 @@ export function installMusicDrag(player,win){
     x=clamp(nextX,x+8-box.left,x+width-8-box.right);
     y=clamp(nextY,y+safeTop-box.top,y+height-8-box.bottom);
     player.style.translate=x||y?x/zoom+"px "+y/zoom+"px":"";
+    onPosition();
   }
   const fit=()=>place();
   win.addEventListener("resize",fit);
@@ -227,7 +228,20 @@ export function installMusicOrderDrag(root,panel,win,onMove,onCancel){
     if(event.key==="Escape"&&drag){event.preventDefault();event.stopPropagation();finish({type:"pointercancel",pointerId:drag.id});}
   });
 }
-export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
+// Prefer the left edge of the actual player, including when it is dragged.
+// A narrow screen with the controls expanded can use the nearby free vertical space.
+export function musicLyricsPlacement(box,width,height,safeTop=8){
+  const gap=10,edge=8,minimum=Math.min(155,width-2*edge);
+  const left=box.left-gap-edge,right=width-box.right-gap-edge;
+  const bottom=Math.max(edge,Math.min(height-safeTop-48,height-box.bottom));
+  if(left>=minimum)return {side:"left",left:"auto",right:width-box.left+gap,bottom,maxWidth:Math.min(490,left)};
+  if(right>=minimum)return {side:"right",left:box.right+gap,right:"auto",bottom,maxWidth:Math.min(490,right)};
+  const above=box.top-gap-safeTop,below=height-box.bottom-gap-edge;
+  if(above>=50&&above>=below)return {side:"above",left:edge,right:edge,bottom:height-box.top+gap,maxWidth:width-edge*2};
+  if(below>=50)return {side:"below",left:edge,right:edge,bottom:Math.max(edge,height-box.bottom-gap-50),maxWidth:width-edge*2};
+  return {side:"hidden",left:edge,right:edge,bottom:edge,maxWidth:width-edge*2};
+}
+export function initMusicPlayer({api,canEdit,onUnauthorized,openManagerDialog=dialog=>dialog.showModal(),closeManagerDialog=dialog=>dialog.close()},doc=document){
   const $=id=>doc.getElementById(id),audio=$("archiveAudio"),manager=$("musicManager");
   const player=$("musicPlayer"),panel=$("musicPanel"),lyricsBox=$("musicLyrics"),lyricOriginal=$("musicLyricOriginal"),lyricTranslation=$("musicLyricTranslation"),lyricsToggle=$("musicLyricsToggle");
   let saved={};
@@ -235,7 +249,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   const prefs=normalizeMusicPrefs(saved);
   let tracks=[],current=null,desired=true,blocked=false,playPending=false,generation=0,loadError="",playError="";
   let played=[],history=[],draft=[],removed=[],baseline="",managerBusy=false;
-  let loading=true,sourceReady=false,managerOpen=false;
+  let loading=true,sourceReady=false,managerOpen=false,managerClosing=false;
   const openLyricEditors=new Set();
   const setPrefs=()=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify(prefs));}catch{}};
   const node=(tag,cls,text)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
@@ -247,8 +261,47 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   // controls, leaving the audio element and its playback state untouched.
   const home=player.parentNode,anchor=player.nextSibling,lyricsHome=lyricsBox.parentNode;
   let lyricTrack=null,lyricCues=[],lastCue=null;
-  const fitPlayer=installMusicDrag(player,doc.defaultView);
+  function positionLyrics(){
+    const win=doc.defaultView;
+    if(!win||lyricsBox.hidden||managerOpen)return;
+    const rect=player.getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    const width=doc.documentElement.clientWidth||win.innerWidth,height=win.innerHeight;
+    const nav=doc.querySelector("#archiveShell .topbar")?.getBoundingClientRect();
+    const safeTop=nav?.height&&nav.width?Math.max(8,nav.bottom+8):8;
+    const position=musicLyricsPlacement(rect,width,height,safeTop),zoom=lyricsBox.currentCSSZoom||1;
+    const size=value=>typeof value==="number"?value/zoom+"px":value;
+    const set=(key,value)=>{if(lyricsBox.style.getPropertyValue(key)!==value)lyricsBox.style.setProperty(key,value);};
+    lyricsBox.dataset.placement=position.side;
+    set("--lyrics-left",size(position.left));set("--lyrics-right",size(position.right));
+    set("--lyrics-bottom",size(position.bottom));set("--lyrics-width",size(position.maxWidth));
+    if(position.side==="hidden")return;
+    // Avoid the archive's bottom/top shortcuts without losing the left-of-player anchor.
+    let box=lyricsBox.getBoundingClientRect(),bottom=position.bottom;
+    if(position.side==="below"){
+      bottom=height-rect.bottom-10-box.height;
+      if(bottom<8){lyricsBox.dataset.placement="hidden";return;}
+    }else if(box.top<safeTop){
+      if(position.side==="above"||height-safeTop-box.height<8){lyricsBox.dataset.placement="hidden";return;}
+      bottom=height-safeTop-box.height;
+    }
+    if(bottom!==position.bottom){
+      set("--lyrics-bottom",size(bottom));
+      box=lyricsBox.getBoundingClientRect();
+    }
+    for(const control of doc.querySelectorAll(".back-to-top.is-visible")){
+      const key=control.getBoundingClientRect();
+      if(key.width&&key.height&&box.right>key.left&&box.left<key.right&&box.bottom>key.top&&box.top<key.bottom){
+        const adjusted=height-key.top+8;
+        if(height-adjusted-box.height>=safeTop&&position.side!=="below")bottom=Math.max(bottom,adjusted);
+        else lyricsBox.dataset.placement="hidden";
+      }
+    }
+    set("--lyrics-bottom",size(bottom));
+  }
+  const fitPlayer=installMusicDrag(player,doc.defaultView,positionLyrics);
   function hostIn(dialog){
+    if(dialog===manager)dialog=null;
     const host=dialog||home;
     if(!host||player.parentNode===host)return;
     if(player.showPopover&&player.matches(":popover-open"))player.hidePopover();
@@ -278,7 +331,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
       lyricTrack=current;lyricCues=musicLyricCues(current?.lyrics,current?.translation);lastCue=null;
     }
     const cue=activeMusicLyric(lyricCues,audio.currentTime);
-    const visible=!!(prefs.lyricsVisible&&current&&cue?.text&&(playing()||audio.currentTime>0)&&!audio.ended);
+    const visible=!!(!managerOpen&&prefs.lyricsVisible&&current&&cue?.text&&(playing()||audio.currentTime>0)&&!audio.ended);
     lyricsBox.hidden=!visible;
     if(lyricsBox.hasAttribute?.("popover")&&lyricsBox.showPopover){
       if(visible&&!lyricsBox.matches(":popover-open"))lyricsBox.showPopover();
@@ -294,6 +347,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
         lyricsBox.animate?.([{opacity:.15,transform:"translateY(3px)"},{opacity:1,transform:"translateY(0)"}],{duration:220,easing:"ease-out"});
       }
     }
+    if(visible)positionLyrics();
     lyricsToggle.setAttribute("aria-pressed",String(prefs.lyricsVisible));
     lyricsToggle.setAttribute("aria-label",prefs.lyricsVisible?"隱藏同步歌詞":"顯示同步歌詞");
   }
@@ -317,8 +371,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   }
   let listedTracks=null,listedId=null;
   function renderList(){
-    const root=$("musicList");root.hidden=managerOpen;
-    if(root.hidden)return;
+    const root=$("musicList");root.hidden=false;
     if(tracks===listedTracks&&listedId===current?.id)return;
     listedTracks=tracks;listedId=current?.id;
     const scrollTop=root.scrollTop;
@@ -409,7 +462,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   $("musicCollapse").addEventListener("click",()=>setPanel(false,true));
   // Capture clicks outside the player without stealing the clicked control's focus/action.
   doc.addEventListener("click",event=>{
-    if(!panel.hidden&&!player.contains(event.target))setPanel(false);
+    if(!managerOpen&&!panel.hidden&&!player.contains(event.target))setPanel(false);
   },true);
   $("musicPlay").addEventListener("click",()=>{
     if(!current)return;
@@ -469,6 +522,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
     $("musicTrackCount").textContent=draft.length+" / 50 首";
     $("musicFiles").disabled=managerBusy;
     $("musicCancel").disabled=managerBusy;
+    $("musicManagerClose").disabled=managerBusy;
     $("musicUploadLabel").classList.toggle("is-disabled",managerBusy);
     if(!draft.length)root.append(node("p","empty","尚無音樂，請上傳音樂建立播放清單。"));
     for(const [i,track] of draft.entries()){
@@ -493,10 +547,11 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
       const lyricEditor=node("details","music-lyric-editor"),summary=node("summary","","同步歌詞");
       lyricEditor.open=openLyricEditors.has(track.id);
       lyricEditor.addEventListener("toggle",()=>{if(lyricEditor.open)openLyricEditors.add(track.id);else openLyricEditors.delete(track.id);});
-      lyricEditor.append(summary,node("p","photo-help","匯入原文 .lrc 後，外語歌詞會由 Cloudflare AI 翻成繁體中文並自動儲存。也可以手動匯入或修改翻譯。"));
+      const lyricGrid=node("div","music-lyric-columns");
+      lyricEditor.append(summary,node("p","photo-help","匯入原文 .lrc 後，外語歌詞會由 Cloudflare AI 翻成繁體中文並自動儲存。也可以手動匯入或修改翻譯。"),lyricGrid);
       for(const [key,label] of [["lyrics","原文歌詞（LRC）"],["translation","翻譯歌詞（LRC 或逐行文字）"]]){
         const field=node("label","music-lyric-field",label),input=node("textarea","music-lyric-input");
-        input.value=track[key]||"";input.rows=4;input.maxLength=MUSIC_LYRIC_LIMIT;input.disabled=managerBusy;
+        input.value=track[key]||"";input.rows=6;input.maxLength=MUSIC_LYRIC_LIMIT;input.disabled=managerBusy;
         input.setAttribute("aria-label","第 "+(i+1)+" 首"+label);
         input.placeholder=key==="lyrics"?"[00:12.50] 歌詞":"[00:12.50] 翻譯";
         input.addEventListener("input",()=>{track[key]=input.value;syncSaveButton();});
@@ -529,7 +584,8 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
           translateButton.disabled=managerBusy;translateButton.setAttribute("aria-label","自動翻譯第 "+(i+1)+" 首歌詞並儲存");
           importRow.append(translateButton);
         }
-        field.append(input);lyricEditor.append(field,importRow);
+        const column=node("div","music-lyric-column");
+        field.append(input);column.append(field,importRow);lyricGrid.append(column);
       }
       row.append(lyricEditor);root.append(row);
     }
@@ -537,26 +593,33 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
     if(focusGrip)root.children[focusIndex]?.querySelector?.(".music-manager-grip")?.focus({preventScroll:true});
     syncSaveButton();
   }
-  installMusicOrderDrag($("musicManagerRows"),panel,doc.defaultView,(from,to)=>{
+  installMusicOrderDrag($("musicManagerRows"),manager,doc.defaultView,(from,to)=>{
     if(!managerBusy)moveMusicTrack(draft,from,to);
     drawManager();
   },()=>drawManager());
   async function showManager(){
-    if(!canEdit()||managerOpen||managerBusy)return;
-    openLyricEditors.clear();managerOpen=true;manager.hidden=false;panel.classList.add("is-managing");
-    $("musicManage").setAttribute("aria-expanded","true");$("musicManage").hidden=true;
-    render();draft=tracks.map(t=>({...t}));removed=[];baseline=signature();status("正在載入清單…");managerBusy=true;drawManager();manager.focus({preventScroll:true});
+    if(!canEdit()||managerOpen||managerBusy||managerClosing)return;
+    openLyricEditors.clear();managerOpen=true;
+    $("musicManage").setAttribute("aria-expanded","true");
+    render();draft=tracks.map(t=>({...t}));removed=[];baseline=signature();status("正在載入清單…");managerBusy=true;drawManager();
+    $("musicManagerRows").scrollTop=0;openManagerDialog(manager);
+    manager.focus({preventScroll:true});
     try{await refresh();draft=tracks.map(t=>({...t}));removed=[];baseline=signature();status();}
     catch(e){status(e.message,true);}
     finally{managerBusy=false;drawManager();}
   }
   function closeManager(focus=true){
-    managerOpen=false;manager.hidden=true;panel.classList.remove("is-managing");
-    $("musicManage").setAttribute("aria-expanded","false");$("musicManage").hidden=false;
-    render();if(focus&&!panel.hidden&&canEdit())$("musicManage").focus({preventScroll:true});
+    if(!managerOpen||managerClosing)return;
+    managerClosing=true;
+    Promise.resolve(closeManagerDialog(manager)).finally(()=>{
+      managerOpen=false;managerClosing=false;
+      $("musicManage").setAttribute("aria-expanded","false");
+      render();fitPlayer();
+      if(focus&&!panel.hidden&&canEdit())$("musicManage").focus({preventScroll:true});
+    });
   }
   function requestClose(){
-    if(!managerOpen||managerBusy)return false;
+    if(!managerOpen||managerBusy||managerClosing)return false;
     if(signature()!==baseline&&!confirm("播放清單尚未儲存，確定取消修改？已上傳的音樂及自動儲存的歌詞仍會保留。"))return false;
     closeManager();return true;
   }
@@ -625,8 +688,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
     if(!canEdit()&&managerOpen)closeManager(false);
   }
   function cancelPanel(){
-    if(panel.hidden||(!player.closest("dialog")&&!player.contains(doc.activeElement)))return false;
-    if(managerOpen){requestClose();return true;}
+    if(managerOpen||panel.hidden||(!player.closest("dialog")&&!player.contains(doc.activeElement)))return false;
     setPanel(false,true);
     return true;
   }

@@ -6,10 +6,10 @@ import {attachPhotoSort} from "./photo-sort.js?v=20261229-photo-drag";
 import {mountEditorTextTabs,mountDisplayTextTabs,mountProfileColumns,CHARACTER_TEXT_TABS} from "./editor-tabs.js?v=20270101-modal-125";
 import {positionFloatingMenu} from "./floating-menu.js?v=20270101-modal-125";
 import {attachSuggestedInput} from "./suggestion-input.js?v=20270101-modal-125";
-import {initMusicPlayer} from "./music-player.js?v=20270102-auto-translate";
+import {initMusicPlayer} from "./music-player.js?v=20270102-music-manager-modal";
 import {bindTextDraft,draftKey} from "./text-drafts.js?v=20270102-draft-layout";
 import {installArchiveContextMenu} from "./context-menu.js?v=20261227-context-lock";
-import {installPickerCursor} from "./picker-cursor.js?v=20270102-picker-reset";
+import {installPickerCursor} from "./picker-cursor.js?v=20270102-all-file-pickers";
 import {handleArchiveEscape} from "./archive-escape.js?v=20261227-escape-layout";
 import {archiveModalScroll,closeDialog,isDialogClosing} from "./modal-scroll.js?v=20270102-drag-position";
 import {hasArchiveValue,showArchiveField} from "./archive-display.js?v=20261227-refined-archive";
@@ -779,6 +779,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   function requestClose(dialog){
     if(!dialog.open||isDialogClosing(dialog))return;
     if(dialog===loginDialog){dismissLogin();return;}
+    if(dialog.id==="musicManager"){music.requestClose();return;}
     if(!archivePages.mayClose(dialog.id))return;
     if(dialog.id==="editDialog"){
       if(state.uploading||state.saving)return;
@@ -820,7 +821,7 @@ import {decodeMentions,updateRefs,findMentions,encodeMentions,suggestionQuery,fi
   const archivePages=initArchivePages({api,compressPhoto:compress,canEdit:()=>mode()&&state.authorized,characters:()=>state.characters,richText,initMentionEditor,setMentionValue,getMentionValue,showCharacter:showDetail,openProfile:(dialog,render,options)=>profileStack.open(dialog,render,options),activeProfiles:()=>profileStack.active(),renderCharacterCard:card,cancelCharacterOrder:()=>{if(characterOrderDraft){closeCharacterOrder();render();}},renderCharacters:render,resetCharacterSearch:()=>{characterTransition.cancel();characterGrouping="all";collapsedCharacterGroups.clear();searchCollapsedCharacterGroups.clear();$("search").value="";syncSearchIndicator();setSearchOpen(false,false);render();},onCounts:updateStats,status,onUnauthorized:async()=>{state.authorized=false;for(const id of ["eventCommentsDialog","entryEditor","entryDetail","entryDetail2"])if($(id).open)$(id).close();await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   attachSuggestedInput($("editForm").elements.family,()=>archivePages.characterSuggestions("family"),{label:labels.family});
   for(const field of ["city","faction"])mountCharacterMultiField($("editForm").elements[field],field,{configureInput:input=>attachSuggestedInput(input,()=>archivePages.characterSuggestions(field),{label:labels[field]})});
-  const music=initMusicPlayer({api,canEdit:()=>mode()&&state.authorized,onUnauthorized:async()=>{state.authorized=false;await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
+  const music=initMusicPlayer({api,openManagerDialog:dialog=>archiveModalScroll.open(dialog),closeManagerDialog:dialog=>closeDialog(dialog),canEdit:()=>mode()&&state.authorized,onUnauthorized:async()=>{state.authorized=false;await syncMode();status("編輯登入已過期，請重新輸入密碼。",true);}});
   archiveModalScroll.onActiveChange(music.hostIn);
   initScrollButtons($("backToTop"),$("backToBottom"));
   const navigation=initArchiveNavigation({activate:archivePages.activate});
