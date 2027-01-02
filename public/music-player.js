@@ -1,3 +1,5 @@
+import {MUSIC_LYRIC_LIMIT,parseMusicLrc} from "./music-lrc.js?v=20270102";
+export {MUSIC_LYRIC_LIMIT,parseMusicLrc};
 const STORAGE_KEY="two-cities-music-v1";
 const MODES=["all","one"];
 export function normalizeMusicPrefs(value={}){
@@ -27,7 +29,7 @@ export function nextMusicTrack(ids,current,{direction=1,shuffle=false,played=[],
   if(automatic&&repeat==="off"&&next>=ids.length)return null;
   return ids[(next+ids.length)%ids.length];
 }
-export const MUSIC_LYRIC_LIMIT=12000;
+
 // Accept standard UTF-8 LRC and BOM-marked UTF-16 files without introducing garbled text.
 export async function readMusicLrcFile(file){
   if(!/\.lrc$/i.test(file?.name||""))throw Error("請選擇 .lrc 歌詞檔。");
@@ -35,27 +37,11 @@ export async function readMusicLrcFile(file){
   const bytes=new Uint8Array(await file.arrayBuffer());
   const encoding=bytes[0]===0xff&&bytes[1]===0xfe?"utf-16le":bytes[0]===0xfe&&bytes[1]===0xff?"utf-16be":"utf-8";
   let text;
-  try{text=new TextDecoder(encoding,{fatal:true}).decode(bytes).replace(/^\uFEFF/,"").trim();}
+  try{text=new TextDecoder(encoding,{fatal:true}).decode(bytes).replace(/^\uFEFF/,"").replace(/\r\n/g,"\n").trim();}
   catch{throw Error("無法讀取歌詞編碼，請將 .lrc 另存為 UTF-8。");}
   if(text.length>MUSIC_LYRIC_LIMIT)throw Error("歌詞最多 "+MUSIC_LYRIC_LIMIT+" 個字。");
   if(!parseMusicLrc(text).some(cue=>cue.text))throw Error("檔案沒有有效的 LRC 歌詞時間標記。");
   return text;
-}
-export function parseMusicLrc(value){
-  const text=typeof value==="string"?value.replace(/^\uFEFF/,""):"";
-  const offset=Number(text.match(/^\s*\[offset:([+-]?\d+)\]\s*$/mi)?.[1]||0);
-  const cues=new Map();
-  for(const raw of text.split(/\r?\n/)){
-    let line=raw.trim(),times=[];
-    const tag=/^\[(\d{1,4}):([0-5]\d)(?:[.:](\d{1,3}))?\]/;
-    for(let match; (match=tag.exec(line));){
-      const [,min,sec,fraction=""]=match;
-      times.push(Math.max(0,(Number(min)*60+Number(sec))*1000+Number(fraction.padEnd(3,"0"))+offset));
-      line=line.slice(match[0].length);
-    }
-    for(const time of times)cues.set(time,line.trim());
-  }
-  return [...cues].sort((a,b)=>a[0]-b[0]).map(([time,text])=>({time,text}));
 }
 export function musicLyricCues(original,translation){
   const lyrics=parseMusicLrc(original),translated=parseMusicLrc(translation);
@@ -250,6 +236,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   let tracks=[],current=null,desired=true,blocked=false,playPending=false,generation=0,loadError="",playError="";
   let played=[],history=[],draft=[],removed=[],baseline="",managerBusy=false;
   let loading=true,sourceReady=false,managerOpen=false;
+  const openLyricEditors=new Set();
   const setPrefs=()=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify(prefs));}catch{}};
   const node=(tag,cls,text)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
   const button=(label,cls,fn)=>{const b=node("button",cls,label);b.type="button";b.addEventListener("click",fn);return b;};
@@ -448,6 +435,35 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   const trackSignature=t=>[t.id,t.title,t.artist||"",t.lyrics||"",t.translation||""];
   const signature=()=>JSON.stringify([draft.map(trackSignature),removed]);
   const syncSaveButton=()=>{$("musicSave").disabled=managerBusy;};
+  async function autoTranslate(track){
+    if(managerBusy||!managerOpen||!canEdit()||!draft.includes(track))return;
+    const original=(track.lyrics||"").trim().replace(/\r\n/g,"\n"),error=validateMusicLyrics(original,"");
+    if(!original||error){status(error||"請先匯入原文 LRC 歌詞。",true);return;}
+    const saved=JSON.parse(baseline),previous=saved[0].find(row=>row[0]===track.id);
+    if(!previous){status("請先完成音樂上傳。",true);return;}
+    if(original===previous[3]&&track.translation){
+      status("這首歌已有翻譯，不需再次翻譯；手動修改請儲存清單。");return;
+    }
+    if(track.translation&&original!==previous[3]){
+      if(!confirm("原文已變更，是否以新原文重新產生翻譯？已儲存的版本會保留至翻譯成功。"))return;
+      track.translation="";
+    }
+    openLyricEditors.add(track.id);managerBusy=true;drawManager();
+    status("正在辨識語言並翻譯 "+track.title+"…");
+    try{
+      const result=await api("/api/music/lyrics/translate",{method:"POST",body:{id:track.id,lyrics:original,expectedLyrics:previous[3]||"",expectedTranslation:previous[4]||""}});
+      if(typeof result?.lyrics!=="string"||typeof result?.translation!=="string")throw Error("翻譯服務回傳資料不正確。");
+      track.lyrics=result.lyrics;track.translation=result.translation;
+      // The server committed lyrics immediately. Keep unrelated title/order
+      // edits in the draft and update the cancellation baseline for lyrics only.
+      previous[3]=result.lyrics;previous[4]=result.translation;baseline=JSON.stringify(saved);
+      setTracks(tracks.map(t=>t.id===track.id?{...t,lyrics:result.lyrics,translation:result.translation}:t));
+      status(result.skipped?"原文已儲存，不需要重複顯示中文翻譯。":result.reused?"已載入並儲存既有翻譯，未再次使用 AI。":"已完成繁體中文翻譯並自動儲存。");
+    }catch(e){
+      status("原文已保留於編輯草稿。"+e.message+" 可稍後重試或手動儲存。",true);
+      if(e.status===401)onUnauthorized?.();
+    }finally{managerBusy=false;drawManager();}
+  }
   function drawManager(focusGrip=false,focusIndex=-1){
     const root=$("musicManagerRows"),scrollTop=root.scrollTop;root.replaceChildren();
     $("musicTrackCount").textContent=draft.length+" / 50 首";
@@ -475,7 +491,9 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
       up.disabled=managerBusy||i===0;down.disabled=managerBusy||i===draft.length-1;remove.disabled=managerBusy;
       actions.append(up,down,remove);row.append(num,fields,actions);
       const lyricEditor=node("details","music-lyric-editor"),summary=node("summary","","同步歌詞");
-      lyricEditor.append(summary,node("p","photo-help","原文使用 LRC（例如 [00:12.50] 歌詞）。翻譯可使用相同時間標記，或依原文順序每行一句。"));
+      lyricEditor.open=openLyricEditors.has(track.id);
+      lyricEditor.addEventListener("toggle",()=>{if(lyricEditor.open)openLyricEditors.add(track.id);else openLyricEditors.delete(track.id);});
+      lyricEditor.append(summary,node("p","photo-help","匯入原文 .lrc 後，外語歌詞會由 Cloudflare AI 翻成繁體中文並自動儲存。也可以手動匯入或修改翻譯。"));
       for(const [key,label] of [["lyrics","原文歌詞（LRC）"],["translation","翻譯歌詞（LRC 或逐行文字）"]]){
         const field=node("label","music-lyric-field",label),input=node("textarea","music-lyric-input");
         input.value=track[key]||"";input.rows=4;input.maxLength=MUSIC_LYRIC_LIMIT;input.disabled=managerBusy;
@@ -491,11 +509,27 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
           try{
             const text=await readMusicLrcFile(file);
             if(!managerOpen||!draft.includes(track)||managerBusy)return;
-            track[key]=text;input.value=text;syncSaveButton();
-            status("已匯入 "+file.name+"，儲存清單後套用。");
+            if(key==="lyrics"){
+              const changed=(track.lyrics||"").trim()!==text.trim();
+              if(changed&&track.translation){
+                if(!confirm("更換原文歌詞並重新翻譯？已儲存的翻譯會保留到新翻譯成功。"))return;
+                track.translation="";
+              }
+              track.lyrics=text;input.value=text;syncSaveButton();
+              await autoTranslate(track);
+            }else{
+              track[key]=text;input.value=text;syncSaveButton();
+              status("已匯入 "+file.name+"，儲存清單後套用。");
+            }
           }catch(error){status(error.message,true);}
         });
-        importRow.append(importButton,upload);field.append(input);lyricEditor.append(field,importRow);
+        importRow.append(importButton,upload);
+        if(key==="lyrics"){
+          const translateButton=button("自動翻譯","button button-gold",()=>autoTranslate(track));
+          translateButton.disabled=managerBusy;translateButton.setAttribute("aria-label","自動翻譯第 "+(i+1)+" 首歌詞並儲存");
+          importRow.append(translateButton);
+        }
+        field.append(input);lyricEditor.append(field,importRow);
       }
       row.append(lyricEditor);root.append(row);
     }
@@ -509,7 +543,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   },()=>drawManager());
   async function showManager(){
     if(!canEdit()||managerOpen||managerBusy)return;
-    managerOpen=true;manager.hidden=false;panel.classList.add("is-managing");
+    openLyricEditors.clear();managerOpen=true;manager.hidden=false;panel.classList.add("is-managing");
     $("musicManage").setAttribute("aria-expanded","true");$("musicManage").hidden=true;
     render();draft=tracks.map(t=>({...t}));removed=[];baseline=signature();status("正在載入清單…");managerBusy=true;drawManager();manager.focus({preventScroll:true});
     try{await refresh();draft=tracks.map(t=>({...t}));removed=[];baseline=signature();status();}
@@ -523,7 +557,7 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
   }
   function requestClose(){
     if(!managerOpen||managerBusy)return false;
-    if(signature()!==baseline&&!confirm("播放清單尚未儲存，確定取消修改？已上傳的音樂仍會保留。"))return false;
+    if(signature()!==baseline&&!confirm("播放清單尚未儲存，確定取消修改？已上傳的音樂及自動儲存的歌詞仍會保留。"))return false;
     closeManager();return true;
   }
   async function putChunk(id,part,blob){
@@ -575,7 +609,12 @@ export function initMusicPlayer({api,canEdit,onUnauthorized},doc=document){
     managerBusy=true;drawManager();status("正在儲存播放清單…");
     try{
       const saved=draft.map(t=>({...t,title:t.title.trim(),artist:(t.artist||"").trim(),lyrics:(t.lyrics||"").trim(),translation:(t.translation||"").trim()}));
-      await api("/api/music/playlist",{method:"POST",body:{tracks:saved.map(({id,title,artist,lyrics,translation})=>({id,title,artist,lyrics,translation})),removed}});
+      const previousLyrics=new Map(JSON.parse(baseline)[0].map(row=>[row[0],row]));
+      const payload=saved.map(({id,title,artist,lyrics,translation})=>{
+        const old=previousLyrics.get(id);
+        return !old||lyrics!==old[3]||translation!==old[4]?{id,title,artist,lyrics,translation}:{id,title,artist};
+      });
+      await api("/api/music/playlist",{method:"POST",body:{tracks:payload,removed}});
       setTracks(saved);
       draft=tracks.map(t=>({...t}));removed=[];baseline=signature();closeManager();
     }catch(e){status(e.message,true);if(e.status===401)onUnauthorized?.();}

@@ -79,7 +79,7 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   doc.getElementById=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
   doc.createElement=()=>new Element();
   const get=id=>doc.getElementById(id),audio=get("archiveAudio");
-  let editor=false,savedPlaylist;
+  let editor=false,savedPlaylist,autoRequest;
   const player=get("musicPlayer"),panel=get("musicPanel");
   const host=()=>({insertBefore(node,anchor){node.parentNode=this;this.anchor=anchor;}});
   const home=host(),dialog=host();
@@ -90,6 +90,7 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   player.hidePopover=()=>{player.showing=false;};
   const controller=initMusicPlayer({api:async(path,options)=>{
     if(path==="/api/music/playlist"){savedPlaylist=options.body;return {ok:true};}
+    if(path==="/api/music/lyrics/translate"){autoRequest=options.body;return {lyrics:options.body.lyrics,translation:"[00:01.000]測試已翻譯",reused:false,skipped:false};}
     return {tracks:[{id:"a",title:"A",url:"/api/music/audio/a",lyrics:"[00:01] First\n[00:15] Second",translation:"第一句\n第二句"},{id:"b",title:"B",artist:"歌手乙",url:"/api/music/audio/b"}]};
   },canEdit:()=>editor},doc);
   await new Promise(resolve=>setImmediate(resolve));
@@ -174,6 +175,15 @@ test("autoplay rejection is retried on interaction, manual pause persists, and o
   assert.equal(get("musicList").children[1].children[1].children[0].textContent,"歌手乙．B");
   assert.equal(get("musicManager").hidden,true);
   assert.equal(audio.src,"/api/music/audio/b");assert.equal(audio.paused,true);
+  get("musicManage").emit("click");await new Promise(resolve=>setImmediate(resolve));
+  const lyricDetails=get("musicManagerRows").children[1].children[3];
+  const importRow=lyricDetails.children[3],fileInput=importRow.children[1];
+  fileInput.files=[new File(["[00:01] Test line"],"test.lrc")];fileInput.emit("change");
+  await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(autoRequest.id,"b");assert.equal(autoRequest.lyrics,"[00:01] Test line");
+  assert.equal(get("musicManagerStatus").textContent,"已完成繁體中文翻譯並自動儲存。");
+  const savedBefore=savedPlaylist;get("musicSave").emit("click");await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(savedPlaylist,savedBefore,"automatic translation updates the save baseline without a second write");
   editor=false;controller.syncMode();assert.equal(get("musicManageEntry").hidden,true);
 });
 
@@ -363,4 +373,63 @@ test("LRC file imports support Unicode, reject invalid formats and detect invali
   await assert.rejects(readMusicLrcFile(new File([lrc],"lyrics.txt")),/\.lrc/);
   await assert.rejects(readMusicLrcFile(new File(["無時間標記"],"bad.lrc")),/有效/);
   await assert.rejects(readMusicLrcFile(new File([new Uint8Array([0x80,0x80])],"bad.lrc")),/UTF-8/);
+});
+
+test("automatic lyrics translation persists results, reuses existing translations, and enforces a daily quota",async()=>{
+  const {DatabaseSync}=await import("node:sqlite");
+  const {handleMusicApi}=await import("../src/music.js");
+  const {DAILY_TRANSLATION_NEURONS,TRANSLATION_MODEL}=await import("../src/music-translate.js");
+  const sqlite=new DatabaseSync(":memory:");sqlite.exec("PRAGMA foreign_keys=ON");
+  const db={prepare(sql){
+    const build=(params=[])=>({bind:(...p)=>build(p),first:async()=>sqlite.prepare(sql).get(...params),all:async()=>({results:sqlite.prepare(sql).all(...params)}),run:async()=>sqlite.prepare(sql).run(...params)});
+    return build();
+  },async batch(stmts){sqlite.exec("BEGIN");try{for(const stmt of stmts)await stmt.all();sqlite.exec("COMMIT");}catch(e){sqlite.exec("ROLLBACK");throw e;}}};
+  let authorized=true,calls=0,badOutput=false;
+  const helpers={json:(object,status=200)=>Response.json(object,{status}),parseJson:req=>req.json(),fail:(status,message)=>{throw Object.assign(Error(message),{status});},validSession:async()=>authorized};
+  const env={DB:db,AI:{async run(model,body){
+    assert.equal(model,TRANSLATION_MODEL);calls++;
+    const lines=JSON.parse(body.messages[1].content);
+    assert.ok(lines.every(line=>!/^\[\d+:/.test(line)),"time tags do not go to the AI");
+    return {response:{translations:badOutput?[]:lines.map(line=>line==="Testing sky"?"測試天空":"測試街道")},usage:{prompt_tokens:100,completion_tokens:20}};
+  }}};
+  const call=async(path,body)=>handleMusicApi(new Request("https://example.test"+path,body?{method:"POST",body:JSON.stringify(body)}:{}),env,path,helpers);
+  await call("/api/music");
+  const id=crypto.randomUUID(),chinese=crypto.randomUUID(),duplicate=crypto.randomUUID();
+  for(const track of [id,chinese,duplicate])sqlite.prepare("INSERT INTO music_tracks(id,title,format,size,ready,created_at) VALUES(?,?,?,?,1,1)").run(track,"Track","mp3",12);
+  const list=async()=>(await (await call("/api/music")).json()).tracks;
+  const find=async track=>(await list()).find(t=>t.id===track);
+  const translate=async(track,lyrics,expectedLyrics="",expectedTranslation="")=>(await call("/api/music/lyrics/translate",{id:track,lyrics,expectedLyrics,expectedTranslation})).json();
+  const source="[offset:100]\n[00:01.00][00:04.50] Testing sky\n[00:03] Testing road\n[00:06]";
+  authorized=false;await assert.rejects(translate(id,source),{status:401});authorized=true;
+  const result=await translate(id,source);
+  assert.equal(calls,1);
+  assert.equal(result.translation,"[00:01.100]測試天空\n[00:03.100]測試街道\n[00:04.600]測試天空");
+  assert.equal((await find(id)).translation,result.translation,"the response is persisted, not just returned to the editor");
+  assert.equal((await translate(id,source,source,result.translation)).reused,true);
+  assert.equal(calls,1);
+  await translate(duplicate,source);
+  assert.equal(calls,1,"a second track with identical LRC uses the saved translation");
+  const zh="[00:01] 測試天空\n[00:03] 測試街道";
+  assert.equal((await translate(chinese,zh)).skipped,true);
+  assert.equal((await find(chinese)).lyrics,zh);
+  assert.equal(calls,1,"Chinese lyrics do not call AI");
+  const manual="[00:01.100]手動修改";
+  const playlist=(await list()).map(t=>t.id===id?{id:t.id,title:t.title,translation:manual}:{id:t.id,title:t.title});
+  await call("/api/music/playlist",{tracks:playlist,removed:[]});
+  assert.equal((await translate(id,source,source,manual)).translation,manual);
+  assert.equal(calls,1,"manual edits are preserved on identical source import");
+  badOutput=true;
+  await assert.rejects(translate(id,"[00:02] Changed text",source,manual),{status:502});
+  assert.equal((await find(id)).translation,manual,"failed AI output does not overwrite saved translation");
+  assert.equal((await find(id)).lyrics,source);
+  sqlite.prepare("UPDATE music_translation_quota SET neurons=?").run(DAILY_TRANSLATION_NEURONS);
+  badOutput=false;const before=calls;
+  await assert.rejects(translate(id,"[00:02] New test text",source,manual),{status:429});
+  assert.equal(calls,before,"quota is enforced before AI runs");
+  await assert.rejects(translate(id,"[00:03] Other change","stale",""),{status:409});
+  assert.equal((await find(id)).translation,manual);
+  const remaining=(await list()).filter(t=>t.id!==id).map(t=>({id:t.id,title:t.title}));
+  await call("/api/music/playlist",{tracks:remaining,removed:[id]});
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM music_translation_cache WHERE track_id=?").get(id).n,0);
+  sqlite.close();
 });

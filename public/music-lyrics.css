@@ -32,5 +32,5 @@ body:has(#musicPanel.is-managing:not([hidden])) .music-lyrics{visibility:hidden}
   body:has(#musicPanel:not([hidden])) .music-lyrics{visibility:hidden}
 }
 
-.music-lyric-import{display:flex;justify-content:flex-end;margin:5px 0 3px}
+.music-lyric-import{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin:5px 0 3px}
 .music-lyric-import .button{min-height:30px;font-size:11px;padding:3px 8px}
